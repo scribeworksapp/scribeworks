@@ -7,16 +7,14 @@ admins see, and what to tell the people on your server.
 ## Who can correct
 
 Joining is one switch per account, off by default, and the server stores it, so the web and every phone agree. It is in
-three places:
+these places:
 
 - On the web, in Settings › Improve transcription.
 - On the phone, in the Upload and privacy step of the setup wizard, and in Settings › Processing & upload › Upload &
   storage. The row is called "Help improve transcription".
-- Turning it on opens a sheet with the five points and Turn on and Not now buttons. On the phone the sheet has the same
-  five points.
 
-Turning it off asks first. The web asks "Stop helping improve transcription?" with Keep it on, and the phone asks the same
-question with Keep it on and Turn off.
+Turning it on opens a sheet with the five points and Turn on and Not now buttons, on the web and on the phone. Turning it
+off asks first, on the web and on the phone: "Stop helping improve transcription?", with Keep it on and Turn off.
 
 A person can correct a line when all of these are true:
 
@@ -27,6 +25,9 @@ A person can correct a line when all of these are true:
 
 To join, a person needs at least one recording of their own with audio on the server. Without one the switch is off and
 the page says so. There is no Correct on any other recording and none in the phone app. The phone only holds the switch.
+
+If the person turns the switch off, the words they corrected stay corrected. Correct disappears. Their recordings and
+changes drop out of the admin figures. If they join again, they count again.
 
 ### Upload audio on the phone
 
@@ -41,31 +42,19 @@ Joining needs audio on the server, and the phone's Upload audio setting decides 
   account stays joined. This phone's row says "On for your account. This phone sends no audio". Only turning Upload audio
   off, as above, ends it.
 
-### What each phone sends about a transcript
-
-With the first upload of a recording and with every Transcribe again, the phone sends how the transcript was made, to
-anyone's server whether or not they joined: the speech model, the model file version, the phone model, the system and app
-version, when it finished, how long transcribing took, how often it paused for heat or low battery, and whether vocabulary
-hints were used. The phone lists this on its What leaves this phone sheet. A recording that was transcribed before the
-phone sent these has none of them. The server keeps them as one row per transcription, never overwritten.
-
-If the person turns the switch off, the words they corrected stay corrected. Correct disappears. Their recordings and
-changes drop out of the admin figures. If they join again, they count again.
-
 ## How a correction works
 
-On a recording they own, a joined person can select a word and choose Correct, or hover a line and choose Correct this
-line. This works in the Clean and Raw views. The line becomes a text box. Enter saves and Escape cancels.
+On a recording they own, a joined person can select a word and choose Correct, or hover a line and choose the Correct button under it. This works in the Clean and Raw views. The line becomes a text box. Enter saves and Escape cancels.
 
 After a save a message says "Corrected." with Undo, which stays for ten seconds. For a word change it also offers
-"Always write it this way?", which opens the Write as dialog already filled in. An empty box removes the line: the message
-says "Line removed." and Undo puts the line back. Undo says the line changed if a later edit, such as a split, took its
+"Always write it this way?", which opens the Write as dialog already filled in. A box left empty, or with no letters or digits, removes the line (the button says Remove line). The message says "Line removed." and Undo puts the line back. Undo says the line changed if a later edit, such as a split, took its
 place.
 
 Two cases stop a save:
 
 - Clean-up is queued or running on the recording. The page says "Cleaning up… You can correct lines when it's done."
-- Someone else changed the line while the box was open. The box shows what the line says now and offers Save mine.
+- The line changed while the box was open, for example in another tab. The box shows what the line says now and offers
+  Save mine. If the line was removed, it says so and can only be cancelled.
 
 ## What changes in the stored text
 
@@ -74,8 +63,8 @@ and webhooks read it, so they all get the correction. The Raw view on the web sh
 
 Each line has a transcript text and, after clean-up, a cleaned text. A correction changes both in one save. The person
 edits the line they see. The server finds the same words in the other text and changes them there. It widens to the
-nearest words the two texts share, so a fixed number or a removed filler leaves the rest of the other text alone. A change
-to punctuation or capitals touches only the line that was edited. When no words can be lined up, the whole transcript line
+nearest words the two texts share, so a fixed number or a removed filler leaves the rest of the other text alone. A change to punctuation alone touches only the line that was edited. A change of capitals goes across to the other text
+too. When no words can be lined up, the whole transcript line
 becomes the new text.
 
 The summary is not made again by itself. When a correction was saved after the summary was made, its card says "You
@@ -84,7 +73,7 @@ that notice.
 
 ## What the history keeps
 
-Every change is added to a separate history table. Nothing reads it while someone uses a transcript. A row holds:
+Every change is added to a separate history table. The transcript is never read from it. Undo, the summary notice, re-runs and the admin page read it. A row holds:
 
 - the line and its time in the audio, and where in the line the change starts;
 - the words before and after, in the transcript and in the cleaned text when there is one;
@@ -92,7 +81,7 @@ Every change is added to a separate history table. Nothing reads it while someon
 - the speech model of that transcription, the language and the clean-up mode and model;
 - who made it and when.
 
-It never holds a copy of the transcript. Rows are only added. An Undo is another row. An earlier version of a line is
+It never holds a copy of the transcript. Rows are never deleted. An Undo is another row. An earlier version of a line is
 rebuilt by undoing the changes backwards from the current text.
 
 Each kind is worked out when the change is saved:
@@ -102,14 +91,20 @@ Each kind is worked out when the change is saved:
 | Misheard | The speech model got the word wrong. |
 | Cleanup | The transcript was right and clean-up broke it. Only a correction made in the Clean view can be this. |
 | Formatting | Only punctuation or capitals differ. Not a transcription error. |
-| Rewrite | Most of the line changed. The line has to lose at least three words and more than half of them. Probably not what was said. |
+| Rewrite | Most of the line changed: at least three words, and more than half of the words of the longer version, differ. Probably not what was said. |
 | Removed | The person cleared the line. |
 
 Undo, and a correction put back after a re-run, are recorded too. Neither counts as the person's own correction on the
 admin page.
 
-Each transcription of a recording has its own row with the speech model and, when the phone sent them, the details above. Transcribe again adds a row and never overwrites an old one. These rows hold no transcript text. A correction points
-at the transcription it was made on.
+### What each phone sends about a transcript
+
+With the first upload of a recording and with every Transcribe again, the phone sends how the transcript was made, to
+anyone's server whether or not they joined: the speech model, the model file version, the phone model, the system and app
+version, when it finished, how long transcribing took, how often it paused for heat or low battery, and whether vocabulary
+hints were used. The phone's What leaves this phone sheet lists most of these. A recording that was transcribed before the
+phone sent these has none of them. The server keeps them as one row per transcription with the speech model. Transcribe again adds a row and never
+overwrites an old one. These rows hold no transcript text, and a correction points at the transcription it was made on.
 
 ## When the text is made again
 
@@ -117,7 +112,7 @@ at the transcription it was made on.
 |---|---|
 | Clean up again | Clean-up reads the corrected transcript line, so most corrections carry through. If a corrected word comes back wrong, the server puts it back from the history. |
 | Transcribe again (phone) | The new lines replace the old. Before that, the server saves the old text of the lines that were corrected, and only those, with their changes. A correction is put back when the same wrong words turn up at the same time in the new transcript. The rest leave the transcript and stay in the history. |
-| Split a line | Corrections wholly after the cut move to the new second line. One that the cut runs through stays out of the figures, and an earlier version of either half can't give back the whole original line. |
+| Split a line | Corrections wholly after the cut move to the new second line. One that the cut runs through stays with the first part and still counts in the figures. An earlier version of either half can't give back the whole original line. |
 
 ## The admin page
 
@@ -125,9 +120,9 @@ Admins see Settings › Corrections, under This server. It shows words changed b
 days, 90 days or 12 months:
 
 - Four counts: speech model misheard, clean-up broke a good word, formatting, and rewrites.
-- Words most often corrected: the corrected word, what it was written as, how many times, in how many recordings, and
+- Words most often corrected (misheard words only): the corrected word, what it was written as, how many times, in how many recordings, and
   whether it is already in the server vocabulary. Add to server vocabulary opens the vocabulary dialog filled in.
-- Corrections per speech model and per language, with a rate per 1,000 words.
+- Misheard words per speech model and per language, with a rate per 1,000 words.
 - Recordings with the most corrections: owner, date, length and speech model. There is no title and no link.
 
 Only people who joined now are counted. An undone correction is not counted.
@@ -152,7 +147,7 @@ While it is off:
 ## What to tell your people
 
 The sheet people see says that corrections and recordings train the speech models on this server, that admins see what
-they change, and that other people's voices are in their recordings too. If your policy needs more, such as a notice for
+they change, and that other people's voices are in their recordings too. The sheet also says it stays on this server unless an admin exports it. There is no export. If your policy needs more, such as a notice for
 people who are recorded, add it where you keep your other notices. [Voice profiles](voice-profiles.md) has a template.
 
 See also: [Clean-up](cleanup.md) for the cleaned text and vocabulary, [Summaries](summaries.md) for

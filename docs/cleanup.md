@@ -2,9 +2,9 @@
 
 Clean-up turns the raw transcript into text you can read: punctuation, casing, paragraphs and, depending on the mode, fewer
 fillers. It also writes your own words the way you want them, so "cube control" comes out as "kubectl". The raw transcript
-is not changed by clean-up. Every recording keeps both, and a switch on the recording moves between Clean, Changes and Raw.
-The one thing that edits the raw text is a person's correction on the web ([docs/corrections.md](corrections.md)): it
-changes the stored words in both texts, so Raw shows the corrected words too.
+is never changed by clean-up. Every recording keeps both, and a switch on the recording moves between Clean, Changes and Raw.
+A person's correction on the web does change the raw text ([docs/corrections.md](corrections.md)): it changes the stored
+words in both texts, so Raw shows the corrected words too.
 
 ## What it needs
 
