@@ -9,7 +9,7 @@ export function createFakeTranscriber(): Transcriber {
     transcribe: async (_rec, { onSegment, onProgress }) => {
       onSegment({ startMs: 0, endMs: 1000, text: 'Fake transcript' });
       onProgress(1);
-      return { language: 'en', engine: 'fake', words: 2 };
+      return { language: 'en', engine: 'fake', words: 2, decodeMs: 0, vocabularyHints: false };
     },
   };
 }

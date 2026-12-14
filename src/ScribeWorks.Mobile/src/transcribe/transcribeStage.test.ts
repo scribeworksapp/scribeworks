@@ -62,6 +62,7 @@ async function setup(options: {
   languages?: LanguageSpan[];
   power?: ReturnType<typeof createFakePowerPolicy>;
   thermal?: ReturnType<typeof createFakeThermal>;
+  device?: { appVersion: string; osVersion: string };
 }) {
   const repo = createMemoryRepo({ now: () => '2026-12-05T00:00:00Z' });
   const power = options.power ?? createFakePowerPolicy();
@@ -73,6 +74,8 @@ async function setup(options: {
     models: options.models ?? createFakeModelStore(),
     power,
     thermal: options.thermal,
+    device: options.device,
+    now: () => '2026-12-05T08:29:00+07:00',
   });
   const { recording } = await repo.add({
     sourceKind: 'mic',
@@ -499,5 +502,132 @@ describe('transcribeStage language on every line', () => {
     ]);
     const { run } = await setup({ models });
     expect((await run()).languages).toEqual([{ fromMs: 0, codes: ['th', 'en'] }]);
+  });
+});
+
+// D32, D33: the model a transcription started with, and what was measured while it ran.
+describe('transcribeStage transcription details', () => {
+  const engineMs = (ms: number, onDecode: (n: number) => void = () => {}): Decoder => {
+    let n = 0;
+    return {
+      modelId: 'whisper-small',
+      hotwords: true,
+      decode: async () => {
+        n++;
+        onDecode(n);
+        return { text: `phrase ${n}`, language: 'en', ms };
+      },
+      release: async () => undefined,
+    };
+  };
+
+  // Records which model each ensure() call asked for.
+  function spyOnModels(models = createFakeModelStore()) {
+    const asked: string[] = [];
+    const spy: ReturnType<typeof createFakeModelStore> = {
+      ...models,
+      ensure: async (id, onProgress, signal) => {
+        asked.push(id);
+        return models.ensure(id, onProgress, signal);
+      },
+    };
+    return { models, spy, asked };
+  }
+
+  it('TranscribeStage_WhenModelChangedMidway_FinishesWithStartingModel', async () => {
+    const power = createFakePowerPolicy();
+    const { models, spy, asked } = spyOnModels();
+    const { repo, recording, run } = await setup({
+      power,
+      models: spy,
+      engine: engineMs(1, (n) => {
+        if (n === 1) power.set({ level: 0.1, charging: false });
+      }),
+    });
+    expect((await run()).stage).toBe('paused_battery');
+    expect((await repo.get(recording.id))?.transcription?.modelId).toBe('whisper-small');
+
+    await models.select('parakeet-tdt-0.6b-int8');
+    power.set({ level: 1, charging: true });
+    const done = await run();
+
+    expect(asked).toEqual(['whisper-small', 'whisper-small']);
+    expect(done).toMatchObject({ stage: 'transcribed', engine: 'sherpa-onnx:whisper-small' });
+    expect(done.transcription?.modelId).toBe('whisper-small');
+  });
+
+  it('TranscribeStage_WhenStartingModelRemoved_StartsAgainWithSelected', async () => {
+    const power = createFakePowerPolicy();
+    const { spy, asked } = spyOnModels();
+    const { repo, recording, run } = await setup({
+      power,
+      models: spy,
+      engine: engineMs(1, (n) => {
+        if (n === 1) power.set({ level: 0.1, charging: false });
+      }),
+    });
+    expect((await run()).stage).toBe('paused_battery');
+    expect(await repo.segments(recording.id)).toHaveLength(1);
+
+    // The starting model is deleted from the phone and another one is selected.
+    spy.state = (id) =>
+      id === 'whisper-small'
+        ? { status: 'missing', progress: 0 }
+        : { status: 'ready', progress: 1 };
+    spy.selectedId = () => 'parakeet-tdt-0.6b-int8';
+    power.set({ level: 1, charging: true });
+    const done = await run();
+
+    expect(asked.at(-1)).toBe('parakeet-tdt-0.6b-int8');
+    expect(done.transcription?.modelId).toBe('parakeet-tdt-0.6b-int8');
+    // The first line was thrown away and the transcript starts from the beginning: three lines, none of the old one.
+    expect((await repo.segments(recording.id)).map((l) => l.text)).toEqual([
+      'phrase 2',
+      'phrase 3',
+      'phrase 4',
+    ]);
+  });
+
+  it('TranscribeStage_SumsDecodeTimeAcrossResume', async () => {
+    const power = createFakePowerPolicy();
+    const { run } = await setup({
+      power,
+      engine: engineMs(40, (n) => {
+        if (n === 1) power.set({ level: 0.1, charging: false });
+      }),
+      device: { appVersion: '1.14.0 (212)', osVersion: 'Android 16' },
+    });
+    const paused = await run();
+    expect(paused.transcription?.transcribingMs).toBe(40);
+    expect(paused.transcription?.finishedAt).toBeUndefined();
+    power.set({ level: 1, charging: true });
+    const done = await run();
+    // One phrase before the pause, two after: three decodes of 40 ms.
+    expect(done.transcription).toMatchObject({
+      transcribingMs: 120,
+      vocabularyHints: true,
+      appVersion: '1.14.0 (212)',
+      osVersion: 'Android 16',
+      finishedAt: '2026-12-05T08:29:00+07:00',
+    });
+  });
+
+  it('TranscribeStage_CountsHeatAndBatteryPauses', async () => {
+    const power = createFakePowerPolicy();
+    const thermal = createFakeThermal();
+    const { run } = await setup({
+      power,
+      thermal,
+      engine: engineMs(1, (n) => {
+        if (n === 1) thermal.set(true);
+      }),
+    });
+    expect((await run()).transcription).toMatchObject({ heatPauses: 1, batteryPauses: 0 });
+    thermal.set(false);
+    power.set({ level: 0.1, charging: false });
+    // Low at the start of the run: the start-of-run pause counts too.
+    expect((await run()).transcription).toMatchObject({ heatPauses: 1, batteryPauses: 1 });
+    power.set({ level: 1, charging: true });
+    expect((await run()).transcription).toMatchObject({ heatPauses: 1, batteryPauses: 1 });
   });
 });

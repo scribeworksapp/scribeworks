@@ -15,6 +15,8 @@ export interface ModelInfo extends DownloadInfo {
   engine: Engine;
   // The codes of the language table the model knows.
   languages: readonly string[];
+  // The file set the phone downloaded, as "id@revision"; sent with a transcript (D32). Absent when not known.
+  fileVersion?: string;
 }
 
 export type ModelStatus = 'missing' | 'downloading' | 'ready' | 'failed';

@@ -1,3 +1,4 @@
+import * as Device from 'expo-device';
 import * as SecureStore from 'expo-secure-store';
 import { createLiveConnection } from '@scribeworks/core';
 import { createAuthHeaderSource } from '../auth/createAuthHeaderSource';
@@ -43,6 +44,7 @@ import { createUploadStage } from './uploadStage';
 import { createVocabularyStore, createVocabularySync } from './vocabulary';
 import { createAgents } from './agents';
 import { createVoicePrintStore } from './voicePrintStore';
+import { versionWithBuild } from '../settings/summaries/about';
 import { createVoicePrintSync } from './voicePrintSync';
 import { createVoiceProfileApi } from './voiceProfileApi';
 import { createWebhooks } from './webhooks';
@@ -64,7 +66,17 @@ export function createServices(): Services {
   const models = createModels();
   const thermal = createThermal();
   const mobileDataOnce = createMobileDataOnce();
-  const transcribeStage = createTranscribeStage({ transcriber, decoder, models, power, thermal });
+  const transcribeStage = createTranscribeStage({
+    transcriber,
+    decoder,
+    models,
+    power,
+    thermal,
+    device: {
+      appVersion: versionWithBuild(),
+      osVersion: [Device.osName, Device.osVersion].filter(Boolean).join(' '),
+    },
+  });
   const speakerWindows = createFileWindowStore(createExpoWindowFiles());
   const speakerModels = createSpeakerModels();
   const speakerSettings = createSpeakerSettings();

@@ -31,6 +31,7 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
         const segmenter = createPhraseSegmenter(fromMs, (phrase) => queue.push(phrase));
         let detected = '';
         let words = 0;
+        let decodeMs = 0;
 
         const drain = async () => {
           for (let phrase = queue.shift(); phrase; phrase = queue.shift()) {
@@ -46,6 +47,7 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
                       sampleAt(piece.endMs - phrase.startedAtMs),
                     );
               const decoded = await engine.decode(samples, codesAt(languages, piece.startMs));
+              decodeMs += decoded.ms;
               if (!decoded.text) continue;
               words += countWords(decoded.text);
               detected ||= decoded.language;
@@ -78,6 +80,8 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
           language: detected || languages[0]?.codes[0] || UNKNOWN_LANGUAGE,
           engine: `sherpa-onnx:${model.id}`,
           words,
+          decodeMs,
+          vocabularyHints: engine.hotwords === true,
         };
       } finally {
         await engine.release();

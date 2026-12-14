@@ -313,6 +313,29 @@ describe('uploadStage', () => {
     expect((await t.row()).stage).toBe('uploaded');
   });
 
+  it('sends the transcription details with the first upload', async () => {
+    let sent: unknown;
+    const fake = createFakeRecordingsApi();
+    const api: RecordingsApi = {
+      ...fake,
+      createRecording: async (r) => {
+        sent = r.transcription;
+        return fake.createRecording(r);
+      },
+    };
+    const t = await setup({ api });
+    await t.repo.update(t.id, {
+      transcription: {
+        modelId: 'whisper-small',
+        transcribingMs: 5,
+        heatPauses: 1,
+        batteryPauses: 0,
+      },
+    });
+    await t.run();
+    expect(sent).toEqual({ transcribingMs: 5, heatPauses: 1, batteryPauses: 0 });
+  });
+
   it('client error fails with message', async () => {
     const t = await setup({ api: failing('client', 'title too long (400)') });
     await t.run();

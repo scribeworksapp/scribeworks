@@ -44,7 +44,13 @@ function minuteTranscriber(): Transcriber {
         }
         onProgress((i + 1) / minutes);
       }
-      return { language: 'en', engine: 'whisper-small', words: minutes * 2 };
+      return {
+        language: 'en',
+        engine: 'whisper-small',
+        words: minutes * 2,
+        decodeMs: 0,
+        vocabularyHints: false,
+      };
     },
   };
 }
@@ -157,8 +163,10 @@ describe('speakers journey', () => {
     expect(api.created).toHaveLength(1);
     const body = api.created[0];
     // The spans are K6's, checked against their own golden; this golden is C5's.
-    const { languages, ...withoutLanguages } = body ?? {};
+    // The transcription details (D32) are SCR-1425's C2, checked against create-request.json in contracts.test.ts.
+    const { languages, transcription, ...withoutLanguages } = body ?? {};
     expect(languages).toEqual([{ fromMs: 0, codes: expect.any(Array) }]);
+    expect(transcription).toMatchObject({ heatPauses: 0, batteryPauses: 0 });
     expect(shapeDiff(withoutLanguages, golden('recordings/create-request-speakers.json'))).toEqual(
       [],
     );
