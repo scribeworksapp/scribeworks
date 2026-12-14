@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
 using ScribeWorks.WebApi.Features.Corrections;
+using ScribeWorks.WebApi.Features.Corrections.Contracts;
 using ScribeWorks.WebApi.Features.Corrections.Data;
 using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
@@ -343,6 +344,11 @@ public class CorrectionsSurviveTests : PipelineFixture
         undo.UndoesId = change.Id;
         await CorrectionsSeed.AddAsync(Factory.Services, id, undo, line);
 
+        // The admin page counts neither the undone correction nor the undo, so a split through the pair leaves its total as it was
+        // (other tests leave their own rows in this database, so the total is compared before and after).
+        await CorrectionsSeed.JoinAsync(Factory.Services, ADMIN_EMAIL);
+        var before = (await Client.GetFromJsonAsync<CorrectionsPageView>("/api/admin/corrections?days=90"))!.Totals.Total;
+
         await SplitAsync(id, 0, "hello there kate ".Length);
 
         var rows = await RowsAsync(id);
@@ -350,6 +356,7 @@ public class CorrectionsSurviveTests : PipelineFixture
         rows.Single(r => r.Id == undo.Id).State.ShouldBe(CorrectionState.Cut);
         (await RawAsync(id)).ShouldBe(["hello there kate", "in paris"]);
         (await RebuiltAsync(id, 0)).ShouldBe("hello there kate");
+        (await Client.GetFromJsonAsync<CorrectionsPageView>("/api/admin/corrections?days=90"))!.Totals.Total.ShouldBe(before);
         (await RebuiltAsync(id, 1)).ShouldBe("in paris");
     }
 
