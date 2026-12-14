@@ -97,6 +97,136 @@ public class UndoCorrectionTests : CorrectionsFixture
         TranscriptHistory.Rebuild(current, rows.AsEnumerable().Reverse().ToList()).ShouldBe(line);
     }
 
+    private async Task<(HttpClient Client, Guid Id)> ArrangedAsync(string name, string raw, string? clean)
+    {
+        var (client, id, _) = await JoinedWithRecordingAsync(name);
+        await CorrectionsArrange.SetRawAsync(Services, id, 0, raw);
+        if (clean != null)
+        {
+            await CorrectionsArrange.CleanedAsync(Services, id, new Dictionary<int, string> { [0] = clean });
+        }
+
+        return (client, id);
+    }
+
+    [Test]
+    public async Task Undo_WhenANewerCorrectionShiftedTheLine_ShouldReturnLineChangedAndTouchNothing()
+    {
+        var (client, id) = await ArrangedAsync("undo-shifted", "we met kate um today", "we met kate um today");
+        using var _ = client;
+        var deletion = await CorrectAsync(client, id, 0, "raw", " um", string.Empty, "we met kate um today");
+        await CorrectAsync(client, id, 0, "raw", "we", "they", "we met kate today");
+        var rawBefore = await CorrectionsArrange.RawAsync(Services, id, 0);
+        var cleanBefore = await CorrectionsArrange.CleanAsync(Services, id, 0);
+
+        var response = await client.PostAsync(UndoUrl(id, deletion), null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await BodyAsync(response))["error"]!.GetValue<string>().ShouldBe("line_changed");
+        (await CorrectionsArrange.RawAsync(Services, id, 0)).ShouldBe(rawBefore);
+        (await CorrectionsArrange.CleanAsync(Services, id, 0)).ShouldBe(cleanBefore);
+        (await CorrectionsArrange.RowsAsync(Services, id)).ShouldAllBe(r => r.State == CorrectionState.Applied);
+    }
+
+    [Test]
+    public async Task Undo_WhenANewerCorrectionOverlapsTheSpan_ShouldReturnLineChanged()
+    {
+        var (client, id) = await ArrangedAsync("undo-overlap", "we met kate today", "we met kate today");
+        using var _ = client;
+        var older = await CorrectAsync(client, id, 0, "raw", "kate", "cate", "we met kate today");
+        await CorrectAsync(client, id, 0, "raw", "cate", "cat", "we met cate today");
+
+        (await client.PostAsync(UndoUrl(id, older), null)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await CorrectionsArrange.RawAsync(Services, id, 0)).ShouldBe("we met cat today");
+    }
+
+    [Test]
+    public async Task Undo_WhenTheNewerCorrectionIsOnAnotherSpanAfterIt_ShouldPutBothLinesBack()
+    {
+        var (client, id) = await ArrangedAsync("undo-after", "we met kate um today", "we met kate um today");
+        using var _ = client;
+        var older = await CorrectAsync(client, id, 0, "raw", "we", "they", "we met kate um today");
+        await CorrectAsync(client, id, 0, "raw", " um", string.Empty, "they met kate um today");
+
+        var response = await client.PostAsync(UndoUrl(id, older), null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await CorrectionsArrange.RawAsync(Services, id, 0)).ShouldBe("we met kate today");
+        (await CorrectionsArrange.CleanAsync(Services, id, 0)).ShouldBe("we met kate today");
+    }
+
+    [Test]
+    public async Task Undo_WhenANewerCorrectionWasUndoneToo_ShouldIgnoreThePair()
+    {
+        var (client, id) = await ArrangedAsync("undo-pair", "we met kate um today", "we met kate um today");
+        using var _ = client;
+        var older = await CorrectAsync(client, id, 0, "raw", " um", string.Empty, "we met kate um today");
+        var newer = await CorrectAsync(client, id, 0, "raw", "we", "they", "we met kate today");
+        (await client.PostAsync(UndoUrl(id, newer), null)).EnsureSuccessStatusCode();
+
+        (await client.PostAsync(UndoUrl(id, older), null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await CorrectionsArrange.RawAsync(Services, id, 0)).ShouldBe("we met kate um today");
+    }
+
+    [Test]
+    public async Task Undo_AfterTranscribeAgain_ShouldReturnLineChanged()
+    {
+        var (client, id, line) = await JoinedWithRecordingAsync("undo-new-run");
+        using var _ = client;
+        var correctionId = await CorrectAsync(client, id, 0, "raw", "let's", "let us", line);
+        await CorrectionsArrange.ReadAsync(Services, async db =>
+        {
+            db.TranscriptionRuns.Add(new TranscriptionRun { Id = Guid.NewGuid(), RecordingId = id, CreatedAt = new DateTimeOffset(2099, 1, 1, 0, 0, 0, TimeSpan.Zero), Source = TranscriptionRunSource.Again });
+            await db.SaveChangesAsync();
+            return 0;
+        });
+
+        (await client.PostAsync(UndoUrl(id, correctionId), null)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await CorrectionsArrange.RowsAsync(Services, id)).Single().State.ShouldBe(CorrectionState.Applied);
+    }
+
+    [Test]
+    public async Task Undo_WhenCleanEditChangedCase_ShouldPutBothLinesBackExactly()
+    {
+        var (client, id) = await ArrangedAsync("undo-clean-case", "so um we met kate today", "We met Kate today.");
+        using var _ = client;
+        var correctionId = await CorrectAsync(client, id, 0, "clean", "Kate", "Cate", "We met Kate today.");
+
+        (await client.PostAsync(UndoUrl(id, correctionId), null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await CorrectionsArrange.RawAsync(Services, id, 0)).ShouldBe("so um we met kate today");
+        (await CorrectionsArrange.CleanAsync(Services, id, 0)).ShouldBe("We met Kate today.");
+    }
+
+    [Test]
+    public async Task Undo_WhenALoneDashWasRemovedInClean_ShouldPutItBack()
+    {
+        var (client, id) = await ArrangedAsync("undo-dash", "I saw big cats.", "I saw - big cats.");
+        using var _ = client;
+        var correctionId = await CorrectAsync(client, id, 0, "clean", "- ", string.Empty, "I saw - big cats.");
+        (await CorrectionsArrange.CleanAsync(Services, id, 0)).ShouldBe("I saw big cats.");
+
+        (await client.PostAsync(UndoUrl(id, correctionId), null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await CorrectionsArrange.CleanAsync(Services, id, 0)).ShouldBe("I saw - big cats.");
+        (await CorrectionsArrange.RawAsync(Services, id, 0)).ShouldBe("I saw big cats.");
+    }
+
+    [Test]
+    public async Task Undo_WhenAWordCleanupAddedWasRemovedInClean_ShouldPutItBack()
+    {
+        var (client, id) = await ArrangedAsync("undo-added", "I think the cat sat.", "I think now the cat sat.");
+        using var _ = client;
+        var correctionId = await CorrectAsync(client, id, 0, "clean", "now ", string.Empty, "I think now the cat sat.");
+        (await CorrectionsArrange.CleanAsync(Services, id, 0)).ShouldBe("I think the cat sat.");
+
+        (await client.PostAsync(UndoUrl(id, correctionId), null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await CorrectionsArrange.CleanAsync(Services, id, 0)).ShouldBe("I think now the cat sat.");
+        (await CorrectionsArrange.RawAsync(Services, id, 0)).ShouldBe("I think the cat sat.");
+    }
+
     [Test]
     public async Task Undo_WhenNoMatchReplacedTheWholeLine_ShouldRestoreBothLines()
     {

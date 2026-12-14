@@ -83,6 +83,7 @@ namespace ScribeWorks.WebApi.Migrations
                     RawAfter = table.Column<string>(type: "TEXT", nullable: false),
                     CleanBefore = table.Column<string>(type: "TEXT", nullable: true),
                     CleanAfter = table.Column<string>(type: "TEXT", nullable: true),
+                    CleanCharStart = table.Column<int>(type: "INTEGER", nullable: true),
                     Kind = table.Column<string>(type: "TEXT", maxLength: 20, nullable: false),
                     UndoesId = table.Column<Guid>(type: "TEXT", nullable: true),
                     TranscriptionRunId = table.Column<Guid>(type: "TEXT", nullable: false),

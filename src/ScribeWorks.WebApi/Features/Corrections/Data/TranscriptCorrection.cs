@@ -33,6 +33,9 @@ public class TranscriptCorrection
 
     public string? CleanAfter { get; set; }
 
+    // Where the clean span starts in the clean line, before the change; null when there is no clean text. Undo puts CleanBefore back here.
+    public int? CleanCharStart { get; set; }
+
     public CorrectionKind Kind { get; set; }
 
     // The row an undo or a restore acts on.

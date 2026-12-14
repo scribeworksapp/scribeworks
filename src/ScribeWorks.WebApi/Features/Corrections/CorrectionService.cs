@@ -146,6 +146,7 @@ public class CorrectionService(
             row.RawAfter = match.RawSpan.After;
             row.CleanBefore = match.CleanSpan?.Before;
             row.CleanAfter = match.CleanSpan?.After;
+            row.CleanCharStart = match.CleanSpan?.Start;
             raw.Text = match.NewRaw;
             if (clean != null)
             {
@@ -169,16 +170,36 @@ public class CorrectionService(
         return (row.Id, writeAs);
     }
 
-    // The rule to offer for a swap: the word the raw line had, and the word the line now says. A vocabulary term is one word, so nothing
-    // is offered when either side is empty, has more than one word, or they match.
+    // The rule to offer for a swap: the words the raw line had and the words the line now says, each one to three words once the
+    // punctuation around them is stripped. Nothing is offered when either side is empty, longer, or the two match.
+    private const int MAX_RULE_WORDS = 3;
+
     private static WriteAsView? OfferedRule(CorrectionView view, CleanMatchResult match)
     {
-        var heard = match.RawSpan.Before.Trim();
-        var write = (view == CorrectionView.Clean && match.CleanSpan is { } clean ? clean.After : match.RawSpan.After).Trim();
-        return IsWord(heard) && IsWord(write) && heard != write ? new WriteAsView(heard, write) : null;
+        var heard = TrimPunctuation(match.RawSpan.Before);
+        var write = TrimPunctuation(view == CorrectionView.Clean && match.CleanSpan is { } clean ? clean.After : match.RawSpan.After);
+        return IsTerm(heard) && IsTerm(write) && heard != write ? new WriteAsView(heard, write) : null;
     }
 
-    private static bool IsWord(string text) => text.Length > 0 && !text.Any(char.IsWhiteSpace);
+    private static string TrimPunctuation(string text)
+    {
+        var start = 0;
+        var end = text.Length;
+        while (start < end && !char.IsLetterOrDigit(text[start]))
+        {
+            start++;
+        }
+
+        while (end > start && !char.IsLetterOrDigit(text[end - 1]))
+        {
+            end--;
+        }
+
+        return text[start..end];
+    }
+
+    private static bool IsTerm(string text)
+        => text.Length > 0 && text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length <= MAX_RULE_WORDS;
 
     // D25: the line goes from both texts, and the removal row keeps what Undo needs to put it back.
     private void Remove(TranscriptCorrection row, RecordingSegment raw, CleanSegment? clean)
@@ -188,6 +209,7 @@ public class CorrectionService(
         row.RawAfter = string.Empty;
         row.CleanBefore = clean?.Text;
         row.CleanAfter = clean is null ? null : string.Empty;
+        row.CleanCharStart = clean is null ? null : 0;
         row.RemovedLineJson = JsonSerializer.Serialize(new RemovedLine(
             raw.StartMs, raw.EndMs, raw.Language, raw.MachineSpeakerId, raw.HandSpeakerId, clean?.ParagraphStart ?? false, clean?.KeptRaw ?? false, clean?.Fixes ?? []));
         db.RecordingSegments.Remove(raw);
@@ -211,6 +233,7 @@ public class CorrectionService(
 
         row.CleanBefore = clean.Text;
         row.CleanAfter = text;
+        row.CleanCharStart = 0;
         clean.Text = text;
         clean.Fixes = [];
         clean.KeptRaw = true;
@@ -235,6 +258,12 @@ public class CorrectionService(
         }
 
         var undo = await NewRowAsync(recording, raw, transcript, target.SegmentIndex, target.StartMs, target.EndMs);
+        if (target.TranscriptionRunId != undo.TranscriptionRunId)
+        {
+            // An older transcription's row stays Applied after Transcribe again; its words are not this line's any more.
+            throw LineChanged(raw?.Text ?? string.Empty);
+        }
+
         if (target.Kind == CorrectionKind.Removed)
         {
             if (raw != null)
@@ -262,6 +291,7 @@ public class CorrectionService(
         undo.RawAfter = target.RawBefore;
         undo.CleanBefore = target.CleanAfter;
         undo.CleanAfter = target.CleanBefore;
+        undo.CleanCharStart = target.CleanCharStart;
         undo.WholeLine = target.WholeLine;
         undo.TranscriptionRunId = target.TranscriptionRunId;
         undo.Language = target.Language;
@@ -303,9 +333,16 @@ public class CorrectionService(
     private async Task<Guid?> SpeakerOrNullAsync(Guid recordingId, Guid? speakerId)
         => speakerId is { } id && await db.Speakers.AnyAsync(s => s.Id == id && s.RecordingId == recordingId) ? id : null;
 
-    // The raw line must still hold the row's words where it put them; then they are put back in both lines.
+    // Both lines get the row's old words back exactly where the row put its new ones. That is only sound while nothing newer on the line
+    // moved or overlapped the span, so the newer rows are checked first (D3).
     private async Task UndoSpanAsync(Recording recording, TranscriptCorrection target, RecordingSegment raw, CleanSegment? clean, CleanTranscript? transcript)
     {
+        var newer = await NewerLiveRowsAsync(target);
+        if (target.WholeLine && newer.Count > 0)
+        {
+            throw LineChanged(raw.Text);
+        }
+
         var oldFixes = clean?.Fixes ?? [];
         IReadOnlyList<CleanSegmentFix> keptFixes = oldFixes;
         if (target.WholeLine)
@@ -324,74 +361,62 @@ public class CorrectionService(
                 keptFixes = [];
             }
         }
-        else if (target.RawBefore != target.RawAfter)
+        else
         {
-            var end = target.CharStart + target.RawAfter.Length;
-            if (target.CharStart < 0 || end > raw.Text.Length || string.CompareOrdinal(raw.Text, target.CharStart, target.RawAfter, 0, target.RawAfter.Length) != 0)
+            var cleanToo = clean != null && target.CleanBefore != null && target.CleanAfter != null;
+            if (newer.Any(r => r.WholeLine || Disturbs(target.CharStart, target.RawAfter.Length, r.CharStart, r.RawBefore.Length, r.RawAfter.Length))
+                || (cleanToo && newer.Any(r => r.CleanBefore != null && (r.CleanCharStart is null || target.CleanCharStart is null
+                    || Disturbs(target.CleanCharStart.Value, target.CleanAfter!.Length, r.CleanCharStart.Value, r.CleanBefore.Length, r.CleanAfter?.Length ?? 0)))))
             {
                 throw LineChanged(raw.Text);
             }
 
-            var restored = string.Concat(raw.Text.AsSpan(0, target.CharStart), target.RawBefore, raw.Text.AsSpan(end));
-            if (CleanMatch.Apply(raw.Text, clean?.Text, oldFixes, CorrectionView.Raw, raw.Text, restored) is { } match)
+            raw.Text = Swapped(raw.Text, target.CharStart, target.RawAfter, target.RawBefore) ?? throw LineChanged(raw.Text);
+            if (cleanToo)
             {
-                raw.Text = match.NewRaw;
-                if (clean != null)
-                {
-                    clean.Text = match.NewClean ?? throw new InvalidOperationException("A line with clean text has a clean result.");
-                    clean.Fixes = match.NewFixes;
-                    keptFixes = match.NewFixes;
-                }
+                var start = target.CleanCharStart ?? throw LineChanged(raw.Text);
+                clean!.Text = Swapped(clean.Text, start, target.CleanAfter!, target.CleanBefore!) ?? throw LineChanged(raw.Text);
+                var end = start + target.CleanAfter!.Length;
+                var delta = target.CleanBefore!.Length - target.CleanAfter.Length;
+                keptFixes = oldFixes.Where(f => f.End <= start || f.Start >= end).Select(f => f.Start >= end ? f with { Start = f.Start + delta, End = f.End + delta } : f).ToList();
+                clean.Fixes = keptFixes;
             }
-            else
-            {
-                ReplaceWholeLine(new TranscriptCorrection { RawBefore = string.Empty, RawAfter = string.Empty }, raw, clean, restored);
-                keptFixes = [];
-            }
-        }
-        else
-        {
-            // Only the clean line changed: find the words the correction wrote and put the old ones back.
-            keptFixes = UndoCleanOnly(target, raw, clean, oldFixes);
         }
 
         await CorrectionSave.DropFromCountsAsync(db, recording.Id, transcript, CorrectionSave.Dropped(oldFixes, keptFixes));
         recording.Words = await WordsAsync(recording.Id, null, null);
     }
 
-    private static IReadOnlyList<CleanSegmentFix> UndoCleanOnly(TranscriptCorrection target, RecordingSegment raw, CleanSegment? clean, IReadOnlyList<CleanSegmentFix> fixes)
+    // The rows saved on the same line after the target that still count: a row and the undo that took it back cancel out, and cut rows are gone.
+    private async Task<List<TranscriptCorrection>> NewerLiveRowsAsync(TranscriptCorrection target)
     {
-        if (clean == null || target.CleanBefore is not { } before || string.IsNullOrEmpty(target.CleanAfter))
-        {
-            throw LineChanged(raw.Text);
-        }
-
-        var at = NearestOccurrence(clean.Text, target.CleanAfter, target.CharStart);
-        if (at < 0)
-        {
-            throw LineChanged(raw.Text);
-        }
-
-        var end = at + target.CleanAfter.Length;
-        var delta = before.Length - target.CleanAfter.Length;
-        clean.Text = string.Concat(clean.Text.AsSpan(0, at), before, clean.Text.AsSpan(end));
-        var kept = fixes.Where(f => f.End <= at || f.Start >= end).Select(f => f.Start >= end ? f with { Start = f.Start + delta, End = f.End + delta } : f).ToList();
-        clean.Fixes = kept;
-        return kept;
+        var newer = await db.TranscriptCorrections.AsNoTracking()
+            .Where(c => c.RecordingId == target.RecordingId && c.SegmentIndex == target.SegmentIndex && c.At > target.At && c.State != CorrectionState.Cut)
+            .OrderBy(c => c.At).ToListAsync();
+        var ids = newer.Select(c => c.Id).ToHashSet();
+        var cancelled = newer.Where(c => c.Kind == CorrectionKind.Undo && c.UndoesId is { } u && ids.Contains(u)).Select(c => c.UndoesId!.Value).ToHashSet();
+        return newer.Where(c => !cancelled.Contains(c.Id) && !(c.Kind == CorrectionKind.Undo && c.UndoesId is { } u && ids.Contains(u))).ToList();
     }
 
-    private static int NearestOccurrence(string text, string words, int near)
+    // Does a newer change (start, words before, words after) move or touch the span the target left at targetStart? A removal or whole-line row always does.
+    private static bool Disturbs(int targetStart, int targetLength, int start, int beforeLength, int afterLength)
     {
-        var best = -1;
-        for (var at = text.IndexOf(words, StringComparison.Ordinal); at >= 0; at = text.IndexOf(words, at + 1, StringComparison.Ordinal))
+        var targetEnd = targetStart + targetLength;
+        var end = start + beforeLength;
+        var overlaps = start == targetStart || (start < targetEnd && targetStart < end);
+        return overlaps || (start < targetStart && beforeLength != afterLength);
+    }
+
+    // The text with `after` at `start` replaced by `before`, or null when the text there is not `after`.
+    private static string? Swapped(string text, int start, string after, string before)
+    {
+        var end = start + after.Length;
+        if (start < 0 || end > text.Length || string.CompareOrdinal(text, start, after, 0, after.Length) != 0)
         {
-            if (best < 0 || Math.Abs(at - near) < Math.Abs(best - near))
-            {
-                best = at;
-            }
+            return null;
         }
 
-        return best;
+        return string.Concat(text.AsSpan(0, start), before, text.AsSpan(end));
     }
 
     // Everything of the row that does not depend on the change: who, when, which transcription and clean-up, and the line's times and language.

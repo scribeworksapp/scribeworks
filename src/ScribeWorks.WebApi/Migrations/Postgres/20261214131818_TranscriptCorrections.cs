@@ -83,6 +83,7 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     RawAfter = table.Column<string>(type: "text", nullable: false),
                     CleanBefore = table.Column<string>(type: "text", nullable: true),
                     CleanAfter = table.Column<string>(type: "text", nullable: true),
+                    CleanCharStart = table.Column<int>(type: "integer", nullable: true),
                     Kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     UndoesId = table.Column<Guid>(type: "uuid", nullable: true),
                     TranscriptionRunId = table.Column<Guid>(type: "uuid", nullable: false),

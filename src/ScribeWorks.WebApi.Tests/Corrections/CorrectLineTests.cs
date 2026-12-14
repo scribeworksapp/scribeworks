@@ -47,6 +47,7 @@ public class CorrectLineTests : CorrectionsFixture
         row.RawAfter.ShouldContain("let us");
         row.RawBefore.ShouldContain("let's");
         row.CleanAfter.ShouldNotBeNull().ShouldContain("let us");
+        row.CleanCharStart.ShouldBe(row.CharStart);
         row.SegmentIndex.ShouldBe(0);
         row.State.ShouldBe(CorrectionState.Applied);
         row.Language.ShouldBe("en");
@@ -71,6 +72,23 @@ public class CorrectLineTests : CorrectionsFixture
         body["writeAs"]!["heardAs"]!.GetValue<string>().ShouldBe("mobile");
         body["writeAs"]!["writeAs"]!.GetValue<string>().ShouldBe("module");
         (await CorrectionsArrange.RowsAsync(Services, id)).Single().Kind.ShouldBe(CorrectionKind.Misheard);
+    }
+
+    [Test]
+    public async Task Correct_WhenAPhraseIsSwappedForAWord_ShouldOfferTheRuleWithoutPunctuation()
+    {
+        var (client, id, _) = await JoinedWithRecordingAsync("correct-phrase");
+        using var _ = client;
+        await CorrectionsArrange.SetRawAsync(Services, id, 0, "I ran cube control rollout restart.");
+        var kubectl = await client.PostAsJsonAsync(CorrectUrl(id), new CorrectLineRequest("raw", "I ran kubectl rollout restart.", "I ran cube control rollout restart."));
+        var body = await BodyAsync(kubectl);
+        body["writeAs"]!["heardAs"]!.GetValue<string>().ShouldBe("cube control");
+        body["writeAs"]!["writeAs"]!.GetValue<string>().ShouldBe("kubectl");
+
+        await CorrectionsArrange.SetRawAsync(Services, id, 0, "We flew to Paris.");
+        var rome = await BodyAsync(await client.PostAsJsonAsync(CorrectUrl(id), new CorrectLineRequest("raw", "We flew to Rome.", "We flew to Paris.")));
+        rome["writeAs"]!["heardAs"]!.GetValue<string>().ShouldBe("Paris");
+        rome["writeAs"]!["writeAs"]!.GetValue<string>().ShouldBe("Rome");
     }
 
     [Test]
