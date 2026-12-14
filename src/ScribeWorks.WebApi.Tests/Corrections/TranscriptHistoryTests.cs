@@ -50,6 +50,16 @@ public class TranscriptHistoryTests
     }
 
     [Test]
+    public void Rebuild_WhenAnUndoneRowHasACutUndo_ShouldSkipBoth()
+    {
+        // "hello kate in paris" was corrected, undone, and a split then cut the undo row: nothing of the pair fits the first half.
+        var change = Span(6, "kate in", "Kate in", state: CorrectionState.Undone);
+        var undo = Span(6, "Kate in", "kate in", CorrectionKind.Undo, state: CorrectionState.Cut, undoes: change.Id);
+
+        TranscriptHistory.Rebuild("hello kate", [undo, change]).ShouldBe("hello kate");
+    }
+
+    [Test]
     public void Rebuild_WhenRemoved_ShouldBringLineBack()
     {
         var removed = Span(0, "um, hello there", string.Empty, CorrectionKind.Removed);
