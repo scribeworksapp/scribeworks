@@ -21,7 +21,10 @@ import { AdminVoiceSection } from './settings/voice/AdminVoiceSection';
 import { VoiceProfileSection } from './settings/voice/VoiceProfileSection';
 import { WebhooksSection } from './settings/WebhooksSection';
 
-export type SectionProps = { onPendingChange?: (pending: number) => void };
+export type SectionProps = {
+  onPendingChange?: (pending: number) => void;
+  onImproveShownChange?: (shown: boolean) => void;
+};
 type SectionEntry = { id: string; label: string; Section: ComponentType<SectionProps> };
 
 const you: SectionEntry[] = [
@@ -144,7 +147,7 @@ export function SettingsPage() {
         )}
       </nav>
       <div role="tabpanel">
-        <Section onPendingChange={setPending} />
+        <Section onPendingChange={setPending} onImproveShownChange={setImproveShown} />
       </div>
     </div>
   );

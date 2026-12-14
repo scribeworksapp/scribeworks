@@ -37,6 +37,11 @@ public class ImproveTranscriptionContractTests : CorrectionsFixture
         ContractShape.AssertMatches(body, "improve-transcription/improve-transcription-not-joined.json");
         body!["joined"]!.GetValue<bool>().ShouldBeFalse();
         body["canJoin"]!.GetValue<bool>().ShouldBeTrue();
+        // A null in a golden matches any value, so the two null labels are asserted on the real reply.
+        body.AsObject().ContainsKey("sinceLabel").ShouldBeTrue();
+        body["sinceLabel"].ShouldBeNull();
+        body.AsObject().ContainsKey("needsAudioLabel").ShouldBeTrue();
+        body["needsAudioLabel"].ShouldBeNull();
     }
 
     [Test]

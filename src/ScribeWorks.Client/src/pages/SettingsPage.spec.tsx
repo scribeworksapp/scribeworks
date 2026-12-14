@@ -290,3 +290,32 @@ test('settings: with the server switch off a member sees neither entry', async (
   await expect(component.getByRole('tab', { name: 'Improve transcription' })).toHaveCount(0);
   await expect(component.getByRole('tab', { name: 'Corrections' })).toHaveCount(0);
 });
+
+test('settings: when the server switch goes off under the Improve transcription tab, the tab goes', async ({
+  mount,
+  page,
+}) => {
+  await signInAs(page, true);
+  let off = false;
+  await page.route('**/api/settings/improve-transcription', (route) => {
+    if (route.request().method() === 'PUT') {
+      off = true;
+      return route.fulfill({ status: 409, json: { error: 'improve_transcription_off' } });
+    }
+    return route.fulfill({
+      json: { shown: !off, joined: false, sinceLabel: null, canJoin: true, needsAudioLabel: null },
+    });
+  });
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/improve-transcription' },
+  });
+
+  await component.getByRole('switch').click();
+  await page.getByRole('button', { name: 'Turn on' }).click();
+
+  await expect(component.getByRole('tab', { name: 'Improve transcription' })).toHaveCount(0);
+  await expect(component.getByRole('tab', { name: 'Phones' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+});

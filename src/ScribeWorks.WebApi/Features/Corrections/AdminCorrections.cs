@@ -19,6 +19,7 @@ public class AdminCorrections(AppDbContext db, TimeProvider clock) : IAdminCorre
 {
     private const int WORDS_SHOWN = 10;
     private const int RECORDINGS_SHOWN = 10;
+    private const int MAX_DAYS = 3650;
     private const string UNKNOWN = "Unknown";
 
     private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
@@ -34,7 +35,8 @@ public class AdminCorrections(AppDbContext db, TimeProvider clock) : IAdminCorre
             return new CorrectionsPageView(false, since, joined, people, Totals([]), [], 0, [], [], []);
         }
 
-        var cutoff = clock.GetUtcNow().AddDays(-days);
+        // A huge days would put the cutoff before the first representable date and throw: keep it to ten years, and to a day at least.
+        var cutoff = clock.GetUtcNow().AddDays(-Math.Clamp(days, 1, MAX_DAYS));
         var rows = await db.TranscriptCorrections.AsNoTracking()
             .Where(c => (c.State == CorrectionState.Applied || c.State == CorrectionState.Cut || c.State == CorrectionState.Detached)
                 && (c.Kind == CorrectionKind.Misheard || c.Kind == CorrectionKind.Cleanup || c.Kind == CorrectionKind.Formatting || c.Kind == CorrectionKind.Rewrite)
@@ -121,8 +123,9 @@ public class AdminCorrections(AppDbContext db, TimeProvider clock) : IAdminCorre
             .ToList();
         var shown = groups.Take(WORDS_SHOWN).ToList();
         var serverTerms = (await db.VocabularyTerms.AsNoTracking().Where(t => t.OwnerUserId == null).Select(t => t.WriteAs).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // The grouping ignores case, so the spelling shown is the one written most often, then the ordinal first: the same on every load.
         var views = shown.Select(g => new CorrectedWordView(
-            g.Key,
+            g.GroupBy(r => r.After, StringComparer.Ordinal).OrderByDescending(h => h.Count()).ThenBy(h => h.Key, StringComparer.Ordinal).First().Key,
             g.GroupBy(r => r.Before, StringComparer.OrdinalIgnoreCase).OrderByDescending(h => h.Count()).ThenBy(h => h.Key, StringComparer.Ordinal).Select(h => new HeardAsView(h.Key, h.Count())).ToList(),
             g.Count(),
             g.Select(r => r.RecordingId).Distinct().Count(),

@@ -67,12 +67,7 @@ export function CorrectStartStory({
             >
               <LineEditor index={3} view={line} text={text}>
                 <CorrectButton index={3} view={line}>
-                  <span
-                    id="line"
-                    data-line-index={3}
-                    data-line-view={line}
-                    data-line-length={text.length}
-                  >
+                  <span id="line" data-line-index={3} data-line-view={line}>
                     {text}
                   </span>
                 </CorrectButton>
