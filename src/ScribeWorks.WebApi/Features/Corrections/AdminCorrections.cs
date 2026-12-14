@@ -11,8 +11,8 @@ using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Corrections;
 
-// The admin's Corrections page. Only the person's own corrections still applied count (never undone, restored or undo rows, never
-// cut or detached ones), by people who have joined now (D16, D27), over the last days. While the server switch is off the figures
+// The admin's Corrections page. Only the person's own corrections count: applied, cut and detached rows (never undo or restored
+// rows, and never an undone correction, including one whose undo row was cut, D43), by people who have joined now (D16, D27), over the last days. While the server switch is off the figures
 // are empty but the people stay joined (D30).
 [RegisterPerRequest(For = typeof(IAdminCorrections))]
 public class AdminCorrections(AppDbContext db, TimeProvider clock) : IAdminCorrections
