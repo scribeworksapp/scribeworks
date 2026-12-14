@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Icon, IconButton, ScreenHeading, radius, size, space, type, useTheme } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 import { AccountCard } from './AccountCard';
@@ -12,6 +12,7 @@ export function SettingsScreen() {
   const { colors } = useTheme();
   const [query, setQuery] = useState('');
   const searching = query.trim().length > 0;
+  const heading = <ScreenHeading title="Settings" />;
   return (
     <ScrollView
       style={{ backgroundColor: colors.ground }}
@@ -19,7 +20,7 @@ export function SettingsScreen() {
       keyboardShouldPersistTaps="handled"
       testID={screenTestIds.settings}
     >
-      <ScreenHeading title="Settings" />
+      {Platform.OS === 'ios' ? <View style={styles.iosHeading}>{heading}</View> : heading}
       <View style={[styles.search, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
         <Icon name="search" color={colors.inkMuted} size={20} />
         <TextInput
@@ -58,6 +59,7 @@ export function SettingsScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: space.edge, paddingBottom: space.xl },
+  iosHeading: { marginHorizontal: -space.edge },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
