@@ -121,7 +121,11 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmRouter 
             current?.Markdown,
             copyText,
             current == null ? null : DetailsOf(recording, summary, versions, current, template),
-            SuggestionOf(recording, summary, current));
+            SuggestionOf(recording, summary, current),
+#pragma warning disable S1135
+            // TODO: true when a person's correction was saved after this version was made.
+#pragma warning restore S1135
+            false);
     }
 
     // D18-D19: the model's title, only for a Ready summary on a recording nobody has renamed, until Not now. A title that
@@ -255,7 +259,7 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmRouter 
     }
 
     private static SummaryCardView Bare(string state, string label, string? detail, bool canSetUp)
-        => new(state, label, detail, null, null, null, null, null, null, null, null, false, null, canSetUp, null, [], null, null, null, null);
+        => new(state, label, detail, null, null, null, null, null, null, null, null, false, null, canSetUp, null, [], null, null, null, null, false);
 
     private string? LinkTo(Guid recordingId)
         => http.HttpContext?.Request is { } request ? $"{request.Scheme}://{request.Host}/recordings/{recordingId}" : null;

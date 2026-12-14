@@ -258,7 +258,12 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             read.IsOwner,
             read.IsOwner ? await webhooks.ViewAsync(r) : null,
             read.IsOwner ? await summaryViews.CardAsync(r.Id) : (await summaryViews.CardAsync(r.Id)) with { Details = null, CanSetUp = false, PollAfterMs = null, SuggestedTitle = null },
-            await cleanupViews.ViewAsync(r.Id));
+            await cleanupViews.ViewAsync(r.Id),
+#pragma warning disable S1135
+            // TODO: ask IImproveTranscription.CanCorrectAsync, and say why correcting waits while clean-up runs.
+#pragma warning restore S1135
+            false,
+            null);
     }
 
     private static string TrimmedTitle(string title)
