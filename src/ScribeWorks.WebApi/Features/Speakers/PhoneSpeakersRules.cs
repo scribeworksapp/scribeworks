@@ -12,7 +12,7 @@ public static class PhoneSpeakersRules
     public const int MAX_TURNS = 20_000;
 
     // 400 invalid_request for: a missing block or engine; a count outside 1..50 or an expected outside 1..50; a speaker outside
-    // 1..Count in the turns or the segments; turns out of order, overlapping or empty; a Count the turns don't use; a name for an
+    // 1..Count in the turns or the segments; turns out of order by start, or empty; a Count the turns don't use; a name for an
     // unknown or repeated number, or one longer than Speaker.NAME_MAX once trimmed; a segmentSpeakers length other than lineCount; and an owner with a number outside 1..Count, a score outside -1..1 or a modelSha that is not 64 lower-case hex.
     public static void Validate(PhoneSpeakersInput? block, IReadOnlyList<int?>? segmentSpeakers, int lineCount)
     {
@@ -35,19 +35,20 @@ public static class PhoneSpeakersRules
         }
     }
 
+    // Turns may overlap: people talk at the same time, and the diarizer gives each of them a turn.
     private static void ValidateTurns(PhoneSpeakersInput block)
     {
         var used = new HashSet<int>();
-        var previousEnd = 0;
+        var previousStart = 0;
         foreach (var turn in block.Turns)
         {
-            if (turn is null || turn.StartMs < previousEnd || turn.EndMs <= turn.StartMs || turn.Speaker < 1 || turn.Speaker > block.Count)
+            if (turn is null || turn.StartMs < previousStart || turn.EndMs <= turn.StartMs || turn.Speaker < 1 || turn.Speaker > block.Count)
             {
                 throw Invalid();
             }
 
             used.Add(turn.Speaker);
-            previousEnd = turn.EndMs;
+            previousStart = turn.StartMs;
         }
 
         if (used.Count != block.Count)
