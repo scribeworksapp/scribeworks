@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Corrections.Contracts;
 using ScribeWorks.WebApi.Features.Corrections.Data;
 using ScribeWorks.WebApi.Tests.Cleanup;
@@ -307,5 +308,72 @@ public class AdminCorrectionsTests : CorrectionsFixture
 
         page.Words.Single(w => w.WriteAs == "Postgres").InServerVocabulary.ShouldBeTrue();
         page.Words.Single(w => w.WriteAs == "kubectl").InServerVocabulary.ShouldBeFalse();
+    }
+
+    [TestCase(int.MaxValue)]
+    [TestCase(-5)]
+    [TestCase(0)]
+    public async Task Get_WhenDaysIsOutOfRange_ShouldAnswerInsteadOfFailing(int days)
+    {
+        var (_, id, _) = await JoinedWithRecordingAsync($"admin-corrections-days-{days}");
+        await CorrectAsync(id, "cube control", "kubectl");
+
+        var response = await Client.GetAsync($"/api/admin/corrections?days={days}");
+
+        ((int)response.StatusCode).ShouldBe(200);
+        (await response.Content.ReadFromJsonAsync<CorrectionsPageView>())!.Enabled.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Get_WhenWordsDifferOnlyByCase_ShouldShowTheSpellingWrittenMostOftenWhateverTheOrder()
+    {
+        var (_, id, _) = await JoinedWithRecordingAsync("admin-corrections-spelling");
+        await CorrectAsync(id, "cube control", "Kubectl");
+        await CorrectAsync(id, "cube cuttle", "kubectl");
+        await CorrectAsync(id, "cube cuddle", "kubectl");
+
+        (await PageAsync()).Words.Single().WriteAs.ShouldBe("kubectl");
+    }
+
+    [Test]
+    public async Task Get_ByModel_ShouldCountADetachedCorrectionUnderItsOwnRunsModel()
+    {
+        var (_, id, _) = await JoinedWithRecordingAsync("admin-corrections-detached-run");
+        await DescribeAsync(id, "Parakeet", "en", 1_000);
+        Guid firstRun;
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var run = await db.TranscriptionRuns.Where(r => r.RecordingId == id).SingleAsync();
+            run.Engine = "whisper-small";
+            firstRun = run.Id;
+            db.TranscriptionRuns.Add(new TranscriptionRun { Id = Guid.NewGuid(), RecordingId = id, CreatedAt = run.CreatedAt.AddHours(1), Source = TranscriptionRunSource.Again, Engine = "Parakeet" });
+            await db.SaveChangesAsync();
+        }
+
+        await CorrectionsSeed.AddAsync(Factory.Services, id, new TranscriptCorrection { RawBefore = "cube control", RawAfter = "kubectl", Kind = CorrectionKind.Misheard, State = CorrectionState.Detached, TranscriptionRunId = firstRun }, "kubectl");
+
+        (await PageAsync()).ByModel.Select(m => (m.Model, m.Corrections)).ToList().ShouldBe([("whisper-small", 1)]);
+    }
+
+    [Test]
+    public async Task Get_WhenPersonWasRejected_ShouldLeaveThemOut()
+    {
+        var (_, kept, _) = await JoinedWithRecordingAsync("admin-corrections-rejected-kept");
+        var (_, rejected, _) = await JoinedWithRecordingAsync("admin-corrections-rejected-gone");
+        await CorrectAsync(kept, "cube control", "kubectl");
+        await CorrectAsync(rejected, "post grass", "Postgres");
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var owner = await db.Recordings.Where(r => r.Id == rejected).Select(r => r.UserId).SingleAsync();
+            (await db.Users.SingleAsync(u => u.Id == owner)).State = UserState.Rejected;
+            await db.SaveChangesAsync();
+        }
+
+        var page = await PageAsync();
+
+        page.Totals.Total.ShouldBe(1);
+        page.Words.Select(w => w.WriteAs).ToList().ShouldBe(["kubectl"]);
     }
 }
