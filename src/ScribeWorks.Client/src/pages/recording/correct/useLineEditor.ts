@@ -57,8 +57,12 @@ export function useLineEditor(index: number, view: CorrectionViewName, shownText
         if (mounted.current) cancel();
         return;
       }
+      // A real correction always reaches the page and the listeners (the Undo toast), even when the box has closed
+      // meanwhile: a removed line could not be brought back otherwise.
       replacePage(result.page);
-      if (mounted.current) emitSaved(result);
+      emitSaved(result);
+      // The box closes itself; one that is gone must not close the editor of another line.
+      if (mounted.current) cancel();
     } catch (error) {
       if (!mounted.current) return;
       if (error instanceof LineChangedError) {

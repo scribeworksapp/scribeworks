@@ -177,6 +177,7 @@ test('LineEditor_EnterDuringComposition_DoesNotSave', async ({ mount, page }) =>
   await box.dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true });
   await box.dispatchEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true });
   await expect(box).toBeVisible();
+  await expect(component.getByText('Saving…')).toHaveCount(0);
   expect(bodies.length).toBe(0);
 });
 
@@ -194,7 +195,7 @@ test('LineEditor_UnchangedSave_ClosesWithoutSaved', async ({ mount, page }) => {
 
 test('LineEditor_WhenLineRemovedMeanwhile_SaysSoAndOffersOnlyCancel', async ({ mount, page }) => {
   await serve(page, () => ({ status: 409, json: { error: 'line_changed', currentText: '' } }));
-  const component = await mount(<LineEditorStory {...props} />);
+  const component = await mount(<LineEditorStory {...props} view="raw" />);
   await expect(component.getByRole('textbox')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(component.getByRole('alert')).toContainText(
@@ -210,4 +211,23 @@ test('LineEditor_PlayLine_KeepsFocusInTheBox', async ({ mount }) => {
   await expect(component.getByRole('textbox')).toBeFocused();
   await component.getByRole('button', { name: 'Play line' }).click();
   await expect(component.getByRole('textbox')).toBeFocused();
+});
+
+test('LineEditor_EscapeDuringSaving_StillReplacesPageAndEmitsSaved', async ({ mount, page }) => {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route(url, async (route) => {
+    await gate;
+    await route.fulfill({ status: 200, json: golden });
+  });
+  const component = await mount(<LineEditorStory {...props} />);
+  await expect(component.getByRole('textbox')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(component.getByText('Saving…')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(component.getByTestId('plain-line')).toBeVisible();
+  release();
+  await expect
+    .poll(() => page.evaluate(() => window.lineEvents))
+    .toEqual([`page:${golden.page.id}`, `saved:${golden.correctionId}`]);
 });

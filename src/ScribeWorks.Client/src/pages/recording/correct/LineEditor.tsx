@@ -104,7 +104,9 @@ function Box({ index, view, text: shownText }: Props) {
       )}
       {state.kind === 'removed' && (
         <span role="alert" className="mt-2 block rounded-lg bg-wait-soft p-3 text-meta text-wait">
-          This line was removed while you were editing.
+          {view === 'raw'
+            ? 'This line was removed while you were editing.'
+            : 'This line changed while you were editing.'}
         </span>
       )}
       <span role="status" className="mt-1 block min-h-5 text-meta text-ink-muted">
