@@ -127,15 +127,29 @@ final class LockCardRecorder: NSObject {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       let url = directory.appendingPathComponent("\(newId).m4a")
 
-      let settings: [String: Any] = [
-        AVFormatIDKey: kAudioFormatMPEG4AAC,
-        AVSampleRateKey: 16_000,
-        AVNumberOfChannelsKey: 1,
-        AVEncoderBitRateKey: 64_000
-      ]
-      let newRecorder = try AVAudioRecorder(url: url, settings: settings)
+      // The AAC encoder on some iOS versions refuses 16 kHz mono at 64 kbps: `prepareToRecord()` returns false with no
+      // error (the same settings fail in `AVAudioFile` with '!fmt'). Try 64 kbps first so a phone that accepts it
+      // records as before, then 32 kbps (what the voice-profile recorder uses), then the encoder's own default.
+      var prepared: AVAudioRecorder?
+      for bitRate in [64_000, 32_000, nil] as [Int?] {
+        var settings: [String: Any] = [
+          AVFormatIDKey: kAudioFormatMPEG4AAC,
+          AVSampleRateKey: 16_000,
+          AVNumberOfChannelsKey: 1
+        ]
+        if let bitRate { settings[AVEncoderBitRateKey] = bitRate }
+        guard let candidate = try? AVAudioRecorder(url: url, settings: settings), candidate.prepareToRecord() else {
+          continue
+        }
+        prepared = candidate
+        break
+      }
+      guard let newRecorder = prepared else {
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        throw RecorderException("The microphone could not start")
+      }
       newRecorder.isMeteringEnabled = true
-      guard newRecorder.prepareToRecord(), newRecorder.record() else {
+      guard newRecorder.record() else {
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
         throw RecorderException("The microphone could not start")
       }
