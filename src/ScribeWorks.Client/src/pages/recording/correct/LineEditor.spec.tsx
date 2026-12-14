@@ -116,6 +116,7 @@ test('LineEditor_EmptyBox_OffersRemoveLine', async ({ mount, page }) => {
   await component.getByRole('button', { name: /Remove line/ }).click();
   await expect.poll(() => bodies.length).toBe(1);
   expect(bodies[0].text).toBe('');
+  await expect.poll(() => page.evaluate(() => window.lineRemoved)).toEqual([true]);
 });
 
 test('LineEditor_OnSuccess_ReplacesPageAndEmitsSaved', async ({ mount, page }) => {
@@ -127,6 +128,7 @@ test('LineEditor_OnSuccess_ReplacesPageAndEmitsSaved', async ({ mount, page }) =
   await expect(component.getByTestId('plain-line')).toBeVisible();
   const events = await page.evaluate(() => window.lineEvents);
   expect(events).toEqual([`page:${golden.page.id}`, `saved:${golden.correctionId}`]);
+  expect(await page.evaluate(() => window.lineRemoved)).toEqual([false]);
 });
 
 test('LineEditor_InRaw_SendsRawView', async ({ mount, page }) => {

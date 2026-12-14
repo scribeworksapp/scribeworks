@@ -11,11 +11,11 @@ import type { CleanupViewName } from '../../../api/cleanupTypes';
 import type { CorrectionResultView, CorrectionViewName } from '../../../api/correctionsTypes';
 import type { RecordingPage } from '../../../api/recordingsTypes';
 
-// The line being corrected. start and end are character offsets in the line as the person sees it in `view`; start equal
-// to end means the whole line (hover Correct) rather than a selected span.
 // What a save did besides change words: removed is true when the line was removed (see removesLine).
 export type SavedInfo = { removed: boolean };
 
+// The line being corrected. start and end are character offsets in the line as the person sees it in `view`; start equal
+// to end means the whole line (hover Correct) rather than a selected span.
 export type Editing = { index: number; view: CorrectionViewName; start: number; end: number };
 
 export type Correcting = {

@@ -9,11 +9,19 @@ declare global {
   }
 }
 
-function Saver({ result, removed = false }: { result: CorrectionResultView; removed?: boolean }) {
+function Saver({
+  result,
+  removed,
+  label,
+}: {
+  result: CorrectionResultView;
+  removed: boolean;
+  label: string;
+}) {
   const { emitSaved } = useCorrecting();
   return (
     <button type="button" onClick={() => emitSaved(result, { removed })}>
-      Save a correction
+      {label}
     </button>
   );
 }
@@ -22,9 +30,12 @@ function Saver({ result, removed = false }: { result: CorrectionResultView; remo
 export function CorrectedToastStory({
   result,
   removed = false,
+  newer,
 }: {
   result: CorrectionResultView;
   removed?: boolean;
+  // A second, newer correction with its own id, saved by its own button.
+  newer?: CorrectionResultView;
 }) {
   return (
     <CorrectingProvider
@@ -33,7 +44,8 @@ export function CorrectedToastStory({
       view="clean"
       replacePage={(page) => (window.toastPages ??= []).push(page.id)}
     >
-      <Saver result={result} removed={removed} />
+      <Saver result={result} removed={removed} label="Save a correction" />
+      {newer && <Saver result={newer} removed={false} label="Save a newer correction" />}
       <CorrectedToast recordingId="rec-1" isAdmin={false} />
     </CorrectingProvider>
   );

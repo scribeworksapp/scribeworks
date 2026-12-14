@@ -106,19 +106,26 @@ test('CorrectedToast_SecondSave_RestartsTenSeconds', async ({ mount, page }) => 
 });
 
 test('CorrectedToast_UndoAnswersAfterNewerSave_KeepsNewerToast', async ({ mount, page }) => {
+  const newer = { ...saved, correctionId: '7a1b2c3d-0000-4000-8000-00000000abcd' };
   let release: () => void = () => undefined;
   const gate = new Promise<void>((resolve) => (release = resolve));
-  await page.route(undoUrl, async (route) => {
-    await gate;
+  const posts: string[] = [];
+  await page.route('**/api/recordings/rec-1/corrections/*/undo', async (route) => {
+    posts.push(route.request().url());
+    if (posts.length === 1) await gate;
     await route.fulfill({ status: 200, json: undone });
   });
-  await mount(<CorrectedToastStory result={withoutWriteAs} />);
-  const save = page.getByRole('button', { name: 'Save a correction' });
-  await save.click();
+  await mount(<CorrectedToastStory result={withoutWriteAs} newer={newer} />);
+  await page.getByRole('button', { name: 'Save a correction' }).click();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await save.click();
+  await page.getByRole('button', { name: 'Save a newer correction' }).click();
   release();
   const toast = page.getByTestId('corrected-toast');
   await expect(toast).toContainText('Corrected.');
   await expect(toast).not.toContainText('Changed back.');
+  await expect.poll(() => page.evaluate(() => window.toastPages?.length)).toBe(1);
+  // The Undo that is still on screen belongs to the newer save, not to the undo row.
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => posts.length).toBe(2);
+  expect(posts[1]).toContain(`/corrections/${newer.correctionId}/undo`);
 });

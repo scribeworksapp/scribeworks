@@ -42,28 +42,24 @@ export function CorrectedToast({
   useEffect(() => {
     latest.current = shown?.id ?? null;
   });
+  // The ids of the undo answers this toast sent itself: its own emitSaved must not raise a toast for them.
+  const ownUndos = useRef(new Set<string>());
   const next = () => String(++counter.current);
 
   useEffect(
     () =>
       onSaved((result: CorrectionResultView, saved: SavedInfo) => {
-        if (result.correctionId === noCorrection) return;
+        if (result.correctionId === noCorrection || ownUndos.current.has(result.correctionId))
+          return;
         setProblem(null);
         setDialog(null);
-        // An undo answers with writeAs null and is announced by this toast itself, so only a save reaches here with an id
-        // the toast has not seen.
-        const id = next();
-        setShown((current) =>
-          current?.kind === 'message' && current.id === `undo:${result.correctionId}`
-            ? current
-            : {
-                kind: 'corrected',
-                id,
-                correctionId: result.correctionId,
-                writeAs: saved.removed ? null : result.writeAs,
-                removed: saved.removed,
-              },
-        );
+        setShown({
+          kind: 'corrected',
+          id: next(),
+          correctionId: result.correctionId,
+          writeAs: saved.removed ? null : result.writeAs,
+          removed: saved.removed,
+        });
       }),
     [onSaved],
   );
@@ -90,6 +86,7 @@ export function CorrectedToast({
           ? { kind: 'message', id: `undo:${result.correctionId}`, text: 'Changed back.' }
           : current,
       );
+      ownUndos.current.add(result.correctionId);
       emitSaved(result, { removed: false });
     } catch (e) {
       if (latest.current !== started) return;
