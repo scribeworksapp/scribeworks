@@ -143,7 +143,6 @@ export function TranscriptView({
                           tabIndex={0}
                           data-line-index={segment.index}
                           data-line-view="raw"
-                          data-line-length={segment.text.length}
                           {...lineProps(segment)}
                           className="cursor-text select-text text-[1.0625rem] leading-8 text-ink"
                         >

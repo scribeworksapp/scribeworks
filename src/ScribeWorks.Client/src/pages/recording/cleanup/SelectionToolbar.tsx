@@ -2,36 +2,60 @@ import { useMemo, useRef, useState, type RefObject } from 'react';
 import { vocabularyApi } from '../../../api/vocabulary';
 import { useToast } from '../../../components/Toast';
 import { CopyIcon, FileIcon, PencilIcon, PlusIcon } from '../../../components/icons';
+import { focusRowOf } from '../correct/CorrectButton';
 import { useCorrecting } from '../correct/CorrectingContext';
-import { textOffsetIn } from '../speakers/wordAt';
 import { cleanupTestIds } from './testIds';
 import { useTextSelection } from './useTextSelection';
 import { WriteAsDialog } from './WriteAsDialog';
 
-type LineSpan = { index: number; start: number; end: number };
+type LineSpan = { index: number; start: number; end: number; line: HTMLElement };
+
+// The text nodes that are the line's own words: not the vocabulary card an open fix shows, nor the "kept raw" label.
+function ownTextNodes(line: HTMLElement): Text[] {
+  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) =>
+      node.parentElement?.closest('[role="tooltip"], [data-not-line-text]')
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT,
+  });
+  const nodes: Text[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node as Text);
+  return nodes;
+}
 
 // The words selected, as a span of the one line they start in (the line element says which line it is), or null when the
 // selection doesn't start in a line of `view`. A selection that runs on into the next line stops at the end of the first.
 function lineSpanOf(view: string): LineSpan | null {
-  const range = document.getSelection()?.getRangeAt(0);
-  if (!range) return null;
+  const selection = document.getSelection();
+  if (!selection || selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
   const from = range.startContainer;
   const line = (from instanceof Element ? from : from.parentElement)?.closest<HTMLElement>(
     '[data-line-index]',
   );
   if (!line || line.dataset.lineView !== view) return null;
-  const text = line.textContent ?? '';
-  const length = Math.min(Number(line.dataset.lineLength ?? text.length), text.length);
-  let start = textOffsetIn(line, from, range.startOffset);
-  const to = line.contains(range.endContainer)
-    ? textOffsetIn(line, range.endContainer, range.endOffset)
-    : length;
-  if (start === null || to === null) return null;
-  let end = Math.min(to, length);
+  const nodes = ownTextNodes(line);
+  const text = nodes.map((n) => n.data).join('');
+  // How many of the line's own characters come before a point of the document.
+  const before = (node: Node, offset: number): number => {
+    const upTo = document.createRange();
+    upTo.setStart(line, 0);
+    upTo.setEnd(node, offset);
+    let total = 0;
+    for (const t of nodes) {
+      if (t === node) return total + offset;
+      if (upTo.comparePoint(t, t.length) === 0) total += t.length;
+    }
+    return total;
+  };
+  let start = before(from, range.startOffset);
+  let end = line.contains(range.endContainer)
+    ? before(range.endContainer, range.endOffset)
+    : text.length;
   // Space at the ends of the selection isn't part of the words.
   while (start < end && /\s/u.test(text[start])) start++;
   while (end > start && /\s/u.test(text[end - 1])) end--;
-  return end > start ? { index: Number(line.dataset.lineIndex), start, end } : null;
+  return end > start ? { index: Number(line.dataset.lineIndex), start, end, line } : null;
 }
 
 export type SelectionToolbarProps = {
@@ -117,6 +141,7 @@ export function SelectionToolbar({ recordingId, isAdmin, containerRef }: Selecti
               className="btn-ghost gap-1.5 border-0"
               onClick={() => {
                 clear();
+                focusRowOf(correct.line);
                 startFromSelection(correct.index, correct.start, correct.end);
               }}
             >

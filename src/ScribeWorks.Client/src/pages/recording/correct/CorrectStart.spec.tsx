@@ -143,3 +143,26 @@ test('Thai_LineButton_StartsCorrection', async ({ mount, page }) => {
 
   await expect(box(page)).toHaveValue(THAI);
 });
+
+test('CorrectButton_WhenSelectingAcrossLines_HoldsNoCorrectText', async ({ mount, page }) => {
+  await mount(<CorrectStartStory />);
+
+  const text = await page.evaluate(() => {
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById('transcript')!);
+    const sel = document.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return sel.toString();
+  });
+  expect(text).toContain('came back.');
+  expect(text).toContain('The health check');
+  expect(text).not.toContain('Correct');
+});
+
+test('CorrectButton_WhenNotJoined_AddsNoElement', async ({ mount, page }) => {
+  await mount(<CorrectStartStory canCorrect={false} />);
+
+  // The line sits directly in its paragraph, as it does today (D10).
+  expect(await page.locator('#line').evaluate((el) => el.parentElement?.tagName)).toBe('P');
+});

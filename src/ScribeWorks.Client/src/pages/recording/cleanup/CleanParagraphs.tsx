@@ -147,7 +147,6 @@ function Sentence({
       data-kept-raw={segment.keptRaw}
       data-line-index={segment.index}
       data-line-view="clean"
-      data-line-length={segment.text.length}
       aria-current={playing ? 'true' : undefined}
       role={plain ? 'button' : undefined}
       tabIndex={plain ? 0 : undefined}
@@ -168,7 +167,10 @@ function Sentence({
     >
       {pieces}
       {segment.keptRaw && (
-        <span className="ml-1 rounded-sm border border-edge px-1 text-[0.6875rem] not-italic text-ink-muted">
+        <span
+          data-not-line-text
+          className="ml-1 rounded-sm border border-edge px-1 text-[0.6875rem] not-italic text-ink-muted"
+        >
           kept raw
         </span>
       )}{' '}
