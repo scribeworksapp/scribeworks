@@ -3,7 +3,9 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Accounts;
+using ScribeWorks.WebApi.Features.Corrections;
 using ScribeWorks.WebApi.Features.Ai.Routing;
+using ScribeWorks.WebApi.Features.Corrections.Data;
 using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
@@ -20,7 +22,7 @@ namespace ScribeWorks.WebApi.Features.Summaries;
 // AG0009 asks for fields rather than the whole accessor; the accessor is how the copy link learns the address the person used.
 #pragma warning disable AG0009
 [RegisterPerRequest(For = typeof(ISummaryViews))]
-public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmRouter router, TimeProvider clock, IHttpContextAccessor http) : ISummaryViews
+public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmRouter router, TimeProvider clock, IHttpContextAccessor http, IImproveTranscription improve) : ISummaryViews
 {
     public async Task<SummaryCardView> CardAsync(Guid recordingId)
     {
@@ -122,10 +124,29 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmRouter 
             copyText,
             current == null ? null : DetailsOf(recording, summary, versions, current, template),
             SuggestionOf(recording, summary, current),
-#pragma warning disable S1135
-            // TODO: true when a person's correction was saved after this version was made.
-#pragma warning restore S1135
-            false);
+            current != null && await TranscriptChangedAsync(recording, current));
+    }
+
+    // D4, W9: the owner's own correction saved after this version was made. Only the owner sees it, and only while the server switch is on
+    // and they are joined; having no audio for this recording does not matter. A correction counts while its words are in the text
+    // (applied, or cut by a split: D36); a detached one left with Transcribe again, which queues a new summary. Restored rows are not
+    // the person's own. An undo counts only when it undoes a correction made before the summary, so a correction made and undone
+    // after the summary leaves nothing to say.
+    private async Task<bool> TranscriptChangedAsync(Recording recording, SummaryVersion current)
+    {
+        if (currentUser.Id != recording.UserId
+            || !await improve.IsEnabledAsync()
+            || !await db.Users.AsNoTracking().AnyAsync(u => u.Id == recording.UserId && u.ImproveTranscriptionSince != null))
+        {
+            return false;
+        }
+        var madeAt = current.MadeAt;
+        return await db.TranscriptCorrections.AsNoTracking().AnyAsync(c =>
+            c.RecordingId == recording.Id
+            && c.At > madeAt
+            && (c.Kind == CorrectionKind.Undo
+                ? db.TranscriptCorrections.Any(t => t.Id == c.UndoesId && t.At <= madeAt)
+                : c.Kind != CorrectionKind.Restored && (c.State == CorrectionState.Applied || c.State == CorrectionState.Cut)));
     }
 
     // D18-D19: the model's title, only for a Ready summary on a recording nobody has renamed, until Not now. A title that
