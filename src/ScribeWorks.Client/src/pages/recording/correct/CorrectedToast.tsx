@@ -1,6 +1,155 @@
-// The toast after a saved correction (Undo for 10 seconds, and the "write it as" offer): it listens through
-// useCorrecting().onSaved. TODO: replace this stub with the toast itself.
-export function CorrectedToast(props: { recordingId: string }) {
-  void props;
-  return null;
+import { useEffect, useRef, useState } from 'react';
+import { correctionsApi, LineChangedError } from '../../../api/corrections';
+import type { CorrectionResultView, WriteAs } from '../../../api/correctionsTypes';
+import { WriteAsDialog } from '../cleanup/WriteAsDialog';
+import { useCorrecting } from './CorrectingContext';
+
+const undoWindowMs = 10_000;
+// What an unchanged save answers with. It is not a correction: no message, no Undo.
+const noCorrection = '00000000-0000-0000-0000-000000000000';
+
+type Shown =
+  | { kind: 'corrected'; id: string; correctionId: string; writeAs: WriteAs | null }
+  | { kind: 'message'; id: string; text: string };
+
+// The message after a saved correction (W9): Undo for 10 seconds, and "Always write it this way?" when the server offered
+// a word swap. It listens through useCorrecting().onSaved.
+export function CorrectedToast({
+  recordingId,
+  isAdmin = false,
+}: {
+  recordingId: string;
+  isAdmin?: boolean;
+}) {
+  const { onSaved, emitSaved, replacePage } = useCorrecting();
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [sending, setSending] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<{ writeAs: WriteAs; top: number; left: number } | null>(
+    null,
+  );
+  const box = useRef<HTMLDivElement>(null);
+  const counter = useRef(0);
+  const next = () => String(++counter.current);
+
+  useEffect(
+    () =>
+      onSaved((result: CorrectionResultView) => {
+        if (result.correctionId === noCorrection) return;
+        setProblem(null);
+        setDialog(null);
+        // An undo answers with writeAs null and is announced by this toast itself, so only a save reaches here with an id
+        // the toast has not seen.
+        setShown((current) =>
+          current?.kind === 'message' && current.id === `undo:${result.correctionId}`
+            ? current
+            : {
+                kind: 'corrected',
+                id: next(),
+                correctionId: result.correctionId,
+                writeAs: result.writeAs,
+              },
+        );
+      }),
+    [onSaved],
+  );
+
+  // The message leaves by itself after 10 seconds, unless an undo is in flight or an error is waiting to be read.
+  const timed = shown?.id;
+  useEffect(() => {
+    if (timed === undefined || sending || problem !== null || dialog !== null) return;
+    const timer = setTimeout(() => setShown(null), undoWindowMs);
+    return () => clearTimeout(timer);
+  }, [timed, sending, problem, dialog]);
+
+  if (shown === null) return null;
+
+  async function undo(correctionId: string) {
+    setSending(true);
+    setProblem(null);
+    try {
+      const result = await correctionsApi.undo(recordingId, correctionId);
+      replacePage(result.page);
+      setShown({ kind: 'message', id: `undo:${result.correctionId}`, text: 'Changed back.' });
+      emitSaved(result);
+    } catch (e) {
+      setProblem(
+        e instanceof LineChangedError
+          ? 'This line has changed since, so it can’t be changed back.'
+          : 'Couldn’t change it back. Try again.',
+      );
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function openWriteAs(writeAs: WriteAs) {
+    const rect = box.current?.getBoundingClientRect();
+    setDialog({
+      writeAs,
+      top: Math.max(8, (rect?.top ?? 200) - 300),
+      left: rect?.left ?? 8,
+    });
+  }
+
+  return (
+    <>
+      <div
+        ref={box}
+        role="status"
+        aria-live="polite"
+        data-testid="corrected-toast"
+        className="panel fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 px-4 py-2 text-meta text-ink shadow-lg"
+      >
+        {shown.kind === 'message' ? (
+          <span>{shown.text}</span>
+        ) : (
+          <>
+            <span>Corrected.</span>
+            <button
+              type="button"
+              className="font-semibold text-signal-text"
+              disabled={sending}
+              onClick={() => void undo(shown.correctionId)}
+            >
+              Undo
+            </button>
+            {shown.writeAs !== null && (
+              <button
+                type="button"
+                className="font-semibold text-signal-text"
+                onClick={() => openWriteAs(shown.writeAs!)}
+              >
+                Always write it this way?
+              </button>
+            )}
+          </>
+        )}
+        {problem !== null && (
+          <>
+            <span role="alert" className="text-danger">
+              {problem}
+            </span>
+            <button type="button" className="btn-ghost" onClick={() => setShown(null)}>
+              Dismiss
+            </button>
+          </>
+        )}
+      </div>
+      {dialog !== null && (
+        <WriteAsDialog
+          recordingId={recordingId}
+          isAdmin={isAdmin}
+          heardAs={dialog.writeAs.heardAs}
+          initialWriteAs={dialog.writeAs.writeAs}
+          anchor={{ top: dialog.top, left: dialog.left }}
+          onClose={() => setDialog(null)}
+          onSaved={(result) => {
+            setDialog(null);
+            setShown({ kind: 'message', id: next(), text: result.toastLabel });
+          }}
+        />
+      )}
+    </>
+  );
 }

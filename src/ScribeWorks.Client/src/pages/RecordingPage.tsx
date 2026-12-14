@@ -588,7 +588,7 @@ function RecordingBody({
               </div>
             </>
           )}
-          <CorrectedToast recordingId={recording.id} />
+          <CorrectedToast recordingId={recording.id} isAdmin={isAdmin} />
         </div>
       </SpeakerShell>
     </CorrectingProvider>

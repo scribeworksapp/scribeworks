@@ -1,0 +1,82 @@
+import { expect, test } from '@playwright/experimental-ct-react';
+import { readFileSync } from 'node:fs';
+import type { CorrectionResultView } from '../../../api/correctionsTypes';
+import { CorrectedToastStory } from './CorrectedToastStory';
+
+const read = (path: string) =>
+  JSON.parse(readFileSync(new URL(`../../../../../contracts/${path}`, import.meta.url), 'utf8'));
+
+const saved = read('corrections/correction-result.json') as CorrectionResultView;
+const undone = read('corrections/undo-result.json') as CorrectionResultView;
+const withWriteAs: CorrectionResultView = {
+  ...saved,
+  writeAs: { heardAs: 'cube control', writeAs: 'kubectl' },
+};
+const withoutWriteAs: CorrectionResultView = { ...saved, writeAs: null };
+const undoUrl = `**/api/recordings/rec-1/corrections/${saved.correctionId}/undo`;
+
+test('CorrectedToast_ShowsUndoForTenSeconds', async ({ mount, page }) => {
+  await page.clock.install();
+  await mount(<CorrectedToastStory result={withoutWriteAs} />);
+  await expect(page.getByTestId('corrected-toast')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save a correction' }).click();
+  const toast = page.getByTestId('corrected-toast');
+  await expect(toast).toContainText('Corrected.');
+  await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+  await page.clock.runFor(9_000);
+  await expect(toast).toBeVisible();
+  await page.clock.runFor(1_500);
+  await expect(toast).toHaveCount(0);
+});
+
+test('CorrectedToast_Undo_ShowsChangedBack', async ({ mount, page }) => {
+  await page.route(undoUrl, (route) => route.fulfill({ status: 200, json: undone }));
+  await mount(<CorrectedToastStory result={withoutWriteAs} />);
+  await page.getByRole('button', { name: 'Save a correction' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  const toast = page.getByTestId('corrected-toast');
+  await expect(toast).toContainText('Changed back.');
+  await expect(toast.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+  const replaced = (await page.evaluate(() => window.toastPages ?? [])).join();
+  expect(replaced).toBe(undone.page.id);
+});
+
+test('CorrectedToast_Undo_LineChanged_ShowsPlainWords', async ({ mount, page }) => {
+  await page.route(undoUrl, (route) =>
+    route.fulfill({ status: 409, json: { error: 'line_changed', currentText: 'x' } }),
+  );
+  await mount(<CorrectedToastStory result={withoutWriteAs} />);
+  await page.getByRole('button', { name: 'Save a correction' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  const toast = page.getByTestId('corrected-toast');
+  await expect(toast.getByRole('alert')).toHaveText(
+    'This line has changed since, so it can’t be changed back.',
+  );
+  await expect(toast).not.toContainText('line_changed');
+});
+
+test('CorrectedToast_WriteAs_OpensDialogFilledIn', async ({ mount, page }) => {
+  await mount(<CorrectedToastStory result={withWriteAs} />);
+  await page.getByRole('button', { name: 'Save a correction' }).click();
+  await page.getByRole('button', { name: 'Always write it this way?' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Always write as…' });
+  await expect(dialog.getByLabel('Heard as')).toHaveValue('cube control');
+  await expect(dialog.getByRole('textbox', { name: 'Write as' })).toHaveValue('kubectl');
+});
+
+test('CorrectedToast_NoWriteAs_HidesAlwaysWrite', async ({ mount, page }) => {
+  await mount(<CorrectedToastStory result={withoutWriteAs} />);
+  await page.getByRole('button', { name: 'Save a correction' }).click();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Always write it this way?' })).toHaveCount(0);
+});
+
+test('CorrectedToast_UnchangedSave_ShowsNothing', async ({ mount, page }) => {
+  await mount(
+    <CorrectedToastStory
+      result={{ ...saved, correctionId: '00000000-0000-0000-0000-000000000000' }}
+    />,
+  );
+  await page.getByRole('button', { name: 'Save a correction' }).click();
+  await expect(page.getByTestId('corrected-toast')).toHaveCount(0);
+});

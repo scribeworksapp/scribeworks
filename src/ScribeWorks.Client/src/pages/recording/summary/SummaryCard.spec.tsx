@@ -285,3 +285,38 @@ test('the side panel History link opens History mode on the card, twice', async 
       .click();
   }
 });
+
+test('SummaryCard_WhenTranscriptChanged_ShowsNoticeWithRegenerate', async ({ mount, page }) => {
+  const ready = load('summary-card-ready');
+  const notice = 'You corrected the transcript after this summary was made.';
+  let posts = 0;
+  await page.route(summaryUrl, (route) => {
+    if (route.request().method() === 'POST') posts++;
+    return route.fulfill({ status: 202, json: { ...ready, transcriptChanged: false } });
+  });
+  const component = await mount(
+    <SummaryCardStory
+      initial={{ ...ready, transcriptChanged: true, editedLabel: null }}
+      recordingId={id}
+      onSeek={() => undefined}
+    />,
+  );
+  await expect(component.getByText(notice)).toBeVisible();
+  await component
+    .getByTestId(summaryTestIds.transcriptChanged)
+    .getByRole('button', { name: 'Regenerate' })
+    .click();
+  await expect(component.getByText(notice)).toHaveCount(0);
+  expect(posts).toBe(1);
+});
+
+test('SummaryCard_WhenTranscriptUnchanged_HidesNotice', async ({ mount }) => {
+  const component = await mount(
+    <SummaryCardStory
+      initial={{ ...load('summary-card-ready'), transcriptChanged: false }}
+      recordingId={id}
+      onSeek={() => undefined}
+    />,
+  );
+  await expect(component.getByTestId(summaryTestIds.transcriptChanged)).toHaveCount(0);
+});
