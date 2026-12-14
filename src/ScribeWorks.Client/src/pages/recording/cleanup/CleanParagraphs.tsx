@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef } from 'react';
 import type { CleanupFix, CleanupSegment } from '../../../api/cleanupTypes';
 import type { SpeakerRow, TranscriptSegment } from '../../../api/recordingsTypes';
 import type { Match } from '../findMatches';
+import { CorrectButton } from '../correct/CorrectButton';
 import { LineEditor } from '../correct/LineEditor';
 import { groupTurns } from '../speakers/groupTurns';
 import { TurnHeader } from '../speakers/TurnHeader';
@@ -144,6 +145,9 @@ function Sentence({
       ref={refCallback}
       data-testid="cleanup-sentence"
       data-kept-raw={segment.keptRaw}
+      data-line-index={segment.index}
+      data-line-view="clean"
+      data-line-length={segment.text.length}
       aria-current={playing ? 'true' : undefined}
       role={plain ? 'button' : undefined}
       tabIndex={plain ? 0 : undefined}
@@ -232,16 +236,18 @@ export function CleanParagraphs({
                     view="clean"
                     text={segment.text}
                   >
-                    <Sentence
-                      segment={segment}
-                      playing={segment.index === playingIndex}
-                      matches={indexed.filter(([m]) => m.segment === position)}
-                      activeMatch={activeMatch}
-                      onSeek={onSeek}
-                      refCallback={(el) => {
-                        sentenceRefs.current[position] = el;
-                      }}
-                    />
+                    <CorrectButton index={segment.index} view="clean">
+                      <Sentence
+                        segment={segment}
+                        playing={segment.index === playingIndex}
+                        matches={indexed.filter(([m]) => m.segment === position)}
+                        activeMatch={activeMatch}
+                        onSeek={onSeek}
+                        refCallback={(el) => {
+                          sentenceRefs.current[position] = el;
+                        }}
+                      />
+                    </CorrectButton>
                   </LineEditor>
                 ))}
                 {(() => {

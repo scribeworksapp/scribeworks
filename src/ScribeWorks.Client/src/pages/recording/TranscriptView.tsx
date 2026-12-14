@@ -3,6 +3,7 @@ import type { TranscriptSegment } from '../../api/recordingsTypes';
 import type { Match } from './findMatches';
 import { groupTurns } from './speakers/groupTurns';
 import { selectionIsCollapsed } from './cleanup/useTextSelection';
+import { CorrectButton } from './correct/CorrectButton';
 import { LineEditor } from './correct/LineEditor';
 import { LineCheckbox } from './speakers/LineCheckbox';
 import { useLineSelection } from './speakers/LineSelection';
@@ -137,19 +138,24 @@ export function TranscriptView({
                   </button>
                   <div className="min-w-0">
                     <LineEditor index={segment.index} view="raw" text={segment.text}>
-                      <span
-                        tabIndex={0}
-                        {...lineProps(segment)}
-                        className="cursor-text select-text text-[1.0625rem] leading-8 text-ink"
-                      >
-                        <Line
-                          text={segment.text}
-                          matches={matches
-                            .map((m, idx): [Match, number] => [m, idx])
-                            .filter(([m]) => m.segment === i)}
-                          activeMatch={activeMatch}
-                        />
-                      </span>
+                      <CorrectButton index={segment.index} view="raw">
+                        <span
+                          tabIndex={0}
+                          data-line-index={segment.index}
+                          data-line-view="raw"
+                          data-line-length={segment.text.length}
+                          {...lineProps(segment)}
+                          className="cursor-text select-text text-[1.0625rem] leading-8 text-ink"
+                        >
+                          <Line
+                            text={segment.text}
+                            matches={matches
+                              .map((m, idx): [Match, number] => [m, idx])
+                              .filter(([m]) => m.segment === i)}
+                            activeMatch={activeMatch}
+                          />
+                        </span>
+                      </CorrectButton>
                     </LineEditor>
                     {segment.languageTag && <LanguageTag code={segment.languageTag} />}
                   </div>

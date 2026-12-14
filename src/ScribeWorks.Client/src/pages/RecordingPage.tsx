@@ -22,6 +22,7 @@ import { CleanupPill } from './recording/cleanup/CleanupPill';
 import { CleanupTranscript } from './recording/cleanup/CleanupTranscript';
 import { findInViews } from './recording/cleanup/findInViews';
 import { ModeMenu } from './recording/cleanup/ModeMenu';
+import { CorrectWaitNote } from './recording/correct/CorrectWaitNote';
 import { SelectionToolbar } from './recording/cleanup/SelectionToolbar';
 import { useCleanupView } from './recording/cleanup/useCleanupView';
 import { ViewSwitch } from './recording/cleanup/ViewSwitch';
@@ -289,6 +290,12 @@ function RecordingBody({
     }
   }
 
+  // The hint says so only where selecting a word offers Correct (S5 goes back to today's words).
+  const correctHint =
+    recording.canCorrect && recording.correctWaitLabel === null && view !== 'changes'
+      ? ' · select a word to correct it'
+      : '';
+
   return (
     <CorrectingProvider
       canCorrect={recording.canCorrect}
@@ -442,8 +449,8 @@ function RecordingBody({
                               : !viewer &&
                                   recording.speakers.state === 'done' &&
                                   recording.speakers.rows.length > 0
-                                ? 'Click a line to play from there · click a name to rename'
-                                : 'Click a line to play from there'}
+                                ? `Click a line to play from there · click a name to rename${correctHint}`
+                                : `Click a line to play from there${correctHint}`}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -496,6 +503,7 @@ function RecordingBody({
                         </div>
                       </div>
                       <SelectionBar />
+                      <CorrectWaitNote />
                       <div ref={transcriptBody}>
                         {view === 'clean' && (
                           <CleanupTranscript

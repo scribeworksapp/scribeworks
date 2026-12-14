@@ -697,6 +697,23 @@ test('recording: shows the note until play', async ({ mount, page }) => {
   await expect(component.getByText('Click a line to play from there')).toBeVisible();
 });
 
+test('Hint_WhenCanCorrect_EndsWithSelectAWordToCorrectIt', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) =>
+    r.fulfill({ json: { ...golden, canCorrect: true } }),
+  );
+  const component = await mount(<RecordingPageStory />, route);
+
+  await expect(component.getByText(/select a word to correct it$/)).toBeVisible();
+});
+
+test('Hint_WhenCannotCorrect_IsTodaysText', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
+  const component = await mount(<RecordingPageStory />, route);
+
+  await expect(component.getByText('Click a line to play from there')).toBeVisible();
+  await expect(component.getByText('select a word to correct it')).toHaveCount(0);
+});
+
 test('recording: a recording with no audio has no press-play note', async ({ mount, page }) => {
   await page.route(`**/api/recordings/${id}`, (r) =>
     r.fulfill({ json: { ...golden, audioUrl: null, audioLabel: null } }),
