@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useServices } from '../../../services/ServicesProvider';
 import { SettingsRow, Toggle, useTheme, useToast } from '../../../theme';
 import { FivePointsSheet } from './FivePointsSheet';
+import { TurnOffImproveSheet } from './TurnOffImproveSheet';
 import { AskedFirst, useImproveStore } from './improveStore';
 
 export const improveRowTestIds = { row: 'improve-row' } as const;
@@ -20,13 +21,13 @@ function useUploadAudio(): boolean {
 
 // P1, P3, P4 and P6: the account's Help improve transcription switch, in the wizard's Upload and privacy step and in
 // Settings › Upload & storage. It reads the account's state from the server. Turning it on opens the five points, and
-// only Turn on changes the account (P2). Hidden while the server's switch is off (W18).
+// only Turn on changes the account (P2); turning it off asks first too (W3, D27). Hidden while the server's switch is off (W18).
 export function ImproveRow({ divider }: { divider?: boolean }) {
   const { colors } = useTheme();
   const toast = useToast();
   const uploadAudio = useUploadAudio();
   const { store, view } = useImproveStore();
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<'on' | 'off' | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (!view || !view.shown) return null;
@@ -40,14 +41,14 @@ export function ImproveRow({ divider }: { divider?: boolean }) {
     : needsAudio
       ? 'Needs Upload audio'
       : noAudioOnServer
-        ? (view.needsAudioLabel ?? 'Needs a recording with its audio on this server')
+        ? (view.needsAudioLabel ?? undefined)
         : 'Lets this server learn from your recordings';
 
-  const turnOn = async () => {
+  const save = async (joined: boolean) => {
     setBusy(true);
     try {
-      await store.set(true);
-      setAsking(false);
+      await store.set(joined);
+      setAsking(null);
     } catch {
       toast.show(improveSaveFailed, { tone: 'error' });
     } finally {
@@ -69,11 +70,8 @@ export function ImproveRow({ divider }: { divider?: boolean }) {
             value={view.joined}
             disabled={needsAudio || noAudioOnServer}
             onChange={async (next) => {
-              if (next) {
-                setAsking(true);
-                throw new AskedFirst();
-              }
-              await store.set(false);
+              setAsking(next ? 'on' : 'off');
+              throw new AskedFirst();
             }}
             onError={(error) => {
               if (!(error instanceof AskedFirst)) toast.show(improveSaveFailed, { tone: 'error' });
@@ -82,10 +80,16 @@ export function ImproveRow({ divider }: { divider?: boolean }) {
         }
       />
       <FivePointsSheet
-        open={asking}
+        open={asking === 'on'}
         busy={busy}
-        onTurnOn={() => void turnOn()}
-        onClose={() => !busy && setAsking(false)}
+        onTurnOn={() => void save(true)}
+        onClose={() => !busy && setAsking(null)}
+      />
+      <TurnOffImproveSheet
+        open={asking === 'off'}
+        busy={busy}
+        onTurnOff={() => void save(false)}
+        onKeep={() => !busy && setAsking(null)}
       />
     </View>
   );

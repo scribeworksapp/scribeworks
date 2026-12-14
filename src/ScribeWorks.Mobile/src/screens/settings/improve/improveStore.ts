@@ -3,6 +3,8 @@ import type {
   ImproveTranscriptionApi,
   ImproveTranscriptionView,
 } from '../../../core/account/ImproveTranscriptionApi';
+import type { SessionStore } from '../../../core/session/SessionStore';
+import { ApiFailure } from '../../../core/upload/RecordingsApi';
 import { voiceErrorCode } from '../../../core/voice/voiceErrorCode';
 import { useServices } from '../../../services/ServicesProvider';
 
@@ -11,7 +13,7 @@ import { useServices } from '../../../services/ServicesProvider';
 const known409 = ['no_audio_on_server', 'improve_transcription_off'];
 
 function isKnown409(error: unknown): boolean {
-  const code = voiceErrorCode(error) ?? (error instanceof Error ? error.message : null);
+  const code = voiceErrorCode(error);
   return code !== null && known409.includes(code);
 }
 
@@ -26,8 +28,18 @@ export interface ImproveStore {
   set(joined: boolean): Promise<'saved' | 'changed'>;
 }
 
-function createImproveStore(api: ImproveTranscriptionApi): ImproveStore {
+// Which sign-in the state belongs to: a new server or a new sign-in is another account.
+function signInOf(session: SessionStore): string | null {
+  const s = session.get();
+  return s ? `${s.serverUrl}|${s.secret}` : null;
+}
+
+function createImproveStore(api: ImproveTranscriptionApi, session: SessionStore): ImproveStore {
   let view: ImproveTranscriptionView | null = null;
+  let signIn = signInOf(session);
+  // Bumped when the account changes, so a read that started for the old account is dropped.
+  let generation = 0;
+  let reading: Promise<void> | null = null;
   const listeners = new Set<() => void>();
   const publish = (next: ImproveTranscriptionView) => {
     view = next;
@@ -39,16 +51,29 @@ function createImproveStore(api: ImproveTranscriptionApi): ImproveStore {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    async refresh() {
-      try {
-        publish(await api.get());
-      } catch {
-        // Offline or the server is down: the last known state stays, and so does the row.
-      }
+    // One read at a time, however many rows ask.
+    refresh() {
+      reading ??= (async () => {
+        const mine = generation;
+        try {
+          const next = await api.get();
+          if (mine === generation) publish(next);
+        } catch (error) {
+          // Offline or the server is down: the last known state stays, and so does the row. Anything else is a bug.
+          if (!(error instanceof ApiFailure) || !['offline', 'server'].includes(error.kind)) {
+            throw error;
+          }
+        } finally {
+          reading = null;
+        }
+      })();
+      return reading;
     },
     async set(joined) {
       try {
-        publish(await api.set(joined));
+        const mine = generation;
+        const next = await api.set(joined);
+        if (mine === generation) publish(next);
         return 'saved';
       } catch (error) {
         if (!isKnown409(error)) throw error;
@@ -57,16 +82,27 @@ function createImproveStore(api: ImproveTranscriptionApi): ImproveStore {
       }
     },
   };
+  // Another account never sees this one's state, and a failed first read leaves the row hidden.
+  session.subscribe(() => {
+    const now = signInOf(session);
+    if (now === signIn) return;
+    signIn = now;
+    generation += 1;
+    reading = null;
+    view = null;
+    listeners.forEach((listener) => listener());
+    if (now && listeners.size > 0) void store.refresh().catch(() => {});
+  });
   return store;
 }
 
 // One store per API instance, so every row on the phone shows the same account state.
 const stores = new WeakMap<ImproveTranscriptionApi, ImproveStore>();
 
-export function improveStoreFor(api: ImproveTranscriptionApi): ImproveStore {
+export function improveStoreFor(api: ImproveTranscriptionApi, session: SessionStore): ImproveStore {
   let store = stores.get(api);
   if (!store) {
-    store = createImproveStore(api);
+    store = createImproveStore(api, session);
     stores.set(api, store);
   }
   return store;
@@ -74,8 +110,8 @@ export function improveStoreFor(api: ImproveTranscriptionApi): ImproveStore {
 
 // The account's state, redrawn when it changes, and read again each time a screen with the row opens.
 export function useImproveStore(): { store: ImproveStore; view: ImproveTranscriptionView | null } {
-  const { improveTranscription } = useServices();
-  const store = improveStoreFor(improveTranscription);
+  const { improveTranscription, session } = useServices();
+  const store = improveStoreFor(improveTranscription, session);
   const [, rerender] = useState(0);
   useEffect(() => {
     const off = store.subscribe(() => rerender((n) => n + 1));

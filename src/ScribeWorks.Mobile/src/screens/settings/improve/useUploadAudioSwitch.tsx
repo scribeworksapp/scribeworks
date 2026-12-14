@@ -22,7 +22,8 @@ export function useUploadAudioSwitch(): {
   const turnBothOff = async () => {
     setBusy(true);
     try {
-      // The account first: if that fails, both stay on rather than leaving an account joined without audio.
+      // The account first: if that fails, both stay on. If it saves and the phone's own setting then fails, the account
+      // has left and Upload audio stays on, which is the safe way round.
       await store.set(false);
       await uploadSettings.set({ uploadAudio: false });
       setAsking(false);
@@ -35,6 +36,10 @@ export function useUploadAudioSwitch(): {
 
   return {
     onChange: async (next) => {
+      if (!next) {
+        // Unknown state (no answer yet): read it first. Only if it is still unknown does this turn off without asking.
+        if (!store.get()) await store.refresh();
+      }
       const view = store.get();
       if (!next && view?.shown && view.joined) {
         setAsking(true);

@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import type { ReactNode } from 'react';
 import { createFakeImproveTranscription } from '../../../core/account/fakeImproveTranscription';
 import type { ImproveTranscriptionView } from '../../../core/account/ImproveTranscriptionApi';
+import { ApiFailure } from '../../../core/upload/RecordingsApi';
+import { createFakeSessionStore } from '../../../core/session/fakeSessionStore';
 import { createFakeUploadSettings } from '../../../core/upload/fakeUpload';
 import { ServicesProvider } from '../../../services/ServicesProvider';
 import { ToastProvider } from '../../../theme';
@@ -9,18 +11,33 @@ import { UploadStorageSection } from '../sections/UploadStorageSection';
 
 const name = 'Help improve transcription';
 
+const sessionA = {
+  serverUrl: 'https://scribe.example.com',
+  secret: 'swd_a',
+  deviceId: 'd1',
+  me: {
+    signedIn: true,
+    name: 'A',
+    email: 'a@example.com',
+    photoUrl: null,
+    state: 'approved',
+    isAdmin: false,
+  },
+} as const;
+
 function setup(seed: Partial<ImproveTranscriptionView> = {}, uploadAudio = true) {
+  const session = createFakeSessionStore({ ...sessionA });
   const improveTranscription = createFakeImproveTranscription(seed);
   const uploadSettings = createFakeUploadSettings();
   void uploadSettings.set({ uploadAudio });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <ToastProvider>
-      <ServicesProvider overrides={{ improveTranscription, uploadSettings }}>
+      <ServicesProvider overrides={{ improveTranscription, uploadSettings, session }}>
         {children}
       </ServicesProvider>
     </ToastProvider>
   );
-  return { improveTranscription, uploadSettings, wrapper };
+  return { improveTranscription, uploadSettings, session, wrapper };
 }
 
 const joined = { joined: true, sinceLabel: 'On since 13 Dec 2026' };
@@ -103,19 +120,57 @@ describe('ImproveRow', () => {
     expect(screen.queryByText(/409/)).not.toBeOnTheScreen();
   });
 
-  it('ImproveRow_Offline_KeepsTheLastKnownState', async () => {
+  it('ImproveRow_ReadFailsAfterAnAnswer_KeepsTheLastKnownState', async () => {
     const { improveTranscription, wrapper } = setup(joined);
+    const first = await render(<UploadStorageSection />, { wrapper });
+    expect(await screen.findByRole('switch', { name })).toBeChecked();
+    await first.unmount();
+
+    improveTranscription.failWith = new ApiFailure('offline', undefined, 'No connection');
+    await render(<UploadStorageSection />, { wrapper });
+    expect(await screen.findByRole('switch', { name })).toBeChecked();
+    expect(improveTranscription.sets).toEqual([]);
+  });
+
+  it('ImproveRow_FirstReadFails_StaysHidden', async () => {
+    const { improveTranscription, wrapper } = setup(joined);
+    improveTranscription.failWith = new ApiFailure('offline', undefined, 'No connection');
+    await render(<UploadStorageSection />, { wrapper });
+
+    await screen.findByRole('switch', { name: 'Upload audio' });
+    expect(screen.queryByRole('switch', { name })).not.toBeOnTheScreen();
+  });
+
+  it('ImproveRow_AnotherAccountSignsIn_NeverShowsThePreviousOnesState', async () => {
+    const { improveTranscription, session, wrapper } = setup(joined);
     await render(<UploadStorageSection />, { wrapper });
     expect(await screen.findByRole('switch', { name })).toBeChecked();
 
-    const { ApiFailure } = jest.requireActual<typeof import('../../../core/upload/RecordingsApi')>(
-      '../../../core/upload/RecordingsApi',
-    );
     improveTranscription.failWith = new ApiFailure('offline', undefined, 'No connection');
-    await fireEvent.press(screen.getByRole('switch', { name }));
-    expect(await screen.findByText("Couldn't save that. Try again.")).toBeOnTheScreen();
+    await session.clear();
+    await session.set({ ...sessionA, secret: 'swd_b' });
+
+    await waitFor(() => expect(screen.queryByRole('switch', { name })).not.toBeOnTheScreen());
+  });
+
+  it('ImproveRow_TurnOff_AsksFirstAndLeavesOnlyOnTurnOff', async () => {
+    const { improveTranscription, wrapper } = setup(joined);
+    await render(<UploadStorageSection />, { wrapper });
     await waitFor(() => expect(screen.getByRole('switch', { name })).toBeChecked());
+
+    await fireEvent.press(screen.getByRole('switch', { name }));
+    expect(await screen.findByText('Stop helping improve transcription?')).toBeOnTheScreen();
+    expect(screen.getByText(/If you turn this on again, they count again\./)).toBeOnTheScreen();
     expect(improveTranscription.sets).toEqual([]);
+
+    await fireEvent.press(screen.getByText('Keep it on'));
+    expect(improveTranscription.sets).toEqual([]);
+    expect(screen.getByRole('switch', { name })).toBeChecked();
+
+    await fireEvent.press(screen.getByRole('switch', { name }));
+    await fireEvent.press(await screen.findByText('Turn off'));
+    await waitFor(() => expect(improveTranscription.sets).toEqual([false]));
+    await waitFor(() => expect(screen.getByRole('switch', { name })).not.toBeChecked());
   });
 });
 
@@ -153,9 +208,6 @@ describe('Upload audio switch', () => {
     await fireEvent.press(screen.getByRole('switch', { name: 'Upload audio' }));
     await screen.findByText('Turn both off');
 
-    const { ApiFailure } = jest.requireActual<typeof import('../../../core/upload/RecordingsApi')>(
-      '../../../core/upload/RecordingsApi',
-    );
     improveTranscription.failWith = new ApiFailure('offline', undefined, 'No connection');
     await fireEvent.press(screen.getByText('Turn both off'));
 
@@ -181,6 +233,17 @@ describe('Upload audio switch', () => {
 
     await fireEvent.press(screen.getByRole('switch', { name: 'Upload audio' }));
     await waitFor(() => expect(uploadSettings.get().uploadAudio).toBe(true));
+    expect(improveTranscription.sets).toEqual([]);
+  });
+
+  it('UploadAudioOff_StateNotYetKnown_ReadsTheServerBeforeDeciding', async () => {
+    const { improveTranscription, uploadSettings, wrapper } = setup(joined);
+    await render(<UploadStorageSection />, { wrapper });
+    // Pressed before the first read has been answered.
+    await fireEvent.press(screen.getByRole('switch', { name: 'Upload audio' }));
+
+    expect(await screen.findByText('Turn off Upload audio?')).toBeOnTheScreen();
+    expect(uploadSettings.get().uploadAudio).toBe(true);
     expect(improveTranscription.sets).toEqual([]);
   });
 });
