@@ -90,9 +90,18 @@ public class PhoneSpeakersRulesTests
     }
 
     [Test]
-    public void Validate_WhenTurnsOverlap_ShouldBeInvalid()
+    public void Validate_WhenTurnsOverlap_ShouldPass()
     {
-        ErrorOf(Good() with { Turns = [new PhoneTurnInput(0, 1500, 1), new PhoneTurnInput(1000, 2000, 2), new PhoneTurnInput(2500, 4000, 3)] }).ShouldBe("invalid_request");
+        // The second turn starts inside the first and ends after it, the third lies wholly inside the second, and the last two start together.
+        var block = Good() with { Turns = [new PhoneTurnInput(0, 1500, 1), new PhoneTurnInput(1000, 4000, 2), new PhoneTurnInput(2000, 2500, 3), new PhoneTurnInput(2000, 3000, 1)] };
+
+        Should.NotThrow(() => PhoneSpeakersRules.Validate(block, GoodSegments, 4));
+    }
+
+    [Test]
+    public void Validate_WhenATurnStartsBeforeZero_ShouldBeInvalid()
+    {
+        ErrorOf(Good() with { Turns = [new PhoneTurnInput(-1, 1000, 1), new PhoneTurnInput(1000, 2000, 2), new PhoneTurnInput(2500, 4000, 3)] }).ShouldBe("invalid_request");
     }
 
     [Test]

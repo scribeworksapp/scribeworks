@@ -7,12 +7,17 @@ and the people who connect an agent.
 ## The endpoint
 
 The server answers MCP over streamable HTTP at `<server>/mcp`, where `<server>` is `SCRIBEWORKS_PUBLIC_URL`, or the
-address of the request when that is unset. Settings › Agents shows the exact address, with copy-and-paste setup for Claude
-(claude.ai and Claude Code), Cursor, ChatGPT and other clients. Every call is checked on its own, so there are no sessions
-to lose and nothing to configure for more than one instance.
+address of the request when that is unset. Settings › Agents shows that address, with copy-and-paste setup for Claude
+(claude.ai and Claude Code), Cursor, ChatGPT and other clients, unless `SCRIBEWORKS_MCP_URL` is set. Every call is
+checked on its own, so there are no sessions to lose and nothing to configure for more than one instance.
 
 Set `SCRIBEWORKS_PUBLIC_URL` to the address people really use. The addresses an agent is told about are built from it
 when it is set, so a proxy that rewrites the host can't change them.
+
+Set `SCRIBEWORKS_MCP_URL` when the address to paste is a gateway in front of `/mcp`, such as
+`https://gateway.example/scribe-works/mcp`. Settings › Agents copies that address. The server still answers at `/mcp`,
+and OAuth still names `<SCRIBEWORKS_PUBLIC_URL>/mcp` as its resource. A path is allowed. A user name, query or fragment
+stops the server from starting. Unset, Settings copies `<server>/mcp`.
 
 ## Connecting an agent
 
@@ -66,9 +71,10 @@ Turning off or rejecting a person also revokes every agent they connected.
 ## Through an MCP gateway
 
 Some deployments put an MCP gateway in front of ScribeWorks. The gateway signs people in upstream and tells ScribeWorks who is
-calling by setting a request header on `/mcp`. Set `SCRIBEWORKS_MCP_GATEWAY_EMAIL_HEADER` to that header's name (for example
-`x-user-email`). The value must be exactly one usable email address. On a request whose raw path is exactly `/mcp`, ScribeWorks
-trusts that header and the agent bearer is not needed. Unset or blank, `/mcp` accepts only OAuth agent bearers as today.
+calling by setting a request header on `/mcp`. Set `SCRIBEWORKS_MCP_URL` to the gateway address people paste into an agent,
+and `SCRIBEWORKS_MCP_GATEWAY_EMAIL_HEADER` to that header's name (for example `x-user-email`). The header's value must be
+exactly one usable email address. On a request whose raw path is exactly `/mcp`, ScribeWorks
+trusts that header and the agent bearer is not needed. When the header name is unset or blank, `/mcp` accepts only OAuth agent bearers as today.
 
 This setting does not make the header trustworthy by itself. A correct deployment **must**:
 
