@@ -79,17 +79,51 @@ public class TranscriptHistoryTests
     [Test]
     public void Rebuild_AcrossTranscribeAgain_ShouldUseLineSnapshot()
     {
-        // First transcript "we met kate in paris" was corrected twice, then Transcribe again made a different line and put the first
-        // correction back. The second one does not fit the new line, so it is detached.
-        var first = Span(7, "kate", "Kate", run: FirstRun, snapshot: "we met Kate in Paris");
-        var second = Span(15, "paris", "Paris", run: FirstRun, snapshot: "we met Kate in Paris");
-        var detached = Span(40, "gone", "Gone", run: FirstRun, snapshot: "we met Kate in Paris", state: CorrectionState.Detached);
+        // First transcript "we met kate in paris" was corrected twice, so the snapshot taken before Transcribe again is "we met Kate in
+        // Paris". Transcribe again made a new line and put the first correction back (a restored row of the second run); the second
+        // correction did not come back, so it is detached.
+        var first = Span(7, "kate", "Kate", run: FirstRun);
+        var second = Span(15, "paris", "Paris", run: FirstRun, snapshot: "we met Kate in Paris", state: CorrectionState.Detached);
         var restored = Span(8, "kate", "Kate", CorrectionKind.Restored, SecondRun);
 
-        var earlier = TranscriptHistory.Rebuild("we  met Kate in paris again", [restored, detached, second, first]);
+        var earlier = TranscriptHistory.Rebuild("we  met Kate in paris again", [restored, second, first]);
 
-        // Past the restore the new line is "we  met kate in paris again"; past the transcription change the line is the snapshot.
+        // Past the restore the new line is "we  met kate in paris again"; the detached row's change is in the snapshot, so it is
+        // undone there, and so is the first correction.
         earlier.ShouldBe("we met kate in paris");
+    }
+
+    [Test]
+    public void Rebuild_WhenADetachedRowsChangeIsInTheSnapshot_ShouldUndoIt()
+    {
+        // The snapshot holds both changes. Skipping the detached row would leave "Paris" in the rebuilt line.
+        var first = Span(7, "kate", "Kate");
+        var second = Span(15, "paris", "Paris", snapshot: "we met Kate in Paris", state: CorrectionState.Detached);
+        var restored = Span(7, "kate", "Kate", CorrectionKind.Restored, SecondRun);
+
+        TranscriptHistory.Rebuild("we met Kate in paris", [restored, second, first]).ShouldBe("we met kate in paris");
+    }
+
+    [Test]
+    public void Rebuild_WhenEveryRowOfTheEarlierRunIsDetached_ShouldContinueFromTheSnapshot()
+    {
+        // Nothing was put back, so the current line is the new transcript. The history before it is the snapshot, undone.
+        var first = Span(7, "kate", "Kate");
+        var second = Span(15, "paris", "Paris", snapshot: "we met Kate in Paris", state: CorrectionState.Detached);
+        first.State = CorrectionState.Detached;
+
+        TranscriptHistory.Rebuild("a brand new line", [second, first]).ShouldBe("we met kate in paris");
+    }
+
+    [Test]
+    public void Rebuild_WhenAnEarlierRunHasNoSnapshot_ShouldThrow()
+    {
+        var first = Span(7, "kate", "Kate");
+        var restored = Span(7, "kate", "Kate", CorrectionKind.Restored, SecondRun);
+
+        var act = () => TranscriptHistory.Rebuild("we met Kate in paris", [restored, first]);
+
+        act.ShouldThrow<InvalidOperationException>();
     }
 
     [Test]

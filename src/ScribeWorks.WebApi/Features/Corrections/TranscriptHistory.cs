@@ -13,22 +13,20 @@ public static class TranscriptHistory
     public static string Rebuild(string currentRawLine, IReadOnlyList<TranscriptCorrection> rowsNewestFirst)
     {
         var line = currentRawLine;
-        Guid? previousRun = null;
+        // The transcription whose text `line` holds now; unknown until the first row says so.
+        Guid? held = null;
         foreach (var row in rowsNewestFirst)
         {
-            // A detached row was made on a line that Transcribe again deleted; it does not apply to the new line.
-            if (row.State == CorrectionState.Detached)
+            // A row of another transcription than the line's was made on a line that Transcribe again deleted. Its change is in the
+            // line as it was just before (D14), so continue from that snapshot. A detached row is the same: it does not apply to the
+            // new line, but its change is in the snapshot. Only the newest row of each earlier transcription carries a snapshot.
+            var onAnotherLine = held is { } current ? current != row.TranscriptionRunId : row.State == CorrectionState.Detached;
+            if (onAnotherLine)
             {
-                continue;
+                line = row.LineSnapshot ?? throw new InvalidOperationException($"Correction {row.Id} belongs to an earlier transcription and has no line snapshot to continue from.");
             }
 
-            // Rows of an earlier transcription continue from the line as it was just before Transcribe again deleted it (D14).
-            if (previousRun is { } run && run != row.TranscriptionRunId && row.LineSnapshot is { } snapshot)
-            {
-                line = snapshot;
-            }
-
-            previousRun = row.TranscriptionRunId;
+            held = row.TranscriptionRunId;
             line = row.Kind == CorrectionKind.Undo ? Reapply(line, row, rowsNewestFirst) : Undo(line, row);
         }
 
