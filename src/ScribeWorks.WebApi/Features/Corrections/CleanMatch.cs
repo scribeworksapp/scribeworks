@@ -8,9 +8,10 @@ namespace ScribeWorks.WebApi.Features.Corrections;
 // D19: a correction is made on the line a person sees, and the same words are found in the other line. Pure.
 //
 // The edited line is diffed word by word (character by character for scripts written without spaces), keeping case and
-// punctuation. Each changed stretch is looked up in the other line through WordDiff.Align: both ends must sit on words the two
-// lines share, or on a vocabulary fix and the raw words it replaced, otherwise nothing matches. A stretch that touches a fix
-// takes the whole fix with it, and that fix is dropped.
+// punctuation. Each change is widened to words the two lines share (found with WordDiff.Align, or a vocabulary fix and the raw
+// words it replaced): the text between those anchors in the edited line becomes the text between their partners in the other
+// line. When the other line has nothing between the anchors (clean-up removed or added those words) or the change is only
+// punctuation, only the edited line changes. A change that touches a fix takes the whole fix with it, and that fix is dropped.
 public static class CleanMatch
 {
     private readonly record struct Token(int Start, int End, string Text);
@@ -21,6 +22,8 @@ public static class CleanMatch
         public int Start { get; } = start;
         public int End { get; } = end;
         public int? Partner { get; set; }
+
+        public bool IsFix { get; init; }
     }
 
     // A changed stretch: old[A..B) becomes new[C..D).
@@ -29,21 +32,30 @@ public static class CleanMatch
     // Text[Start..End) of a line becomes Text.
     private readonly record struct Edit(int Start, int End, string Text);
 
-    private sealed record Mapping(List<(Edit Own, Edit Other)> Pairs);
+    // One or more regions that share anchors: the edited line's old text [OwnStart..OwnEnd) and the other line's [OtherStart..OtherEnd).
+    private sealed record Group(Region First, Region Last, int OwnStart, int OwnEnd, int OtherStart, int OtherEnd, bool PunctuationOnly);
 
-    // Null means the other line's words could not be matched, so the whole line becomes the new text.
+    private sealed record Mapping(List<(Edit Own, Edit Other, bool OtherChanges)> Pairs);
+
+    // The two lines after the correction. Null means the words could not be matched (the anchors cross, or a fix's raw words are
+    // missing), so the whole line becomes the new text. Throws when newText is empty, whitespace-only or no change, or oldText is
+    // not the edited line: the caller handles removing a line and a no-op save before it calls this.
     public static CleanMatchResult? Apply(string raw, string? clean, IReadOnlyList<CleanSegmentFix> fixes, CorrectionView view, string oldText, string newText)
     {
         var editedIsClean = view == CorrectionView.Clean && clean is not null;
         var edited = editedIsClean ? clean! : raw;
-        if (!string.Equals(edited, oldText, StringComparison.Ordinal) || string.Equals(oldText, newText, StringComparison.Ordinal))
+        if (!string.Equals(edited, oldText, StringComparison.Ordinal))
         {
-            return null;
+            throw new ArgumentException("oldText is not the line that was edited.", nameof(oldText));
+        }
+        if (string.IsNullOrWhiteSpace(newText))
+        {
+            throw new ArgumentException("newText is empty; removing a line is not a match.", nameof(newText));
         }
         var regions = Diff(oldText, newText);
         if (regions.Count == 0)
         {
-            return null;
+            throw new ArgumentException("newText changes no word.", nameof(newText));
         }
         var editedSpan = new CorrectionSpan(regions[0].A, oldText[regions[0].A..regions[^1].B], newText[regions[0].C..regions[^1].D]);
         if (clean is null)
@@ -60,15 +72,26 @@ public static class CleanMatch
         }
         var pairs = mapping.Pairs;
         var ownEdits = pairs.Select(p => p.Own).ToList();
-        var otherEdits = pairs.Select(p => p.Other).ToList();
+        var otherEdits = pairs.Where(p => p.OtherChanges).Select(p => p.Other).ToList();
         var newOther = Replace(otherText, otherEdits);
-        var delta = otherEdits.Sum(e => e.Text.Length - (e.End - e.Start));
-        var first = otherEdits[0];
-        var otherSpan = new CorrectionSpan(first.Start, otherText[first.Start..otherEdits[^1].End], newOther[first.Start..(otherEdits[^1].End + delta)]);
+        var otherSpan = OtherSpan(otherText, newOther, otherEdits, pairs[0].Other.Start);
 
         return editedIsClean
             ? new CleanMatchResult(newOther, newText, DropAndShift(fixes, ownEdits), otherSpan, editedSpan)
             : new CleanMatchResult(newText, newOther, DropAndShift(fixes, otherEdits), editedSpan, otherSpan);
+    }
+
+    // The span the other line changed; an empty span at the anchor when it did not change.
+    private static CorrectionSpan OtherSpan(string otherText, string newOther, List<Edit> edits, int anchor)
+    {
+        if (edits.Count == 0)
+        {
+            return new CorrectionSpan(anchor, string.Empty, string.Empty);
+        }
+        var delta = edits.Sum(e => e.Text.Length - (e.End - e.Start));
+        var first = edits[0].Start;
+        var last = edits[^1].End;
+        return new CorrectionSpan(first, otherText[first..last], newOther[first..(last + delta)]);
     }
 
     // A fix the edits touch is dropped; one after an edit moves by what the edits before it added or removed.
@@ -97,107 +120,159 @@ public static class CleanMatch
         return result.ToString();
     }
 
-    // Each change on the edited line, with the span it covers there and the span it covers in the other line.
     private static Mapping? Map(List<Region> regions, string oldText, string newText, string otherText, List<Element> own, List<Element> other)
     {
-        var pairs = new List<(Edit, Edit)>();
-        var lastEnd = -1;
-        foreach (var region in Merge(regions, own))
+        var groups = new List<Group>();
+        foreach (var region in regions)
         {
-            var pair = MapOne(region, oldText, newText, otherText, own, other);
-            if (pair is not { } found || found.Other.Start < lastEnd)
+            if (Bounds(region, oldText, newText, otherText, own, other) is not { } group)
             {
                 return null;
             }
-            pairs.Add(found);
-            lastEnd = found.Other.End;
+            if (groups.Count > 0 && group.OwnStart < groups[^1].OwnEnd)
+            {
+                var last = groups[^1];
+                groups[^1] = last with { Last = region, OwnEnd = Math.Max(last.OwnEnd, group.OwnEnd), OtherEnd = Math.Max(last.OtherEnd, group.OtherEnd), PunctuationOnly = false };
+            }
+            else
+            {
+                groups.Add(group);
+            }
+        }
+
+        var pairs = new List<(Edit, Edit, bool)>();
+        var previousEnd = 0;
+        foreach (var group in groups)
+        {
+            if (group.OtherStart < previousEnd || group.OtherStart > group.OtherEnd)
+            {
+                return null;
+            }
+            previousEnd = group.OtherEnd;
+            pairs.Add(Pair(group, oldText, newText, otherText));
         }
         return new Mapping(pairs);
     }
 
-    // The elements a region touches: those it overlaps, or the one a pure insertion lands inside.
-    private static (int Lo, int Hi)? Touched(Region r, List<Element> own)
+    private static (Edit Own, Edit Other, bool OtherChanges) Pair(Group g, string oldText, string newText, string otherText)
     {
-        var hits = Enumerable.Range(0, own.Count)
+        if (g.PunctuationOnly)
+        {
+            return (new Edit(g.OwnStart, g.OwnEnd, newText[g.First.C..g.First.D]), new Edit(g.OtherStart, g.OtherStart, string.Empty), false);
+        }
+        var newGap = newText[(g.OwnStart + g.First.C - g.First.A)..(g.OwnEnd + g.Last.D - g.Last.B)];
+        var own = new Edit(g.OwnStart, g.OwnEnd, newGap);
+        var oldGap = oldText[g.OwnStart..g.OwnEnd];
+        var otherGap = otherText[g.OtherStart..g.OtherEnd];
+        if (string.IsNullOrWhiteSpace(otherGap) && !string.IsNullOrWhiteSpace(oldGap))
+        {
+            return (own, new Edit(g.OtherStart, g.OtherStart, string.Empty), false);
+        }
+        var text = Carry(oldGap, newGap, otherGap);
+        var (start, end) = text.Length == 0 ? ExtendWhitespace(otherText, g.OtherStart, g.OtherEnd) : (g.OtherStart, g.OtherEnd);
+        return (own, new Edit(start, end, text), true);
+    }
+
+    // The anchors of one region: the shared words just outside it, in the edited line and in the other. Null when it touches a
+    // vocabulary fix whose raw words were not found.
+    private static Group? Bounds(Region r, string oldText, string newText, string otherText, List<Element> own, List<Element> other)
+    {
+        var touched = Enumerable.Range(0, own.Count)
             .Where(i => r.B > r.A ? own[i].Start < r.B && own[i].End > r.A : own[i].Start < r.A && r.A < own[i].End)
             .ToList();
-        return hits.Count == 0 ? null : (hits[0], hits[^1]);
-    }
-
-    // Two regions that touch the same element are one change.
-    private static List<Region> Merge(List<Region> regions, List<Element> own)
-    {
-        var merged = new List<Region>();
-        foreach (var region in regions)
+        if (touched.Count == 0 && !HasLetters(oldText[r.A..r.B]) && !HasLetters(newText[r.C..r.D]))
         {
-            if (merged.Count > 0 && Touched(merged[^1], own) is { } before && Touched(region, own) is { } after && after.Lo <= before.Hi)
-            {
-                merged[^1] = new Region(merged[^1].A, region.B, merged[^1].C, region.D);
-            }
-            else
-            {
-                merged.Add(region);
-            }
+            var left = own.FindLastIndex(e => e.End <= r.A && e.Partner is not null);
+            var at = left >= 0 ? other[own[left].Partner!.Value].End : 0;
+            return new Group(r, r, r.A, r.B, at, at, true);
         }
-        return merged;
-    }
 
-    private static (Edit Own, Edit Other)? MapOne(Region r, string oldText, string newText, string otherText, List<Element> own, List<Element> other)
-    {
-        if (Touched(r, own) is { } touched)
-        {
-            return Replacement(r, touched, oldText, newText, otherText, own, other);
-        }
-        return r.B > r.A ? null : Insertion(r, newText, own, other);
-    }
-
-    private static (Edit Own, Edit Other)? Replacement(Region r, (int Lo, int Hi) touched, string oldText, string newText, string otherText, List<Element> own, List<Element> other)
-    {
-        if (own[touched.Lo].Partner is not { } first || own[touched.Hi].Partner is not { } last || first > last)
+        int lo = touched.Count > 0 ? touched[0] : own.FindLastIndex(e => e.End <= r.A) + 1;
+        int hi = touched.Count > 0 ? touched[^1] : lo - 1;
+        if (touched.Any(i => own[i].Partner is null && own[i].IsFix))
         {
             return null;
         }
-        var extStart = Math.Min(r.A, own[touched.Lo].Start);
-        var extEnd = Math.Max(r.B, own[touched.Hi].End);
-        var left = oldText[extStart..r.A];
-        var right = oldText[r.B..extEnd];
-        var middle = newText[r.C..r.D];
-        var text = left + middle + right;
-        if (middle.Length == 0 && left.Length > 0 && right.Length > 0 && char.IsWhiteSpace(left[^1]) && char.IsWhiteSpace(right[0]))
+
+        int ownStart = 0, otherStart = 0;
+        if (touched.Count > 0 && own[lo].Partner is { } p)
         {
-            text = left + right[1..];
+            (ownStart, otherStart) = (own[lo].Start, other[p].Start);
         }
-        var (start, end) = (other[first].Start, other[last].End);
-        if (text.Length == 0)
+        else if (lo > 0 && own.FindLastIndex(lo - 1, e => e.Partner is not null) is var l and >= 0)
         {
-            (start, end) = ExtendWhitespace(otherText, start, end);
+            (ownStart, otherStart) = (own[l].End, other[own[l].Partner!.Value].End);
         }
-        return (new Edit(extStart, extEnd, text), new Edit(start, end, text));
+
+        int ownEnd = oldText.Length, otherEnd = otherText.Length;
+        if (touched.Count > 0 && own[hi].Partner is { } q)
+        {
+            (ownEnd, otherEnd) = (own[hi].End, other[q].End);
+        }
+        else if (hi + 1 < own.Count && own.FindIndex(hi + 1, e => e.Partner is not null) is var n and >= 0)
+        {
+            (ownEnd, otherEnd) = (own[n].Start, other[own[n].Partner!.Value].Start);
+        }
+        return new Group(r, r, Math.Min(ownStart, r.A), Math.Max(ownEnd, r.B), otherStart, otherEnd, false);
     }
 
-    private static (Edit Own, Edit Other)? Insertion(Region r, string newText, List<Element> own, List<Element> other)
+    private static bool HasLetters(string text) => text.EnumerateRunes().Any(r => Rune.IsLetterOrDigit(r) || IsMark(r));
+
+    // The words of the other line for the new gap: when the old, new and other gaps have the same number of words, a word that
+    // changed keeps the other word's own punctuation and the case of its first letter; otherwise the new gap is used as typed.
+    private static string Carry(string oldGap, string newGap, string otherGap)
     {
-        var prev = own.FindLastIndex(e => e.End <= r.A);
-        var next = own.FindIndex(e => e.Start >= r.A);
-        if (prev >= 0 && own[prev].Partner is null || next >= 0 && own[next].Partner is null)
+        var byCharacter = Spaceless(oldGap) || Spaceless(newGap) || Spaceless(otherGap);
+        var o = Tokens(oldGap, byCharacter);
+        var n = Tokens(newGap, byCharacter);
+        var t = Tokens(otherGap, byCharacter);
+        if (o.Count == 0 || o.Count != n.Count || o.Count != t.Count)
         {
-            return null;
+            return newGap;
         }
-        var text = newText[r.C..r.D];
-        int at;
-        if (next >= 0)
+        var result = new StringBuilder();
+        var position = 0;
+        for (var i = 0; i < t.Count; i++)
         {
-            at = other[own[next].Partner!.Value].Start;
+            result.Append(otherGap, position, t[i].Start - position).Append(CarryWord(o[i].Text, n[i].Text, t[i].Text));
+            position = t[i].End;
         }
-        else if (prev >= 0)
+        return result.Append(otherGap, position, otherGap.Length - position).ToString();
+    }
+
+    private static string CarryWord(string was, string now, string other)
+    {
+        if (was == now)
         {
-            at = other[own[prev].Partner!.Value].End;
+            return other;
         }
-        else
+        var (wasCore, _, _) = Core(was);
+        var (nowCore, _, _) = Core(now);
+        if (string.Equals(wasCore, nowCore, StringComparison.OrdinalIgnoreCase) || nowCore.Length == 0)
         {
-            return null;
+            return now;
         }
-        return (new Edit(r.A, r.A, text), new Edit(at, at, text));
+        var (otherCore, prefix, suffix) = Core(other);
+        if (otherCore.Length == 0)
+        {
+            return now;
+        }
+        var first = char.IsUpper(otherCore[0]) ? char.ToUpperInvariant(nowCore[0]) : char.ToLowerInvariant(nowCore[0]);
+        return prefix + first + nowCore[1..] + suffix;
+    }
+
+    // A word without the punctuation around it.
+    private static (string Core, string Prefix, string Suffix) Core(string word)
+    {
+        var runes = word.EnumerateRunes().ToList();
+        var from = runes.FindIndex(r => Rune.IsLetterOrDigit(r) || IsMark(r));
+        var to = runes.FindLastIndex(r => Rune.IsLetterOrDigit(r) || IsMark(r));
+        if (from < 0)
+        {
+            return (string.Empty, word, string.Empty);
+        }
+        string Join(IEnumerable<Rune> part) => string.Concat(part.Select(r => r.ToString()));
+        return (Join(runes.Skip(from).Take(to - from + 1)), Join(runes.Take(from)), Join(runes.Skip(to + 1)));
     }
 
     // Removing words also removes the space after them (or, at the end of the line, the space before them).
@@ -385,7 +460,7 @@ public static class CleanMatch
             rawEls.Add(new Element(rawUnits[i].Start, end));
         }
 
-        var cleanEls = items.Select(i => new Element(i.Start, i.End)).ToList();
+        var cleanEls = items.Select(i => new Element(i.Start, i.End) { IsFix = i.Fix is not null }).ToList();
         foreach (var (rawIndex, itemIndex) in alignment.Matches)
         {
             Join(rawEls[rawElementOf[rawIndex]], cleanEls[itemIndex], rawEls, cleanEls);
