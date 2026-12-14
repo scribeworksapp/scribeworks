@@ -101,7 +101,7 @@ describe('CorrectingContext', () => {
     expect(seen().editing).toBeNull();
   });
 
-  it('emitSaved ends the edit and tells each listener until it stops', async () => {
+  it('emitSaved tells each listener until it stops, and leaves the open line open', async () => {
     await mount();
     const heard = vi.fn();
     let stop = () => {};
@@ -111,10 +111,19 @@ describe('CorrectingContext', () => {
     });
     await act(async () => seen().emitSaved(result));
     expect(heard).toHaveBeenCalledWith(result);
-    expect(seen().editing).toBeNull();
+    expect(seen().editing).toEqual({ index: 2, view: 'clean', start: 0, end: 0 });
     stop();
     await act(async () => seen().emitSaved(result));
     expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it('a save that finishes while another line is open leaves that line open', async () => {
+    await mount();
+    await act(async () => seen().startFromLine(2));
+    await act(async () => seen().cancel());
+    await act(async () => seen().startFromLine(5));
+    await act(async () => seen().emitSaved(result));
+    expect(seen().editing?.index).toBe(5);
   });
 
   it('replacePage hands the page to the page', async () => {

@@ -29,7 +29,8 @@ export type Correcting = {
   cancel: () => void;
   // Calls the listener after each saved correction or undo; returns the function that stops it.
   onSaved: (listener: (result: CorrectionResultView) => void) => () => void;
-  // A save (or an undo) calls this with the server's answer: it ends the edit and tells every listener.
+  // A save (or an undo) calls this with the server's answer: it tells every listener. It does not close an editor: the
+  // editor that saved closes itself, so a line the person opened meanwhile stays open.
   emitSaved: (result: CorrectionResultView) => void;
   // Puts the page the server answered with on screen, in place of the one the person had.
   replacePage: (page: RecordingPage) => void;
@@ -90,7 +91,6 @@ export function CorrectingProvider({ canCorrect, waitLabel, view, replacePage, c
     };
   }, []);
   const emitSaved = useCallback((result: CorrectionResultView) => {
-    setOpen(null);
     for (const listener of [...listeners.current]) listener(result);
   }, []);
 
