@@ -12,6 +12,7 @@ import { SpeakerTurn as SpeakerTurnView } from './SpeakerTurns';
 import { useSpeakers } from './useSpeakers';
 import { buildTurns, type Turn } from './turns';
 import { activeSegmentIndex } from '../segmentLogic';
+import { subscribeWhileShown } from '../../subscribeWhileShown';
 
 export interface PhoneSpeakersPanelProps {
   rec: LocalRecording;
@@ -56,7 +57,7 @@ function Panel({ rec, onSeek, playheadMs, onShowing }: PhoneSpeakersPanelProps) 
         if (live) setData({ segments, turns });
       });
     load();
-    const off = repo.subscribe(load);
+    const off = subscribeWhileShown(repo.subscribe, load);
     return () => {
       live = false;
       off();

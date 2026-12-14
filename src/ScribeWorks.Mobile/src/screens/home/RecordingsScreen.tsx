@@ -36,6 +36,7 @@ import { StatePill } from '../../theme/StatePill';
 import { LockScreenTag } from '../shared/LockScreenTag';
 import { FinishSetupCard } from './FinishSetupCard';
 import { screenTestIds } from '../screenTestIds';
+import { subscribeWhileShown } from '../subscribeWhileShown';
 import { filterRecordings } from './filterRecordings';
 import { recordingHref } from '../recording/recordingPreview';
 import { sharedRecordingHref } from '../sharedRecording/sharedPreview';
@@ -104,7 +105,7 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
         if (live) setAll(rows);
       });
     load();
-    const off = repo.subscribe(load);
+    const off = subscribeWhileShown(repo.subscribe, load);
     return () => {
       live = false;
       off();
