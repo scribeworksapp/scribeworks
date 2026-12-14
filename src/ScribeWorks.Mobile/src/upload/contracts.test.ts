@@ -7,12 +7,19 @@ import type {
   PhoneOwnerHint,
   ServerRecordingPage,
   SharedRecordingsPage,
+  TranscriptionDetails,
 } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
 import { buildCreateRequest, buildReplaceRequest } from './createRequest';
 import { golden, shapeDiff } from './goldenShape';
 
-const segments = (golden('recordings/create-request.json') as { segments: Segment[] }).segments;
+const createGoldenBody = golden('recordings/create-request.json') as {
+  segments: Segment[];
+  transcription: TranscriptionDetails;
+};
+const segments = createGoldenBody.segments;
+// D32: how the transcript was made, which the create golden carries.
+const transcription = createGoldenBody.transcription;
 
 const recording: LocalRecording = {
   id: 'local-1',
@@ -37,13 +44,13 @@ const recording: LocalRecording = {
 
 describe('contracts: C1 and C3 types', () => {
   it('a request built from a LocalRecording matches the golden', () => {
-    const request = buildCreateRequest(recording, segments, 'Pixel 9');
+    const request = buildCreateRequest(recording, segments, 'Pixel 9', undefined, transcription);
     expect(shapeDiff(request, golden('recordings/create-request.json'))).toEqual([]);
     expect(request).toEqual(golden('recordings/create-request.json'));
   });
 
   it('buildCreateRequest: sends sendToWebhooks', () => {
-    const on = buildCreateRequest(recording, segments, 'Pixel 9');
+    const on = buildCreateRequest(recording, segments, 'Pixel 9', undefined, transcription);
     const off = buildCreateRequest({ ...recording, sendToWebhooks: false }, segments, 'Pixel 9');
 
     expect(on.sendToWebhooks).toBe(true);
@@ -156,6 +163,7 @@ describe('contracts: C5 speakers', () => {
         speakersGolden.segments,
         'Pixel 9',
         turnsFourSpeakers,
+        transcription,
       );
       expect('speakers' in request).toBe(false);
       expect(request.segments.every((s) => !('speaker' in s))).toBe(true);
@@ -173,6 +181,7 @@ describe('contracts: K6 and K7 languages', () => {
     segments: Segment[];
     languages: LanguageSpan[];
     speakers: { turns: SpeakerTurn[] };
+    transcription: TranscriptionDetails;
   };
 
   it('the create body equals create-request-languages.json', () => {
@@ -206,9 +215,15 @@ describe('contracts: K6 and K7 languages', () => {
       'Pixel 9',
       '2026-12-05T09:40:00+07:00',
       replaceGolden.speakers.turns,
+      replaceGolden.transcription,
     );
     expect(shapeDiff(request, replaceGolden)).toEqual([]);
     expect(request).toEqual(replaceGolden);
+  });
+
+  it('leaves the transcription block out when the phone has none', () => {
+    const create = buildCreateRequest(recording, segments, 'Pixel 9');
+    expect('transcription' in create).toBe(false);
   });
 
   it('a row without spans or line languages builds the body it always did', () => {

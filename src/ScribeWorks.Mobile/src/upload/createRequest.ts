@@ -4,6 +4,7 @@ import type {
   CreateRecordingRequest,
   PhoneSpeakersBlock,
   ReplaceTranscriptRequest,
+  TranscriptionDetails,
 } from '../core/upload/RecordingsApi';
 
 // The speakers block of a row whose speakers are done, or undefined; the same block goes in a create and a replace.
@@ -50,6 +51,7 @@ export function buildCreateRequest(
   segments: Segment[],
   phoneName: string,
   turns?: SpeakerTurn[],
+  transcription?: TranscriptionDetails,
 ): CreateRecordingRequest {
   if (!rec.language || !rec.engine) {
     throw new Error('The transcript has no language or engine');
@@ -71,6 +73,7 @@ export function buildCreateRequest(
     ...(rec.bookmarksMs?.length ? { bookmarksMs: rec.bookmarksMs } : {}),
     ...(rec.startedFrom === 'lockScreen' ? { startedFrom: 'lockScreen' as const } : {}),
     ...(rec.languages?.length ? { languages: spansWithin(rec.languages, rec.durationMs) } : {}),
+    ...(transcription ? { transcription } : {}),
   };
 }
 
@@ -81,6 +84,7 @@ export function buildReplaceRequest(
   phoneName: string,
   transcribedAt: string,
   turns?: SpeakerTurn[],
+  transcription?: TranscriptionDetails,
 ): ReplaceTranscriptRequest {
   if (!rec.language || !rec.engine) {
     throw new Error('The transcript has no language or engine');
@@ -95,5 +99,6 @@ export function buildReplaceRequest(
     languages: spansWithin(rec.languages, rec.durationMs),
     segments: lines(segments, speakers !== undefined),
     ...(speakers ? { speakers } : {}),
+    ...(transcription ? { transcription } : {}),
   };
 }

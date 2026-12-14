@@ -55,6 +55,19 @@ export interface PhoneSpeakersRequest {
   segments: (number | null)[];
 }
 
+// SCR-1425 C2 (D32): how the transcript was made, for everyone, with the first upload and with Transcribe again. Each field
+// is sent only when the phone knows it. finishedAt is ISO 8601 with an offset.
+export interface TranscriptionDetails {
+  modelFileVersion?: string;
+  appVersion?: string;
+  osVersion?: string;
+  finishedAt?: string;
+  transcribingMs?: number;
+  heatPauses?: number;
+  batteryPauses?: number;
+  vocabularyHints?: boolean;
+}
+
 // C1 request body. Dates are ISO 8601 with an offset.
 export interface CreateRecordingRequest {
   sourceKind: SourceKind;
@@ -77,6 +90,8 @@ export interface CreateRecordingRequest {
   speakers?: PhoneSpeakersBlock;
   // The languages on while recording (K6); sent only when the recording has them.
   languages?: LanguageSpan[];
+  // D32: sent when the phone has details of the transcription.
+  transcription?: TranscriptionDetails;
 }
 
 // K7 request body: PUT /api/recordings/{id}/transcript. Replaces the uploaded transcript of a recording.
@@ -88,6 +103,8 @@ export interface ReplaceTranscriptRequest {
   languages: LanguageSpan[];
   segments: Segment[];
   speakers?: PhoneSpeakersBlock;
+  // D32: sent when the phone has details of the transcription.
+  transcription?: TranscriptionDetails;
 }
 
 // C3 /api/me.
@@ -180,6 +197,9 @@ export interface ServerRecordingPage {
   summary: SummaryCard;
   // The clean-up view (C-CL1): the viewer's own default mode and open-in setting, and the recording's state.
   cleanup: CleanupView;
+  // SCR-1425: the web's Correct. The phone never edits a transcript (D1), so it reads neither.
+  canCorrect: boolean;
+  correctWaitLabel: string | null;
 }
 
 export type ApiFailureKind =
