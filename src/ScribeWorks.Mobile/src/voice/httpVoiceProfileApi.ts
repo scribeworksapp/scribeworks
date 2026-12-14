@@ -1,6 +1,12 @@
 import type { AuthHeaderSource } from '../auth/AuthHeaderSource';
 import type { SessionStore } from '../core/session/SessionStore';
 import { ApiFailure } from '../core/upload/RecordingsApi';
+import {
+  readChunkResult,
+  readPhoneVoiceProfile,
+  readVoiceProfilePage,
+  readVoiceTestResult,
+} from '../core/voice/readVoice';
 import type { VoiceProfileApi } from '../core/voice/VoiceProfileApi';
 import type {
   ChunkResult,
@@ -53,32 +59,44 @@ export function createHttpVoiceProfileApi(
   }
 
   return {
-    page: () => getJson<VoiceProfilePage>('/api/voice-profile'),
+    page: async () => readVoiceProfilePage(await getJson<VoiceProfilePage>('/api/voice-profile')),
     consent: (request) =>
       getJson<ConsentResponse>('/api/voice-profile/consent', {
         method: 'POST',
         headers: jsonHeaders,
         body: JSON.stringify(request),
       }),
-    chunk: (consentId, step, fileUri, mime) =>
-      postFile<ChunkResult>(
-        `/api/voice-profile/chunks?consentId=${encodeURIComponent(consentId)}&step=${step}`,
-        fileUri,
-        mime,
+    chunk: async (consentId, step, fileUri, mime) =>
+      readChunkResult(
+        await postFile<ChunkResult>(
+          `/api/voice-profile/chunks?consentId=${encodeURIComponent(consentId)}&step=${step}`,
+          fileUri,
+          mime,
+        ),
       ),
-    create: (consentId) =>
-      getJson<VoiceProfilePage>('/api/voice-profile', {
-        method: 'POST',
-        headers: jsonHeaders,
-        body: JSON.stringify({ consentId }),
-      }),
-    test: (fileUri, mime) => postFile<VoiceTestResult>('/api/voice-profile/test', fileUri, mime),
-    remove: () => getJson<VoiceProfilePage>('/api/voice-profile', { method: 'DELETE' }),
-    phoneProfile: (have) =>
-      getJson<PhoneVoiceProfile>(
-        have === null
-          ? '/api/voice-profile/phone'
-          : `/api/voice-profile/phone?have=${encodeURIComponent(have)}`,
+    create: async (consentId) =>
+      readVoiceProfilePage(
+        await getJson<VoiceProfilePage>('/api/voice-profile', {
+          method: 'POST',
+          headers: jsonHeaders,
+          body: JSON.stringify({ consentId }),
+        }),
+      ),
+    test: async (fileUri, mime) =>
+      readVoiceTestResult(
+        await postFile<VoiceTestResult>('/api/voice-profile/test', fileUri, mime),
+      ),
+    remove: async () =>
+      readVoiceProfilePage(
+        await getJson<VoiceProfilePage>('/api/voice-profile', { method: 'DELETE' }),
+      ),
+    phoneProfile: async (have) =>
+      readPhoneVoiceProfile(
+        await getJson<PhoneVoiceProfile>(
+          have === null
+            ? '/api/voice-profile/phone'
+            : `/api/voice-profile/phone?have=${encodeURIComponent(have)}`,
+        ),
       ),
   };
 }

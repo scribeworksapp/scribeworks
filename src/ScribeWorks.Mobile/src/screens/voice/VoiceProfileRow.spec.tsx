@@ -41,6 +41,21 @@ describe('VoiceProfileRow', () => {
     },
   );
 
+  it('VoiceProfileRow shows no value for an unknown state', async () => {
+    const voiceProfile = createFakeVoiceProfileApi({
+      pageResult: { ...page('voice-profile-page-ready.json'), state: 'unknown' },
+    });
+    await render(
+      <ServicesProvider overrides={{ voiceProfile }}>
+        <VoiceProfileRow />
+      </ServicesProvider>,
+    );
+
+    expect(await screen.findByTestId('voice-profile-row')).toBeOnTheScreen();
+    expect(screen.queryByText('On')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Not set up')).not.toBeOnTheScreen();
+  });
+
   it('opens /voice-profile on tap', async () => {
     const voiceProfile = createFakeVoiceProfileApi({
       pageResult: page('voice-profile-page-ready.json'),

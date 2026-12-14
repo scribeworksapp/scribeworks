@@ -26,4 +26,12 @@ describe('testWords', () => {
       expect(`${pill} ${heading} ${line}`).not.toMatch(/\d/);
     }
   });
+
+  it("shows the server's label for a strength it doesn't know", () => {
+    expect(testWords('unknown', 'Very strong match')).toEqual({
+      pill: 'Very strong match',
+      heading: 'Test result',
+      line: '',
+    });
+  });
 });

@@ -25,6 +25,9 @@ export async function syncVoicePrint({ api, store, now }: SyncVoicePrintDeps): P
     }
     return;
   }
+  // A state this build doesn't know changes nothing: the copy stays, and syncedAt stays, so the limit for an old copy
+  // still applies.
+  if (view.state === 'unknown') return;
   if (view.state !== 'ready') {
     await store.clear();
     return;
