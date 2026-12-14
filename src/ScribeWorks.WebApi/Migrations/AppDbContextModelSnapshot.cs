@@ -840,6 +840,9 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<string>("CleanBefore")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("CleanCharStart")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("CleanupMode")
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");

@@ -46,7 +46,9 @@ public class CorrectionsEndpointTests : CorrectionsFixture
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var body = await BodyAsync(response);
         body["page"]!["id"]!.GetValue<Guid>().ShouldBe(id);
-        body["writeAs"].ShouldBeNull();
+        // The real rule (C2): a swap of one to three words offers a vocabulary rule, so the contraction expansion offers one.
+        body["writeAs"]!["heardAs"]!.GetValue<string>().ShouldBe("let's");
+        body["writeAs"]!["writeAs"]!.GetValue<string>().ShouldBe("let us");
     }
 
     [Test]

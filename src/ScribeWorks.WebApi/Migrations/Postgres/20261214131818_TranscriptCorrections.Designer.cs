@@ -865,6 +865,9 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     b.Property<string>("CleanBefore")
                         .HasColumnType("text");
 
+                    b.Property<int?>("CleanCharStart")
+                        .HasColumnType("integer");
+
                     b.Property<string>("CleanupMode")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
