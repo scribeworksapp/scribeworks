@@ -337,7 +337,7 @@ describe('locked-sync host', () => {
     expect(stop).toBeGreaterThan(-1);
     expect(stop).toBeLessThan(end);
     expect(end).toBeLessThan(schedule);
-    expect(t.calls('schedule')).toEqual([{ method: 'schedule', reason: 'wifi', delayMs: 1000 }]);
+    expect(t.calls('schedule')).toEqual([{ method: 'schedule', reason: 'wifi', delayMs: 60_000 }]);
   });
 
   it('Host_ClosedBudgetPostsPausedNoButton', async () => {
@@ -410,7 +410,7 @@ describe('locked-sync host', () => {
     await flush();
     t.lockedSync.emit('window', { state: 'closed', kind: 'worker', reason: 'limit' });
     await flush();
-    expect(t.calls('schedule')).toEqual([{ method: 'schedule', reason: 'wifi', delayMs: 1000 }]);
+    expect(t.calls('schedule')).toEqual([{ method: 'schedule', reason: 'wifi', delayMs: 60_000 }]);
   });
 
   it.each(['done', 'budget', 'stopped'] as const)(
@@ -940,7 +940,9 @@ describe('locked-sync host', () => {
       await flush();
       expect(t.order).not.toContain('kick');
       expect(t.calls('end').at(-1)).toMatchObject({ card: waitingCard, lingerMs: 0 });
-      expect(t.calls('schedule')).toEqual([{ method: 'schedule', reason: 'charging', delayMs: 0 }]);
+      expect(t.calls('schedule')).toEqual([
+        { method: 'schedule', reason: 'charging', delayMs: 60_000 },
+      ]);
     });
 
     it('Host_Android_NoWorkLeftSchedulesNoChargingWorker', async () => {

@@ -37,6 +37,17 @@ export function createPowerPolicy(battery: BatteryPort): PowerPolicy {
     get charging() {
       return charging;
     },
+    async refresh() {
+      try {
+        const [l, c] = await Promise.all([battery.level(), battery.charging()]);
+        if (normalise(l) === level && c === charging) return;
+        level = normalise(l);
+        charging = c;
+        notify();
+      } catch {
+        // The last reading stands.
+      }
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

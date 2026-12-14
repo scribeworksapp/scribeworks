@@ -28,6 +28,7 @@ export function createFakePowerPolicy(initial = { level: 1, charging: true }): F
     get charging() {
       return state.charging;
     },
+    refresh: async () => undefined,
     set(next) {
       state = { ...state, ...next };
       listeners.forEach((l) => l());
