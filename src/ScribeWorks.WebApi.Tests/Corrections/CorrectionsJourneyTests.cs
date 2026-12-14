@@ -2,13 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Agents.Tools;
-using ScribeWorks.WebApi.Features.Cleanup.Data;
+using ScribeWorks.WebApi.Features.Cleanup.Contracts;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
+using ScribeWorks.WebApi.Features.Corrections;
 using ScribeWorks.WebApi.Features.Corrections.Contracts;
+using ScribeWorks.WebApi.Features.Corrections.Data;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Tests.Agents.Mcp;
 using ScribeWorks.WebApi.Tests.Cleanup.Pipeline;
@@ -19,8 +18,8 @@ namespace ScribeWorks.WebApi.Tests.Corrections;
 // One journey through the real server, over HTTP, for the whole of correcting a transcript (SCR-1425): a person joins Help improve
 // transcription, corrects a misheard word, and every reader gets it; Clean up again and Transcribe again keep it; the admin counts
 // it under its speech model; and when the person turns the program off the admin figures drop it but the transcript keeps the word.
-// The real clean-up runner runs with the engine faked. Only that fake clean-up output and the queued clean-up job are arranged
-// outside HTTP, because no public route queues a clean-up.
+// The real clean-up worker runs with the engine faked, and every step goes through HTTP. After each step that writes the history,
+// TranscriptHistory.Rebuild must still give back the line as it was first heard (C1).
 [TestFixture]
 [CancelAfter(120000)]
 public class CorrectionsJourneyTests : PipelineFixture
@@ -55,6 +54,13 @@ public class CorrectionsJourneyTests : PipelineFixture
     private static async Task<string> DownloadAsync(HttpClient person, Guid id, string version)
         => await (await person.GetAsync($"/api/recordings/{id}/transcript?format=txt&version={version}")).Content.ReadAsStringAsync();
 
+    // The line as it was before its oldest change, rebuilt from the stored rows (newest first), the way CorrectionsSurviveTests does.
+    private async Task<string> RebuiltAsync(Guid id)
+    {
+        var rows = (await CorrectionsArrange.RowsAsync(Factory.Services, id)).Where(r => r.SegmentIndex == 0).OrderByDescending(r => r.At).ThenByDescending(r => r.Kind == CorrectionKind.Undo).ToList();
+        return TranscriptHistory.Rebuild(await CorrectionsArrange.RawAsync(Factory.Services, id, 0), rows);
+    }
+
     private static async Task<CorrectionsPageView> AdminAsync(HttpClient admin) => (await admin.GetFromJsonAsync<CorrectionsPageView>("/api/admin/corrections?days=90"))!;
 
     private static async Task<Guid> UploadWithDetailsAsync(HttpClient person)
@@ -85,7 +91,7 @@ public class CorrectionsJourneyTests : PipelineFixture
     }
 
     // The phone's Transcribe again with the same words at the same time. The audio starts a speakers run and the server answers 409
-    // until it has ended, so the phone (and this test) tries again.
+    // until it has ended (transcript_busy), so the phone (and this test) tries again.
     private async Task TranscribeAgainAsync(HttpClient person, Guid id)
     {
         var body = new
@@ -101,12 +107,13 @@ public class CorrectionsJourneyTests : PipelineFixture
             async () =>
             {
                 using var response = await person.PutAsJsonAsync($"/api/recordings/{id}/transcript", body);
-                if (response.StatusCode == HttpStatusCode.Conflict)
+                var text = await response.Content.ReadAsStringAsync();
+                if (response.StatusCode == HttpStatusCode.Conflict && JsonNode.Parse(text)!["error"]!.GetValue<string>() == "transcript_busy")
                 {
                     return false;
                 }
 
-                response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
+                response.StatusCode.ShouldBe(HttpStatusCode.NoContent, text);
                 return true;
             },
             "the server takes the new transcript");
@@ -129,32 +136,49 @@ public class CorrectionsJourneyTests : PipelineFixture
         (await joined.Content.ReadFromJsonAsync<ImproveTranscriptionView>())!.Joined.ShouldBeTrue();
         (await PageAsync(person, id))["canCorrect"]!.GetValue<bool>().ShouldBeTrue();
 
-        // Correct the misheard word on the raw view.
+        // Correct the misheard word on the raw view. The test clock is frozen, so it moves on before each step that writes a row.
+        string[] AllTexts(JsonNode page) => [.. page["segments"]!.AsArray().Select(s => s!["text"]!.GetValue<string>())];
+        Clock.Advance(TimeSpan.FromMinutes(1));
         var corrected = await person.PostAsJsonAsync($"/api/recordings/{id}/segments/0/correction", new CorrectLineRequest("raw", RAW_WRITTEN, RAW_HEARD));
         corrected.StatusCode.ShouldBe(HttpStatusCode.OK, await corrected.Content.ReadAsStringAsync());
         var result = (await corrected.Content.ReadFromJsonAsync<CorrectionResultView>())!;
         result.WriteAs.ShouldNotBeNull().WriteAs.ShouldBe(WRITTEN);
         result.WriteAs.HeardAs.ShouldBe(HEARD);
+        result.Page.Segments[0].Text.ShouldBe(RAW_WRITTEN);
+        (await RebuiltAsync(id)).ShouldBe(RAW_HEARD);
+
+        // Undo (D25): the old words come back; correcting again carries on.
+        Clock.Advance(TimeSpan.FromMinutes(1));
+        var undone = await person.PostAsync($"/api/recordings/{id}/corrections/{result.CorrectionId}/undo", null);
+        undone.StatusCode.ShouldBe(HttpStatusCode.OK, await undone.Content.ReadAsStringAsync());
+        AllTexts(await PageAsync(person, id))[0].ShouldBe(RAW_HEARD);
+        (await DownloadAsync(person, id, "clean")).ShouldContain(CLEAN_HEARD);
+        (await RebuiltAsync(id)).ShouldBe(RAW_HEARD);
+        Clock.Advance(TimeSpan.FromMinutes(1));
+        (await person.PostAsJsonAsync($"/api/recordings/{id}/segments/0/correction", new CorrectLineRequest("raw", RAW_WRITTEN, RAW_HEARD))).StatusCode.ShouldBe(HttpStatusCode.OK);
 
         // The page, the downloads (raw and clean), search and the MCP transcript read all return the new word.
-        string[] AllTexts(JsonNode page) => [.. page["segments"]!.AsArray().Select(s => s!["text"]!.GetValue<string>())];
-        result.Page.Segments[0].Text.ShouldBe(RAW_WRITTEN);
         AllTexts(await PageAsync(person, id))[0].ShouldBe(RAW_WRITTEN);
         (await DownloadAsync(person, id, "raw")).ShouldContain(RAW_WRITTEN);
         (await DownloadAsync(person, id, "raw")).ShouldNotContain(HEARD);
         (await DownloadAsync(person, id, "clean")).ShouldContain(CLEAN_WRITTEN);
         await AssertAgentSeesAsync(agent, id, RAW_WRITTEN);
+        (await RebuiltAsync(id)).ShouldBe(RAW_HEARD);
 
-        // Clean up again, and the model hears the old words once more: the correction is put back (D20).
-        Engine.Script = input => CleanAs(input, CLEAN_HEARD);
-        await RequeueAsync(id);
-        await RunAsync(id);
+        // Clean up again through the web's route, and the model hears the old words once more: clean-up reads the corrected raw line
+        // and the correction is put back in the clean line (D20).
+        var inputs = Engine.Inputs.Count;
+        Clock.Advance(TimeSpan.FromMinutes(1));
+        (await person.PostAsJsonAsync($"/api/recordings/{id}/cleanup", new CleanupRequest(null, null))).StatusCode.ShouldBe(HttpStatusCode.Accepted);
         await Work.WhenIdleAsync();
+        Engine.Inputs.Count.ShouldBe(inputs + 1);
+        Engine.Inputs[^1].Segments[0].Text.ShouldBe(RAW_WRITTEN);
         AllTexts(await PageAsync(person, id))[0].ShouldBe(RAW_WRITTEN);
         (await DownloadAsync(person, id, "clean")).ShouldContain(CLEAN_WRITTEN);
         (await DownloadAsync(person, id, "clean")).ShouldNotContain(HEARD);
+        (await RebuiltAsync(id)).ShouldBe(RAW_HEARD);
 
-        // The admin page counts the one correction as misheard under the speech model; restoring is not counted again (C1, W13).
+        // The admin page counts the one correction as misheard under the speech model; the undone one and the restore are not counted (C1, W13).
         var admin = await AdminAsync(Client);
         admin.JoinedCount.ShouldBe(1);
         admin.Totals.Total.ShouldBe(1);
@@ -165,11 +189,17 @@ public class CorrectionsJourneyTests : PipelineFixture
         (byModel.Model, byModel.Corrections).ShouldBe((MODEL, 1));
         admin.Recordings.ShouldHaveSingleItem().Corrections.ShouldBe(1);
 
-        // Transcribe again with the same wrong words at the same time: the correction is put back (D5).
+        // Transcribe again with the same wrong words at the same time: the correction is put back (D5), still under the first model.
+        Clock.Advance(TimeSpan.FromMinutes(1));
         await TranscribeAgainAsync(person, id);
         AllTexts(await PageAsync(person, id))[0].ShouldBe(RAW_WRITTEN);
+        (await DownloadAsync(person, id, "clean")).ShouldContain(CLEAN_WRITTEN);
         await AssertAgentSeesAsync(agent, id, RAW_WRITTEN);
-        (await AdminAsync(Client)).Totals.Total.ShouldBe(1);
+        (await RebuiltAsync(id)).ShouldBe(RAW_HEARD);
+        var again = await AdminAsync(Client);
+        again.Totals.Total.ShouldBe(1);
+        var againModel = again.ByModel.ShouldHaveSingleItem();
+        (againModel.Model, againModel.Corrections).ShouldBe((MODEL, 1));
 
         // Turn it off: the admin figures leave the person out, and the transcript keeps the corrected word (D16).
         var left = await person.PutAsJsonAsync("/api/settings/improve-transcription", new SetImproveTranscriptionRequest(false));
@@ -184,6 +214,7 @@ public class CorrectionsJourneyTests : PipelineFixture
         AllTexts(finalPage)[0].ShouldBe(RAW_WRITTEN);
         finalPage["canCorrect"]!.GetValue<bool>().ShouldBeFalse();
         (await DownloadAsync(person, id, "raw")).ShouldContain(RAW_WRITTEN);
+        (await RebuiltAsync(id)).ShouldBe(RAW_HEARD);
     }
 
     // Search finds the line by the new word and the old words are gone; get_transcript reads the new line.
