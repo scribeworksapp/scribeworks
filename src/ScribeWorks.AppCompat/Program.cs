@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using ScribeWorks.AppCompat.Api;
 using ScribeWorks.AppCompat.Checks;
 using ScribeWorks.AppCompat.Journeys;
-using ScribeWorks.AppCompat.Releases;
+using ScribeWorks.AppCompat.AppReleases;
 using ScribeWorks.AppCompat.Spec;
 
 // Checks that a server change keeps working for the app builds people already have. See docs: run from the repository root,

@@ -97,5 +97,19 @@ public class PhoneSpecTests
         server["servers"].ShouldBeNull();
     }
 
+    [Test]
+    public void Spec_WhenReplyIsAFile_ShouldDescribeBinaryBodyUnderItsMediaTypes()
+    {
+        var replies = _document["paths"]!["/api/sample/audio"]!["get"]!["responses"]!;
+
+        var ok = replies["200"]!["content"]!.AsObject();
+        ok.Select(c => c.Key).ShouldBe(["audio/wav", "audio/ogg"]);
+        ok.ShouldAllBe(c => (string)c.Value!["schema"]!["format"]! == "binary");
+        replies["404"]!["content"]!.AsObject().Select(c => c.Key).ShouldBe(["application/json"]);
+        _json.ShouldNotContain("FileResult");
+        _json.ShouldNotContain("EntityTagHeaderValue");
+        _json.ShouldNotContain("StringSegment");
+    }
+
     private JsonNode Schema(string name) => _document["components"]!["schemas"]![name]!;
 }

@@ -12,6 +12,8 @@ public sealed class PhoneOperationTransformer : IOpenApiOperationTransformer
 {
     private const string JSON = "application/json";
 
+    private const string FILE_RESULT = "FileResult";
+
     public Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
         var streamed = (context.Description.ActionDescriptor as ControllerActionDescriptor)?.MethodInfo.GetCustomAttribute<StreamedBodyAttribute>();
@@ -33,6 +35,41 @@ public sealed class PhoneOperationTransformer : IOpenApiOperationTransformer
             }
         }
 
+        foreach (var response in operation.Responses?.Values.ToList() ?? [])
+        {
+            DescribeFileReply(response);
+        }
+
         return Task.CompletedTask;
+    }
+
+    // A file reply is raw bytes under the media types the action produces, not ASP.NET's FileResult object. Every other reply
+    // of the action is JSON: [Produces] lists the same media types for the error replies too.
+    private static void DescribeFileReply(IOpenApiResponse response)
+    {
+        if (response.Content is not { Count: > 0 } content)
+        {
+            return;
+        }
+
+        var isFile = content.Values.Any(m => m.Schema is OpenApiSchemaReference { Reference.Id: FILE_RESULT });
+        if (isFile)
+        {
+            foreach (var type in content.Keys.Where(type => type == JSON).ToList())
+            {
+                content.Remove(type);
+            }
+
+            foreach (var type in content.Keys.ToList())
+            {
+                content[type] = new OpenApiMediaType { Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" } };
+            }
+        }
+        else if (content.Keys.Any(type => type != JSON))
+        {
+            var schema = content.Where(c => c.Key != JSON).Select(c => c.Value.Schema).FirstOrDefault(s => s != null);
+            content.Clear();
+            content[JSON] = new OpenApiMediaType { Schema = schema };
+        }
     }
 }

@@ -1225,25 +1225,28 @@
             "content": {
               "audio/mp4": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileResult"
+                  "type": "string",
+                  "format": "binary"
                 }
               },
               "audio/ogg": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileResult"
+                  "type": "string",
+                  "format": "binary"
                 }
               },
               "audio/mpeg": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileResult"
+                  "type": "string",
+                  "format": "binary"
                 }
               },
               "audio/wav": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileResult"
+                  "type": "string",
+                  "format": "binary"
                 }
-              },
-              "application/json": { }
+              }
             }
           },
           "206": {
@@ -1251,51 +1254,38 @@
             "content": {
               "audio/mp4": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileResult"
+                  "type": "string",
+                  "format": "binary"
                 }
               },
               "audio/ogg": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileResult"
+                  "type": "string",
+                  "format": "binary"
                 }
               },
               "audio/mpeg": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileResult"
+                  "type": "string",
+                  "format": "binary"
                 }
               },
               "audio/wav": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileResult"
+                  "type": "string",
+                  "format": "binary"
                 }
-              },
-              "application/json": { }
+              }
             }
           },
           "404": {
             "description": "Not Found",
             "content": {
-              "audio/mp4": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
-              },
-              "audio/ogg": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              },
-              "audio/mpeg": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              },
-              "audio/wav": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              },
-              "application/json": { }
+              }
             }
           }
         }
@@ -2888,17 +2878,6 @@
           }
         }
       },
-      "EntityTagHeaderValue": {
-        "type": "object",
-        "properties": {
-          "tag": {
-            "$ref": "#/components/schemas/StringSegment"
-          },
-          "isWeak": {
-            "type": "boolean"
-          }
-        }
-      },
       "ErrorResponse": {
         "required": [
           "error"
@@ -2933,43 +2912,6 @@
           },
           "toLabel": {
             "type": "string"
-          }
-        }
-      },
-      "FileResult": {
-        "type": "object",
-        "properties": {
-          "contentType": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "fileDownloadName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "lastModified": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "entityTag": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/EntityTagHeaderValue"
-              }
-            ]
-          },
-          "enableRangeProcessing": {
-            "type": "boolean"
           }
         }
       },
@@ -4690,34 +4632,6 @@
               "integer"
             ],
             "format": "int32"
-          }
-        }
-      },
-      "StringSegment": {
-        "type": "object",
-        "properties": {
-          "buffer": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "offset": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "length": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "value": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "hasValue": {
-            "type": "boolean"
           }
         }
       },

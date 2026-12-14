@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using ScribeWorks.WebApi.Infrastructure;
 
@@ -19,6 +20,13 @@ public class SampleController : ControllerBase
     [StreamedBody("audio/wav", "audio/ogg")]
     [HttpPut("audio")]
     public Task<NoContentResult> Audio() => throw new NotSupportedException();
+
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
+    [Produces("audio/wav", "audio/ogg")]
+    [ProducesResponseType<FileResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [HttpGet("audio")]
+    public Task<FileStreamResult> GetAudio() => throw new NotSupportedException();
 
     [HttpGet("web-only")]
     public Task<string> WebOnly() => throw new NotSupportedException();

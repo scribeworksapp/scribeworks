@@ -29,8 +29,20 @@ public sealed class PhoneDocumentTransformer : IOpenApiDocumentTransformer
             }
         }
 
+        // Schemas only a replaced description used (ASP.NET's FileResult and what it holds) don't belong in the document.
+        var used = Reach(document, operations.SelectMany(Roots));
+        foreach (var name in document.Components.Schemas.Keys.Where(name => !used.Contains(name)).ToList())
+        {
+            document.Components.Schemas.Remove(name);
+        }
+
         return Task.CompletedTask;
     }
+
+    private static IEnumerable<IOpenApiSchema?> Roots(OpenApiOperation operation)
+        => (operation.RequestBody?.Content?.Values.Select(m => m.Schema) ?? [])
+            .Concat(operation.Responses?.Values.SelectMany(r => r.Content?.Values.Select(m => m.Schema) ?? []) ?? [])
+            .Concat(operation.Parameters?.Select(p => p.Schema) ?? []);
 
     // The names of the component schemas reachable from the given schemas.
     private static HashSet<string> Reach(OpenApiDocument document, IEnumerable<IOpenApiSchema?> roots)
@@ -56,6 +68,7 @@ public sealed class PhoneDocumentTransformer : IOpenApiDocumentTransformer
             }
 
             queue.Enqueue(schema.Items);
+            queue.Enqueue(schema.AdditionalProperties);
             foreach (var next in (schema.Properties?.Values ?? []).Concat(schema.OneOf ?? []).Concat(schema.AnyOf ?? []).Concat(schema.AllOf ?? []))
             {
                 queue.Enqueue(next);
