@@ -22,6 +22,7 @@ import { hasSummaryToRead } from './summary/SummaryTab';
 import { useSummary, type SummaryView } from './summary/useSummary';
 import { readRecordingPreview, type RecordingPreview } from './recordingPreview';
 import type { RecordingTab } from './RecordingTabs';
+import { subscribeWhileShown } from '../subscribeWhileShown';
 
 export type RecordingSheetName =
   'menu' | 'details' | 'mode' | 'lineActions' | 'writeAs' | 'transcribeAgain';
@@ -222,7 +223,7 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
         setLoaded(true);
       });
     load();
-    const off = repo.subscribe(load);
+    const off = subscribeWhileShown(repo.subscribe, load);
     return () => {
       live = false;
       off();
