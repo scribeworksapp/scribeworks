@@ -25,17 +25,22 @@ const SETTLE_MS = 300;
 export function TermForm({
   title,
   initial,
+  prefill,
   save,
   onClose,
 }: {
   title: string;
   initial?: TermRow;
+  // Starting text for a new word (the Corrections page offers a corrected word this way). Unlike `initial` it is still an add.
+  prefill?: { writeAs: string; heardAs: string[] };
   save: (request: UpdateTermRequest, cleanUpRecordingIds: string[]) => Promise<void>;
   onClose: () => void;
 }) {
   const toast = useToast();
-  const [writeAs, setWriteAs] = useState(initial?.writeAs ?? '');
-  const [heard, setHeard] = useState(initial?.heardAs.join(', ') ?? '');
+  const [writeAs, setWriteAs] = useState(initial?.writeAs ?? prefill?.writeAs ?? '');
+  const [heard, setHeard] = useState(
+    initial?.heardAs.join(', ') ?? prefill?.heardAs.join(', ') ?? '',
+  );
   const [note, setNote] = useState(initial?.note ?? '');
   const [counted, setCounted] = useState<{ key: string; result: Affected } | null>(null);
   const [cleanAgain, setCleanAgain] = useState(true);
