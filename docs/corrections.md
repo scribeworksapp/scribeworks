@@ -6,8 +6,17 @@ admins see, and what to tell the people on your server.
 
 ## Who can correct
 
-Joining is one switch per account, off by default. It is in Settings › Improve transcription on the web. Turning it on
-opens a sheet with five points and a Turn on button. Turning it off asks first.
+Joining is one switch per account, off by default, and the server stores it, so the web and every phone agree. It is in
+three places:
+
+- On the web, in Settings › Improve transcription.
+- On the phone, in the Upload and privacy step of the setup wizard, and in Settings › Processing & upload › Upload &
+  storage. The row is called "Help improve transcription".
+- Turning it on opens a sheet with the five points and Turn on and Not now buttons. On the phone the sheet has the same
+  five points.
+
+Turning it off asks first. The web asks "Stop helping improve transcription?" with Keep it on, and the phone asks the same
+question with Keep it on and Turn off.
 
 A person can correct a line when all of these are true:
 
@@ -17,7 +26,28 @@ A person can correct a line when all of these are true:
 - The admin switch (below) is on.
 
 To join, a person needs at least one recording of their own with audio on the server. Without one the switch is off and
-the page says so. There is no Correct on any other recording and none in the phone app.
+the page says so. There is no Correct on any other recording and none in the phone app. The phone only holds the switch.
+
+### Upload audio on the phone
+
+Joining needs audio on the server, and the phone's Upload audio setting decides whether that phone sends it.
+
+- The row says "Needs Upload audio" while Upload audio is off and the account hasn't joined. If Upload audio is on but none
+  of the person's recordings has audio on the server yet, the row says so.
+- Turning Upload audio off on a phone of a joined account asks "Turn off Upload audio?". It says this also turns off Help
+  improve transcription for the whole account, because it needs the audio. Turn both off does both. Keep both on does
+  neither.
+- If the account joined somewhere else, such as on the web or on another phone, and this phone has Upload audio off, the
+  account stays joined. This phone's row says "On for your account. This phone sends no audio". Only turning Upload audio
+  off, as above, ends it.
+
+### What each phone sends about a transcript
+
+With the first upload of a recording and with every Transcribe again, the phone sends how the transcript was made, to
+anyone's server whether or not they joined: the speech model, the model file version, the phone model, the system and app
+version, when it finished, how long transcribing took, how often it paused for heat or low battery, and whether vocabulary
+hints were used. The phone lists this on its What leaves this phone sheet. A recording that was transcribed before the
+phone sent these has none of them. The server keeps them as one row per transcription, never overwritten.
 
 If the person turns the switch off, the words they corrected stay corrected. Correct disappears. Their recordings and
 changes drop out of the admin figures. If they join again, they count again.
@@ -78,9 +108,7 @@ Each kind is worked out when the change is saved:
 Undo, and a correction put back after a re-run, are recorded too. Neither counts as the person's own correction on the
 admin page.
 
-Each transcription of a recording has its own row with the speech model and, when the phone sent them, the model file
-version, app version, OS version, finish time, time spent, pauses for heat or battery, and whether vocabulary hints were
-used. Transcribe again adds a row and never overwrites an old one. These rows hold no transcript text. A correction points
+Each transcription of a recording has its own row with the speech model and, when the phone sent them, the details above. Transcribe again adds a row and never overwrites an old one. These rows hold no transcript text. A correction points
 at the transcription it was made on.
 
 ## When the text is made again
