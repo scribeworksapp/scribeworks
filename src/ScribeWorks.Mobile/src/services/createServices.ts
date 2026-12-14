@@ -47,6 +47,7 @@ import { createVoicePrintStore } from './voicePrintStore';
 import { appVersion, versionWithBuild } from '../settings/summaries/about';
 import { createVoicePrintSync } from './voicePrintSync';
 import { createVoiceProfileApi } from './voiceProfileApi';
+import { createImproveTranscription } from './improveTranscription';
 import { createWebhooks } from './webhooks';
 import { createFileWindowStore } from '../speakers/fileWindowStore';
 import { createExpoWindowFiles } from '../speakers/expoWindowFiles';
@@ -109,6 +110,7 @@ export function createServices(): Services {
     speakers,
     pendingNames: createPendingNames(),
     webhooks: createWebhooks(session, authHeaders),
+    improveTranscription: createImproveTranscription(session, authHeaders),
     agents: createAgents(session, authHeaders),
     ai: createAi(session, authHeaders),
     adminSetup: createAdminSetup(session, authHeaders),

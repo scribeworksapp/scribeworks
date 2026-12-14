@@ -28,7 +28,7 @@ describe('improve transcription against the C2 goldens', () => {
     await expect(fake.set(true)).rejects.toMatchObject({
       kind: 'client',
       status: 409,
-      message: (golden(`${dir}/error-no-audio-on-server.json`) as { error: string }).error,
+      message: `${(golden(`${dir}/error-no-audio-on-server.json`) as { error: string }).error} (409)`,
     });
   });
 
@@ -38,7 +38,7 @@ describe('improve transcription against the C2 goldens', () => {
     const error = await fake.set(true).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiFailure);
     expect((error as ApiFailure).message).toBe(
-      (golden(`${dir}/error-improve-transcription-off.json`) as { error: string }).error,
+      `${(golden(`${dir}/error-improve-transcription-off.json`) as { error: string }).error} (409)`,
     );
   });
 

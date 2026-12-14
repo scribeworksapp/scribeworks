@@ -18,6 +18,6 @@ export interface ImproveTranscriptionApi {
   // GET /api/settings/improve-transcription.
   get(): Promise<ImproveTranscriptionView>;
   // PUT /api/settings/improve-transcription. A 409 (no_audio_on_server, improve_transcription_off) is an ApiFailure of kind
-  // client whose message is the code.
+  // client whose message is `<code> (409)`, as every phone HTTP client words a coded error (failureFor).
   set(joined: boolean): Promise<ImproveTranscriptionView>;
 }

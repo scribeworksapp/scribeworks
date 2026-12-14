@@ -35,10 +35,10 @@ export function createFakeImproveTranscription(
       if (fake.failWith) throw fake.failWith;
       fake.sets.push(joined);
       if (!fake.view.shown) {
-        throw new ApiFailure('client', 409, 'improve_transcription_off');
+        throw new ApiFailure('client', 409, 'improve_transcription_off (409)');
       }
       if (joined && !fake.view.canJoin) {
-        throw new ApiFailure('client', 409, 'no_audio_on_server');
+        throw new ApiFailure('client', 409, 'no_audio_on_server (409)');
       }
       fake.view = {
         ...fake.view,
