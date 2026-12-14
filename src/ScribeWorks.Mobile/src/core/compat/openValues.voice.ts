@@ -32,7 +32,7 @@ export const voiceOpenValues: OpenValueRow[] = [
     read: (reply) => client(reply).page(),
   },
   {
-    field: 'VoiceProfilePlace.kind',
+    field: 'VoicePlace.kind',
     golden: pageGolden,
     path: ['places', 0, 'kind'],
     read: (reply) => client(reply).page(),
@@ -44,7 +44,7 @@ export const voiceOpenValues: OpenValueRow[] = [
     read: (reply) => client(reply).chunk('c1', 1, 'file:///part.m4a', 'audio/mp4'),
   },
   {
-    field: 'VoiceTestResult.strength',
+    field: 'TestResult.strength',
     golden: 'voice-profiles/test-result.json',
     path: ['strength'],
     read: (reply) => client(reply).test('file:///test.m4a', 'audio/mp4'),

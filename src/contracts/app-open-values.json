@@ -2,9 +2,9 @@
   "open": {
     "voice": [
       "VoiceProfilePage.state",
-      "VoiceProfilePlace.kind",
+      "VoicePlace.kind",
       "ChunkResult.reason",
-      "VoiceTestResult.strength",
+      "TestResult.strength",
       "PhoneVoiceProfile.state"
     ],
     "recordings": [],
