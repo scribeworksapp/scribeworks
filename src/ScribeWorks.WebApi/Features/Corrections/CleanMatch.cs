@@ -65,7 +65,7 @@ public static class CleanMatch
 
         var (rawEls, cleanEls) = Elements(raw, clean, fixes);
         var otherText = editedIsClean ? raw : clean;
-        var mapping = Map(regions, oldText, newText, otherText, editedIsClean ? cleanEls : rawEls, editedIsClean ? rawEls : cleanEls);
+        var mapping = Map(regions, oldText, newText, otherText, editedIsClean ? cleanEls : rawEls, editedIsClean ? rawEls : cleanEls, editedIsClean);
         if (mapping is null)
         {
             return null;
@@ -120,7 +120,7 @@ public static class CleanMatch
         return result.ToString();
     }
 
-    private static Mapping? Map(List<Region> regions, string oldText, string newText, string otherText, List<Element> own, List<Element> other)
+    private static Mapping? Map(List<Region> regions, string oldText, string newText, string otherText, List<Element> own, List<Element> other, bool editedIsClean)
     {
         var groups = new List<Group>();
         foreach (var region in regions)
@@ -129,7 +129,7 @@ public static class CleanMatch
             {
                 return null;
             }
-            if (groups.Count > 0 && group.OwnStart < groups[^1].OwnEnd)
+            if (groups.Count > 0 && group.OwnStart <= groups[^1].OwnEnd)
             {
                 var last = groups[^1];
                 groups[^1] = last with { Last = region, OwnEnd = Math.Max(last.OwnEnd, group.OwnEnd), OtherEnd = Math.Max(last.OtherEnd, group.OtherEnd), PunctuationOnly = false };
@@ -149,12 +149,12 @@ public static class CleanMatch
                 return null;
             }
             previousEnd = group.OtherEnd;
-            pairs.Add(Pair(group, oldText, newText, otherText));
+            pairs.Add(Pair(group, oldText, newText, otherText, editedIsClean));
         }
         return new Mapping(pairs);
     }
 
-    private static (Edit Own, Edit Other, bool OtherChanges) Pair(Group g, string oldText, string newText, string otherText)
+    private static (Edit Own, Edit Other, bool OtherChanges) Pair(Group g, string oldText, string newText, string otherText, bool editedIsClean)
     {
         if (g.PunctuationOnly)
         {
@@ -164,11 +164,22 @@ public static class CleanMatch
         var own = new Edit(g.OwnStart, g.OwnEnd, newGap);
         var oldGap = oldText[g.OwnStart..g.OwnEnd];
         var otherGap = otherText[g.OtherStart..g.OtherEnd];
+        var noChange = (own, new Edit(g.OtherStart, g.OtherStart, string.Empty), false);
         if (string.IsNullOrWhiteSpace(otherGap) && !string.IsNullOrWhiteSpace(oldGap))
         {
-            return (own, new Edit(g.OtherStart, g.OtherStart, string.Empty), false);
+            return noChange;
         }
-        var text = Carry(oldGap, newGap, otherGap);
+        if (g.First == g.Last && g.First.A == g.First.B && string.IsNullOrWhiteSpace(oldGap))
+        {
+            // A pure insertion goes in at an anchor and leaves the other line's words (fillers) where they are.
+            var at = g.OwnEnd < oldText.Length ? g.OtherEnd : g.OtherStart;
+            return (own, new Edit(at, at, newText[g.First.C..g.First.D]), true);
+        }
+        var text = Carry(oldGap, newGap, otherGap, editedIsClean, oldText, g.OwnStart);
+        if (text == otherGap)
+        {
+            return noChange;
+        }
         var (start, end) = text.Length == 0 ? ExtendWhitespace(otherText, g.OtherStart, g.OtherEnd) : (g.OtherStart, g.OtherEnd);
         return (own, new Edit(start, end, text), true);
     }
@@ -218,9 +229,9 @@ public static class CleanMatch
 
     private static bool HasLetters(string text) => text.EnumerateRunes().Any(r => Rune.IsLetterOrDigit(r) || IsMark(r));
 
-    // The words of the other line for the new gap: when the old, new and other gaps have the same number of words, a word that
-    // changed keeps the other word's own punctuation and the case of its first letter; otherwise the new gap is used as typed.
-    private static string Carry(string oldGap, string newGap, string otherGap)
+    // The words of the other line for the new gap: when the old, new and other gaps have the same number of words, each word keeps
+    // its own punctuation and a changed word's case follows CarryWord; otherwise the new gap is used as typed.
+    private static string Carry(string oldGap, string newGap, string otherGap, bool editedIsClean, string oldText, int gapStart)
     {
         var byCharacter = Spaceless(oldGap) || Spaceless(newGap) || Spaceless(otherGap);
         var o = Tokens(oldGap, byCharacter);
@@ -234,13 +245,29 @@ public static class CleanMatch
         var position = 0;
         for (var i = 0; i < t.Count; i++)
         {
-            result.Append(otherGap, position, t[i].Start - position).Append(CarryWord(o[i].Text, n[i].Text, t[i].Text));
+            var startsSentence = editedIsClean && StartsSentence(oldText, gapStart + o[i].Start);
+            result.Append(otherGap, position, t[i].Start - position).Append(CarryWord(o[i].Text, n[i].Text, t[i].Text, editedIsClean, startsSentence));
             position = t[i].End;
         }
         return result.Append(otherGap, position, otherGap.Length - position).ToString();
     }
 
-    private static string CarryWord(string was, string now, string other)
+    // The line start, or the first word after . ? or !
+    private static bool StartsSentence(string line, int index)
+    {
+        var before = index - 1;
+        while (before >= 0 && char.IsWhiteSpace(line[before]))
+        {
+            before--;
+        }
+        return before < 0 || line[before] is '.' or '?' or '!';
+    }
+
+    // One word of the edited line (was, now) carried to the other line's word. Only punctuation changed: the other word stays.
+    // Only case changed: the new case goes across, with the other word's punctuation. The letters changed: a Clean edit goes to Raw
+    // as typed (but keeps the raw word's case at the start of a sentence); a Raw edit goes to Clean with the clean word's first-letter
+    // case (unless the person changed that case); the other word's own punctuation stays either way.
+    private static string CarryWord(string was, string now, string other, bool editedIsClean, bool startsSentence)
     {
         if (was == now)
         {
@@ -248,16 +275,29 @@ public static class CleanMatch
         }
         var (wasCore, _, _) = Core(was);
         var (nowCore, _, _) = Core(now);
-        if (string.Equals(wasCore, nowCore, StringComparison.OrdinalIgnoreCase) || nowCore.Length == 0)
+        if (string.Equals(wasCore, nowCore, StringComparison.Ordinal))
         {
-            return now;
+            return other;
         }
         var (otherCore, prefix, suffix) = Core(other);
-        if (otherCore.Length == 0)
+        if (nowCore.Length == 0 || otherCore.Length == 0)
         {
             return now;
         }
-        var first = char.IsUpper(otherCore[0]) ? char.ToUpperInvariant(nowCore[0]) : char.ToLowerInvariant(nowCore[0]);
+        if (string.Equals(wasCore, nowCore, StringComparison.OrdinalIgnoreCase))
+        {
+            return prefix + nowCore + suffix;
+        }
+        var keepOtherCase = startsSentence;
+        if (!editedIsClean)
+        {
+            keepOtherCase = wasCore.Length == 0 || char.IsUpper(wasCore[0]) == char.IsUpper(nowCore[0]);
+        }
+        var first = nowCore[0];
+        if (keepOtherCase)
+        {
+            first = char.IsUpper(otherCore[0]) ? char.ToUpperInvariant(first) : char.ToLowerInvariant(first);
+        }
         return prefix + first + nowCore[1..] + suffix;
     }
 
