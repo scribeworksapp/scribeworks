@@ -122,6 +122,9 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<long?>("ImproveTranscriptionSince")
+                        .HasColumnType("bigint");
+
                     b.Property<bool>("IsAdmin")
                         .HasColumnType("boolean");
 
@@ -413,6 +416,14 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<long?>("ImproveTranscriptionChangedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("ImproveTranscriptionEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("SignUpMode")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
@@ -445,6 +456,7 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         {
                             Id = 1,
                             AgentsEnabled = true,
+                            ImproveTranscriptionEnabled = true,
                             VoiceProfilesEnabled = false,
                             VoiceUnusedMonths = 12
                         });
@@ -830,6 +842,153 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     b.HasIndex("OwnerUserId");
 
                     b.ToTable("VocabularyTerms");
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Corrections.Data.TranscriptCorrection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("At")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("CharStart")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CleanAfter")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CleanBefore")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CleanupMode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("CleanupModel")
+                        .HasColumnType("text");
+
+                    b.Property<long>("EndMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("LineSnapshot")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RawAfter")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("RawBefore")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("RecordingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RemovedLineJson")
+                        .HasColumnType("text");
+
+                    b.Property<int>("SegmentIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("StartMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("TranscriptionRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("UndoesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("WholeLine")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.HasIndex("TranscriptionRunId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("RecordingId", "SegmentIndex", "At");
+
+                    b.ToTable("TranscriptCorrections");
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Corrections.Data.TranscriptionRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AppVersion")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("BatteryPauses")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Engine")
+                        .HasColumnType("text");
+
+                    b.Property<long?>("FinishedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("HeatPauses")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ModelFileVersion")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("OsVersion")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PhoneName")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("RecordingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long?>("TranscribingMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool?>("VocabularyHints")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordingId", "CreatedAt");
+
+                    b.ToTable("TranscriptionRuns");
                 });
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.DeviceSessions.Data.DeviceSession", b =>
@@ -2081,6 +2240,36 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .WithMany()
                         .HasForeignKey("OwnerUserId")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Corrections.Data.TranscriptCorrection", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Recordings.Data.Recording", null)
+                        .WithMany()
+                        .HasForeignKey("RecordingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ScribeWorks.WebApi.Features.Corrections.Data.TranscriptionRun", null)
+                        .WithMany()
+                        .HasForeignKey("TranscriptionRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Corrections.Data.TranscriptionRun", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Recordings.Data.Recording", null)
+                        .WithMany()
+                        .HasForeignKey("RecordingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.DeviceSessions.Data.DeviceSession", b =>
