@@ -60,7 +60,7 @@ test('CorrectionsSection_TurnOff_AsksFirst', async ({ mount, page }) => {
   const component = await mount(
     <CorrectionsSectionStory
       routes={{ [get]: on, [put]: off }}
-      afterPut={{ [get]: off, [put]: off }}
+      afterPut={[{ [get]: off, [put]: off }]}
     />,
   );
 
@@ -166,7 +166,10 @@ test('CorrectionsSection_SwitchOffAndOn_KeepsThePeriod', async ({ mount, page })
   const component = await mount(
     <CorrectionsSectionStory
       routes={{ [days90]: sixWords, [days30]: on, [put]: off }}
-      afterPut={{ [days30]: on, [put]: sixWords }}
+      afterPut={[
+        { [days30]: off, [put]: sixWords },
+        { [days30]: on, [put]: sixWords },
+      ]}
     />,
   );
 
@@ -174,20 +177,36 @@ test('CorrectionsSection_SwitchOffAndOn_KeepsThePeriod', async ({ mount, page })
   await expect(component.getByTestId('corrections-words')).toContainText('First 1 of 48');
   await component.getByRole('switch').click();
   await page.getByRole('button', { name: 'Turn off' }).click();
-  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(component).toContainText('Joining is off for this server');
 
-  await expect(component.getByLabel('Period')).toHaveValue('30');
+  await component.getByRole('switch').click();
   await expect(component.getByTestId('corrections-words')).toContainText('First 1 of 48');
+  await expect(component.getByLabel('Period')).toHaveValue('30');
   const all = await calls(page);
+  expect(all.filter((c) => c.startsWith('PUT '))).toHaveLength(2);
   expect(all.at(-1)).toBe('GET /api/admin/corrections?days=30');
-  expect(all.at(-2)).toContain(put);
+});
+
+test('CorrectionsSection_SavedButReadFailed_ShowsSwitchAsSavedAndALoadError', async ({ mount }) => {
+  const component = await mount(
+    <CorrectionsSectionStory
+      routes={{ [get]: on, [put]: off }}
+      afterPut={[{ [get]: { status: 500 }, [put]: off }]}
+    />,
+  );
+
+  await component.getByRole('switch').click();
+  await component.page().getByRole('button', { name: 'Turn off' }).click();
+  await expect(component.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await expect(component.getByRole('alert')).toHaveText("Couldn't load this. Try again.");
+  await expect(component).not.toContainText("Couldn't save");
 });
 
 test('CorrectionsSection_SlowReadBeforeSwitch_DoesNotOverwriteIt', async ({ mount, page }) => {
   const component = await mount(
     <CorrectionsSectionStory
       routes={{ [days90]: on, [days30]: on, [put]: off }}
-      afterPut={{ [days30]: off, [put]: off }}
+      afterPut={[{ [days30]: off, [put]: off }]}
       slowFirst={{ [days30]: 800 }}
     />,
   );
@@ -241,4 +260,5 @@ test('CorrectionsSection_Off_WithNoLabel_ShowsNoStatusLine', async ({ mount }) =
   await expect(component.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
   await expect(component.getByRole('switch')).toHaveAccessibleDescription('');
   await expect(component).not.toContainText(/Off since/);
+  await expect(component.getByText('Off', { exact: true })).toHaveCount(0);
 });

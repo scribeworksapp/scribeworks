@@ -7,28 +7,29 @@ import { CorrectionsSection } from './CorrectionsSection';
 // "METHOD path body".
 export function CorrectionsSectionStory({
   routes,
-  afterPut,
+  afterPut = [],
   slowFirst,
 }: {
   routes: Record<string, StubRoute>;
-  // Answers every request once a PUT has been made: the server's state after the save.
-  afterPut?: Record<string, StubRoute>;
+  // The server's state after each save: the first set answers once one PUT has been made, the next after two, and so on.
+  afterPut?: Record<string, StubRoute>[];
   // "METHOD path?query" -> ms: the first request for that key answers late.
   slowFirst?: Record<string, number>;
 }) {
   useState(() => {
     const calls: string[] = [];
     (window as unknown as { calls: string[] }).calls = calls;
-    stubContract(routes);
-    const before = globalThis.fetch;
-    if (afterPut) stubContract(afterPut);
-    const after = globalThis.fetch;
-    let putMade = false;
+    // fetches[n] answers once n PUTs have been made.
+    const fetches = [routes, ...afterPut].map((set) => {
+      stubContract(set);
+      return globalThis.fetch;
+    });
+    let puts = 0;
     const slowed = new Set<string>();
     globalThis.fetch = async (input, init) => {
       const method = init?.method ?? 'GET';
-      const stubbed = putMade ? after : before;
-      if (method === 'PUT') putMade = true;
+      const stubbed = fetches[Math.min(puts, fetches.length - 1)];
+      if (method === 'PUT') puts++;
       calls.push(`${method} ${String(input)} ${String(init?.body ?? '')}`.trim());
       const key = `${method} ${String(input)}`;
       const delay = slowFirst?.[key];

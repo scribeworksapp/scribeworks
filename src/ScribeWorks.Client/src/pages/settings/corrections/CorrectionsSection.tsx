@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { adminCorrectionsApi } from '../../../api/adminCorrections';
 import type { CorrectedWord, CorrectionsPageView } from '../../../api/adminCorrectionsTypes';
 import { vocabularyApi } from '../../../api/vocabulary';
-import type { TermRow, UpdateTermRequest } from '../../../api/vocabularyTypes';
+import type { UpdateTermRequest } from '../../../api/vocabularyTypes';
 import { Dialog } from '../../../components/Dialog';
 import { useToast } from '../../../components/Toast';
 import type { SectionProps } from '../../SettingsPage';
@@ -80,11 +80,24 @@ export function CorrectionsSection(props: SectionProps) {
     setBusy(true);
     setError(null);
     try {
-      await adminCorrectionsApi.setEnabled(enabled);
-      const fresh = await adminCorrectionsApi.get(days);
-      if (mine === newest.current) setView(fresh);
-    } catch {
-      setError(SAVE_FAILED);
+      let saved: CorrectionsPageView;
+      try {
+        saved = await adminCorrectionsApi.setEnabled(enabled);
+      } catch {
+        setError(SAVE_FAILED);
+        return;
+      }
+      try {
+        const fresh = await adminCorrectionsApi.get(days);
+        if (mine === newest.current) setView(fresh);
+      } catch {
+        // The save went through: show the switch as saved, with the 90-day figures the PUT answered with.
+        if (mine === newest.current) {
+          setDays(90);
+          setView(saved);
+          setError(LOAD_FAILED);
+        }
+      }
     } finally {
       setAsking(false);
       setBusy(false);
@@ -100,21 +113,8 @@ export function CorrectionsSection(props: SectionProps) {
       cleanUpRecordingIds,
     });
     setAdding(null);
-    toast.show({
-      message: result.toastLabel,
-      action: { label: 'Undo', onClick: () => void undoAdd(result.term) },
-    });
+    toast.show({ message: result.toastLabel });
     setReload((n) => n + 1);
-  }
-
-  async function undoAdd(term: TermRow) {
-    try {
-      await vocabularyApi.remove(term.id);
-      toast.show({ message: `${term.writeAs} removed.` });
-      setReload((n) => n + 1);
-    } catch {
-      toast.show({ message: `Could not remove ${term.writeAs}.` });
-    }
   }
 
   if (!view) {
@@ -143,13 +143,14 @@ export function CorrectionsSection(props: SectionProps) {
         <div className="grid gap-1">
           <h2 className="text-lg font-bold text-ink">Corrections</h2>
           <p className="text-meta text-ink-muted">
-            Words changed by the {view.joinedCount === 0 ? 'people' : who} “Help improve
+            Words changed by the {view.joinedCount === 0 ? 'people who joined' : who} “Help improve
             transcription”. It stays on this server unless you export it.
           </p>
         </div>
         {view.enabled && (
           <select
             aria-label="Period"
+            disabled={busy}
             className="field"
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
