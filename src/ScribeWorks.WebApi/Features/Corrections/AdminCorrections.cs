@@ -23,12 +23,10 @@ public class AdminCorrections(AppDbContext db, TimeProvider clock) : IAdminCorre
 
     private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
 
-    private static readonly CorrectionKind[] Counted = [CorrectionKind.Misheard, CorrectionKind.Cleanup, CorrectionKind.Formatting, CorrectionKind.Rewrite];
-
     public async Task<CorrectionsPageView> GetAsync(int days)
     {
         var settings = await db.ServerSettings.AsNoTracking().SingleAsync(s => s.Id == ServerSettings.ROW_ID);
-        var joined = await db.Users.AsNoTracking().CountAsync(u => u.ImproveTranscriptionSince != null);
+        var joined = await db.Users.AsNoTracking().CountAsync(u => u.State == UserState.Approved && u.ImproveTranscriptionSince != null);
         var people = await db.Users.AsNoTracking().CountAsync(u => u.State == UserState.Approved);
         if (!settings.ImproveTranscriptionEnabled)
         {
@@ -38,18 +36,36 @@ public class AdminCorrections(AppDbContext db, TimeProvider clock) : IAdminCorre
 
         var cutoff = clock.GetUtcNow().AddDays(-days);
         var rows = await db.TranscriptCorrections.AsNoTracking()
-            .Where(c => c.State == CorrectionState.Applied && Counted.Contains(c.Kind) && c.At >= cutoff)
+            .Where(c => (c.State == CorrectionState.Applied || c.State == CorrectionState.Cut || c.State == CorrectionState.Detached)
+                && (c.Kind == CorrectionKind.Misheard || c.Kind == CorrectionKind.Cleanup || c.Kind == CorrectionKind.Formatting || c.Kind == CorrectionKind.Rewrite)
+                && c.At >= cutoff)
             .Join(db.Recordings.Where(r => r.DeletedAt == null), c => c.RecordingId, r => r.Id, (c, r) => new { Correction = c, Recording = r })
-            .Where(x => db.Users.Any(u => u.Id == x.Recording.UserId && u.ImproveTranscriptionSince != null))
-            .Select(x => new Row(x.Correction.Kind, x.Correction.RawBefore, x.Correction.RawAfter, x.Correction.WholeLine, x.Recording.Id, x.Recording.UserId, x.Recording.Engine, x.Recording.Language, x.Recording.RecordedAt, x.Recording.RecordedOffsetMinutes, x.Recording.DurationMs))
+            .Where(x => db.Users.Any(u => u.Id == x.Recording.UserId && u.State == UserState.Approved && u.ImproveTranscriptionSince != null))
+            .Join(db.TranscriptionRuns, x => x.Correction.TranscriptionRunId, run => run.Id, (x, run) => new Row(
+                x.Correction.Kind, x.Correction.RawBefore, x.Correction.RawAfter, x.Correction.WholeLine, x.Recording.Id, x.Recording.UserId,
+                x.Recording.Engine, run.Engine, x.Correction.Language ?? x.Recording.Language, x.Recording.RecordedAt, x.Recording.RecordedOffsetMinutes, x.Recording.DurationMs))
             .ToListAsync();
 
         var (words, wordsTotal) = await WordsAsync(rows);
         var misheard = rows.Where(r => r.Kind == CorrectionKind.Misheard).ToList();
-        var transcribed = await db.Recordings.AsNoTracking()
-            .Where(r => r.DeletedAt == null && r.RecordedAt >= cutoff && db.Users.Any(u => u.Id == r.UserId && u.ImproveTranscriptionSince != null))
-            .Select(r => new { r.Engine, r.Language, r.Words })
+
+        // The words behind the figures: every recording of a joined person recorded in the window, and every recording a counted
+        // correction was made on, each once per group. A recording's current Words stands in for every one of its runs, because a
+        // run keeps no word count; it is the same audio.
+        var correctedIds = rows.Select(r => r.RecordingId).Distinct().ToList();
+        var recordings = await db.Recordings.AsNoTracking()
+            .Where(r => r.DeletedAt == null
+                && ((r.RecordedAt >= cutoff && db.Users.Any(u => u.Id == r.UserId && u.State == UserState.Approved && u.ImproveTranscriptionSince != null)) || correctedIds.Contains(r.Id)))
+            .Select(r => new { r.Id, r.Language, r.Words })
             .ToListAsync();
+        var ids = recordings.Select(r => r.Id).ToList();
+        var runEngines = (await db.TranscriptionRuns.AsNoTracking().Where(t => ids.Contains(t.RecordingId)).Select(t => new { t.RecordingId, t.Engine }).Distinct().ToListAsync())
+            .ToLookup(t => t.RecordingId, t => t.Engine ?? UNKNOWN);
+        var rowLanguages = misheard.GroupBy(r => r.RecordingId).ToDictionary(g => g.Key, g => g.Select(r => LanguageOf(r.Language)).ToHashSet());
+        var modelWords = recordings.SelectMany(r => runEngines[r.Id].Distinct().Select(e => (Key: e, r.Words))).ToList();
+        var languageWords = recordings
+            .SelectMany(r => (rowLanguages.TryGetValue(r.Id, out var set) ? set : []).Append(LanguageOf(r.Language)).Distinct().Select(l => (Key: l, r.Words)))
+            .ToList();
         return new CorrectionsPageView(
             true,
             null,
@@ -58,8 +74,8 @@ public class AdminCorrections(AppDbContext db, TimeProvider clock) : IAdminCorre
             Totals(rows),
             words,
             wordsTotal,
-            ByModel(misheard, transcribed.Select(t => (t.Engine ?? UNKNOWN, t.Words)).ToList()),
-            ByLanguage(misheard, transcribed.Select(t => (LanguageOf(t.Language), t.Words)).ToList()),
+            ByModel(misheard, modelWords),
+            ByLanguage(misheard, languageWords),
             await RecordingsAsync(rows));
     }
 
@@ -100,32 +116,31 @@ public class AdminCorrections(AppDbContext db, TimeProvider clock) : IAdminCorre
     {
         var groups = rows
             .Where(r => r.Kind == CorrectionKind.Misheard && !r.WholeLine && r.After.Length > 0)
-            .GroupBy(r => r.After, StringComparer.Ordinal)
+            .GroupBy(r => r.After, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
             .ToList();
         var shown = groups.Take(WORDS_SHOWN).ToList();
-        var shownWords = shown.Select(g => g.Key).ToList();
-        var serverTerms = (await db.VocabularyTerms.AsNoTracking().Where(t => t.OwnerUserId == null && shownWords.Contains(t.WriteAs)).Select(t => t.WriteAs).ToListAsync()).ToHashSet(StringComparer.Ordinal);
+        var serverTerms = (await db.VocabularyTerms.AsNoTracking().Where(t => t.OwnerUserId == null).Select(t => t.WriteAs).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var views = shown.Select(g => new CorrectedWordView(
             g.Key,
-            g.GroupBy(r => r.Before, StringComparer.Ordinal).OrderByDescending(h => h.Count()).ThenBy(h => h.Key, StringComparer.Ordinal).Select(h => new HeardAsView(h.Key, h.Count())).ToList(),
+            g.GroupBy(r => r.Before, StringComparer.OrdinalIgnoreCase).OrderByDescending(h => h.Count()).ThenBy(h => h.Key, StringComparer.Ordinal).Select(h => new HeardAsView(h.Key, h.Count())).ToList(),
             g.Count(),
             g.Select(r => r.RecordingId).Distinct().Count(),
             serverTerms.Contains(g.Key))).ToList();
         return (views, groups.Count);
     }
 
-    private static List<CorrectionsByModelView> ByModel(List<Row> misheard, List<(string Name, int Words)> transcribed)
-        => misheard.GroupBy(r => r.Engine ?? UNKNOWN).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g =>
+    private static List<CorrectionsByModelView> ByModel(List<Row> misheard, List<(string Key, int Words)> transcribed)
+        => misheard.GroupBy(r => r.RunEngine ?? UNKNOWN).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g =>
         {
-            var words = transcribed.Where(t => t.Name == g.Key).Sum(t => t.Words);
+            var words = transcribed.Where(t => t.Key == g.Key).Sum(t => t.Words);
             return new CorrectionsByModelView(g.Key, g.Count(), words, Per1000(g.Count(), words));
         }).ToList();
 
-    private static List<CorrectionsByLanguageView> ByLanguage(List<Row> misheard, List<(string Name, int Words)> transcribed)
+    private static List<CorrectionsByLanguageView> ByLanguage(List<Row> misheard, List<(string Key, int Words)> transcribed)
         => misheard.GroupBy(r => LanguageOf(r.Language)).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g =>
         {
-            var words = transcribed.Where(t => t.Name == g.Key).Sum(t => t.Words);
+            var words = transcribed.Where(t => t.Key == g.Key).Sum(t => t.Words);
             return new CorrectionsByLanguageView(g.Key, g.Count(), words, Per1000(g.Count(), words));
         }).ToList();
 
@@ -144,5 +159,5 @@ public class AdminCorrections(AppDbContext db, TimeProvider clock) : IAdminCorre
         }).ToList();
     }
 
-    private sealed record Row(CorrectionKind Kind, string Before, string After, bool WholeLine, Guid RecordingId, Guid UserId, string? Engine, string? Language, DateTimeOffset RecordedAt, int OffsetMinutes, long DurationMs);
+    private sealed record Row(CorrectionKind Kind, string Before, string After, bool WholeLine, Guid RecordingId, Guid UserId, string? Engine, string? RunEngine, string? Language, DateTimeOffset RecordedAt, int OffsetMinutes, long DurationMs);
 }

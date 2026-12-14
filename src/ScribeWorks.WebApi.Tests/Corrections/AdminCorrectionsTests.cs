@@ -96,13 +96,114 @@ public class AdminCorrectionsTests : CorrectionsFixture
         var (_, id, _) = await JoinedWithRecordingAsync("admin-corrections-undone");
         await CorrectAsync(id, "cube control", "kubectl");
         await CorrectAsync(id, "post grass", "Postgres", state: CorrectionState.Undone);
-        await CorrectAsync(id, "kay eight s", "k8s", state: CorrectionState.Detached);
-        await CorrectAsync(id, "gee rpc", "gRPC", state: CorrectionState.Cut);
 
         var page = await PageAsync();
 
         page.Totals.Total.ShouldBe(1);
         page.Words.Select(w => w.WriteAs).ToList().ShouldBe(["kubectl"]);
+    }
+
+    [Test]
+    public async Task Get_ShouldCountCutAndDetachedCorrections()
+    {
+        var (_, id, _) = await JoinedWithRecordingAsync("admin-corrections-cut");
+        await CorrectAsync(id, "cube control", "kubectl");
+        await CorrectAsync(id, "gee rpc", "gRPC", state: CorrectionState.Cut);
+        await CorrectAsync(id, "kay eight s", "k8s", state: CorrectionState.Detached);
+
+        var page = await PageAsync();
+
+        page.Totals.Total.ShouldBe(3);
+        page.Words.Select(w => w.WriteAs).Order().ToList().ShouldBe(["gRPC", "k8s", "kubectl"]);
+    }
+
+    [Test]
+    public async Task Get_ShouldCountOnlyTheLastDays()
+    {
+        var (_, id, _) = await JoinedWithRecordingAsync("admin-corrections-window");
+        await CorrectAsync(id, "cube control", "kubectl");
+        var old = await CorrectAsync(id, "post grass", "Postgres");
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.TranscriptCorrections.SingleAsync(c => c.Id == old.Id)).At = Clock.GetUtcNow().AddDays(-100);
+            await db.SaveChangesAsync();
+        }
+
+        var page = await PageAsync();
+
+        page.Totals.Total.ShouldBe(1);
+        page.Words.Select(w => w.WriteAs).ToList().ShouldBe(["kubectl"]);
+    }
+
+    [Test]
+    public async Task Get_ByModel_ShouldKeepACorrectionUnderTheModelOfItsOwnRun()
+    {
+        var (_, id, _) = await JoinedWithRecordingAsync("admin-corrections-runs");
+        await DescribeAsync(id, "Parakeet", "en", 1_000);
+        Guid firstRun;
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var run = await db.TranscriptionRuns.Where(r => r.RecordingId == id).SingleAsync();
+            run.Engine = "whisper-small";
+            firstRun = run.Id;
+            db.TranscriptionRuns.Add(new TranscriptionRun { Id = Guid.NewGuid(), RecordingId = id, CreatedAt = run.CreatedAt.AddHours(1), Source = TranscriptionRunSource.Again, Engine = "Parakeet" });
+            await db.SaveChangesAsync();
+        }
+
+        await CorrectionsSeed.AddAsync(Factory.Services, id, new TranscriptCorrection { RawBefore = "cube control", RawAfter = "kubectl", Kind = CorrectionKind.Misheard, TranscriptionRunId = firstRun }, "kubectl");
+
+        var page = await PageAsync();
+
+        page.ByModel.ShouldBe([new CorrectionsByModelView("whisper-small", 1, 1_000, 1.0)]);
+    }
+
+    [Test]
+    public async Task Get_ByLanguage_ShouldCountARowUnderItsOwnLanguage()
+    {
+        var (_, id, _) = await JoinedWithRecordingAsync("admin-corrections-language");
+        await DescribeAsync(id, "whisper-small", "en", 1_000);
+        await CorrectionsSeed.AddAsync(Factory.Services, id, new TranscriptCorrection { RawBefore = "sa wat dee", RawAfter = "sawasdee", Kind = CorrectionKind.Misheard, Language = "th" }, "sawasdee");
+
+        var page = await PageAsync();
+
+        page.ByLanguage.ShouldBe([new CorrectionsByLanguageView("Thai", 1, 1_000, 1.0)]);
+    }
+
+    [Test]
+    public async Task Get_WhenRecordingIsOlderThanTheWindow_ShouldStillCountItsWords()
+    {
+        var (_, id, _) = await JoinedWithRecordingAsync("admin-corrections-old");
+        await DescribeAsync(id, "whisper-small", "en", 4_000);
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Recordings.SingleAsync(r => r.Id == id)).RecordedAt = Clock.GetUtcNow().AddDays(-400);
+            await db.SaveChangesAsync();
+        }
+
+        await CorrectAsync(id, "cube control", "kubectl");
+
+        var page = await PageAsync();
+
+        page.ByModel.ShouldBe([new CorrectionsByModelView("whisper-small", 1, 4_000, 0.3)]);
+    }
+
+    [Test]
+    public async Task Get_WhenWordsDifferOnlyByCase_ShouldGroupThemAndMatchTheServerVocabulary()
+    {
+        var (_, id, _) = await JoinedWithRecordingAsync("admin-corrections-case");
+        await CorrectAsync(id, "cube control", "kubectl");
+        await CorrectAsync(id, "Cube control", "Kubectl");
+        await new CleanupSeed(Factory.Services, Clock).TermAsync(null, "KubeCtl");
+
+        var page = await PageAsync();
+
+        page.Words.Count.ShouldBe(1);
+        page.Words[0].Times.ShouldBe(2);
+        page.Words[0].HeardAs.Count.ShouldBe(1);
+        page.Words[0].InServerVocabulary.ShouldBeTrue();
     }
 
     [Test]
@@ -201,8 +302,6 @@ public class AdminCorrectionsTests : CorrectionsFixture
         await CorrectAsync(id, "post grass", "Postgres");
         await CorrectAsync(id, "cube control", "kubectl");
         await new CleanupSeed(Factory.Services, Clock).TermAsync(null, "Postgres");
-        var owner = await TestUsers.ApprovedAsync("admin-corrections-vocab-owner@example.test");
-        _ = owner;
 
         var page = await PageAsync();
 
