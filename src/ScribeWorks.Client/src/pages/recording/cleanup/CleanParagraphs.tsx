@@ -226,31 +226,29 @@ export function CleanParagraphs({
               </button>
               <p className="text-[1.0625rem] leading-8 text-ink">
                 {paragraph.items.map(([segment, position]) => (
-                  <Sentence
+                  <LineEditor
                     key={segment.index}
-                    segment={segment}
-                    playing={segment.index === playingIndex}
-                    matches={indexed.filter(([m]) => m.segment === position)}
-                    activeMatch={activeMatch}
-                    onSeek={onSeek}
-                    refCallback={(el) => {
-                      sentenceRefs.current[position] = el;
-                    }}
-                  />
+                    index={segment.index}
+                    view="clean"
+                    text={segment.text}
+                  >
+                    <Sentence
+                      segment={segment}
+                      playing={segment.index === playingIndex}
+                      matches={indexed.filter(([m]) => m.segment === position)}
+                      activeMatch={activeMatch}
+                      onSeek={onSeek}
+                      refCallback={(el) => {
+                        sentenceRefs.current[position] = el;
+                      }}
+                    />
+                  </LineEditor>
                 ))}
                 {(() => {
                   const tag = sharedTag(paragraph.items.map(([s]) => tagOf.get(s.index) ?? null));
                   return tag && <LanguageTag code={tag} />;
                 })()}
               </p>
-              {paragraph.items.map(([segment]) => (
-                <LineEditor
-                  key={segment.index}
-                  index={segment.index}
-                  view="clean"
-                  text={segment.text}
-                />
-              ))}
             </div>
           ))}
         </Fragment>

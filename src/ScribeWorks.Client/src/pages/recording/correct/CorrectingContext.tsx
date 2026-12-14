@@ -22,7 +22,7 @@ export type Correcting = {
   waitLabel: string | null;
   // The transcript tab that is open: Clean, Changes or Raw.
   view: CleanupViewName;
-  // Null unless a line is open in the tab that is showing: changing the tab closes the editor.
+  // The line being corrected. Null once the tab changes or canCorrect turns false: the editor closes.
   editing: Editing | null;
   startFromSelection: (index: number, start: number, end: number) => void;
   startFromLine: (index: number) => void;
@@ -63,6 +63,13 @@ type Props = {
 
 export function CorrectingProvider({ canCorrect, waitLabel, view, replacePage, children }: Props) {
   const [open, setOpen] = useState<Editing | null>(null);
+  // Changing the tab, or losing the right to correct, closes the editor for good: it must not come back with a stale line
+  // when the person returns.
+  const [seen, setSeen] = useState({ view, canCorrect });
+  if (seen.view !== view || seen.canCorrect !== canCorrect) {
+    setSeen({ view, canCorrect });
+    setOpen(null);
+  }
   const listeners = useRef(new Set<(result: CorrectionResultView) => void>());
 
   const startFromSelection = useCallback(
@@ -92,7 +99,7 @@ export function CorrectingProvider({ canCorrect, waitLabel, view, replacePage, c
       canCorrect,
       waitLabel,
       view,
-      editing: canCorrect && open !== null && open.view === view ? open : null,
+      editing: open,
       startFromSelection,
       startFromLine,
       cancel,

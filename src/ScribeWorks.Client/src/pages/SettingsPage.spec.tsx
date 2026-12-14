@@ -241,7 +241,7 @@ const improveRoute = (page: Page, shown: boolean) =>
     }),
   );
 
-test('settings: Improve transcription and Corrections show only while the server says shown', async ({
+test('settings: Improve transcription and Corrections show for an admin while the server says shown', async ({
   mount,
   page,
 }) => {
@@ -249,9 +249,8 @@ test('settings: Improve transcription and Corrections show only while the server
   await improveRoute(page, true);
   const component = await mount(<SettingsPageStory />, { hooksConfig: { route: '/settings' } });
 
-  const tabs = component.getByRole('tab');
-  await expect(tabs.nth(10)).toHaveText('Improve transcription');
-  await expect(tabs.last()).toHaveText('Corrections');
+  await expect(component.getByRole('tab', { name: 'Improve transcription' })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Corrections' })).toBeVisible();
 });
 
 test('settings: Improve transcription is for everyone, Corrections for an admin', async ({
@@ -266,8 +265,24 @@ test('settings: Improve transcription is for everyone, Corrections for an admin'
   await expect(component.getByRole('tab', { name: 'Corrections' })).toHaveCount(0);
 });
 
-test('settings: both entries hide while shown is false', async ({ mount, page }) => {
+test('settings: with the server switch off an admin keeps Corrections and loses Improve transcription', async ({
+  mount,
+  page,
+}) => {
   await signInAs(page, true);
+  await improveRoute(page, false);
+  const component = await mount(<SettingsPageStory />, { hooksConfig: { route: '/settings' } });
+
+  await expect(component.getByRole('tab', { name: 'Phones' })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Corrections' })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Improve transcription' })).toHaveCount(0);
+});
+
+test('settings: with the server switch off a member sees neither entry', async ({
+  mount,
+  page,
+}) => {
+  await signInAs(page, false);
   await improveRoute(page, false);
   const component = await mount(<SettingsPageStory />, { hooksConfig: { route: '/settings' } });
 

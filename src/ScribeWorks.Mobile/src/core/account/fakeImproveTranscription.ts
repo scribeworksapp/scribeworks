@@ -10,7 +10,7 @@ export interface FakeImproveTranscription extends ImproveTranscriptionApi {
   failWith: ApiFailure | null;
 }
 
-const off: ImproveTranscriptionView = {
+const notJoined: ImproveTranscriptionView = {
   shown: true,
   joined: false,
   sinceLabel: null,
@@ -24,7 +24,7 @@ export function createFakeImproveTranscription(
   seed: Partial<ImproveTranscriptionView> = {},
 ): FakeImproveTranscription {
   const fake: FakeImproveTranscription = {
-    view: { ...off, ...seed },
+    view: { ...notJoined, ...seed },
     sets: [],
     failWith: null,
     get: async () => {

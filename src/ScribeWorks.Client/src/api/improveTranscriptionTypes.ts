@@ -1,5 +1,6 @@
 // C2 of SCR-1425: Settings › Improve transcription. Mirrors src/contracts/improve-transcription/*.json.
-// shown is false when the admin switched the server off: everything then hides.
+// shown is false when the admin switched the server off: Improve transcription then hides (an admin still sees Corrections,
+// the page that turns it back on).
 export type ImproveTranscriptionView = {
   shown: boolean;
   joined: boolean;

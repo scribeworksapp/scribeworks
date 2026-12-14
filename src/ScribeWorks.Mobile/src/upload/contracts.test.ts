@@ -224,6 +224,28 @@ describe('contracts: K6 and K7 languages', () => {
   it('leaves the transcription block out when the phone has none', () => {
     const create = buildCreateRequest(recording, segments, 'Pixel 9');
     expect('transcription' in create).toBe(false);
+    const replace = buildReplaceRequest(
+      { ...recording, languages: replaceGolden.languages },
+      replaceGolden.segments,
+      'Pixel 9',
+      '2026-12-05T09:40:00+07:00',
+    );
+    expect('transcription' in replace).toBe(false);
+  });
+
+  it('TranscriptionDetails has exactly the keys of both goldens', () => {
+    const every: Required<TranscriptionDetails> = {
+      modelFileVersion: 'v',
+      appVersion: 'v',
+      osVersion: 'v',
+      finishedAt: 'v',
+      transcribingMs: 1,
+      heatPauses: 1,
+      batteryPauses: 1,
+      vocabularyHints: true,
+    };
+    expect(shapeDiff(every, createGoldenBody.transcription)).toEqual([]);
+    expect(shapeDiff(every, replaceGolden.transcription)).toEqual([]);
   });
 
   it('a row without spans or line languages builds the body it always did', () => {

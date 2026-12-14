@@ -84,6 +84,23 @@ describe('CorrectingContext', () => {
     expect(seen().editing).toBeNull();
   });
 
+  it('Clean, Raw, Clean does not bring the closed editor back', async () => {
+    const render = await mount({ view: 'clean' });
+    await act(async () => seen().startFromSelection(4, 2, 6));
+    await render({ view: 'raw' });
+    expect(seen().editing).toBeNull();
+    await render({ view: 'clean' });
+    expect(seen().editing).toBeNull();
+  });
+
+  it('losing and regaining canCorrect does not bring the closed editor back', async () => {
+    const render = await mount({ canCorrect: true });
+    await act(async () => seen().startFromLine(1));
+    await render({ canCorrect: false });
+    await render({ canCorrect: true });
+    expect(seen().editing).toBeNull();
+  });
+
   it('emitSaved ends the edit and tells each listener until it stops', async () => {
     await mount();
     const heard = vi.fn();

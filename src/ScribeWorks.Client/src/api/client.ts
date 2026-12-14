@@ -44,8 +44,10 @@ async function requestBlob<T>(method: string, path: string, body: Blob): Promise
   });
 }
 
-async function send<T>(path: string, init: RequestInit): Promise<T> {
-  const response = await fetch(path, { ...init, credentials: 'same-origin' });
+// Throws for a response that is not ok, as every call does: a 401 goes to the sign-in page through the registered handler,
+// any other status becomes an ApiError with the body's { error } text. A caller that reads more of the body clones the
+// response first.
+export async function throwIfNotOk(path: string, response: Response): Promise<void> {
   if (response.status === 401 && !ANSWER_401_PATHS.has(path)) {
     onUnauthorized(signInUrl(window.location.pathname + window.location.search));
     throw new ApiError('Not authorized', 401);
@@ -54,6 +56,11 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
     const { message, field } = await errorBody(response);
     throw new ApiError(message, response.status, field);
   }
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<T> {
+  const response = await fetch(path, { ...init, credentials: 'same-origin' });
+  await throwIfNotOk(path, response);
   return response.status === 204 ? (undefined as T) : response.json();
 }
 

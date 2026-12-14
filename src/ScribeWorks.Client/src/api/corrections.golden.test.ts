@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectMatchesGolden } from '../test-support/goldenShape';
 import { stubContract } from '../test-support/stubContract';
-import { ApiError } from './client';
+import { stubFetch } from '../test-support/stubFetch';
+import { ApiError, setOnUnauthorized } from './client';
 import { correctionsApi, LineChangedError } from './corrections';
 import type { CorrectionResultView, CorrectLineRequest, LineChangedBody } from './correctionsTypes';
 import type { RecordingPage } from './recordingsTypes';
@@ -54,7 +55,11 @@ const keysOf = (value: unknown) => Object.keys(value as object).sort();
 
 describe('corrections against the C2 goldens', () => {
   let restore = () => {};
-  afterEach(() => restore());
+  afterEach(() => {
+    restore();
+    restore = () => {};
+    vi.unstubAllGlobals();
+  });
 
   it('the request matches', () => {
     const request: CorrectLineRequest = { view: 'clean', text: 'a', expectedText: 'b' };
@@ -134,5 +139,42 @@ describe('corrections against the C2 goldens', () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error).not.toBeInstanceOf(LineChangedError);
     expect(error).toMatchObject({ message, status });
+  });
+
+  it('a 409 line_changed without a text for currentText is a plain 409, never an empty line', async () => {
+    for (const body of [
+      { error: 'line_changed' },
+      { error: 'line_changed', currentText: null },
+      { error: 'line_changed', currentText: 7 },
+    ]) {
+      stubFetch(409, body);
+      const error = await correctionsApi
+        .correct('r1', 2, { view: 'clean', text: 'a', expectedText: 'b' })
+        .catch((e: unknown) => e);
+      expect(error).not.toBeInstanceOf(LineChangedError);
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).toMatchObject({ message: 'line_changed', status: 409 });
+    }
+  });
+
+  it('a 409 that is not JSON reads as the shared client reads it', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('nope', { status: 409 })));
+    const error = await correctionsApi.undo('r1', 'c1').catch((e: unknown) => e);
+    expect(error).not.toBeInstanceOf(LineChangedError);
+    expect(error).toMatchObject({ message: 'Request failed (409)', status: 409 });
+  });
+
+  it('a 401 goes to the sign-in page through the registered handler', async () => {
+    window.history.pushState({}, '', '/recordings/r1?view=raw');
+    stubFetch(401);
+    const onUnauthorized = vi.fn();
+    setOnUnauthorized(onUnauthorized);
+    const error = await correctionsApi
+      .correct('r1', 2, { view: 'raw', text: 'a', expectedText: 'b' })
+      .catch((e: unknown) => e);
+    expect(onUnauthorized).toHaveBeenCalledWith(
+      '/sign-in?returnTo=%2Frecordings%2Fr1%3Fview%3Draw',
+    );
+    expect(error).toMatchObject({ message: 'Not authorized', status: 401 });
   });
 });

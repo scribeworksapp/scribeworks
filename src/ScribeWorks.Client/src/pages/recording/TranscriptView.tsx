@@ -136,23 +136,24 @@ export function TranscriptView({
                     {segment.timeLabel}
                   </button>
                   <div className="min-w-0">
-                    <span
-                      tabIndex={0}
-                      {...lineProps(segment)}
-                      className="cursor-text select-text text-[1.0625rem] leading-8 text-ink"
-                    >
-                      <Line
-                        text={segment.text}
-                        matches={matches
-                          .map((m, idx): [Match, number] => [m, idx])
-                          .filter(([m]) => m.segment === i)}
-                        activeMatch={activeMatch}
-                      />
-                    </span>
+                    <LineEditor index={segment.index} view="raw" text={segment.text}>
+                      <span
+                        tabIndex={0}
+                        {...lineProps(segment)}
+                        className="cursor-text select-text text-[1.0625rem] leading-8 text-ink"
+                      >
+                        <Line
+                          text={segment.text}
+                          matches={matches
+                            .map((m, idx): [Match, number] => [m, idx])
+                            .filter(([m]) => m.segment === i)}
+                          activeMatch={activeMatch}
+                        />
+                      </span>
+                    </LineEditor>
                     {segment.languageTag && <LanguageTag code={segment.languageTag} />}
                   </div>
                 </div>
-                <LineEditor index={segment.index} view="raw" text={segment.text} />
               </li>
             ))}
           </ol>

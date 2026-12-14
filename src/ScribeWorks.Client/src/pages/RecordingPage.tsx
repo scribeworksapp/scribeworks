@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronIcon, PersonIcon, SearchIcon } from '../components/icons';
 import { ApiError } from '../api/client';
@@ -109,6 +109,12 @@ export function RecordingPage() {
     return () => clearInterval(timer);
   }, [findingSpeakers]);
 
+  // Stable, so the correcting context (which hands it out as replacePage) isn't rebuilt on every render.
+  const onChanged = useCallback((recording: RecordingView) => {
+    sequence.current += 1;
+    setLoad({ state: 'ready', recording, lost: false });
+  }, []);
+
   if (load.state === 'loading') return <p className="text-meta text-ink-muted">Loading…</p>;
   if (load.state === 'missing') return <NoAccess />;
   if (load.state === 'failed') {
@@ -126,10 +132,7 @@ export function RecordingPage() {
       onLost={() =>
         setLoad((shown) => (shown.state === 'ready' ? { ...shown, lost: true } : shown))
       }
-      onChanged={(recording) => {
-        sequence.current += 1;
-        setLoad({ state: 'ready', recording, lost: false });
-      }}
+      onChanged={onChanged}
     />
   );
 }

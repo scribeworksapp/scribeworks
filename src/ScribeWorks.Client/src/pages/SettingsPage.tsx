@@ -36,7 +36,8 @@ const you: SectionEntry[] = [
   { id: 'usage', label: 'Usage', Section: UsageSection },
   { id: 'voice-profile', label: 'Voice profile', Section: VoiceProfileSection },
 ];
-// Both come after the others and show only while the server's improve-transcription switch is on (shown).
+// Improve transcription ends You and shows only while the server's switch is on (shown). Corrections ends This server and
+// an admin always sees it, switch on or off, because it is the page that turns the switch back on (D40).
 const improve: SectionEntry = {
   id: 'improve-transcription',
   label: 'Improve transcription',
@@ -76,7 +77,7 @@ export function SettingsPage() {
         .catch(() => setPending(0));
     }
   }, [isAdmin]);
-  // The Improve transcription and Corrections entries wait for the server to say they are on.
+  // Improve transcription waits for the server to say it is on; if that read fails the entry stays hidden.
   const [improveShown, setImproveShown] = useState(false);
   useEffect(() => {
     improveTranscriptionApi
@@ -87,7 +88,7 @@ export function SettingsPage() {
   // The "This server" group is for admins; it hides once /api/me says the person is not one.
   const showServer = me?.isAdmin !== false;
   const youEntries = improveShown ? [...you, improve] : you;
-  const serverEntries = improveShown && isAdmin ? [...server, corrections] : server;
+  const serverEntries = isAdmin ? [...server, corrections] : server;
   const visible = showServer ? [...youEntries, ...serverEntries] : youEntries;
   const active = visible.find((s) => s.id === chosen) ?? visible[0];
   const { Section } = active;
