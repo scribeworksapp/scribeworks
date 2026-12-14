@@ -27,6 +27,10 @@ const gigaspeechBase =
 const senseVoiceBase =
   'https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/2365baeacb507f821a0c8120fcee3d484dba7a07';
 
+// The revision a base URL pins, shortened: the model's file version.
+const fileVersion = (id: string, base: string) =>
+  `${id}@${base.split('/resolve/')[1]?.slice(0, 7)}`;
+
 const totalBytes = (files: CatalogFile[]) => files.reduce((sum, file) => sum + file.bytes, 0);
 const sizeLabel = (files: CatalogFile[]) => `${Math.round(totalBytes(files) / 1e6)} MB`;
 
@@ -174,6 +178,7 @@ export const modelCatalog: CatalogModel[] = [
   {
     info: {
       id: 'whisper-small',
+      fileVersion: fileVersion('whisper-small', whisperBase),
       name: 'Whisper small',
       shortName: 'Whisper small',
       sizeLabel: sizeLabel(whisperFiles),
@@ -185,6 +190,7 @@ export const modelCatalog: CatalogModel[] = [
   {
     info: {
       id: 'gigaspeech2-thai',
+      fileVersion: fileVersion('gigaspeech2-thai', gigaspeechBase),
       name: 'GigaSpeech 2 Thai',
       shortName: 'GigaSpeech 2 Thai',
       sizeLabel: sizeLabel(gigaspeechFiles),
@@ -196,6 +202,7 @@ export const modelCatalog: CatalogModel[] = [
   {
     info: {
       id: 'sense-voice-small',
+      fileVersion: fileVersion('sense-voice-small', senseVoiceBase),
       name: 'SenseVoice Small',
       shortName: 'SenseVoice',
       sizeLabel: sizeLabel(senseVoiceFiles),
@@ -207,6 +214,7 @@ export const modelCatalog: CatalogModel[] = [
   {
     info: {
       id: 'parakeet-tdt-0.6b-int8',
+      fileVersion: fileVersion('parakeet-tdt-0.6b-int8', parakeetBase),
       name: 'Parakeet TDT 0.6B',
       shortName: 'Parakeet',
       sizeLabel: sizeLabel(parakeetFiles),

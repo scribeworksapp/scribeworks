@@ -10,6 +10,13 @@ describe('WhatLeavesSheet', () => {
     expect(screen.getByText(/AI provider your admin picked/)).toBeOnTheScreen();
   });
 
+  it('lists the phone and app details and says what goes with each transcript', async () => {
+    await render(<WhatLeavesSheet open onClose={() => undefined} />);
+
+    expect(await screen.findByText('\u2022 Phone and app details')).toBeOnTheScreen();
+    expect(screen.getByText(/whether your vocabulary was used/)).toBeOnTheScreen();
+  });
+
   it('draws nothing when closed', async () => {
     await render(<WhatLeavesSheet open={false} onClose={() => undefined} />);
 
