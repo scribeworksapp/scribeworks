@@ -109,11 +109,11 @@ describe('CorrectingContext', () => {
       stop = seen().onSaved(heard);
       seen().startFromLine(2);
     });
-    await act(async () => seen().emitSaved(result));
-    expect(heard).toHaveBeenCalledWith(result);
+    await act(async () => seen().emitSaved(result, { removed: false }));
+    expect(heard).toHaveBeenCalledWith(result, { removed: false });
     expect(seen().editing).toEqual({ index: 2, view: 'clean', start: 0, end: 0 });
     stop();
-    await act(async () => seen().emitSaved(result));
+    await act(async () => seen().emitSaved(result, { removed: false }));
     expect(heard).toHaveBeenCalledTimes(1);
   });
 
@@ -122,7 +122,7 @@ describe('CorrectingContext', () => {
     await act(async () => seen().startFromLine(2));
     await act(async () => seen().cancel());
     await act(async () => seen().startFromLine(5));
-    await act(async () => seen().emitSaved(result));
+    await act(async () => seen().emitSaved(result, { removed: false }));
     expect(seen().editing?.index).toBe(5);
   });
 

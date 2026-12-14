@@ -80,3 +80,45 @@ test('CorrectedToast_UnchangedSave_ShowsNothing', async ({ mount, page }) => {
   await page.getByRole('button', { name: 'Save a correction' }).click();
   await expect(page.getByTestId('corrected-toast')).toHaveCount(0);
 });
+
+test('CorrectedToast_RemovedLine_ShowsLineRemovedWithUndo', async ({ mount, page }) => {
+  await mount(<CorrectedToastStory result={withWriteAs} removed />);
+  await page.getByRole('button', { name: 'Save a correction' }).click();
+  const toast = page.getByTestId('corrected-toast');
+  await expect(toast).toContainText('Line removed.');
+  await expect(toast).not.toContainText('Corrected.');
+  await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+  await expect(toast.getByRole('button', { name: 'Always write it this way?' })).toHaveCount(0);
+});
+
+test('CorrectedToast_SecondSave_RestartsTenSeconds', async ({ mount, page }) => {
+  await page.clock.install();
+  await mount(<CorrectedToastStory result={withoutWriteAs} />);
+  const save = page.getByRole('button', { name: 'Save a correction' });
+  const toast = page.getByTestId('corrected-toast');
+  await save.click();
+  await page.clock.runFor(8_000);
+  await save.click();
+  await page.clock.runFor(9_000);
+  await expect(toast).toBeVisible();
+  await page.clock.runFor(1_500);
+  await expect(toast).toHaveCount(0);
+});
+
+test('CorrectedToast_UndoAnswersAfterNewerSave_KeepsNewerToast', async ({ mount, page }) => {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route(undoUrl, async (route) => {
+    await gate;
+    await route.fulfill({ status: 200, json: undone });
+  });
+  await mount(<CorrectedToastStory result={withoutWriteAs} />);
+  const save = page.getByRole('button', { name: 'Save a correction' });
+  await save.click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await save.click();
+  release();
+  const toast = page.getByTestId('corrected-toast');
+  await expect(toast).toContainText('Corrected.');
+  await expect(toast).not.toContainText('Changed back.');
+});

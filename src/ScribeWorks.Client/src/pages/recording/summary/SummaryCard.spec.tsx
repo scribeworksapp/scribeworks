@@ -320,3 +320,25 @@ test('SummaryCard_WhenTranscriptUnchanged_HidesNotice', async ({ mount }) => {
   );
   await expect(component.getByTestId(summaryTestIds.transcriptChanged)).toHaveCount(0);
 });
+
+test('SummaryCard_NoticeRegenerate_OverHandEditedSummary_AsksFirst', async ({ mount, page }) => {
+  const ready = load('summary-card-ready');
+  let posts = 0;
+  await page.route(summaryUrl, (route) => {
+    if (route.request().method() === 'POST') posts++;
+    return route.fulfill({ status: 202, json: ready });
+  });
+  const component = await mount(
+    <SummaryCardStory
+      initial={{ ...ready, transcriptChanged: true, editedLabel: 'Edited by you' }}
+      recordingId={id}
+      onSeek={() => undefined}
+    />,
+  );
+  await component
+    .getByTestId(summaryTestIds.transcriptChanged)
+    .getByRole('button', { name: 'Regenerate' })
+    .click();
+  await expect(page.getByRole('dialog', { name: 'Regenerate this summary?' })).toBeVisible();
+  expect(posts).toBe(0);
+});

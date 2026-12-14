@@ -9,17 +9,23 @@ declare global {
   }
 }
 
-function Saver({ result }: { result: CorrectionResultView }) {
+function Saver({ result, removed = false }: { result: CorrectionResultView; removed?: boolean }) {
   const { emitSaved } = useCorrecting();
   return (
-    <button type="button" onClick={() => emitSaved(result)}>
+    <button type="button" onClick={() => emitSaved(result, { removed })}>
       Save a correction
     </button>
   );
 }
 
 // The toast inside the context the recording page gives it, with a button that stands in for a saved line.
-export function CorrectedToastStory({ result }: { result: CorrectionResultView }) {
+export function CorrectedToastStory({
+  result,
+  removed = false,
+}: {
+  result: CorrectionResultView;
+  removed?: boolean;
+}) {
   return (
     <CorrectingProvider
       canCorrect
@@ -27,7 +33,7 @@ export function CorrectedToastStory({ result }: { result: CorrectionResultView }
       view="clean"
       replacePage={(page) => (window.toastPages ??= []).push(page.id)}
     >
-      <Saver result={result} />
+      <Saver result={result} removed={removed} />
       <CorrectedToast recordingId="rec-1" isAdmin={false} />
     </CorrectingProvider>
   );
