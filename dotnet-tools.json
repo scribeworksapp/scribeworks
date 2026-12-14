@@ -8,6 +8,13 @@
         "dotnet-ef"
       ],
       "rollForward": false
+    },
+    "oasdelta": {
+      "version": "1.0.3",
+      "commands": [
+        "oasdelta"
+      ],
+      "rollForward": false
     }
   }
 }

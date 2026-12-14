@@ -8,6 +8,7 @@ namespace ScribeWorks.WebApi.Features.Speakers;
 [Route("api/recordings/{id:guid}/speakers")]
 public class SpeakersController(ISpeakerReplies replies, ISpeakerNaming naming, ISpeakerMerging merging) : ApiControllerBase
 {
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpPatch("{speakerId:guid}")]
     [ProducesResponseType<RecordingPageView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
@@ -31,6 +32,7 @@ public class SpeakersController(ISpeakerReplies replies, ISpeakerNaming naming, 
     public Task<RecordingPageView> Unmerge(Guid id, Guid speakerId)
         => replies.AfterAsync(id, merging.UnmergeAsync(id, speakerId));
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpPost("identify")]
     [ProducesResponseType<RecordingPageView>(StatusCodes.Status202Accepted)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]

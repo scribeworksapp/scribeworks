@@ -11,6 +11,7 @@ namespace ScribeWorks.WebApi.Features.Cleanup;
 [Route("api/recordings/{id:guid}/cleanup")]
 public class CleanupController(ICleanupService cleanup) : ApiControllerBase
 {
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet]
     [ProducesResponseType<CleanupView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
@@ -21,6 +22,7 @@ public class CleanupController(ICleanupService cleanup) : ApiControllerBase
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     public Task<ChangesView> Changes(Guid id) => cleanup.ChangesAsync(id);
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpPost]
     [ProducesResponseType<CleanupView>(StatusCodes.Status202Accepted)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
