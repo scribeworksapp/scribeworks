@@ -106,6 +106,7 @@ public sealed class CorrectionsAfterCleanup(AppDbContext db, ITranscriptionRuns 
             RawAfter = row.RawAfter,
             CleanBefore = heard,
             CleanAfter = written,
+            CleanCharStart = found,
             Kind = CorrectionKind.Restored,
             UndoesId = row.Id,
             TranscriptionRunId = row.TranscriptionRunId,

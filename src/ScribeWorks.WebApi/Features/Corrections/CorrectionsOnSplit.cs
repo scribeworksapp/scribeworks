@@ -10,7 +10,7 @@ namespace ScribeWorks.WebApi.Features.Corrections;
 [RegisterPerRequest(For = typeof(ICorrectionsOnSplit))]
 public sealed class CorrectionsOnSplit(AppDbContext db, ITranscriptionRuns runs) : ICorrectionsOnSplit
 {
-    public async Task MoveAsync(Guid recordingId, int index, int newIndex, int atChar)
+    public async Task MoveAsync(Guid recordingId, int index, int newIndex, int atChar, int? cleanShift)
     {
         var current = await runs.LatestAsync(recordingId);
         if (current is null)
@@ -30,6 +30,7 @@ public sealed class CorrectionsOnSplit(AppDbContext db, ITranscriptionRuns runs)
         var zoneStart = first.Text.Length;
         var zoneEnd = atChar;
         var offset = atChar;
+        var cleanOffset = cleanShift;
         foreach (var row in CorrectionLine.Ordered(rows).AsEnumerable().Reverse())
         {
             var start = row.CharStart;
@@ -39,6 +40,7 @@ public sealed class CorrectionsOnSplit(AppDbContext db, ITranscriptionRuns runs)
             {
                 row.SegmentIndex = newIndex;
                 row.CharStart = start - offset;
+                row.CleanCharStart = row.CleanCharStart - cleanOffset;
                 continue;
             }
 
@@ -61,6 +63,10 @@ public sealed class CorrectionsOnSplit(AppDbContext db, ITranscriptionRuns runs)
             }
 
             offset -= delta;
+            if (row.CleanBefore is not null && row.CleanAfter is not null)
+            {
+                cleanOffset -= row.CleanAfter.Length - row.CleanBefore.Length;
+            }
         }
     }
 }

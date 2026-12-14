@@ -113,6 +113,7 @@ public class CorrectionsSurviveTests : PipelineFixture
         restored.TranscriptionRunId.ShouldBe(original.TranscriptionRunId);
         (restored.RawBefore, restored.RawAfter, restored.CharStart).ShouldBe(("kubectl", "kubectl", 15));
         (restored.CleanBefore, restored.CleanAfter).ShouldBe(("cube control", "kubectl"));
+        restored.CleanCharStart.ShouldBe("We deploy with ".Length);
         (await RebuiltAsync(id, 0)).ShouldBe(DEPLOY);
     }
 
@@ -294,6 +295,37 @@ public class CorrectionsSurviveTests : PipelineFixture
         rows.Select(r => (r.State, r.SegmentIndex)).ShouldAllBe(r => r.State == CorrectionState.Cut && r.SegmentIndex == 0);
         (await RebuiltAsync(id, 0)).ShouldBe("we visit New");
         (await RebuiltAsync(id, 1)).ShouldBe("York today");
+    }
+
+    [Test]
+    public async Task Split_ShouldMoveTheCleanPositionAlongAndKeepUndoWorking()
+    {
+        const string line = "we met kate in paris and then we left for rome";
+        var id = await LinesAsync((0, 8000, line));
+        await Seed.TranscriptAsync(id, CleanTranscriptState.Ready);
+        await Seed.SegmentsAsync(id, new CleanSegment { Index = 0, Text = "We met kate in Paris and then we left for rome." });
+        var kate = Change(0, 7, "kate", "Kate", "kate", "Kate");
+        kate.At = Past(1);
+        kate.CleanCharStart = 7;
+        await CorrectionsSeed.AddAsync(Factory.Services, id, kate, line.Replace("kate", "Kate", StringComparison.Ordinal), "We met Kate in Paris and then we left for rome.");
+        var rome = Change(0, line.IndexOf("rome", StringComparison.Ordinal), "rome", "Rome", "rome", "Rome");
+        rome.At = Past(2);
+        rome.CleanCharStart = "We met Kate in Paris and then we left for ".Length;
+        await CorrectionsSeed.AddAsync(Factory.Services, id, rome, "we met Kate in paris and then we left for Rome", "We met Kate in Paris and then we left for Rome.");
+
+        (await SplitAsync(id, 0, line.IndexOf("then", StringComparison.Ordinal))).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var rows = await RowsAsync(id);
+        var cleans = await Seed.ReadSegmentsAsync(id);
+        cleans.Single(c => c.Index == 1).Text.ShouldBe("then we left for Rome.");
+        rows.Single(r => r.Id == kate.Id).CleanCharStart.ShouldBe(7);
+        rows.Single(r => r.Id == rome.Id).CleanCharStart.ShouldBe("then we left for ".Length);
+
+        // The real undo works on the moved row: both texts of the new line go back.
+        (await Client.PostAsync($"/api/recordings/{id}/corrections/{rome.Id}/undo", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await RawLineAsync(id, 1)).ShouldBe("then we left for rome");
+        (await Seed.ReadSegmentsAsync(id)).Single(c => c.Index == 1).Text.ShouldBe("then we left for rome.");
+        (await RebuiltAsync(id, 1)).ShouldBe("then we left for rome");
     }
 
     [Test]

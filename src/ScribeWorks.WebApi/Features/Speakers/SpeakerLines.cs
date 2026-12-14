@@ -88,8 +88,8 @@ public class SpeakerLines(ISpeakerGuard guard, AppDbContext db, TimeProvider clo
             segment.EndMs = splitMs;
             segment.Text = rawText[..atChar].TrimEnd();
 
-            await SplitCleanTextAsync(recordingId, index, newIndex, rawText, atChar);
-            await corrections.MoveAsync(recordingId, index, newIndex, atChar);
+            var cleanShift = await SplitCleanTextAsync(recordingId, index, newIndex, rawText, atChar);
+            await corrections.MoveAsync(recordingId, index, newIndex, atChar, cleanShift);
             await db.SaveChangesAsync();
         }
         finally
@@ -98,8 +98,9 @@ public class SpeakerLines(ISpeakerGuard guard, AppDbContext db, TimeProvider clo
         }
     }
 
-    // The clean row of the split line becomes two rows. A clean-up that is running read the old lines, so it is asked to run again.
-    private async Task SplitCleanTextAsync(Guid recordingId, int index, int newIndex, string rawText, int atChar)
+    // The clean row of the split line becomes two rows; the result is where the second one starts in the old clean text, or null.
+    // A clean-up that is running read the old lines, so it is asked to run again.
+    private async Task<int?> SplitCleanTextAsync(Guid recordingId, int index, int newIndex, string rawText, int atChar)
     {
         var transcript = await db.CleanTranscripts.SingleOrDefaultAsync(t => t.RecordingId == recordingId);
         if (transcript is { State: CleanTranscriptState.Running })
@@ -110,19 +111,20 @@ public class SpeakerLines(ISpeakerGuard guard, AppDbContext db, TimeProvider clo
         var clean = await db.CleanSegments.SingleOrDefaultAsync(c => c.RecordingId == recordingId && c.Index == index);
         if (clean == null)
         {
-            return;
+            return null;
         }
 
         var cut = CleanCut.At(rawText, atChar, clean.Text, clean.Fixes);
         if (cut is { } halves)
         {
+            var shift = clean.Text.Length - halves.Second.Text.Length;
             clean.Text = halves.First.Text;
             clean.Fixes = halves.First.Fixes;
             db.CleanSegments.Add(new CleanSegment
             {
                 RecordingId = recordingId, Index = newIndex, Text = halves.Second.Text, Fixes = halves.Second.Fixes, KeptRaw = clean.KeptRaw,
             });
-            return;
+            return shift;
         }
 
         await DropFixesFromCountsAsync(recordingId, transcript, clean.Fixes);
@@ -130,6 +132,7 @@ public class SpeakerLines(ISpeakerGuard guard, AppDbContext db, TimeProvider clo
         clean.Fixes = [];
         clean.KeptRaw = true;
         db.CleanSegments.Add(new CleanSegment { RecordingId = recordingId, Index = newIndex, Text = rawText[atChar..].TrimEnd(), KeptRaw = true });
+        return null;
     }
 
     private async Task DropFixesFromCountsAsync(Guid recordingId, CleanTranscript? transcript, IReadOnlyList<CleanSegmentFix> dropped)
