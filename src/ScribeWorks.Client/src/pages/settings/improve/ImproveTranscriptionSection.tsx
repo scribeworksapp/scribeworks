@@ -3,8 +3,16 @@ import { ApiError } from '../../../api/client';
 import { improveTranscriptionApi } from '../../../api/improveTranscription';
 import type { ImproveTranscriptionView } from '../../../api/improveTranscriptionTypes';
 import { Dialog } from '../../../components/Dialog';
-import { MicIcon, PencilIcon, PersonIcon, ServerIcon, ShieldIcon } from '../../../components/icons';
-import type { SectionProps } from '../../SettingsPage';
+import { Icon, MicIcon, PencilIcon, ServerIcon, UsersIcon } from '../../../components/icons';
+
+// A waveform, as W1 and P2 draw for the training point.
+function WaveIcon() {
+  return (
+    <Icon>
+      <path d="M4 12v0M8 8v8M12 4v16M16 8v8M20 12v0" />
+    </Icon>
+  );
+}
 
 // The five points, in the words of the mock-ups (W1, and P2 on the phone).
 const points: { icon: ReactNode; title: string; text: string }[] = [
@@ -14,12 +22,12 @@ const points: { icon: ReactNode; title: string; text: string }[] = [
     text: 'Fix a wrong word in your own recordings. You never have to.',
   },
   {
-    icon: <ShieldIcon />,
+    icon: <WaveIcon />,
     title: 'Your recordings and corrections train the speech models here',
     text: 'They are used to test and train the models this server offers.',
   },
   {
-    icon: <PersonIcon />,
+    icon: <UsersIcon />,
     title: "This server's admins can see what you change",
     text: "The words before and after, whose recording it was and its date. They can't open the recording.",
   },
@@ -53,18 +61,19 @@ function FivePoints() {
   );
 }
 
+const SAVE_FAILED = "Couldn't save. Try again.";
+
 type Asking = 'on' | 'off' | null;
 
 // Settings > Improve transcription (W1 to W4). The switch never saves by itself: turning on opens the five points and
 // saves only on Turn on, turning off asks first. A 409 shows the server's own reason.
-export function ImproveTranscriptionSection(props: SectionProps) {
-  void props;
+export function ImproveTranscriptionSection() {
   const [view, setView] = useState<ImproveTranscriptionView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [asking, setAsking] = useState<Asking>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -73,39 +82,46 @@ export function ImproveTranscriptionSection(props: SectionProps) {
       .then((v) => {
         if (live) setView(v);
       })
-      .catch((e: unknown) => {
-        if (live) setLoadError(e instanceof ApiError ? e.message : 'Could not load the settings.');
+      .catch(() => {
+        if (live) setLoadError("Couldn't load this. Try again.");
       });
     return () => {
       live = false;
     };
   }, []);
 
+  // The 409 codes the server answers with (C2). Each is a state the mock-ups draw, so the view is read again and
+  // rendered: W4 for no audio, nothing at all (W18) once the server switch is off.
+  const KNOWN_409 = ['no_audio_on_server', 'improve_transcription_off'];
+
   async function save(joined: boolean) {
     setBusy(true);
     setError(null);
     try {
       setView(await improveTranscriptionApi.set(joined));
-      setAsking(null);
     } catch (e) {
-      setAsking(null);
-      if (e instanceof ApiError && e.status === 409) {
-        // The server's own answer: its reason, and its view (which carries the audio wording).
-        setError(e.message);
+      if (e instanceof ApiError && e.status === 409 && KNOWN_409.includes(e.message)) {
         try {
           setView(await improveTranscriptionApi.get());
         } catch {
-          // The reason above is still shown; the view stays as it was.
+          setError(SAVE_FAILED);
         }
       } else {
-        setError(e instanceof ApiError ? e.message : 'Could not save.');
+        setError(SAVE_FAILED);
       }
     } finally {
+      setAsking(null);
       setBusy(false);
     }
   }
 
   const label = 'Help improve transcription';
+  const noAudioNow = !!view && view.shown && !view.joined && !view.canJoin;
+  // A 409 can leave the switch disabled under the focus the dialog hands back; the heading takes it instead.
+  useEffect(() => {
+    if (noAudioNow) heading.current?.focus();
+  }, [noAudioNow]);
+
   if (loadError) {
     return (
       <section aria-label={label} data-testid="improve-section">
@@ -123,6 +139,8 @@ export function ImproveTranscriptionSection(props: SectionProps) {
     );
   }
 
+  if (!view.shown) return null;
+
   const noAudio = !view.joined && !view.canJoin;
   const switchOn = view.joined;
   const status = view.joined
@@ -134,7 +152,9 @@ export function ImproveTranscriptionSection(props: SectionProps) {
   return (
     <section aria-label={label} data-testid="improve-section" className="grid gap-4">
       <div className="panel grid gap-4 p-6">
-        <h2 className="text-lg font-bold text-ink">{label}</h2>
+        <h2 ref={heading} tabIndex={-1} className="text-lg font-bold text-ink outline-none">
+          {label}
+        </h2>
         {!view.joined && !noAudio && (
           <>
             <p className="max-w-2xl text-meta text-ink-muted">
@@ -158,7 +178,6 @@ export function ImproveTranscriptionSection(props: SectionProps) {
           <button
             type="button"
             role="switch"
-            ref={toggle}
             aria-checked={switchOn}
             aria-labelledby="improve-switch-label"
             disabled={busy || noAudio}
@@ -186,12 +205,17 @@ export function ImproveTranscriptionSection(props: SectionProps) {
       {asking === 'on' && (
         <Dialog
           title="Help improve transcription"
-          onClose={() => setAsking(null)}
+          onClose={() => !busy && setAsking(null)}
           className="max-w-xl"
         >
           <FivePoints />
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" className="btn-ghost" onClick={() => setAsking(null)}>
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={busy}
+              onClick={() => setAsking(null)}
+            >
               Not now
             </button>
             <button
@@ -210,7 +234,7 @@ export function ImproveTranscriptionSection(props: SectionProps) {
         <Dialog
           title="Stop helping improve transcription?"
           role="alertdialog"
-          onClose={() => setAsking(null)}
+          onClose={() => !busy && setAsking(null)}
         >
           <p className="text-ink">
             The words you corrected stay corrected in your transcripts. You won&apos;t be able to

@@ -7,8 +7,8 @@ const noAudio = 'improve-transcription/improve-transcription-no-audio.json';
 const get = 'GET /api/settings/improve-transcription';
 const put = 'PUT /api/settings/improve-transcription';
 
-// A golden for the not-joined view that can join: the joined golden with joined false, served from the stub's fixtures.
-const notJoined = '__fixtures__/improve-transcription-not-joined.json';
+const notJoined = 'improve-transcription/improve-transcription-not-joined.json';
+const off = 'improve-transcription/improve-transcription-off.json';
 
 const calls = (page: Page) => page.evaluate(() => (window as unknown as { calls: string[] }).calls);
 const puts = async (page: Page) => (await calls(page)).filter((c) => c.startsWith('PUT '));
@@ -94,18 +94,68 @@ test('ImproveTranscriptionSection_NoAudio_ExplainsAndDisablesSwitch', async ({ m
   expect(await puts(page)).toEqual([]);
 });
 
-test('ImproveTranscriptionSection_Conflict_ShowsServerReason', async ({ mount }) => {
+test('ImproveTranscriptionSection_NoAudioConflict_ShowsNoAudioState', async ({ mount, page }) => {
   const component = await mount(
     <ImproveTranscriptionSectionStory
       routes={{
         [get]: notJoined,
         [put]: { status: 409, file: 'improve-transcription/error-no-audio-on-server.json' },
       }}
+      afterPut={{ [get]: noAudio }}
     />,
   );
 
   await component.getByRole('switch').click();
-  await component.page().getByRole('button', { name: 'Turn on' }).click();
+  await page.getByRole('button', { name: 'Turn on' }).click();
 
-  await expect(component.getByRole('alert')).toHaveText('no_audio_on_server');
+  await expect(component.getByRole('switch')).toBeDisabled();
+  await expect(component).toContainText(
+    'Needs at least one recording with its audio on this server',
+  );
+  await expect(component).toContainText('None of your recordings has audio here.');
+  await expect(component.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByText('no_audio_on_server')).toHaveCount(0);
+});
+
+test('ImproveTranscriptionSection_ServerSwitchOffConflict_ShowsNothing', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(
+    <ImproveTranscriptionSectionStory
+      routes={{
+        [get]: notJoined,
+        [put]: { status: 409, file: 'improve-transcription/error-improve-transcription-off.json' },
+      }}
+      afterPut={{ [get]: off }}
+    />,
+  );
+
+  await component.getByRole('switch').click();
+  await page.getByRole('button', { name: 'Turn on' }).click();
+
+  await expect(page.getByRole('switch')).toHaveCount(0);
+  await expect(page.getByText('Help improve transcription')).toHaveCount(0);
+  await expect(page.getByText('improve_transcription_off')).toHaveCount(0);
+});
+
+test('ImproveTranscriptionSection_ShownFalse_RendersNothing', async ({ mount, page }) => {
+  await mount(<ImproveTranscriptionSectionStory routes={{ [get]: off }} />);
+
+  await expect(page.getByText('Loading…')).toHaveCount(0);
+  await expect(page.getByRole('switch')).toHaveCount(0);
+  await expect(page.getByText('Help improve transcription')).toHaveCount(0);
+});
+
+test('ImproveTranscriptionSection_OtherFailure_ShowsFixedSentence', async ({ mount, page }) => {
+  const component = await mount(
+    <ImproveTranscriptionSectionStory
+      routes={{ [get]: notJoined, [put]: { status: 500, file: '__fixtures__/error-boom.json' } }}
+    />,
+  );
+
+  await component.getByRole('switch').click();
+  await page.getByRole('button', { name: 'Turn on' }).click();
+
+  await expect(component.getByRole('alert')).toHaveText("Couldn't save. Try again.");
 });
