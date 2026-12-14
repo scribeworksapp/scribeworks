@@ -1,0 +1,22 @@
+{
+  "enabled": false,
+  "offSinceLabel": null,
+  "joinedCount": 4,
+  "peopleCount": 11,
+  "totals": {
+    "total": 0,
+    "misheard": 0,
+    "cleanup": 0,
+    "formatting": 0,
+    "rewrite": 0,
+    "misheardLabel": "0%",
+    "cleanupLabel": "0%",
+    "formattingLabel": "0%",
+    "rewriteLabel": "0%"
+  },
+  "words": [],
+  "wordsTotal": 0,
+  "byModel": [],
+  "byLanguage": [],
+  "recordings": []
+}
