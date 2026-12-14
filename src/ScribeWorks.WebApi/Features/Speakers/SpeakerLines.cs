@@ -4,6 +4,7 @@ using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Pipeline;
 using ScribeWorks.WebApi.Features.Cleanup.Text;
+using ScribeWorks.WebApi.Features.Corrections;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
@@ -21,7 +22,7 @@ public interface ISpeakerLines
 }
 
 [RegisterPerRequest(For = typeof(ISpeakerLines))]
-public class SpeakerLines(ISpeakerGuard guard, AppDbContext db, TimeProvider clock, CleanupWork cleanupWork) : ISpeakerLines
+public class SpeakerLines(ISpeakerGuard guard, AppDbContext db, TimeProvider clock, CleanupWork cleanupWork, ICorrectionsOnSplit corrections) : ISpeakerLines
 {
     public const string INVALID_REQUEST = "invalid_request";
 
@@ -82,6 +83,7 @@ public class SpeakerLines(ISpeakerGuard guard, AppDbContext db, TimeProvider clo
             segment.Text = rawText[..atChar].TrimEnd();
 
             await SplitCleanTextAsync(recordingId, index, highest + 1, rawText, atChar);
+            await corrections.MoveAsync(recordingId, index, highest + 1, atChar);
             await db.SaveChangesAsync();
         }
         finally

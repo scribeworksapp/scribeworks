@@ -3,6 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Cleanup;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
+using ScribeWorks.WebApi.Features.Cleanup.Pipeline;
+using ScribeWorks.WebApi.Features.Corrections;
+using ScribeWorks.WebApi.Features.Corrections.Data;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
@@ -24,6 +27,8 @@ public interface ITranscriptReplace
 }
 
 // One transaction replaces the lines, the languages and the speakers; the summary and clean-up are queued again after the commit.
+// The transaction runs inside the clean-up rows lock, and the lock is released right after the commit: the clean-up queue takes the
+// same lock and it is not re-entrant, so queueing again while holding it would hang.
 // Raises the live event and no webhook event (D25): webhooks and MCP keep the payloads they have.
 [RegisterPerRequest(For = typeof(ITranscriptReplace))]
 public class TranscriptReplace(
@@ -34,7 +39,10 @@ public class TranscriptReplace(
     ISpeakerResults speakerResults,
     ISummaryQueue summaryQueue,
     ICleanupQueue cleanupQueue,
-    ILiveEvents live) : ITranscriptReplace
+    ILiveEvents live,
+    CleanupWork cleanupWork,
+    ITranscriptionRuns transcriptionRuns,
+    ICorrectionsAroundReplace corrections) : ITranscriptReplace
 {
     public const string BUSY = "transcript_busy";
 
@@ -65,47 +73,60 @@ public class TranscriptReplace(
             ? await db.RecordingSpeakerTurns.AsNoTracking().Where(t => t.RecordingId == id).OrderBy(t => t.Index).ToListAsync()
             : [];
 
-        await using var transaction = await db.Database.BeginTransactionAsync();
-
-        // The lines are made again from the phone's data. The removal is saved first: the new rows have the same keys.
-        db.RecordingSegments.RemoveRange(await db.RecordingSegments.Where(s => s.RecordingId == id).ToListAsync());
-        db.CleanSegments.RemoveRange(await db.CleanSegments.Where(s => s.RecordingId == id).ToListAsync());
-        await db.SaveChangesAsync();
-
-        // Clean-up lines point at raw line numbers that no longer mean the same, and saved summary parts were made from the old text.
-        if (cleanup != null)
+        await cleanupWork.RowsLock.WaitAsync();
+        try
         {
-            db.CleanTranscripts.Remove(await db.CleanTranscripts.SingleAsync(t => t.RecordingId == id));
-        }
+            await using var transaction = await db.Database.BeginTransactionAsync();
 
-        if (summary != null)
+            // The corrected lines are remembered before they go (D14).
+            await corrections.BeforeAsync(id);
+
+            // The lines are made again from the phone's data. The removal is saved first: the new rows have the same keys.
+            db.RecordingSegments.RemoveRange(await db.RecordingSegments.Where(s => s.RecordingId == id).ToListAsync());
+            db.CleanSegments.RemoveRange(await db.CleanSegments.Where(s => s.RecordingId == id).ToListAsync());
+            await db.SaveChangesAsync();
+
+            // Clean-up lines point at raw line numbers that no longer mean the same, and saved summary parts were made from the old text.
+            if (cleanup != null)
+            {
+                db.CleanTranscripts.Remove(await db.CleanTranscripts.SingleAsync(t => t.RecordingId == id));
+            }
+
+            if (summary != null)
+            {
+                db.SummaryParts.RemoveRange(await db.SummaryParts.Where(p => p.RecordingId == id).ToListAsync());
+                var row = await db.Summaries.SingleAsync(s => s.RecordingId == id);
+                row.PartsDone = 0;
+                row.PartsTotal = 0;
+            }
+
+            recording.PhoneName = request.PhoneName;
+            recording.Language = request.Language;
+            recording.Engine = request.Engine;
+            recording.TranscribedAt = request.TranscribedAt;
+            recording.Languages = languages;
+            recording.Words = RecordingLabels.Words(request.Segments.Select(s => s.Text));
+            db.RecordingSegments.AddRange(request.Segments.Select((s, index) => NewLine(id, index, s, lineLanguages[index], oldLines)));
+            var run = await transcriptionRuns.RecordAsync(recording, request.Transcription, TranscriptionRunSource.Again);
+            await db.SaveChangesAsync();
+            await corrections.AfterAsync(id, run.Id);
+
+            if (request.Speakers is { } block)
+            {
+                await phoneSpeakers.ApplyInOpenTransactionAsync(recording, block, request.PhoneName, lineSpeakers);
+            }
+            else if (storedTurns.Count > 0)
+            {
+                var turns = storedTurns.Select(t => new SpeakerTurn((int)t.StartMs, (int)t.EndMs, t.Number)).ToList();
+                await speakerResults.ApplyAsync(id, turns, keepFixes: true);
+            }
+
+            await transaction.CommitAsync();
+        }
+        finally
         {
-            db.SummaryParts.RemoveRange(await db.SummaryParts.Where(p => p.RecordingId == id).ToListAsync());
-            var row = await db.Summaries.SingleAsync(s => s.RecordingId == id);
-            row.PartsDone = 0;
-            row.PartsTotal = 0;
+            cleanupWork.RowsLock.Release();
         }
-
-        recording.PhoneName = request.PhoneName;
-        recording.Language = request.Language;
-        recording.Engine = request.Engine;
-        recording.TranscribedAt = request.TranscribedAt;
-        recording.Languages = languages;
-        recording.Words = RecordingLabels.Words(request.Segments.Select(s => s.Text));
-        db.RecordingSegments.AddRange(request.Segments.Select((s, index) => NewLine(id, index, s, lineLanguages[index], oldLines)));
-        await db.SaveChangesAsync();
-
-        if (request.Speakers is { } block)
-        {
-            await phoneSpeakers.ApplyInOpenTransactionAsync(recording, block, request.PhoneName, lineSpeakers);
-        }
-        else if (storedTurns.Count > 0)
-        {
-            var turns = storedTurns.Select(t => new SpeakerTurn((int)t.StartMs, (int)t.EndMs, t.Number)).ToList();
-            await speakerResults.ApplyAsync(id, turns, keepFixes: true);
-        }
-
-        await transaction.CommitAsync();
 
         if (request.Speakers is { } committed)
         {

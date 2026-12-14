@@ -36,4 +36,7 @@ public class User
     // When they last used ScribeWorks. Written only by the last-seen helper (and, in tests, by VoiceKit), so voice profiles can
     // expire after a stretch of not being used.
     public DateTimeOffset? LastSeenAt { get; set; }
+
+    // When they joined Help improve transcription (they correct their own transcripts and the corrections are kept for training); null = not joined.
+    public DateTimeOffset? ImproveTranscriptionSince { get; set; }
 }
