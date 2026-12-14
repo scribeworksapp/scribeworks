@@ -161,6 +161,8 @@ export function VoiceProfileScreen() {
             {startConsent('Review and sign again')}
           </>
         );
+      case 'unknown':
+        return body('This needs a newer version of the app.');
     }
   };
 

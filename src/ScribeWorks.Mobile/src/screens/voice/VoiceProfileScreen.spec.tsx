@@ -305,4 +305,13 @@ describe('VoiceProfileScreen', () => {
     expect(text).not.toMatch(/%/);
     expect(text).not.toMatch(/\d\.\d/);
   });
+
+  it('VoiceProfileScreen shows the newer-version line for an unknown state', async () => {
+    await show(page('voice-profile-page-ready.json', { state: 'unknown' }));
+
+    expect(await screen.findByText('This needs a newer version of the app.')).toBeOnTheScreen();
+    expect(screen.queryByText('Test it')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Delete my voice profile')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Make it again')).not.toBeOnTheScreen();
+  });
 });

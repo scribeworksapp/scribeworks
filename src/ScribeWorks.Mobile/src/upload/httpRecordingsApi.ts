@@ -16,6 +16,18 @@ import type {
   TermRowView,
 } from '../core/vocabulary/types';
 import type { AuthHeaderSource } from '../auth/AuthHeaderSource';
+import { readMe } from '../core/account/readMe';
+import { readCleanup } from '../core/cleanup/readCleanup';
+import { readCleanupSettings } from '../core/cleanup/readCleanupSettings';
+import { readRecordingPage } from '../core/recordings/readRecordingPage';
+import { readSharedRecordings } from '../core/recordings/readSharedRecordings';
+import { readSummary } from '../core/summary/readSummary';
+import {
+  readAddTermResult,
+  readAffected,
+  readPhoneVocabulary,
+  readTermRow,
+} from '../core/vocabulary/readVocabulary';
 import { appUrl } from './appUrl';
 
 export interface FileUploadResult {
@@ -163,23 +175,23 @@ export function createHttpRecordingsApi(
     },
     async me() {
       const { body } = await send('/api/me');
-      return JSON.parse(body) as Me;
+      return readMe(JSON.parse(body) as Me);
     },
     async getSummary(serverId) {
       const { body } = await send(`/api/recordings/${encodeURIComponent(serverId)}/summary`);
-      return JSON.parse(body) as SummaryCard;
+      return readSummary(JSON.parse(body) as SummaryCard);
     },
     async listShared() {
       const { body } = await send('/api/recordings?owner=others');
-      return JSON.parse(body) as SharedRecordingsPage;
+      return readSharedRecordings(JSON.parse(body) as SharedRecordingsPage);
     },
     async getRecording(id) {
       const { body } = await send(`/api/recordings/${encodeURIComponent(id)}`);
-      return JSON.parse(body) as ServerRecordingPage;
+      return readRecordingPage(JSON.parse(body) as ServerRecordingPage);
     },
     async getCleanup(serverId) {
       const { body } = await send(`/api/recordings/${encodeURIComponent(serverId)}/cleanup`);
-      return JSON.parse(body) as CleanupView;
+      return readCleanup(JSON.parse(body) as CleanupView);
     },
     async startCleanup(serverId, request = {}) {
       const { body } = await send(`/api/recordings/${encodeURIComponent(serverId)}/cleanup`, {
@@ -187,11 +199,11 @@ export function createHttpRecordingsApi(
         headers: jsonHeaders,
         body: JSON.stringify(request),
       });
-      return JSON.parse(body) as CleanupView;
+      return readCleanup(JSON.parse(body) as CleanupView);
     },
     async getPhoneVocabulary() {
       const { body } = await send('/api/vocabulary/phone');
-      return JSON.parse(body) as PhoneVocabularyView;
+      return readPhoneVocabulary(JSON.parse(body) as PhoneVocabularyView);
     },
     async addTerm(request) {
       const { body } = await send('/api/vocabulary', {
@@ -199,7 +211,7 @@ export function createHttpRecordingsApi(
         headers: jsonHeaders,
         body: JSON.stringify(request),
       });
-      return JSON.parse(body) as AddTermResult;
+      return readAddTermResult(JSON.parse(body) as AddTermResult);
     },
     async updateTerm(id, request) {
       const { body } = await send(`/api/vocabulary/${encodeURIComponent(id)}`, {
@@ -207,18 +219,18 @@ export function createHttpRecordingsApi(
         headers: jsonHeaders,
         body: JSON.stringify(request),
       });
-      return JSON.parse(body) as TermRowView;
+      return readTermRow(JSON.parse(body) as TermRowView);
     },
     async getAffected(heard, excludeRecordingId) {
       const query = new URLSearchParams();
       for (const form of heard) query.append('heard', form);
       if (excludeRecordingId) query.append('exclude', excludeRecordingId);
       const { body } = await send(`/api/vocabulary/affected?${query.toString()}`);
-      return JSON.parse(body) as AffectedView;
+      return readAffected(JSON.parse(body) as AffectedView);
     },
     async getCleanupSettings() {
       const { body } = await send('/api/settings/cleanup');
-      return JSON.parse(body) as CleanupSettingsView;
+      return readCleanupSettings(JSON.parse(body) as CleanupSettingsView);
     },
     async putCleanupSettings(patch) {
       const { body } = await send('/api/settings/cleanup', {
@@ -226,7 +238,7 @@ export function createHttpRecordingsApi(
         headers: jsonHeaders,
         body: JSON.stringify(patch),
       });
-      return JSON.parse(body) as CleanupSettingsView;
+      return readCleanupSettings(JSON.parse(body) as CleanupSettingsView);
     },
     // The stream, never the download (D7): the player sends the bearer itself.
     audioSource(id) {
