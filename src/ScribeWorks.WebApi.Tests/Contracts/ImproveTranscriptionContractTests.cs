@@ -27,6 +27,19 @@ public class ImproveTranscriptionContractTests : CorrectionsFixture
     }
 
     [Test]
+    public async Task ImproveTranscription_WhenAudioButNotJoined_ShouldMatchGolden()
+    {
+        using var person = ClientFor(await TestUsers.ApprovedAsync("improve-contract-not-joined@example.test"));
+        await RecordingAsync(person, withAudio: true);
+
+        var body = await JsonOf(await person.GetAsync(URL));
+
+        ContractShape.AssertMatches(body, "improve-transcription/improve-transcription-not-joined.json");
+        body!["joined"]!.GetValue<bool>().ShouldBeFalse();
+        body["canJoin"]!.GetValue<bool>().ShouldBeTrue();
+    }
+
+    [Test]
     public async Task ImproveTranscription_WhenNoAudio_ShouldMatchGolden()
     {
         using var person = ClientFor(await TestUsers.ApprovedAsync("improve-contract-no-audio@example.test"));
@@ -54,6 +67,7 @@ public class ImproveTranscriptionContractTests : CorrectionsFixture
     public void ImproveTranscription_WhenRoundTripped_ShouldMatchGoldens()
     {
         ContractErrors.RoundTrip<ImproveTranscriptionView>("improve-transcription/improve-transcription.json").Joined.ShouldBeTrue();
+        ContractErrors.RoundTrip<ImproveTranscriptionView>("improve-transcription/improve-transcription-not-joined.json").CanJoin.ShouldBeTrue();
         ContractErrors.RoundTrip<ImproveTranscriptionView>("improve-transcription/improve-transcription-no-audio.json").CanJoin.ShouldBeFalse();
         ContractErrors.RoundTrip<ImproveTranscriptionView>("improve-transcription/improve-transcription-off.json").Shown.ShouldBeFalse();
         ContractErrors.RoundTrip<SetImproveTranscriptionRequest>("improve-transcription/set-request.json").Joined.ShouldBeTrue();
