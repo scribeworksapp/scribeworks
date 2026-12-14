@@ -9,39 +9,39 @@ namespace ScribeWorks.WebApi.Tests.Corrections;
 [TestFixture]
 public class CorrectionsEndpointTests : CorrectionsFixture
 {
-    private static readonly CorrectLineRequest Request = new("clean", "Okay, let us start with the roadmap.", "Okay, let's start with the roadmap.");
-
     private static string CorrectUrl(Guid id) => $"/api/recordings/{id}/segments/0/correction";
 
-    private static string UndoUrl(Guid id) => $"/api/recordings/{id}/corrections/{Guid.NewGuid()}/undo";
+    private static string UndoUrl(Guid id, Guid correctionId) => $"/api/recordings/{id}/corrections/{correctionId}/undo";
 
     private static async Task<JsonNode> BodyAsync(HttpResponseMessage response) => (await response.Content.ReadFromJsonAsync<JsonNode>())!;
 
     [Test]
     public async Task Correct_WhenSignedOut_ShouldReturn401()
     {
-        var id = await RecordingAsync(Client, withAudio: true);
+        var (_, id, line) = await JoinedWithRecordingAsync("corrections-signed-out");
 
-        (await AnonymousClient.PostAsJsonAsync(CorrectUrl(id), Request)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await AnonymousClient.PostAsync(UndoUrl(id), null)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await AnonymousClient.PostAsJsonAsync(CorrectUrl(id), CorrectionOf(line))).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await AnonymousClient.PostAsync(UndoUrl(id, Guid.NewGuid()), null)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Test]
     public async Task Correct_WhenNotOwner_ShouldReturn404()
     {
-        var id = await RecordingAsync(Client, withAudio: true);
-        using var other = ClientFor(await TestUsers.ApprovedAsync("corrections-stranger@example.test"));
+        var (_, id, line) = await JoinedWithRecordingAsync("corrections-owner");
+        var (stranger, _, _) = await JoinedWithRecordingAsync("corrections-stranger");
+        using var strangerClient = stranger;
 
-        (await other.PostAsJsonAsync(CorrectUrl(id), Request)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await other.PostAsync(UndoUrl(id), null)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await stranger.PostAsJsonAsync(CorrectUrl(id), CorrectionOf(line))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await stranger.PostAsync(UndoUrl(id, Guid.NewGuid()), null)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Test]
     public async Task Correct_WhenOwner_ShouldReturnTheRecordingPage()
     {
-        var id = await RecordingAsync(Client, withAudio: true);
+        var (owner, id, line) = await JoinedWithRecordingAsync("corrections-owner-ok");
+        using var ownerClient = owner;
 
-        var response = await Client.PostAsJsonAsync(CorrectUrl(id), Request);
+        var response = await owner.PostAsJsonAsync(CorrectUrl(id), CorrectionOf(line));
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var body = await BodyAsync(response);
@@ -52,9 +52,11 @@ public class CorrectionsEndpointTests : CorrectionsFixture
     [Test]
     public async Task Undo_WhenOwner_ShouldReturnTheRecordingPage()
     {
-        var id = await RecordingAsync(Client, withAudio: true);
+        var (owner, id, line) = await JoinedWithRecordingAsync("corrections-owner-undo");
+        using var ownerClient = owner;
+        var correctionId = (await BodyAsync(await owner.PostAsJsonAsync(CorrectUrl(id), CorrectionOf(line))))["correctionId"]!.GetValue<Guid>();
 
-        var response = await Client.PostAsync(UndoUrl(id), null);
+        var response = await owner.PostAsync(UndoUrl(id, correctionId), null);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await BodyAsync(response))["page"]!["id"]!.GetValue<Guid>().ShouldBe(id);

@@ -16,9 +16,15 @@ public class AdminCorrections : IAdminCorrections
 #pragma warning disable S1135
         // TODO: count the corrections of the people who have joined, over the days asked, and store the switch.
 #pragma warning restore S1135
+        if (!enabled)
+        {
+            // D30: while the switch is off every figure is empty.
+            return new CorrectionsPageView(false, "Off since 13 Dec 2026", 0, 11, new CorrectionTotalsView(0, 0, 0, 0, 0, "0%", "0%", "0%", "0%"), [], 0, [], [], []);
+        }
+
         return new CorrectionsPageView(
-            enabled,
-            enabled ? null : "Off since 13 Dec 2026",
+            true,
+            null,
             4,
             11,
             new CorrectionTotalsView(318, 214, 31, 52, 21, "67% of 318 corrections", "10%", "16%, not counted as mistakes", "7%, left out of training"),

@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Features.Corrections.Contracts;
+using ScribeWorks.WebApi.Features.Recordings.Contracts;
+using ScribeWorks.WebApi.Features.Summaries.Contracts;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Tests.Corrections;
 
@@ -15,29 +17,33 @@ public class CorrectionsContractTests : CorrectionsFixture
     [Test]
     public async Task Correct_WhenOwner_ShouldMatchGolden()
     {
-        var id = await RecordingAsync(Client, withAudio: true);
+        var (owner, id, line) = await JoinedWithRecordingAsync("corrections-contract-owner");
+        using var ownerClient = owner;
         ContractErrors.RoundTrip<CorrectLineRequest>("corrections/correct-request.json");
 
-        var response = await Client.PostAsJsonAsync($"/api/recordings/{id}/segments/0/correction", Golden.Load("corrections/correct-request.json"));
+        var response = await owner.PostAsJsonAsync($"/api/recordings/{id}/segments/0/correction", CorrectionOf(line));
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var body = await JsonOf(response);
 
         // writeAs is null unless the change swapped one word for another, so the golden fills it and a real reply is checked with it filled in.
-        body!["writeAs"].ShouldBeNull();
-        body["writeAs"] = Golden.Load("corrections/correction-result.json")["writeAs"]!.DeepClone();
+        body!["writeAs"] ??= Golden.Load("corrections/correction-result.json")["writeAs"]!.DeepClone();
         ContractShape.AssertMatches(body, "corrections/correction-result.json");
     }
 
     [Test]
     public async Task Undo_WhenOwner_ShouldMatchGolden()
     {
-        var id = await RecordingAsync(Client, withAudio: true);
+        var (owner, id, line) = await JoinedWithRecordingAsync("corrections-contract-undo");
+        using var ownerClient = owner;
+        var correctionId = (await JsonOf(await owner.PostAsJsonAsync($"/api/recordings/{id}/segments/0/correction", CorrectionOf(line))))!["correctionId"]!.GetValue<Guid>();
 
-        var response = await Client.PostAsync($"/api/recordings/{id}/corrections/{Guid.NewGuid()}/undo", null);
+        var response = await owner.PostAsync($"/api/recordings/{id}/corrections/{correctionId}/undo", null);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        ContractShape.AssertMatches(await JsonOf(response), "corrections/undo-result.json");
+        var body = await JsonOf(response);
+        body!["writeAs"].ShouldBeNull();
+        ContractShape.AssertMatches(body, "corrections/undo-result.json");
     }
 
     [Test]
@@ -46,6 +52,20 @@ public class CorrectionsContractTests : CorrectionsFixture
         var result = ContractErrors.RoundTrip<CorrectionResultView>("corrections/correction-result.json");
         result.WriteAs.ShouldNotBeNull();
         ContractErrors.RoundTrip<CorrectionResultView>("corrections/undo-result.json").WriteAs.ShouldBeNull();
+    }
+
+    [Test]
+    public void RecordingPage_WhenCorrectingWaits_ShouldRoundTripTheLabel()
+    {
+        var page = ContractErrors.RoundTrip<RecordingPageView>("recordings/recording-page-correct-wait.json");
+
+        page.CorrectWaitLabel.ShouldBe("Cleaning up… You can correct lines when it's done.");
+    }
+
+    [Test]
+    public void SummaryCard_WhenTranscriptChanged_ShouldRoundTrip()
+    {
+        ContractErrors.RoundTrip<SummaryCardView>("summaries/summary-card-transcript-changed.json").TranscriptChanged.ShouldBeTrue();
     }
 
     [Test]
@@ -70,10 +90,11 @@ public class CorrectionsContractTests : CorrectionsFixture
     [Test]
     public async Task Correct_WhenNotOwner_ShouldMatchTheNotFoundGolden()
     {
-        var id = await RecordingAsync(Client, withAudio: true);
-        using var other = ClientFor(await TestUsers.ApprovedAsync("corrections-contract-stranger@example.test"));
+        var (_, id, line) = await JoinedWithRecordingAsync("corrections-contract-owner-404");
+        var (other, _, _) = await JoinedWithRecordingAsync("corrections-contract-stranger");
+        using var otherClient = other;
 
-        var response = await other.PostAsJsonAsync($"/api/recordings/{id}/segments/0/correction", Golden.Load("corrections/correct-request.json"));
+        var response = await other.PostAsJsonAsync($"/api/recordings/{id}/segments/0/correction", CorrectionOf(line));
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         await ContractErrors.AssertShapeAsync(response, "corrections/error-not-found.json");
@@ -93,12 +114,19 @@ public class CorrectionsContractTests : CorrectionsFixture
     {
         ContractErrors.RoundTrip<SetCorrectionsEnabledRequest>("admin-corrections/set-enabled-request.json");
 
-        var response = await Client.PutAsJsonAsync("/api/admin/corrections/settings", Golden.Load("admin-corrections/set-enabled-request.json"));
+        try
+        {
+            var response = await Client.PutAsJsonAsync("/api/admin/corrections/settings", Golden.Load("admin-corrections/set-enabled-request.json"));
 
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var body = await JsonOf(response);
-        ContractShape.AssertMatches(body, "admin-corrections/corrections-page-off.json");
-        body!["enabled"]!.GetValue<bool>().ShouldBeFalse();
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            var body = await JsonOf(response);
+            ContractShape.AssertMatches(body, "admin-corrections/corrections-page-off.json");
+            body!["enabled"]!.GetValue<bool>().ShouldBeFalse();
+        }
+        finally
+        {
+            (await Client.PutAsJsonAsync("/api/admin/corrections/settings", new SetCorrectionsEnabledRequest(true))).EnsureSuccessStatusCode();
+        }
     }
 
     [Test]
