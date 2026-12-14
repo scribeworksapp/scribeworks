@@ -71,7 +71,6 @@ export function CorrectStartStory({
                     id="line"
                     data-line-index={3}
                     data-line-view={line}
-                    data-line-length={text.length}
                   >
                     {text}
                   </span>

@@ -55,7 +55,11 @@ const keysOf = (value: unknown) => Object.keys(value as object).sort();
 
 describe('corrections against the C2 goldens', () => {
   let restore = () => {};
+  const startUrl = window.location.pathname + window.location.search;
   afterEach(() => {
+    // The 401 test sets its own handler and address; put the default handler and the address back.
+    setOnUnauthorized((url) => window.location.assign(url));
+    window.history.replaceState({}, '', startUrl);
     restore();
     restore = () => {};
     vi.unstubAllGlobals();

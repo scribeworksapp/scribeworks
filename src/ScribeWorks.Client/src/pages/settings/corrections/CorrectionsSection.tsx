@@ -95,7 +95,7 @@ export function CorrectionsSection(props: SectionProps) {
         if (mine === newest.current) {
           setDays(90);
           setView(saved);
-          setError(LOAD_FAILED);
+          setLoadError(LOAD_FAILED);
         }
       }
     } finally {
