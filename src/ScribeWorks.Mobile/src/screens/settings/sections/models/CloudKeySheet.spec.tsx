@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { languages } from '../../../../core/languages/languages';
 import { createFakeCloudKeyStore } from '../../../../core/transcribe/fakeCloudKeyStore';
 import { createFakeModelStore } from '../../../../core/transcribe/fakeTranscribe';
@@ -135,6 +135,10 @@ describe('ModelSheet with OpenRouter', () => {
     });
     await fireEvent.press(screen.getByRole('radio', { name: 'Whisper large v3 on OpenRouter' }));
     expect(await screen.findByText('Transcribe with OpenRouter')).toBeOnTheScreen();
+    // Not inside the model sheet: presenting a sheet from within another one hides both on a phone.
+    expect(
+      within(screen.getByTestId('option-sheet')).queryByText('Transcribe with OpenRouter'),
+    ).not.toBeOnTheScreen();
     expect(models.selectedId()).toBe('whisper-small');
   });
 

@@ -24,40 +24,43 @@ export function ModelSheet({ open, onClose }: { open: boolean; onClose: () => vo
     return statePill(state).text;
   };
   return (
-    <BottomSheet open={open} onClose={onClose} title="Speech model" scroll testID="option-sheet">
-      <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
-        {choices.map((choice, i) => (
-          <ModelChoiceRow
-            key={choice.model.id}
-            choice={choice}
-            selected={choice.model.id === selected.id}
-            first={i === 0}
-            state={stateText(choice.model.id)}
-            stateWidest={widestState}
-            onPress={() => {
-              if (choice.model.engine === 'openrouter') {
-                // A cloud model is chosen only with a key saved; without one the sheet asks for it first.
-                void cloudKey.load().then((key) => {
-                  if (key) {
-                    void models.select(choice.model.id);
-                    onClose();
-                  } else {
-                    setKeying(true);
-                  }
-                });
-                return;
-              }
-              void models.select(choice.model.id);
-              onClose();
-            }}
-          />
-        ))}
-      </View>
-      <Text style={[type.body, styles.note, { color: colors.inkMuted }]}>
-        A change applies to recordings transcribed from now on.
-      </Text>
+    <>
+      <BottomSheet open={open} onClose={onClose} title="Speech model" scroll testID="option-sheet">
+        <View style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}>
+          {choices.map((choice, i) => (
+            <ModelChoiceRow
+              key={choice.model.id}
+              choice={choice}
+              selected={choice.model.id === selected.id}
+              first={i === 0}
+              state={stateText(choice.model.id)}
+              stateWidest={widestState}
+              onPress={() => {
+                if (choice.model.engine === 'openrouter') {
+                  // A cloud model is chosen only with a key saved; without one the sheet asks for it first.
+                  void cloudKey.load().then((key) => {
+                    if (key) {
+                      void models.select(choice.model.id);
+                      onClose();
+                    } else {
+                      setKeying(true);
+                      onClose();
+                    }
+                  });
+                  return;
+                }
+                void models.select(choice.model.id);
+                onClose();
+              }}
+            />
+          ))}
+        </View>
+        <Text style={[type.body, styles.note, { color: colors.inkMuted }]}>
+          A change applies to recordings transcribed from now on.
+        </Text>
+      </BottomSheet>
       <CloudKeySheet open={keying} onClose={() => setKeying(false)} />
-    </BottomSheet>
+    </>
   );
 }
 
