@@ -3,7 +3,9 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Accounts;
+using ScribeWorks.WebApi.Features.Agents.Settings;
 using ScribeWorks.WebApi.Features.Ai.Routing;
+using ScribeWorks.WebApi.Features.Corrections.Data;
 using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
@@ -122,10 +124,23 @@ public class SummaryViews(AppDbContext db, ICurrentUser currentUser, ILlmRouter 
             copyText,
             current == null ? null : DetailsOf(recording, summary, versions, current, template),
             SuggestionOf(recording, summary, current),
-#pragma warning disable S1135
-            // TODO: true when a person's correction was saved after this version was made.
-#pragma warning restore S1135
-            false);
+            current != null && await TranscriptChangedAsync(recording, current));
+    }
+
+    // D4, W9: the owner's own correction (applied, or an undo; never a restored row) saved after this version was made. Only the owner
+    // sees it, and only while the server switch is on and they are joined; having no audio for this recording does not matter.
+    private async Task<bool> TranscriptChangedAsync(Recording recording, SummaryVersion current)
+    {
+        if (currentUser.Id != recording.UserId
+            || !await db.ServerSettings.AsNoTracking().Where(s => s.Id == ServerSettings.ROW_ID).Select(s => s.ImproveTranscriptionEnabled).SingleAsync()
+            || !await db.Users.AsNoTracking().AnyAsync(u => u.Id == recording.UserId && u.ImproveTranscriptionSince != null))
+        {
+            return false;
+        }
+        return await db.TranscriptCorrections.AsNoTracking().AnyAsync(c =>
+            c.RecordingId == recording.Id
+            && c.At > current.MadeAt
+            && (c.Kind == CorrectionKind.Undo || c.Kind != CorrectionKind.Restored && c.State == CorrectionState.Applied));
     }
 
     // D18-D19: the model's title, only for a Ready summary on a recording nobody has renamed, until Not now. A title that
