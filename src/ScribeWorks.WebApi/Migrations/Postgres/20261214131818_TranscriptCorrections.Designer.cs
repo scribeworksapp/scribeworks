@@ -2256,7 +2256,7 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     b.HasOne("ScribeWorks.WebApi.Features.Corrections.Data.TranscriptionRun", null)
                         .WithMany()
                         .HasForeignKey("TranscriptionRunId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)

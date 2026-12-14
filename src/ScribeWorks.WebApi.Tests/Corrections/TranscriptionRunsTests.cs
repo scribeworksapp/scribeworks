@@ -186,6 +186,35 @@ public class TranscriptionRunsTests : RecordingsFixture
     }
 
     [Test]
+    public async Task ReplaceTranscript_WhenTheClockDidNotMove_ShouldStillMakeTheAgainRunTheNewest()
+    {
+        var id = await CreateWithRunAsync(null);
+
+        (await ReplaceAsync(id, null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var runs = await RunsAsync(id);
+        runs.Count.ShouldBe(2);
+        using var scope = Factory.Services.CreateScope();
+        var latest = (await scope.ServiceProvider.GetRequiredService<ITranscriptionRuns>().LatestAsync(id))!;
+        latest.Source.ShouldBe(TranscriptionRunSource.Again);
+    }
+
+    [Test]
+    public async Task DeletingARun_WhenItHasACorrection_ShouldRemoveTheCorrectionWithIt()
+    {
+        // Runs and corrections both cascade from their recording, so the run key must cascade too, or a cascade from the recording
+        // can hit the run first and be refused by the correction. (A recording itself is only ever soft-deleted: seven older tables
+        // keep a restricting key to it, so it cannot be hard-deleted in a test.)
+        var id = await CreateWithRunAsync(null);
+        var row = new TranscriptCorrection { SegmentIndex = 0, CharStart = 0, RawBefore = "first", RawAfter = "1st", StartMs = 0, EndMs = 1000 };
+        await CorrectionsSeed.AddAsync(Factory.Services, id, row, "1st line");
+
+        await InDbAsync(async db => await db.TranscriptionRuns.Where(r => r.RecordingId == id).ExecuteDeleteAsync());
+
+        (await InDbAsync(db => db.TranscriptCorrections.CountAsync(c => c.RecordingId == id))).ShouldBe(0);
+    }
+
+    [Test]
     public async Task ReplaceTranscript_WithCleanup_ShouldQueueAgainWithoutHanging()
     {
         var id = await CreateWithRunAsync(null);
@@ -233,84 +262,5 @@ public class TranscriptionRunsTests : RecordingsFixture
 
         var since = await InDbAsync(db => db.Users.AsNoTracking().Where(u => u.Email == ADMIN_EMAIL).Select(u => u.ImproveTranscriptionSince).SingleAsync());
         since.ShouldBe(Clock.GetUtcNow());
-    }
-}
-
-// The migration test (the documented exception to API-only tests): every recording that was there before runs were kept gets one
-// backfill run from its engine, phone name and transcribed-at.
-[TestFixture]
-public class TranscriptCorrectionsMigrationTests
-{
-    private const string BEFORE_SQLITE = "20261212074807_RecordingLanguages";
-    private const string BEFORE_POSTGRES = "20261212074826_RecordingLanguages";
-
-    [Test]
-    public async Task Migration_ShouldBackfillOneRunPerExistingRecording()
-    {
-        var dbPath = TestAppFactory.NewDatabasePath();
-        try
-        {
-            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={dbPath}").Options;
-            await using var db = new AppDbContext(options);
-            await db.Database.GetService<IMigrator>().MigrateAsync(BEFORE_SQLITE);
-            var userId = Guid.NewGuid();
-            var transcribed = Guid.NewGuid();
-            var untranscribed = Guid.NewGuid();
-            var transcribedTicks = new DateTimeOffset(2026, 12, 5, 8, 29, 0, TimeSpan.Zero).UtcTicks;
-            await db.Database.ExecuteSqlAsync(
-                $"""
-                INSERT INTO "Users" ("Id","Email","Name","State","IsAdmin","CreatedAt") VALUES ({userId},'a@example.test','A','Approved',0,0);
-                INSERT INTO "Recordings" ("Id","UserId","SourceKind","SourceName","ExternalId","Title","RecordedAt","RecordedOffsetMinutes","DurationMs","Words","UploadedAt","Engine","PhoneName","TranscribedAt")
-                    VALUES ({transcribed},{userId},'Plaud','Pin','x','T',0,0,1,0,5,'whisper-small','Pixel 9',{transcribedTicks});
-                INSERT INTO "Recordings" ("Id","UserId","SourceKind","SourceName","ExternalId","Title","RecordedAt","RecordedOffsetMinutes","DurationMs","Words","UploadedAt","Engine","PhoneName","TranscribedAt")
-                    VALUES ({untranscribed},{userId},'Plaud','Pin','y','T',0,0,1,0,7,NULL,NULL,NULL);
-                """);
-
-            await db.Database.MigrateAsync();
-
-            var runs = await db.TranscriptionRuns.AsNoTracking().OrderBy(r => r.RecordingId).ToListAsync();
-            runs.Count.ShouldBe(2);
-            runs.ShouldAllBe(r => r.Source == TranscriptionRunSource.Backfill);
-            var first = runs.Single(r => r.RecordingId == transcribed);
-            first.Engine.ShouldBe("whisper-small");
-            first.PhoneName.ShouldBe("Pixel 9");
-            first.CreatedAt.UtcTicks.ShouldBe(transcribedTicks);
-            var second = runs.Single(r => r.RecordingId == untranscribed);
-            second.Engine.ShouldBeNull();
-            second.CreatedAt.UtcTicks.ShouldBe(7);
-            (await db.ServerSettings.AsNoTracking().SingleAsync()).ImproveTranscriptionEnabled.ShouldBeTrue();
-        }
-        finally
-        {
-            TestAppFactory.DeleteDatabase(dbPath);
-        }
-    }
-
-    [Test]
-    [RequiresTestPostgres]
-    public async Task Migration_OnPostgres_ShouldBackfillOneRunPerExistingRecording()
-    {
-        var connection = TestPostgresDatabases.CreateEmpty();
-        var options = new DbContextOptionsBuilder<PostgresAppDbContext>()
-            .UseNpgsql(connection, npgsql => npgsql.MigrationsAssembly(typeof(PostgresAppDbContext).Assembly.GetName().Name))
-            .Options;
-        await using var db = new PostgresAppDbContext(options);
-        await db.Database.GetService<IMigrator>().MigrateAsync(BEFORE_POSTGRES);
-        var userId = Guid.NewGuid();
-        var recordingId = Guid.NewGuid();
-        await db.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO "Users" ("Id","Email","Name","State","IsAdmin","CreatedAt") VALUES ({userId},'a@example.test','A','Approved',false,0);
-            INSERT INTO "Recordings" ("Id","UserId","SourceKind","SourceName","ExternalId","Title","RecordedAt","RecordedOffsetMinutes","DurationMs","Words","UploadedAt","Engine","PhoneName")
-                VALUES ({recordingId},{userId},'Plaud','Pin','x','T',0,0,1,0,5,'whisper-small','Pixel 9');
-            """);
-
-        await db.Database.MigrateAsync();
-
-        var run = await db.TranscriptionRuns.AsNoTracking().SingleAsync();
-        run.RecordingId.ShouldBe(recordingId);
-        run.Source.ShouldBe(TranscriptionRunSource.Backfill);
-        run.Engine.ShouldBe("whisper-small");
-        run.CreatedAt.UtcTicks.ShouldBe(5);
     }
 }

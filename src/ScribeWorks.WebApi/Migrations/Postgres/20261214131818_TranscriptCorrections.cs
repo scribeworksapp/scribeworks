@@ -108,7 +108,7 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         column: x => x.TranscriptionRunId,
                         principalTable: "TranscriptionRuns",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_TranscriptCorrections_Users_UserId",
                         column: x => x.UserId,
