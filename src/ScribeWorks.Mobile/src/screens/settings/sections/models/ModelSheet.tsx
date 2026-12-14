@@ -8,7 +8,9 @@ import { statePill } from './ModelPill';
 import { useModelChoices } from './useModelChoices';
 
 // The longest of the words stateText gives.
-const widestState = 'Sends audio to OpenRouter';
+const widestState = 'Download failed';
+// A cloud model has no download state: its row always says this, so it reserves exactly that.
+const cloudState = 'Sends audio to OpenRouter';
 
 // M6: the same rows as the wizard, each with where the model is. Picking one selects it and closes the sheet.
 export function ModelSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -16,10 +18,11 @@ export function ModelSheet({ open, onClose }: { open: boolean; onClose: () => vo
   const { models, selected, choices } = useModelChoices();
   const { cloudKey } = useServices();
   const [keying, setKeying] = useState(false);
+  const isCloud = (id: string) =>
+    models.catalog().find((model) => model.id === id)?.engine === 'openrouter';
   const stateText = (id: string) => {
     const state = models.state(id);
-    if (models.catalog().find((model) => model.id === id)?.engine === 'openrouter')
-      return 'Sends audio to OpenRouter';
+    if (isCloud(id)) return cloudState;
     if (state.status === 'ready') return 'On this phone';
     return statePill(state).text;
   };
@@ -34,7 +37,7 @@ export function ModelSheet({ open, onClose }: { open: boolean; onClose: () => vo
               selected={choice.model.id === selected.id}
               first={i === 0}
               state={stateText(choice.model.id)}
-              stateWidest={widestState}
+              stateWidest={isCloud(choice.model.id) ? cloudState : widestState}
               onPress={() => {
                 if (choice.model.engine === 'openrouter') {
                   // A cloud model is chosen only with a key saved; without one the sheet asks for it first.
