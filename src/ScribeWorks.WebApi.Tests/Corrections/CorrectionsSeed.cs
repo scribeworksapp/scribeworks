@@ -10,8 +10,9 @@ namespace ScribeWorks.WebApi.Tests.Corrections;
 public static class CorrectionsSeed
 {
     // Sets the raw line at row.SegmentIndex to newRawLine and, when newCleanLine is given, the clean line too, then inserts the row.
+    // cleanCharStart, when given, sets where the clean span starts in the clean line (C1, D42).
     // A row without a recording, owner or transcription run gets the recording's own, and the newest run.
-    public static async Task<TranscriptCorrection> AddAsync(IServiceProvider services, Guid recordingId, TranscriptCorrection row, string newRawLine, string? newCleanLine = null)
+    public static async Task<TranscriptCorrection> AddAsync(IServiceProvider services, Guid recordingId, TranscriptCorrection row, string newRawLine, string? newCleanLine = null, int? cleanCharStart = null)
     {
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -24,6 +25,11 @@ public static class CorrectionsSeed
         }
 
         row.RecordingId = recordingId;
+        if (cleanCharStart is not null)
+        {
+            row.CleanCharStart = cleanCharStart;
+        }
+
         if (row.Id == Guid.Empty)
         {
             row.Id = Guid.NewGuid();
