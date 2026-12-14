@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef } from 'react';
 import type { CleanupFix, CleanupSegment } from '../../../api/cleanupTypes';
 import type { SpeakerRow, TranscriptSegment } from '../../../api/recordingsTypes';
 import type { Match } from '../findMatches';
+import { LineEditor } from '../correct/LineEditor';
 import { groupTurns } from '../speakers/groupTurns';
 import { TurnHeader } from '../speakers/TurnHeader';
 import { selectionIsCollapsed } from './useTextSelection';
@@ -242,6 +243,14 @@ export function CleanParagraphs({
                   return tag && <LanguageTag code={tag} />;
                 })()}
               </p>
+              {paragraph.items.map(([segment]) => (
+                <LineEditor
+                  key={segment.index}
+                  index={segment.index}
+                  view="clean"
+                  text={segment.text}
+                />
+              ))}
             </div>
           ))}
         </Fragment>

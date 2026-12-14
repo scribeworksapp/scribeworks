@@ -1,9 +1,12 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { improveTranscriptionApi } from '../api/improveTranscription';
 import { listPeople } from '../api/people';
 import { useMe } from '../SignInGate';
 import { AiSettingsSection } from './settings/ai/AiSettingsSection';
 import { AgentsSection } from './settings/agents/AgentsSection';
+import { CorrectionsSection } from './settings/corrections/CorrectionsSection';
+import { ImproveTranscriptionSection } from './settings/improve/ImproveTranscriptionSection';
 import { PeopleSection } from './settings/PeopleSection';
 import { CleanupSection } from './settings/cleanup/CleanupSection';
 import { PhonesSection } from './settings/PhonesSection';
@@ -33,6 +36,17 @@ const you: SectionEntry[] = [
   { id: 'usage', label: 'Usage', Section: UsageSection },
   { id: 'voice-profile', label: 'Voice profile', Section: VoiceProfileSection },
 ];
+// Both come after the others and show only while the server's improve-transcription switch is on (shown).
+const improve: SectionEntry = {
+  id: 'improve-transcription',
+  label: 'Improve transcription',
+  Section: ImproveTranscriptionSection,
+};
+const corrections: SectionEntry = {
+  id: 'corrections',
+  label: 'Corrections',
+  Section: CorrectionsSection,
+};
 const server: SectionEntry[] = [
   { id: 'people', label: 'People', Section: PeopleSection },
   { id: 'sign-in', label: 'Sign-in', Section: SignInSection },
@@ -62,9 +76,19 @@ export function SettingsPage() {
         .catch(() => setPending(0));
     }
   }, [isAdmin]);
+  // The Improve transcription and Corrections entries wait for the server to say they are on.
+  const [improveShown, setImproveShown] = useState(false);
+  useEffect(() => {
+    improveTranscriptionApi
+      .get()
+      .then((view) => setImproveShown(view.shown))
+      .catch(() => setImproveShown(false));
+  }, []);
   // The "This server" group is for admins; it hides once /api/me says the person is not one.
   const showServer = me?.isAdmin !== false;
-  const visible = showServer ? [...you, ...server] : you;
+  const youEntries = improveShown ? [...you, improve] : you;
+  const serverEntries = improveShown && isAdmin ? [...server, corrections] : server;
+  const visible = showServer ? [...youEntries, ...serverEntries] : youEntries;
   const active = visible.find((s) => s.id === chosen) ?? visible[0];
   const { Section } = active;
 
@@ -106,14 +130,14 @@ export function SettingsPage() {
         <div className="grid gap-0.5">
           <h2 className="px-2.5 text-xs font-bold uppercase text-ink-muted">You</h2>
           <div role="tablist" aria-orientation="vertical" className="grid gap-0.5">
-            {you.map(tab)}
+            {youEntries.map(tab)}
           </div>
         </div>
         {showServer && (
           <div className="grid gap-0.5">
             <h2 className="px-2.5 text-xs font-bold uppercase text-ink-muted">This server</h2>
             <div role="tablist" aria-orientation="vertical" className="grid gap-0.5">
-              {server.map(tab)}
+              {serverEntries.map(tab)}
             </div>
           </div>
         )}

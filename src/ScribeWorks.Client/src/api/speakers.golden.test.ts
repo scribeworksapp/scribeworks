@@ -44,6 +44,8 @@ const pageKeys: (keyof RecordingPage)[] = [
   'webhooks',
   'summary',
   'cleanup',
+  'canCorrect',
+  'correctWaitLabel',
 ];
 const segmentKeys = ['index', 'startMs', 'endMs', 'timeLabel', 'text', 'speakerId', 'languageTag'];
 const speakersKeys = [

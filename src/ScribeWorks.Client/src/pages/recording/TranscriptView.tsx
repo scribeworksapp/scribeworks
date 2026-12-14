@@ -3,6 +3,7 @@ import type { TranscriptSegment } from '../../api/recordingsTypes';
 import type { Match } from './findMatches';
 import { groupTurns } from './speakers/groupTurns';
 import { selectionIsCollapsed } from './cleanup/useTextSelection';
+import { LineEditor } from './correct/LineEditor';
 import { LineCheckbox } from './speakers/LineCheckbox';
 import { useLineSelection } from './speakers/LineSelection';
 import { useSpeakerActions } from './speakers/SpeakerActions';
@@ -151,6 +152,7 @@ export function TranscriptView({
                     {segment.languageTag && <LanguageTag code={segment.languageTag} />}
                   </div>
                 </div>
+                <LineEditor index={segment.index} view="raw" text={segment.text} />
               </li>
             ))}
           </ol>
