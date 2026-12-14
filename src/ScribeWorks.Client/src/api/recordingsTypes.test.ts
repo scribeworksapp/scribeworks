@@ -100,6 +100,7 @@ const detail: RecordingPage = {
     copyText: null,
     details: null,
     suggestedTitle: null,
+    transcriptChanged: false,
   } satisfies SummaryCard,
   cleanup: {
     state: 'none',
@@ -114,6 +115,8 @@ const detail: RecordingPage = {
     modes: [{ id: 'light', label: '', description: '', isDefault: true }],
     segments: null,
   } satisfies CleanupView,
+  canCorrect: false,
+  correctWaitLabel: null,
 };
 
 describe('recordingsTypes', () => {
