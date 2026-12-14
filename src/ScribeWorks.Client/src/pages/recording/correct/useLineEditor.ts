@@ -3,6 +3,7 @@ import { correctionsApi, LineChangedError } from '../../../api/corrections';
 import type { CorrectionViewName } from '../../../api/correctionsTypes';
 import { SpeakerActionsContext } from '../speakers/SpeakerActions';
 import { useCorrecting } from './CorrectingContext';
+import { removesLine } from './removesLine';
 
 // The answer to a correction that changed nothing: the server wrote nothing and there is nothing to undo.
 const NOTHING_CHANGED = '00000000-0000-0000-0000-000000000000';
@@ -60,7 +61,7 @@ export function useLineEditor(index: number, view: CorrectionViewName, shownText
       // A real correction always reaches the page and the listeners (the Undo toast), even when the box has closed
       // meanwhile: a removed line could not be brought back otherwise.
       replacePage(result.page);
-      emitSaved(result);
+      emitSaved(result, { removed: removesLine(text) });
       // The box closes itself; one that is gone must not close the editor of another line.
       if (mounted.current) cancel();
     } catch (error) {

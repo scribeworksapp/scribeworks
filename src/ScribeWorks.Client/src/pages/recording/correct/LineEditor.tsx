@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode 
 import type { CorrectionViewName } from '../../../api/correctionsTypes';
 import { PlayIcon } from '../../../components/icons';
 import { useCorrecting } from './CorrectingContext';
+import { removesLine } from './removesLine';
 import { useLineEditor } from './useLineEditor';
 
 type Props = { index: number; view: CorrectionViewName; text: string };
@@ -17,8 +18,7 @@ function Box({ index, view, text: shownText }: Props) {
   );
   const area = useRef<HTMLTextAreaElement>(null);
   const saving = state.kind === 'saving';
-  // The server removes a line whose text has no letter or digit (D25).
-  const empty = !/[\p{L}\p{Nd}]/u.test(text);
+  const empty = removesLine(text);
 
   // Opens with the selection kept, so typing replaces the selected words; a whole line (start equal to end) puts the
   // caret at its end.

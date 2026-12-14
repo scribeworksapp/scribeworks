@@ -9,6 +9,8 @@ declare global {
   interface Window {
     // What the editor did, in order: 'play:<start>-<end>', 'saved:<correctionId>', 'page:<recording id>'.
     lineEvents?: string[];
+    // The `removed` flag each save was announced with.
+    lineRemoved?: boolean[];
   }
 }
 
@@ -22,7 +24,14 @@ function Opener({ index, start, end }: { index: number; start: number; end: numb
 
 function Saved() {
   const { onSaved } = useCorrecting();
-  useEffect(() => onSaved((result) => log(`saved:${result.correctionId}`)), [onSaved]);
+  useEffect(
+    () =>
+      onSaved((result, saved) => {
+        log(`saved:${result.correctionId}`);
+        (window.lineRemoved ??= []).push(saved.removed);
+      }),
+    [onSaved],
+  );
   return null;
 }
 
