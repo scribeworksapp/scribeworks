@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { createHttpAccountApi } from '../../../account/httpAccountApi';
 import { ApiFailure } from '../../../core/upload/RecordingsApi';
 import { refreshMe } from '../../../session/refreshMe';
 import { useServices } from '../../../services/ServicesProvider';
@@ -16,7 +17,7 @@ import {
   type,
   useTheme,
 } from '../../../theme';
-import { appUrl } from '../../../upload/appUrl';
+import { expoHttpPorts } from '../../../upload/expoHttpPorts';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import type { SearchEntry, SectionModule } from '../../../settings/types';
 import { settingsSectionTestIds } from '../../screenTestIds';
@@ -67,6 +68,10 @@ export function AccountSection() {
   const [thisPhone, setThisPhone] = useState<ThisPhone | null>(null);
   const [sharedCount, setSharedCount] = useState<number | null>(null);
   const router = useRouter();
+  const account = useMemo(
+    () => createHttpAccountApi(session, expoHttpPorts, authHeaders),
+    [session, authHeaders],
+  );
   const serverUrl = current?.serverUrl;
   const secret = current?.secret;
 
@@ -76,19 +81,16 @@ export function AccountSection() {
     let live = true;
     void (async () => {
       try {
-        const headers = await authHeaders.headers();
-        const response = await fetch(appUrl(serverUrl, '/api/auth/options'), { headers });
-        if (!response.ok) return;
-        const body = (await response.json()) as SignInMethod;
+        const body = await account.options();
         if (live) setMethod(body);
       } catch {
-        // Offline or not JSON: no line.
+        // Offline, refused or not JSON: no line.
       }
     })();
     return () => {
       live = false;
     };
-  }, [serverUrl, authHeaders]);
+  }, [serverUrl, account]);
 
   // P15: This phone's name and sign-in date. If the call fails the row is left out and the rest of the section stays.
   useEffect(() => {
@@ -96,23 +98,18 @@ export function AccountSection() {
     let live = true;
     void (async () => {
       try {
-        const headers = await authHeaders.headers();
-        const response = await fetch(appUrl(serverUrl, '/api/auth/device-sessions'), {
-          headers,
-        });
-        if (!response.ok) return;
-        const body = (await response.json()) as { devices?: (ThisPhone & { current: boolean })[] };
+        const body = await account.devices();
         const row = Array.isArray(body.devices) ? body.devices.find((d) => d.current) : undefined;
         if (live && row)
           setThisPhone({ deviceName: row.deviceName, signedInLabel: row.signedInLabel });
       } catch {
-        // Offline or not JSON: no This phone row.
+        // Offline, refused or not JSON: no This phone row.
       }
     })();
     return () => {
       live = false;
     };
-  }, [serverUrl, secret, authHeaders]);
+  }, [serverUrl, secret, account]);
 
   // P15 › Your account: how many recordings others have shared with this person. A failed read leaves the count off.
   useEffect(() => {
@@ -138,13 +135,9 @@ export function AccountSection() {
     if (!current) return;
     setBusy(true);
     try {
-      const headers = await authHeaders.headers();
-      await fetch(appUrl(current.serverUrl, '/api/auth/device-sessions/current'), {
-        method: 'DELETE',
-        headers,
-      });
+      await account.endThisSession();
     } catch {
-      // Offline: still sign out here.
+      // Offline or refused: still sign out here.
     } finally {
       await session.clear();
       setBusy(false);
