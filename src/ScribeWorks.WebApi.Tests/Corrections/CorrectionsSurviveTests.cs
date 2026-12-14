@@ -422,6 +422,21 @@ public class CorrectionsSurviveTests : PipelineFixture
     }
 
     [Test]
+    public async Task TranscribeAgain_WhenTheNewLineJoinsLines_ShouldNotOverwriteARightWordInTheNeighbour()
+    {
+        var id = await LinesAsync((0, 4000, "meet me at there office"), (4000, 8000, "and wait over there"));
+        var row = Change(0, 11, "there", "their");
+        row.At = Past(1);
+        await CorrectionsSeed.AddAsync(Factory.Services, id, row, "meet me at their office");
+
+        await TranscribeAgainAsync(id, (0, 8000, "meet me at their office and wait over there"));
+
+        (await RawAsync(id)).ShouldBe(["meet me at their office and wait over there"]);
+        (await RowsAsync(id)).ShouldHaveSingleItem().State.ShouldBe(CorrectionState.Detached);
+        (await RebuiltAsync(id, 0)).ShouldBe("meet me at there office");
+    }
+
+    [Test]
     public async Task TranscribeAgain_WhenTheWrongWordsStandTwice_ShouldPutBackTheOneNearestTheTime()
     {
         var id = await LinesAsync((0, 8000, "there is a fire over there"));

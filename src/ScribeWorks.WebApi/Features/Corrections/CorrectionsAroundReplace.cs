@@ -13,7 +13,7 @@ namespace ScribeWorks.WebApi.Features.Corrections;
 [RegisterPerRequest(For = typeof(ICorrectionsAroundReplace))]
 public sealed class CorrectionsAroundReplace(AppDbContext db, ITranscriptionRuns runs, TimeProvider clock) : ICorrectionsAroundReplace
 {
-    // A line's time is estimated or rounded, so the new line may start a little off.
+    // A line's time is estimated or rounded, so a new line, and where a word sits in it, may be a little off.
     private const long SLACK_MS = 1000;
 
     public async Task BeforeAsync(Guid recordingId)
@@ -123,7 +123,11 @@ public sealed class CorrectionsAroundReplace(AppDbContext db, ITranscriptionRuns
             foreach (var hit in hits)
             {
                 var time = l.StartMs + (long)((l.EndMs - l.StartMs) * (l.Text.Length > 0 ? (double)hit / l.Text.Length : 0));
-                found.Add((l, hit, Math.Abs(time - wanted)));
+                // A new line may join several old ones: a hit outside the time of the corrected line belongs to another line.
+                if (time >= row.StartMs - SLACK_MS && time <= row.EndMs + SLACK_MS)
+                {
+                    found.Add((l, hit, Math.Abs(time - wanted)));
+                }
             }
         }
 
