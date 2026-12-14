@@ -22,9 +22,9 @@ test('CorrectionsSection_ShowsFiguresFromView', async ({ mount }) => {
   await expect(component).toContainText('16%, not counted as mistakes');
   const words = component.getByTestId('corrections-words');
   await expect(words).toContainText('First 6 of 48');
-  await expect(words.getByRole('row')).toHaveCount(7);
+  await expect(words.getByRole('rowheader')).toHaveCount(6);
   await expect(words).not.toContainText('Seventh');
-  const first = words.getByRole('row').nth(1);
+  const first = words.getByRole('row', { name: /kubectl/ });
   await expect(first).toContainText('cube control 14');
   await expect(first).toContainText('cube cuttle 5');
   await expect(first).toContainText('queue control 3');
@@ -57,7 +57,12 @@ test('CorrectionsSection_NoCorrections_ShowsWaitingHint', async ({ mount }) => {
 });
 
 test('CorrectionsSection_TurnOff_AsksFirst', async ({ mount, page }) => {
-  const component = await mount(<CorrectionsSectionStory routes={{ [get]: on, [put]: off }} />);
+  const component = await mount(
+    <CorrectionsSectionStory
+      routes={{ [get]: on, [put]: off }}
+      afterPut={{ [get]: off, [put]: off }}
+    />,
+  );
 
   await component.getByRole('switch').click();
   const dialog = page.getByRole('alertdialog', { name: 'Turn off for everyone on this server?' });
@@ -71,6 +76,7 @@ test('CorrectionsSection_TurnOff_AsksFirst', async ({ mount, page }) => {
   await component.getByRole('switch').click();
   await page.getByRole('button', { name: 'Turn off' }).click();
   await expect(component.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await expect(component.getByRole('switch')).toBeFocused();
   const sent = await puts(page);
   expect(sent).toHaveLength(1);
   expect(JSON.parse(sent[0].slice(`${put} `.length))).toEqual({ enabled: false });
@@ -130,4 +136,109 @@ test('CorrectionsSection_InServerVocabulary_ShowsLabelNotButton', async ({ mount
   await expect(postgres.getByRole('button')).toHaveCount(0);
   const kubectl = component.getByRole('row', { name: /kubectl/ });
   await expect(kubectl.getByRole('button', { name: 'Add to server vocabulary' })).toBeVisible();
+});
+
+const days90 = 'GET /api/admin/corrections?days=90';
+const days30 = 'GET /api/admin/corrections?days=30';
+const days365 = 'GET /api/admin/corrections?days=365';
+const reads = async (page: Page) => (await calls(page)).filter((c) => c.startsWith('GET '));
+
+test('CorrectionsSection_Period_SendsDaysForEachChoice', async ({ mount, page }) => {
+  const component = await mount(
+    <CorrectionsSectionStory
+      routes={{ [days90]: sixWords, [days30]: on, [days365]: noCorrections }}
+    />,
+  );
+
+  await expect(component.getByTestId('corrections-words')).toContainText('First 6 of 48');
+  await component.getByLabel('Period').selectOption({ label: 'Last 30 days' });
+  await expect(component.getByTestId('corrections-words')).toContainText('First 1 of 48');
+  await component.getByLabel('Period').selectOption({ label: 'Last 12 months' });
+  await expect(component).toContainText('No corrections yet');
+  expect(await reads(page)).toEqual([
+    'GET /api/admin/corrections?days=90',
+    'GET /api/admin/corrections?days=30',
+    'GET /api/admin/corrections?days=365',
+  ]);
+});
+
+test('CorrectionsSection_SwitchOffAndOn_KeepsThePeriod', async ({ mount, page }) => {
+  const component = await mount(
+    <CorrectionsSectionStory
+      routes={{ [days90]: sixWords, [days30]: on, [put]: off }}
+      afterPut={{ [days30]: on, [put]: sixWords }}
+    />,
+  );
+
+  await component.getByLabel('Period').selectOption({ label: 'Last 30 days' });
+  await expect(component.getByTestId('corrections-words')).toContainText('First 1 of 48');
+  await component.getByRole('switch').click();
+  await page.getByRole('button', { name: 'Turn off' }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+
+  await expect(component.getByLabel('Period')).toHaveValue('30');
+  await expect(component.getByTestId('corrections-words')).toContainText('First 1 of 48');
+  const all = await calls(page);
+  expect(all.at(-1)).toBe('GET /api/admin/corrections?days=30');
+  expect(all.at(-2)).toContain(put);
+});
+
+test('CorrectionsSection_SlowReadBeforeSwitch_DoesNotOverwriteIt', async ({ mount, page }) => {
+  const component = await mount(
+    <CorrectionsSectionStory
+      routes={{ [days90]: on, [days30]: on, [put]: off }}
+      afterPut={{ [days30]: off, [put]: off }}
+      slowFirst={{ [days30]: 800 }}
+    />,
+  );
+
+  await expect(component.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+  await component.getByLabel('Period').selectOption({ label: 'Last 30 days' });
+  await component.getByRole('switch').click();
+  await page.getByRole('button', { name: 'Turn off' }).click();
+  await expect(component.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+
+  await page.waitForTimeout(1200);
+  await expect(component.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await expect(component).toContainText('Joining is off for this server');
+});
+
+test('CorrectionsSection_OnePersonOfOne_SaysPerson', async ({ mount }) => {
+  const component = await mount(
+    <CorrectionsSectionStory routes={{ [get]: '__fixtures__/corrections-page-one-person.json' }} />,
+  );
+
+  await expect(component).toContainText('1 of 1 person has joined');
+  await expect(component).toContainText('Words changed by the 1 person who joined');
+});
+
+test('CorrectionsSection_OnlyFormattingCorrections_LeavesOutEmptyPanels', async ({ mount }) => {
+  const component = await mount(
+    <CorrectionsSectionStory routes={{ [get]: '__fixtures__/corrections-page-no-words.json' }} />,
+  );
+
+  await expect(component).toContainText('Only punctuation or capitals');
+  await expect(component.getByTestId('corrections-words')).toHaveCount(0);
+  await expect(component.getByTestId('corrections-model')).toHaveCount(0);
+  await expect(component.getByTestId('corrections-language')).toHaveCount(0);
+});
+
+test('CorrectionsSection_Switch_AnnouncesItsStatus', async ({ mount }) => {
+  const component = await mount(<CorrectionsSectionStory routes={{ [get]: on }} />);
+
+  await expect(component.getByRole('switch')).toHaveAccessibleDescription(
+    '4 of 11 people have joined',
+  );
+});
+
+test('CorrectionsSection_Off_WithNoLabel_ShowsNoStatusLine', async ({ mount }) => {
+  const component = await mount(
+    <CorrectionsSectionStory
+      routes={{ [get]: '__fixtures__/corrections-page-off-no-label.json' }}
+    />,
+  );
+
+  await expect(component.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await expect(component.getByRole('switch')).toHaveAccessibleDescription('');
+  await expect(component).not.toContainText(/Off since/);
 });

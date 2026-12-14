@@ -5,14 +5,39 @@ import { CorrectionsSection } from './CorrectionsSection';
 
 // Mounts Settings > Corrections with the network stubbed by golden files. Each request is logged on window.calls as
 // "METHOD path body".
-export function CorrectionsSectionStory({ routes }: { routes: Record<string, StubRoute> }) {
+export function CorrectionsSectionStory({
+  routes,
+  afterPut,
+  slowFirst,
+}: {
+  routes: Record<string, StubRoute>;
+  // Answers every request once a PUT has been made: the server's state after the save.
+  afterPut?: Record<string, StubRoute>;
+  // "METHOD path?query" -> ms: the first request for that key answers late.
+  slowFirst?: Record<string, number>;
+}) {
   useState(() => {
     const calls: string[] = [];
     (window as unknown as { calls: string[] }).calls = calls;
     stubContract(routes);
-    const stubbed = globalThis.fetch;
-    globalThis.fetch = (input, init) => {
-      calls.push(`${init?.method ?? 'GET'} ${String(input)} ${String(init?.body ?? '')}`.trim());
+    const before = globalThis.fetch;
+    if (afterPut) stubContract(afterPut);
+    const after = globalThis.fetch;
+    let putMade = false;
+    const slowed = new Set<string>();
+    globalThis.fetch = async (input, init) => {
+      const method = init?.method ?? 'GET';
+      const stubbed = putMade ? after : before;
+      if (method === 'PUT') putMade = true;
+      calls.push(`${method} ${String(input)} ${String(init?.body ?? '')}`.trim());
+      const key = `${method} ${String(input)}`;
+      const delay = slowFirst?.[key];
+      if (delay !== undefined && !slowed.has(key)) {
+        slowed.add(key);
+        const answer = stubbed(input, init);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        return answer;
+      }
       return stubbed(input, init);
     };
   });

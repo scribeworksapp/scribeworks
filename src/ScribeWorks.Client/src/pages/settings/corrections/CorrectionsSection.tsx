@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { adminCorrectionsApi } from '../../../api/adminCorrections';
 import type { CorrectedWord, CorrectionsPageView } from '../../../api/adminCorrectionsTypes';
 import { vocabularyApi } from '../../../api/vocabulary';
-import type { UpdateTermRequest } from '../../../api/vocabularyTypes';
+import type { TermRow, UpdateTermRequest } from '../../../api/vocabularyTypes';
 import { Dialog } from '../../../components/Dialog';
-import { CheckIcon } from '../../../components/icons';
 import { useToast } from '../../../components/Toast';
 import type { SectionProps } from '../../SettingsPage';
 import { TermForm } from '../vocabulary/TermForm';
@@ -22,6 +21,9 @@ const RANGES = [
 function people(count: number) {
   return count === 1 ? '1 person' : `${count} people`;
 }
+
+// "The 4 people who joined", "The 1 person who joined".
+const joinedPeople = (count: number) => `${people(count)} who joined`;
 
 function Notice({ title, children }: { title: string; children: string }) {
   return (
@@ -71,18 +73,23 @@ export function CorrectionsSection(props: SectionProps) {
     );
   }, [days, reload]);
 
-  const setEnabled = useCallback(async (enabled: boolean) => {
+  // The PUT always answers with the 90-day figures, so the page is read again for the period on screen. Bumping `newest`
+  // first drops any read still in flight: it would show the switch as it was before.
+  async function setEnabled(enabled: boolean) {
+    const mine = ++newest.current;
     setBusy(true);
     setError(null);
     try {
-      setView(await adminCorrectionsApi.setEnabled(enabled));
+      await adminCorrectionsApi.setEnabled(enabled);
+      const fresh = await adminCorrectionsApi.get(days);
+      if (mine === newest.current) setView(fresh);
     } catch {
       setError(SAVE_FAILED);
     } finally {
       setAsking(false);
       setBusy(false);
     }
-  }, []);
+  }
 
   async function addWord(request: UpdateTermRequest, cleanUpRecordingIds: string[]) {
     const result = await vocabularyApi.add({
@@ -93,8 +100,21 @@ export function CorrectionsSection(props: SectionProps) {
       cleanUpRecordingIds,
     });
     setAdding(null);
-    toast.show({ message: result.toastLabel });
+    toast.show({
+      message: result.toastLabel,
+      action: { label: 'Undo', onClick: () => void undoAdd(result.term) },
+    });
     setReload((n) => n + 1);
+  }
+
+  async function undoAdd(term: TermRow) {
+    try {
+      await vocabularyApi.remove(term.id);
+      toast.show({ message: `${term.writeAs} removed.` });
+      setReload((n) => n + 1);
+    } catch {
+      toast.show({ message: `Could not remove ${term.writeAs}.` });
+    }
   }
 
   if (!view) {
@@ -111,10 +131,11 @@ export function CorrectionsSection(props: SectionProps) {
     );
   }
 
-  const joinedWords = view.joinedCount === 1 ? 'person who joined' : 'people who joined';
+  const who = joinedPeople(view.joinedCount);
+  // The server's own label while off; nothing is made up here when it sends none.
   const status = view.enabled
-    ? `${view.joinedCount} of ${view.peopleCount} people have joined`
-    : (view.offSinceLabel ?? 'Off');
+    ? `${view.joinedCount} of ${view.peopleCount} ${view.peopleCount === 1 ? 'person' : 'people'} ${view.joinedCount === 1 ? 'has' : 'have'} joined`
+    : view.offSinceLabel;
 
   return (
     <section aria-label="Corrections" data-testid="corrections-section" className="grid gap-4">
@@ -122,8 +143,8 @@ export function CorrectionsSection(props: SectionProps) {
         <div className="grid gap-1">
           <h2 className="text-lg font-bold text-ink">Corrections</h2>
           <p className="text-meta text-ink-muted">
-            Words changed by the {view.joinedCount} {joinedWords} “Help improve transcription”. It
-            stays on this server unless you export it.
+            Words changed by the {view.joinedCount === 0 ? 'people' : who} “Help improve
+            transcription”. It stays on this server unless you export it.
           </p>
         </div>
         {view.enabled && (
@@ -147,13 +168,18 @@ export function CorrectionsSection(props: SectionProps) {
           <b id="corrections-switch-label" className="text-ink">
             People on this server can join
           </b>
-          <span className="text-meta text-ink-muted">{status}</span>
+          {status && (
+            <span id="corrections-switch-status" className="text-meta text-ink-muted">
+              {status}
+            </span>
+          )}
         </span>
         <button
           type="button"
           role="switch"
           aria-checked={view.enabled}
           aria-labelledby="corrections-switch-label"
+          aria-describedby={status ? 'corrections-switch-status' : undefined}
           disabled={busy}
           onClick={() => (view.enabled ? setAsking(true) : void setEnabled(true))}
           className={`relative mt-1 h-6 w-11 shrink-0 rounded-full transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-panel after:transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal disabled:cursor-not-allowed disabled:opacity-60 ${
@@ -176,7 +202,7 @@ export function CorrectionsSection(props: SectionProps) {
         <Notice title="Joining is off for this server">
           {`Nobody can correct words, and nobody sees Help improve transcription.${
             view.joinedCount > 0
-              ? ` The ${view.joinedCount} ${joinedWords} count again if you turn it back on.`
+              ? ` The ${who} ${view.joinedCount === 1 ? 'counts' : 'count'} again if you turn it back on.`
               : ''
           }`}
         </Notice>
@@ -213,12 +239,9 @@ export function CorrectionsSection(props: SectionProps) {
               label={view.totals.rewriteLabel}
             />
           </div>
-          <CorrectionsWords
-            words={view.words}
-            total={view.wordsTotal}
-            onAdd={setAdding}
-            checkIcon={<CheckIcon aria-hidden="true" className="size-4" />}
-          />
+          {view.words.length > 0 && (
+            <CorrectionsWords words={view.words} total={view.wordsTotal} onAdd={setAdding} />
+          )}
           <CorrectionsTables view={view} />
         </>
       )}
@@ -229,10 +252,11 @@ export function CorrectionsSection(props: SectionProps) {
           role="alertdialog"
           onClose={() => !busy && setAsking(false)}
         >
-          <p className="text-ink">
-            The {view.joinedCount} {joinedWords} can no longer correct words. Words they already
-            corrected stay corrected.
-          </p>
+          {view.joinedCount > 0 && (
+            <p className="text-ink">
+              The {who} can no longer correct words. Words they already corrected stay corrected.
+            </p>
+          )}
           <p className="text-ink">
             Their corrections are kept, but this page and the export stop showing them. If you turn
             it back on, they count again.

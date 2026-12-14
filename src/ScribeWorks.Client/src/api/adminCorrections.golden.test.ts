@@ -4,6 +4,12 @@ import { stubContract } from '../test-support/stubContract';
 import { adminCorrectionsApi } from './adminCorrections';
 import type { CorrectionsPageView, SetCorrectionsEnabledRequest } from './adminCorrectionsTypes';
 import { ApiError } from './client';
+import noCorrections from '../test-support/__fixtures__/corrections-page-no-corrections.json';
+import noWords from '../test-support/__fixtures__/corrections-page-no-words.json';
+import nobody from '../test-support/__fixtures__/corrections-page-nobody.json';
+import offNoLabel from '../test-support/__fixtures__/corrections-page-off-no-label.json';
+import onePerson from '../test-support/__fixtures__/corrections-page-one-person.json';
+import sixWords from '../test-support/__fixtures__/corrections-page-six-words.json';
 
 const page: CorrectionsPageView = {
   enabled: true,
@@ -57,6 +63,13 @@ describe('admin corrections against the C2 goldens', () => {
     expectMatchesGolden('admin-corrections/set-enabled-request.json', {
       enabled: false,
     } satisfies SetCorrectionsEnabledRequest);
+  });
+
+  it('the hand-written component-test fixtures keep the C2 shape', () => {
+    for (const fixture of [sixWords, nobody, noCorrections, onePerson, noWords]) {
+      expectMatchesGolden('admin-corrections/corrections-page.json', fixture);
+    }
+    expectMatchesGolden('admin-corrections/corrections-page-off.json', offNoLabel);
   });
 
   it('get asks for the days and set puts the switch', async () => {

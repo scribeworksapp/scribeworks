@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
 import type { CorrectedWord } from '../../../api/adminCorrectionsTypes';
+import { CheckIcon } from '../../../components/icons';
 
 const SHOWN = 6;
 const TH = 'px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-ink-muted';
@@ -9,12 +9,10 @@ export function CorrectionsWords({
   words,
   total,
   onAdd,
-  checkIcon,
 }: {
   words: CorrectedWord[];
   total: number;
   onAdd: (word: CorrectedWord) => void;
-  checkIcon: ReactNode;
 }) {
   const shown = words.slice(0, SHOWN);
   return (
@@ -68,7 +66,7 @@ export function CorrectionsWords({
               <td className="px-3 py-2.5 text-right">
                 {word.inServerVocabulary ? (
                   <span className="inline-flex items-center gap-1.5 text-ink-muted">
-                    {checkIcon}
+                    <CheckIcon aria-hidden="true" className="size-4" />
                     In server vocabulary
                   </span>
                 ) : (

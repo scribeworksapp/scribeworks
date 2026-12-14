@@ -1,0 +1,22 @@
+{
+  "enabled": true,
+  "offSinceLabel": null,
+  "joinedCount": 4,
+  "peopleCount": 11,
+  "totals": {
+    "total": 318,
+    "misheard": 214,
+    "cleanup": 31,
+    "formatting": 52,
+    "rewrite": 21,
+    "misheardLabel": "67% of 318 corrections",
+    "cleanupLabel": "10%",
+    "formattingLabel": "16%, not counted as mistakes",
+    "rewriteLabel": "7%, left out of training"
+  },
+  "words": [],
+  "wordsTotal": 0,
+  "byModel": [],
+  "byLanguage": [],
+  "recordings": []
+}

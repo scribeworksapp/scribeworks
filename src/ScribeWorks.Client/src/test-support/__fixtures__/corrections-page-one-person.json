@@ -1,0 +1,155 @@
+{
+  "enabled": true,
+  "offSinceLabel": null,
+  "joinedCount": 1,
+  "peopleCount": 1,
+  "totals": {
+    "total": 318,
+    "misheard": 214,
+    "cleanup": 31,
+    "formatting": 52,
+    "rewrite": 21,
+    "misheardLabel": "67% of 318 corrections",
+    "cleanupLabel": "10%",
+    "formattingLabel": "16%, not counted as mistakes",
+    "rewriteLabel": "7%, left out of training"
+  },
+  "words": [
+    {
+      "writeAs": "kubectl",
+      "heardAs": [
+        {
+          "text": "cube control",
+          "times": 14
+        },
+        {
+          "text": "cube cuttle",
+          "times": 5
+        },
+        {
+          "text": "queue control",
+          "times": 3
+        }
+      ],
+      "times": 22,
+      "recordings": 9,
+      "inServerVocabulary": false
+    },
+    {
+      "writeAs": "Postgres",
+      "heardAs": [
+        {
+          "text": "post grass",
+          "times": 9
+        },
+        {
+          "text": "post gray",
+          "times": 4
+        }
+      ],
+      "times": 13,
+      "recordings": 7,
+      "inServerVocabulary": true
+    },
+    {
+      "writeAs": "Okafor",
+      "heardAs": [
+        {
+          "text": "oak a for",
+          "times": 8
+        },
+        {
+          "text": "o'kafor",
+          "times": 3
+        }
+      ],
+      "times": 11,
+      "recordings": 5,
+      "inServerVocabulary": false
+    },
+    {
+      "writeAs": "Halyard",
+      "heardAs": [
+        {
+          "text": "hall yard",
+          "times": 9
+        }
+      ],
+      "times": 9,
+      "recordings": 4,
+      "inServerVocabulary": true
+    },
+    {
+      "writeAs": "MinIO",
+      "heardAs": [
+        {
+          "text": "mini-o",
+          "times": 5
+        },
+        {
+          "text": "many oh",
+          "times": 2
+        }
+      ],
+      "times": 7,
+      "recordings": 3,
+      "inServerVocabulary": true
+    },
+    {
+      "writeAs": "เก้าโมง",
+      "heardAs": [
+        {
+          "text": "ก้าวโมง",
+          "times": 4
+        }
+      ],
+      "times": 4,
+      "recordings": 2,
+      "inServerVocabulary": false
+    },
+    {
+      "writeAs": "Seventh",
+      "heardAs": [
+        {
+          "text": "sevenff",
+          "times": 1
+        }
+      ],
+      "times": 1,
+      "recordings": 1,
+      "inServerVocabulary": false
+    }
+  ],
+  "wordsTotal": 48,
+  "byModel": [
+    {
+      "model": "whisper-small",
+      "corrections": 118,
+      "words": 33500,
+      "per1000": 3.5
+    },
+    {
+      "model": "Parakeet TDT 0.6B",
+      "corrections": 96,
+      "words": 61400,
+      "per1000": 1.6
+    }
+  ],
+  "byLanguage": [
+    {
+      "language": "English",
+      "corrections": 186,
+      "words": 80700,
+      "per1000": 2.3
+    }
+  ],
+  "recordings": [
+    {
+      "ownerName": "Dev Patel",
+      "recordedLabel": "11 Dec 2026, 14:30",
+      "lengthLabel": "58:02",
+      "model": "whisper-small",
+      "corrections": 41
+    }
+  ]
+}
