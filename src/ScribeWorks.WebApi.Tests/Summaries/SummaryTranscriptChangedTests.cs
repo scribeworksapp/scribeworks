@@ -53,14 +53,6 @@ public class SummaryTranscriptChangedTests : SummaryApiFixture
     }
 
     [Test]
-    public async Task SummaryCard_WhenUndoneAfterSummary_ShouldSayTranscriptChanged()
-    {
-        var id = await CorrectedAsync("tc-undo", CorrectionKind.Undo);
-
-        (await ChangedAsync(Client, id)).ShouldBeTrue();
-    }
-
-    [Test]
     public async Task SummaryCard_WhenOnlyRestoredAfterSummary_ShouldNotSayChanged()
     {
         var id = await CorrectedAsync("tc-restored", CorrectionKind.Restored);
@@ -116,8 +108,65 @@ public class SummaryTranscriptChangedTests : SummaryApiFixture
     [Test]
     public async Task SummaryCard_WhenOwnerLeft_ShouldNotSayChanged()
     {
-        var id = await CorrectedAsync("tc-left", join: false);
+        var id = await CorrectedAsync("tc-left");
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Users.SingleAsync(u => u.Email == ADMIN_EMAIL)).ImproveTranscriptionSince = null;
+            await db.SaveChangesAsync();
+        }
 
         (await ChangedAsync(Client, id)).ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task SummaryCard_WhenCutBySplitAfterSummary_ShouldStillSayChanged()
+    {
+        var id = await ReadyAsync("tc-cut");
+        await CorrectionsSeed.JoinAsync(Factory.Services, ADMIN_EMAIL);
+        var row = new TranscriptCorrection { SegmentIndex = 0, StartMs = 0, EndMs = 4200, RawBefore = "word", RawAfter = "ward", At = Clock.GetUtcNow().AddSeconds(30), State = CorrectionState.Cut };
+        await CorrectionsSeed.AddAsync(Factory.Services, id, row, "ward word");
+
+        (await ChangedAsync(Client, id)).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task SummaryCard_WhenDetachedAfterSummary_ShouldNotSayChanged()
+    {
+        var id = await ReadyAsync("tc-detached");
+        await CorrectionsSeed.JoinAsync(Factory.Services, ADMIN_EMAIL);
+        var row = new TranscriptCorrection { SegmentIndex = 0, StartMs = 0, EndMs = 4200, RawBefore = "word", RawAfter = "ward", At = Clock.GetUtcNow().AddSeconds(30), State = CorrectionState.Detached };
+        await CorrectionsSeed.AddAsync(Factory.Services, id, row, "ward word");
+
+        (await ChangedAsync(Client, id)).ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task SummaryCard_WhenCorrectedAndUndoneAfterSummary_ShouldNotSayChanged()
+    {
+        var id = await ReadyAsync("tc-both-after");
+        await CorrectionsSeed.JoinAsync(Factory.Services, ADMIN_EMAIL);
+        var made = await UndoPairAsync(id, Clock.GetUtcNow().AddSeconds(30), Clock.GetUtcNow().AddSeconds(40));
+
+        made.ShouldNotBe(Guid.Empty);
+        (await ChangedAsync(Client, id)).ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task SummaryCard_WhenUndoingACorrectionMadeBeforeSummary_ShouldSayChanged()
+    {
+        var id = await ReadyAsync("tc-undo-before");
+        await CorrectionsSeed.JoinAsync(Factory.Services, ADMIN_EMAIL);
+        await UndoPairAsync(id, Clock.GetUtcNow().AddSeconds(-60), Clock.GetUtcNow().AddSeconds(40));
+
+        (await ChangedAsync(Client, id)).ShouldBeTrue();
+    }
+
+    // A correction at one time that was undone, and the undo row at another. Returns the corrected row's id.
+    private async Task<Guid> UndoPairAsync(Guid id, DateTimeOffset madeAt, DateTimeOffset undoneAt)
+    {
+        var made = await CorrectionsSeed.AddAsync(Factory.Services, id, new TranscriptCorrection { SegmentIndex = 0, StartMs = 0, EndMs = 4200, RawBefore = "word", RawAfter = "ward", At = madeAt, State = CorrectionState.Undone }, "ward word");
+        await CorrectionsSeed.AddAsync(Factory.Services, id, new TranscriptCorrection { SegmentIndex = 0, StartMs = 0, EndMs = 4200, RawBefore = "ward", RawAfter = "word", Kind = CorrectionKind.Undo, UndoesId = made.Id, At = undoneAt }, "word word");
+        return made.Id;
     }
 }
