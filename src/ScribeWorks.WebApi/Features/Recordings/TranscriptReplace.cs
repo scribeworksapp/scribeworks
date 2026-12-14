@@ -67,15 +67,21 @@ public class TranscriptReplace(
         }
 
         var oldLines = await db.RecordingSegments.AsNoTracking().Where(s => s.RecordingId == id).ToListAsync();
-        var cleanup = await db.CleanTranscripts.AsNoTracking().SingleOrDefaultAsync(t => t.RecordingId == id);
-        var summary = await db.Summaries.AsNoTracking().SingleOrDefaultAsync(s => s.RecordingId == id);
         var storedTurns = request.Speakers is null
             ? await db.RecordingSpeakerTurns.AsNoTracking().Where(t => t.RecordingId == id).OrderBy(t => t.Index).ToListAsync()
             : [];
 
+        CleanTranscript? cleanup;
+        Summary? summary;
         await cleanupWork.RowsLock.WaitAsync();
         try
         {
+            // A job can have been queued or started between the first check and the lock, so the check and the states it decides on
+            // are read again here, inside the lock.
+            await db.Entry(recording).ReloadAsync();
+            await EnsureNotBusyAsync(recording);
+            cleanup = await db.CleanTranscripts.AsNoTracking().SingleOrDefaultAsync(t => t.RecordingId == id);
+            summary = await db.Summaries.AsNoTracking().SingleOrDefaultAsync(s => s.RecordingId == id);
             await using var transaction = await db.Database.BeginTransactionAsync();
 
             // The corrected lines are remembered before they go (D14).
