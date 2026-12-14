@@ -1,0 +1,18 @@
+{
+  "protocol": 1,
+  "app": "0.0.52",
+  "steps": [
+    {
+      "name": "sign in",
+      "ok": true,
+      "detail": null,
+      "calls": [
+        {
+          "method": "POST",
+          "path": "/api/auth/device-sessions/exchange",
+          "status": 201
+        }
+      ]
+    }
+  ]
+}
