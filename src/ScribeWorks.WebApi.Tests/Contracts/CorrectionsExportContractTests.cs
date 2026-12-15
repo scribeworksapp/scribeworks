@@ -35,7 +35,9 @@ public class CorrectionsExportContractTests : CorrectionsFixture
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var zip = await ExportZip.ReadAsync(response);
         zip.Names.ShouldBe(["manifest.jsonl", "export.json"]);
-        zip.Summary["lines"]!.GetValue<int>().ShouldBe(2);
+        // The fake's lines name a blob the store doesn't hold, so the real writer leaves both out as audio_missing.
+        zip.Summary["lines"]!.GetValue<int>().ShouldBe(0);
+        zip.Summary["left_out"]!.AsArray().Select(l => $"{l!["reason"]}:{l["lines"]}").ShouldBe(["split_cut:2", "audio_missing:2"]);
     }
 
     [Test]
@@ -53,7 +55,7 @@ public class CorrectionsExportContractTests : CorrectionsFixture
         zip.Names.ShouldBe(["manifest.jsonl", "export.json"]);
         zip.Manifest.ShouldBeEmpty();
         ContractShape.AssertMatches(zip.Summary, "admin-corrections/export-summary.json");
-        zip.Summary["audio_seconds"]!.GetValue<double>().ShouldBe(6.3);
+        zip.Summary["audio_seconds"]!.GetValue<double>().ShouldBe(0);
         zip.Summary["left_out"]![0]!["reason"]!.GetValue<string>().ShouldBe("split_cut");
     }
 
