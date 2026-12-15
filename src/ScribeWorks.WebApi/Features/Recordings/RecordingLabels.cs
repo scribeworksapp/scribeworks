@@ -60,6 +60,9 @@ public static class RecordingLabels
     // "<ext> · <size>", e.g. "m4a · 27.1 MB".
     public static string Audio(string contentType, long bytes) => $"{Extension(contentType)} · {Size(bytes)}";
 
+    // The file name Download audio saves under: the title and the type's extension.
+    public static string DownloadName(string title, string contentType) => $"{title}.{Extension(contentType)}";
+
     public static string Extension(string contentType) => contentType switch
     {
         "audio/mp4" => "m4a",
