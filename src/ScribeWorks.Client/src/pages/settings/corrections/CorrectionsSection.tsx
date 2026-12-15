@@ -7,6 +7,7 @@ import { Dialog } from '../../../components/Dialog';
 import { useToast } from '../../../components/Toast';
 import type { SectionProps } from '../../SettingsPage';
 import { TermForm } from '../vocabulary/TermForm';
+import { ExportPanel } from './ExportPanel';
 import { CorrectionsTables } from './CorrectionsTables';
 import { CorrectionsWords } from './CorrectionsWords';
 
@@ -245,6 +246,13 @@ export function CorrectionsSection(props: SectionProps) {
           )}
           <CorrectionsTables view={view} />
         </>
+      )}
+      {view.export && view.export.lines > 0 && (
+        <ExportPanel
+          summaryLabel={view.export.summaryLabel}
+          days={days}
+          onDownload={() => setReload((n) => n + 1)}
+        />
       )}
 
       {asking && (
