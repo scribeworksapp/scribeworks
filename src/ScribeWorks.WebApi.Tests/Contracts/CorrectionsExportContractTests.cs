@@ -81,7 +81,7 @@ public class CorrectionsExportContractTests : CorrectionsFixture
     }
 
     [Test]
-    public async Task Export_WhenServerSwitchOffWithTheFake_ShouldAnswer409AndHaveNoPageExport()
+    public async Task Export_WhenServerSwitchOffWithTheFake_ShouldAnswer409()
     {
         using var client = ClientWithTwoLines();
         await WithServerSwitchAsync(false, async () =>
@@ -90,6 +90,15 @@ public class CorrectionsExportContractTests : CorrectionsFixture
 
             response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
             await ContractErrors.AssertShapeAsync(response, "improve-transcription/error-improve-transcription-off.json");
+        });
+    }
+
+    [Test]
+    public async Task AdminCorrections_WhenServerSwitchOffWithTheFake_ShouldHaveNoExport()
+    {
+        using var client = ClientWithTwoLines();
+        await WithServerSwitchAsync(false, async () =>
+        {
             (await JsonOf(await client.GetAsync("/api/admin/corrections")))!["export"].ShouldBeNull();
         });
     }
