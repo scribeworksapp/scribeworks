@@ -2,7 +2,7 @@
 
 People who join "Help improve transcription" can fix wrong words in their own transcripts on the web. This page is for
 whoever runs the server. It covers who can correct, what is stored, what the server does when text is made again, what
-admins see, and what to tell the people on your server.
+admins see and can export, and what to tell the people on your server.
 
 ## Who can correct
 
@@ -137,17 +137,70 @@ While it is off:
 - The page shows the switch and the number who joined, and no figures.
 - Corrections stays in the admins' Settings so they can turn it back on.
 
+## The export
+
+Admins can download the corrected lines as one zip, for testing or training speech models. When there is something to
+export, a panel at the bottom of Settings › Corrections says what it holds, for example "187 corrected lines · 19 min of
+audio · 4 people", and has an Export .zip button. The zip covers the period the page shows. Only admins can download it.
+While the server switch is off there is no panel and the download answers 409.
+
+### What goes in
+
+A line goes in when someone who has joined now corrected it in the period, and the recording has its audio on the server.
+That covers a misheard word, a clean-up that broke a word, and a line that was removed. The period counts from when the
+correction was saved. A correction that Clean up again or Transcribe again put back counts from when it was put back.
+
+These stay out:
+
+- Lines that were rewritten. They are probably not what was said.
+- Lines where only punctuation or capitals changed.
+- Corrections that were undone.
+- Corrections made on an older transcription. After Transcribe again, only the current one counts.
+- Lines a split cut through, because the audio and the words no longer match.
+
+Lines left out for a fault, such as a split, a history that does not add up, a line with no length or a clip that can't be
+read, are counted in `export.json`. Lines left out on purpose are not.
+
+### The files
+
+| File | What it holds |
+|---|---|
+| `audio/<id>.wav` | One clip per line, from its start to its end: 16 kHz, mono, 16-bit. No padding. |
+| `manifest.jsonl` | One JSON object per line. `audio_filepath`, `duration` and `text` are the NeMo manifest keys, so the file trains as it is. `text` is the line as it reads now, and empty for a removed line. `heard_text` is the line as the speech model wrote it. The rest is `clean_text`, `language`, `changes`, the speech model and its file version, the phone, app and system, whether vocabulary hints were used, and the clean-up mode and model. A value that isn't known is `null`. |
+| `export.json` | The format and version, the period, and the totals for lines, audio seconds, recordings and people. `left_out` lists the faults above with a count each. |
+
+Nobody is named. Recordings and people are numbered (`r0001`, `p01`), and the file has no emails, titles, recording ids or
+dates.
+
+### Reading the zip
+
+The zip is streamed as it is made, and nothing is kept on the server. Its entries are stored without compression, with
+data descriptors. Python's `zipfile`, `unzip` and .NET read it. Java's `ZipInputStream` doesn't.
+
+Cutting the clips needs ffmpeg, which the image has. Without it every line is left out as `audio_unreadable`.
+
+### What the page doesn't show
+
+The figures at the top of the page count fewer kinds than the export does. A period with only removed lines shows "No
+corrections yet" above a panel that has lines in it.
+
+### Take care
+
+The clips hold people's voices, and so can the words. Treat the file like the recordings it came from. Keep it where you
+keep them, and say in your privacy notice that admins can export it.
+
 ## What is stored and where it goes
 
 - Corrections and history stay in the server's database. Nothing is sent to ScribeWorks.
 - Admins can see the words before and after, the owner's name, the date, the length and the speech model. They can't open
   the recording from this page.
-- There is no export. The page shows figures only.
+- Admins can export corrected lines with their audio (see The export). The file names nobody, and the server keeps no copy
+  of it.
 
 ## What to tell your people
 
 The sheet people see says that corrections and recordings train the speech models on this server, that admins see what
-they change, and that other people's voices are in their recordings too. The sheet also says it stays on this server unless an admin exports it. There is no export. If your policy needs more, such as a notice for
+they change, and that other people's voices are in their recordings too. The sheet also says it stays on this server unless an admin exports it, and admins can. If your policy needs more, such as a notice for
 people who are recorded, add it where you keep your other notices. [Voice profiles](voice-profiles.md) has a template.
 
 See also: [Clean-up](cleanup.md) for the cleaned text and vocabulary, [Summaries](summaries.md) for
