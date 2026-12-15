@@ -191,4 +191,48 @@ public class ExportLinesTests
 
         Shape(Build(KUBECTL, first, second, third)).ShouldBe($"in: {KUBECTL} | {CUBE} | misheard");
     }
+
+    [Test]
+    public void Build_WhenTheRemovedLineHadCleanText_ShouldGoInWithEmptyCleanText()
+    {
+        var removal = Row(CorrectionKind.Removed, "Thanks for watching!", "", 0, 5);
+        removal.CleanBefore = "Thanks for watching!";
+        removal.CleanAfter = "";
+
+        var result = ExportLines.Build(new ExportLineInput(3, null, 0, 0, null, null, "th", [removal], R2, Cutoff));
+
+        result.Line.ShouldNotBeNull().CleanText.ShouldBe("");
+    }
+
+    [Test]
+    public void Build_WhenARestoreHasNoTarget_ShouldLeaveItOutAsHistoryInconsistent()
+    {
+        Build(KUBECTL, Row(CorrectionKind.Restored, "cube control", "kubectl", 7, 5, undoes: Guid.NewGuid())).LeftOut.ShouldBe(ExportLines.HISTORY_INCONSISTENT);
+    }
+
+    [Test]
+    public void Build_WhenARestoreLoops_ShouldLeaveItOutAsHistoryInconsistent()
+    {
+        var first = Row(CorrectionKind.Restored, "cube control", "kubectl", 7, 5);
+        var second = Row(CorrectionKind.Restored, "cube control", "kubectl", 7, 6, undoes: first.Id);
+        first.UndoesId = second.Id;
+
+        Build(KUBECTL, first, second).LeftOut.ShouldBe(ExportLines.HISTORY_INCONSISTENT);
+    }
+
+    [Test]
+    public void Build_WhenARestoreEndsAtAnUndoRow_ShouldLeaveItOutAsHistoryInconsistent()
+    {
+        var target = Misheard(run: R1, state: CorrectionState.Detached);
+        var undo = UndoOf(target);
+        var restored = Row(CorrectionKind.Restored, "cube control", "kubectl", 7, 8, undoes: undo.Id);
+
+        Build(KUBECTL, target, undo, restored).LeftOut.ShouldBe(ExportLines.HISTORY_INCONSISTENT);
+    }
+
+    [Test]
+    public void Build_WhenThereIsNoLineAndNoRemoval_ShouldLeaveItOutAsHistoryInconsistent()
+    {
+        Build(null, Misheard()).LeftOut.ShouldBe(ExportLines.HISTORY_INCONSISTENT);
+    }
 }

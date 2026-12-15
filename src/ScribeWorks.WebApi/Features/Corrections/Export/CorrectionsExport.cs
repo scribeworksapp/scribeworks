@@ -12,7 +12,7 @@ using ScribeWorks.WebApi.Infrastructure;
 namespace ScribeWorks.WebApi.Features.Corrections.Export;
 
 [RegisterPerRequest(For = typeof(ICorrectionsExport))]
-public class CorrectionsExport(AppDbContext db, TimeProvider clock, ITranscriptionRuns runs) : ICorrectionsExport
+public class CorrectionsExport(AppDbContext db, TimeProvider clock) : ICorrectionsExport
 {
     public async Task<ExportSelection> SelectAsync(int days)
     {
@@ -37,24 +37,26 @@ public class CorrectionsExport(AppDbContext db, TimeProvider clock, ITranscripti
         var indexes = rows.SelectMany(g => g).Select(c => c.SegmentIndex).Distinct().ToList();
         var segments = (await db.RecordingSegments.AsNoTracking().Where(s => ids.Contains(s.RecordingId) && indexes.Contains(s.Index)).ToListAsync()).ToDictionary(s => (s.RecordingId, s.Index));
         var cleans = (await db.CleanSegments.AsNoTracking().Where(s => ids.Contains(s.RecordingId) && indexes.Contains(s.Index)).Select(s => new { s.RecordingId, s.Index, s.Text }).ToListAsync()).ToDictionary(s => (s.RecordingId, s.Index), s => s.Text);
-        var hasClean = (await db.CleanSegments.AsNoTracking().Where(s => ids.Contains(s.RecordingId)).Select(s => s.RecordingId).Distinct().ToListAsync()).ToHashSet();
+        var latestRuns = (await db.TranscriptionRuns.AsNoTracking().Where(r => ids.Contains(r.RecordingId)).ToListAsync())
+            .GroupBy(r => r.RecordingId).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.CreatedAt).First());
 
         var leftOut = new Dictionary<string, int>();
         var chosen = new List<(Recording Recording, TranscriptionRun Run, List<ExportedLine> Lines)>();
         foreach (var recording in recordings.OrderBy(r => r.RecordedAt).ThenBy(r => r.Id))
         {
-            if (await runs.LatestAsync(recording.Id) is not { } run)
+            if (!latestRuns.TryGetValue(recording.Id, out var run))
             {
                 continue;
             }
 
             var all = rows[recording.Id].ToList();
+            var byId = all.ToDictionary(r => r.Id);
             var lines = new List<ExportedLine>();
             foreach (var index in all.Where(c => c.TranscriptionRunId == run.Id).Select(c => c.SegmentIndex).Distinct().Order())
             {
                 segments.TryGetValue((recording.Id, index), out var segment);
-                var clean = hasClean.Contains(recording.Id) && cleans.TryGetValue((recording.Id, index), out var text) ? text : null;
-                var result = ExportLines.Build(new ExportLineInput(index, segment?.Text, segment?.StartMs ?? 0, segment?.EndMs ?? 0, clean, segment?.Language, recording.Language, all, run.Id, cutoff));
+                var clean = cleans.TryGetValue((recording.Id, index), out var text) ? text : null;
+                var result = ExportLines.Build(new ExportLineInput(index, segment?.Text, segment?.StartMs ?? 0, segment?.EndMs ?? 0, clean, segment?.Language, recording.Language, all, run.Id, cutoff), byId);
                 if (result.Line is { } line)
                 {
                     lines.Add(line);
