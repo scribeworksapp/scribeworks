@@ -151,5 +151,6 @@
       "model": "whisper-small",
       "corrections": 41
     }
-  ]
+  ],
+  "export": { "lines": 0, "summaryLabel": "0 corrected lines · 0 min of audio · 0 people" }
 }

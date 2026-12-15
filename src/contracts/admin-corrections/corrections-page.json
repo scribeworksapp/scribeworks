@@ -61,5 +61,9 @@
       "model": "whisper-small",
       "corrections": 41
     }
-  ]
+  ],
+  "export": {
+    "lines": 187,
+    "summaryLabel": "187 corrected lines · 19 min of audio · 4 people"
+  }
 }
