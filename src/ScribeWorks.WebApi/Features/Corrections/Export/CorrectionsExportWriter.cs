@@ -34,19 +34,18 @@ public class CorrectionsExportWriter(IBlobStore blobs) : ICorrectionsExportWrite
     public async Task WriteAsync(ExportSelection selection, Stream stream, CancellationToken cancellationToken)
     {
         var written = new List<(ExportRecording Recording, ExportManifestLine Line)>();
-        var leftOut = selection.LeftOut.Where(l => l.Lines > 0).ToList();
+        var leftOut = selection.LeftOut.ToList();
+        // The archive is disposed only when everything was written, because disposing writes the central directory: a failure half way
+        // must not leave a zip that opens and looks complete. Nothing leaks, as the stream is left open and owned by the caller.
         var archive = await ZipArchive.CreateAsync(stream, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, cancellationToken);
-        await using (archive.ConfigureAwait(false))
+        foreach (var recording in selection.Recordings)
         {
-            foreach (var recording in selection.Recordings)
-            {
-                var lost = await WriteRecordingAsync(archive, stream, recording, written, cancellationToken);
-                leftOut.AddRange(lost);
-            }
-
-            await AddAsync(archive, stream, MANIFEST_ENTRY, ManifestOf(written.Select(w => w.Line)), cancellationToken);
-            await AddAsync(archive, stream, SUMMARY_ENTRY, JsonSerializer.SerializeToUtf8Bytes(SummaryOf(selection.Days, written, leftOut), IndentedOptions), cancellationToken);
+            leftOut.AddRange(await WriteRecordingAsync(archive, stream, recording, written, cancellationToken));
         }
+
+        await AddAsync(archive, stream, MANIFEST_ENTRY, ManifestOf(written.Select(w => w.Line)), cancellationToken);
+        await AddAsync(archive, stream, SUMMARY_ENTRY, JsonSerializer.SerializeToUtf8Bytes(SummaryOf(selection.Days, written, leftOut), IndentedOptions), cancellationToken);
+        await archive.DisposeAsync();
 
         // The archive's disposal can leave a last small write held in the output stream.
         await stream.FlushAsync(cancellationToken);
@@ -162,12 +161,20 @@ public class CorrectionsExportWriter(IBlobStore blobs) : ICorrectionsExportWrite
             written.Select(w => w.Recording.Person).Distinct().Count(),
             MergedLeftOut(leftOut));
 
+    // C5 has these five reasons and no other, so an unknown one is a bug in the selection.
+    private static int ReasonRank(string reason)
+    {
+        var rank = Array.IndexOf(REASON_ORDER, reason);
+        return rank >= 0 ? rank : throw new InvalidOperationException($"Unknown left-out reason '{reason}'.");
+    }
+
     // Only reasons with lines, in C5's order; a reason the selection and the writer both have is added up.
     private static List<ExportLeftOut> MergedLeftOut(List<ExportLeftOut> leftOut)
         => leftOut
             .Where(l => l.Lines > 0)
             .GroupBy(l => l.Reason)
-            .Select(g => new ExportLeftOut(g.Key, g.Sum(l => l.Lines)))
-            .OrderBy(l => Array.IndexOf(REASON_ORDER, l.Reason) is var i and >= 0 ? i : REASON_ORDER.Length)
+            .Select(g => (Rank: ReasonRank(g.Key), Entry: new ExportLeftOut(g.Key, g.Sum(l => l.Lines))))
+            .OrderBy(r => r.Rank)
+            .Select(r => r.Entry)
             .ToList();
 }

@@ -42,6 +42,10 @@ public class ExportWriterTests : ExportWriterFixture
             name.ShouldStartWith("audio/");
         }
 
+        // The second clip starts at 4.2 s, so its samples are the source's from index 67200.
+        var source = TestWav.Tone(10);
+        zip.Wavs["audio/r0001-l0001.wav"].AsSpan(44, 320).SequenceEqual(source.AsSpan(44 + 67200 * 2, 320)).ShouldBeTrue();
+        zip.Wavs["audio/r0001-l0000.wav"].AsSpan(44, 320).SequenceEqual(source.AsSpan(44, 320)).ShouldBeTrue();
         SecondsOf(zip.Wavs["audio/r0001-l0000.wav"]).ShouldBe(4.2, 0.02);
         SecondsOf(zip.Wavs["audio/r0001-l0001.wav"]).ShouldBe(5.6, 0.02);
         zip.Manifest.Count.ShouldBe(2);

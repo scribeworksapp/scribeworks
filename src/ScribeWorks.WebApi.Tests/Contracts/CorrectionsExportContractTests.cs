@@ -5,10 +5,12 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Corrections.Export;
 using ScribeWorks.WebApi.Tests.Corrections;
 using ScribeWorks.WebApi.Tests.Corrections.Export;
+using ScribeWorks.WebApi.Tests.Speakers.Engine;
 
 namespace ScribeWorks.WebApi.Tests.Contracts;
 
@@ -28,22 +30,22 @@ public class CorrectionsExportContractTests : CorrectionsFixture
     [Test]
     public async Task Export_WhenAdmin_ShouldStreamAZipThroughTestServer()
     {
-        using var client = ClientWithTwoLines();
+        EngineRequirements.RequireFfmpeg();
+        using var client = await ClientWithTwoLinesAsync();
 
         var response = await client.GetAsync("/api/admin/corrections/export?days=90");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var zip = await ExportZip.ReadAsync(response);
-        zip.Names.ShouldBe(["manifest.jsonl", "export.json"]);
-        // The fake's lines name a blob the store doesn't hold, so the real writer leaves both out as audio_missing.
-        zip.Summary["lines"]!.GetValue<int>().ShouldBe(0);
-        zip.Summary["left_out"]!.AsArray().Select(l => $"{l!["reason"]}:{l["lines"]}").ShouldBe(["split_cut:2", "audio_missing:2"]);
+        zip.Names.ShouldBe(["audio/r0001-l0000.wav", "audio/r0001-l0001.wav", "manifest.jsonl", "export.json"]);
+        zip.Summary["lines"]!.GetValue<int>().ShouldBe(2);
     }
 
     [Test]
     public async Task Export_WhenAdmin_ShouldReturnZipWithManifestAndSummary()
     {
-        using var client = ClientWithTwoLines();
+        EngineRequirements.RequireFfmpeg();
+        using var client = await ClientWithTwoLinesAsync();
 
         var response = await client.GetAsync("/api/admin/corrections/export?days=90");
 
@@ -52,11 +54,12 @@ public class CorrectionsExportContractTests : CorrectionsFixture
         response.Headers.CacheControl!.NoStore.ShouldBeTrue();
         response.Content.Headers.ContentDisposition!.ToString().ShouldMatch("^attachment; filename=\"scribeworks-corrections-2026-01-02\\.zip\"$");
         var zip = await ExportZip.ReadAsync(response);
-        zip.Names.ShouldBe(["manifest.jsonl", "export.json"]);
-        zip.Manifest.ShouldBeEmpty();
+        zip.Names.ShouldBe(["audio/r0001-l0000.wav", "audio/r0001-l0001.wav", "manifest.jsonl", "export.json"]);
+        zip.Manifest.Count.ShouldBe(2);
+        ContractShape.AssertMatches(zip.Manifest[0], "admin-corrections/export-manifest-line.json");
         ContractShape.AssertMatches(zip.Summary, "admin-corrections/export-summary.json");
-        zip.Summary["audio_seconds"]!.GetValue<double>().ShouldBe(0);
-        zip.Summary["left_out"]![0]!["reason"]!.GetValue<string>().ShouldBe("split_cut");
+        zip.Summary["audio_seconds"]!.GetValue<double>().ShouldBe(6.3);
+        zip.Summary["left_out"]!.AsArray().Select(l => $"{l!["reason"]}:{l["lines"]}").ShouldBe(["split_cut:2"]);
     }
 
     [Test]
@@ -85,7 +88,7 @@ public class CorrectionsExportContractTests : CorrectionsFixture
     [Test]
     public async Task Export_WhenServerSwitchOffWithTheFake_ShouldAnswer409()
     {
-        using var client = ClientWithTwoLines();
+        using var client = await ClientWithTwoLinesAsync();
         await WithServerSwitchAsync(false, async () =>
         {
             var response = await client.GetAsync("/api/admin/corrections/export");
@@ -98,7 +101,7 @@ public class CorrectionsExportContractTests : CorrectionsFixture
     [Test]
     public async Task AdminCorrections_WhenServerSwitchOffWithTheFake_ShouldHaveNoExport()
     {
-        using var client = ClientWithTwoLines();
+        using var client = await ClientWithTwoLinesAsync();
         await WithServerSwitchAsync(false, async () =>
         {
             (await JsonOf(await client.GetAsync("/api/admin/corrections")))!["export"].ShouldBeNull();
@@ -169,15 +172,41 @@ public class CorrectionsExportContractTests : CorrectionsFixture
         });
     }
 
-    private HttpClient ClientWithTwoLines()
+    // An admin client on a factory whose selection is the fake's two lines, cut from a real 10 s recording uploaded through that same
+    // factory, so the zip holds their clips.
+    private async Task<HttpClient> ClientWithTwoLinesAsync()
     {
+        string? key = null;
         var factory = Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<ICorrectionsExport>();
-            services.AddScoped<ICorrectionsExport>(sp => new FakeCorrectionsExport(sp.GetRequiredService<AppDbContext>(), FakeCorrectionsExport.TwoLines()));
+            services.AddScoped<ICorrectionsExport>(sp => new FakeCorrectionsExport(
+                sp.GetRequiredService<AppDbContext>(),
+                WithAudio(key!)));
         }));
         _factories.Add(factory);
-        return ClientFor(factory, ADMIN_EMAIL);
+        var client = ClientFor(factory, ADMIN_EMAIL);
+        var id = await CreateAsync(client, NewRequest($"export-contract-{Guid.NewGuid():N}"));
+        (await PutAudioAsync(client, id, TestWav.Tone(10), "audio/wav")).EnsureSuccessStatusCode();
+        using var scope = factory.Services.CreateScope();
+        key = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Recordings.AsNoTracking().Where(r => r.Id == id).Select(r => r.AudioBlobKey!).SingleAsync();
+        return client;
+    }
+
+    // The fake's selection with the recording's real blob key, and its first line filled in, as ContractShape wants every field present.
+    private static ExportSelection WithAudio(string key)
+    {
+        var selection = FakeCorrectionsExport.TwoLines();
+        var recording = selection.Recordings[0];
+        var first = recording.Lines[0] with
+        {
+            CleanText = "We use kubectl daily.",
+            Changes = [new ExportChange("misheard", "cube control", "kubectl", "cube control", "kubectl")],
+            Run = new ExportRun("parakeet-tdt-0.6b-v3-int8", "2026.11", "upload", "Pixel 8", "1.9.0", "Android 16", false),
+            CleanupMode = "light",
+            CleanupModel = "deepseek-v4.1-flash",
+        };
+        return selection with { Recordings = [recording with { AudioBlobKey = key, Lines = [first, recording.Lines[1]] }] };
     }
 
     private static List<string> KeysOf(JsonNode? node) => node!.AsObject().Select(p => p.Key).ToList();
