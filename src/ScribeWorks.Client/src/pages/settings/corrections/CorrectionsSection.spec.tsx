@@ -317,3 +317,14 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(panel).toHaveScreenshot(`corrections-export-${scheme}.png`);
   });
 }
+
+test('CorrectionsSection_WhenExportDownloaded_ReadsThePageAgain', async ({ mount, page }) => {
+  await page.route('**/api/admin/corrections/export*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/zip', body: '' }),
+  );
+  const component = await mount(<CorrectionsSectionStory routes={{ [get]: on }} afterPut={[]} />);
+
+  await exportLink(component).click();
+
+  await expect.poll(async () => (await reads(page)).length).toBe(2);
+});

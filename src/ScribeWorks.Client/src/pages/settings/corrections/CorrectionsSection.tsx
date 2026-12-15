@@ -248,7 +248,11 @@ export function CorrectionsSection(props: SectionProps) {
         </>
       )}
       {view.export && view.export.lines > 0 && (
-        <ExportPanel summaryLabel={view.export.summaryLabel} days={days} />
+        <ExportPanel
+          summaryLabel={view.export.summaryLabel}
+          days={days}
+          onDownload={() => setReload((n) => n + 1)}
+        />
       )}
 
       {asking && (
