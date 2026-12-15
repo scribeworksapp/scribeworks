@@ -3,6 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Cleanup;
+using ScribeWorks.WebApi.Features.Cleanup.Data;
+using ScribeWorks.WebApi.Features.Corrections;
+using ScribeWorks.WebApi.Features.Corrections.Data;
 using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
@@ -38,7 +41,7 @@ public interface IRecordingService
 }
 
 [RegisterPerRequest(For = typeof(IRecordingService))]
-public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecordingAccess access, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, IRecordingWebhooks webhooks, ILiveEvents live, ISpeakerJobs speakerJobs, IOwnerVoiceMatching voiceMatching, IPhoneSpeakers phoneSpeakers, ISpeakersView speakersView, ILogger<RecordingService> logger, ISummaryQueue summaryQueue, ISummaryViews summaryViews, ICleanupQueue cleanupQueue, ICleanupViews cleanupViews)
+public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecordingAccess access, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, IRecordingWebhooks webhooks, ILiveEvents live, ISpeakerJobs speakerJobs, IOwnerVoiceMatching voiceMatching, IPhoneSpeakers phoneSpeakers, ISpeakersView speakersView, ILogger<RecordingService> logger, ISummaryQueue summaryQueue, ISummaryViews summaryViews, ICleanupQueue cleanupQueue, ICleanupViews cleanupViews, ITranscriptionRuns transcriptionRuns, IImproveTranscription improveTranscription)
     : IRecordingService
 {
     private const int MaxBookmarks = 1000;
@@ -93,6 +96,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         await phoneSpeakers.ApplyOnCreateAsync(request, recording, segments);
         db.Recordings.Add(recording);
         db.RecordingSegments.AddRange(segments);
+        await transcriptionRuns.RecordAsync(recording, request.Transcription, TranscriptionRunSource.Upload);
         await db.SaveChangesAsync();
         await summaryQueue.EnqueueAsync(new SummaryJob(recording.Id, SummaryJobReason.AfterUpload));
         await cleanupQueue.EnqueueAsync(new CleanupJob(recording.Id, CleanupJobReason.AfterUpload));
@@ -227,6 +231,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         var speakers = await speakersView.BuildAsync(r, segments);
         var languages = RecordingLanguages.For(r, segments);
         var tagOf = RecordingLanguages.Tagger(r, segments, languages);
+        var canCorrect = read.IsOwner && await improveTranscription.CanCorrectAsync(UserId, r);
+        var correctionWaits = canCorrect && CorrectionWaits.IsCleaning(await db.CleanTranscripts.AsNoTracking().Where(t => t.RecordingId == r.Id).Select(t => (CleanTranscriptState?)t.State).SingleOrDefaultAsync());
         return new RecordingPageView(
             r.Id,
             r.Title,
@@ -255,7 +261,9 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             read.IsOwner,
             read.IsOwner ? await webhooks.ViewAsync(r) : null,
             read.IsOwner ? await summaryViews.CardAsync(r.Id) : (await summaryViews.CardAsync(r.Id)) with { Details = null, CanSetUp = false, PollAfterMs = null, SuggestedTitle = null },
-            await cleanupViews.ViewAsync(r.Id));
+            await cleanupViews.ViewAsync(r.Id),
+            canCorrect && !correctionWaits,
+            canCorrect && correctionWaits ? CorrectionWaits.Label : null);
     }
 
     private static string TrimmedTitle(string title)

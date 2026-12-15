@@ -2,7 +2,9 @@
 
 Clean-up turns the raw transcript into text you can read: punctuation, casing, paragraphs and, depending on the mode, fewer
 fillers. It also writes your own words the way you want them, so "cube control" comes out as "kubectl". The raw transcript
-is never changed. Every recording keeps both, and a switch on the recording moves between Clean, Changes and Raw.
+is never changed by clean-up. Every recording keeps both, and a switch on the recording moves between Clean, Changes and Raw.
+A person's correction on the web does change the raw text ([docs/corrections.md](corrections.md)): it changes the stored
+words in both texts, so Raw shows the corrected words too.
 
 ## What it needs
 
@@ -57,6 +59,11 @@ covers Spanish, French, German, Italian, Portuguese, Dutch, Russian, Korean, Hin
 and Chinese. A word that also means something in some language is left off the list, because a wrong entry would hide a real
 loss.
 
+## Clean up again after a correction
+
+Clean-up reads the corrected transcript line, so most corrections carry through. If a corrected word comes back wrong, the
+server puts it back. While clean-up is queued or running on a recording, its lines can't be corrected.
+
 ## Vocabulary
 
 Your vocabulary is a list of words with what to write and, optionally, what clean-up often hears instead. Add one from a
@@ -95,4 +102,4 @@ again, unless you use Transcribe again on the phone.
 ## Old recordings
 
 Recordings uploaded before clean-up existed are not cleaned up in bulk. Each shows "Not cleaned up" with a Clean up button.
-Summaries keep reading the raw transcript.
+Summaries keep reading the raw transcript, which carries any corrections.

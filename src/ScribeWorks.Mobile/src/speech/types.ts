@@ -15,6 +15,8 @@ export interface Decoded {
 
 export interface Decoder {
   readonly modelId: string;
+  // True when vocabulary hints were loaded into the engine.
+  readonly hotwords?: boolean;
   // `codes` are the languages on for this phrase; none means any language.
   decode(samples: Float32Array, codes: readonly string[]): Promise<Decoded>;
   release(): Promise<void>;

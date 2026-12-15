@@ -82,6 +82,17 @@ function setup(options: { corrupt?: string; saved?: unknown } = {}) {
 }
 
 describe('modelStore', () => {
+  it('whenLoaded resolves after the saved choice and the models on disk are read', async () => {
+    const { disk, store } = setup({ saved: { selected: 'm2', languages: [] } });
+    disk.set('/models/m1/a.onnx', 'x');
+    disk.set('/models/m1/tokens.txt', 'x');
+    const s = store();
+    expect(s.state('m1').status).toBe('missing');
+    await s.whenLoaded();
+    expect(s.state('m1').status).toBe('ready');
+    expect(s.selectedId()).toBe('m2');
+  });
+
   it('downloads, verifies, ready', async () => {
     const { disk, store } = setup();
     const s = store();

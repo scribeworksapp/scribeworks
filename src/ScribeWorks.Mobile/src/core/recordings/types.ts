@@ -85,4 +85,22 @@ export interface LocalRecording {
   languages?: LanguageSpan[];
   // True while the server holds an older transcript than the phone's (a Transcribe again not yet sent).
   transcriptPending?: boolean;
+  // How the current transcript is being made (D32, D33). Absent on rows from before.
+  transcription?: TranscriptionRun;
+}
+
+// The speech model a transcription started with (a resume uses it, D33) and what was measured while it ran. The
+// finishing fields are written once the run ends.
+export interface TranscriptionRun {
+  modelId: string;
+  // Time spent decoding phrases, summed over every run of this transcription.
+  transcribingMs: number;
+  heatPauses: number;
+  batteryPauses: number;
+  vocabularyHints?: boolean;
+  modelFileVersion?: string;
+  appVersion?: string;
+  osVersion?: string;
+  // ISO 8601 with an offset.
+  finishedAt?: string;
 }

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using ScribeWorks.WebApi.Features.Corrections.Contracts;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
@@ -14,4 +15,6 @@ public record ReplaceTranscriptRequest(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? TranscribedAt,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<LanguageSpanInput>? Languages,
     [param: Required, MaxLength(20_000)] IReadOnlyList<SegmentInput> Segments,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PhoneSpeakersInput? Speakers = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PhoneSpeakersInput? Speakers = null,
+    // How the phone made the transcript (D32); every field is optional.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TranscriptionDetailsInput? Transcription = null);

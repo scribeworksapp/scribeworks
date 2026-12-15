@@ -1,5 +1,6 @@
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { createFakeImproveTranscription } from '../../core/account/fakeImproveTranscription';
 import { createFakeUploadSettings } from '../../core/upload/fakeUpload';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { useProcessingSummary } from '../../settings/summaries/processing';
@@ -8,11 +9,16 @@ import { UploadStorageSection } from '../../screens/settings/sections/UploadStor
 import { wizardTestIds } from '../WizardFrame';
 import { UploadStep } from './UploadStep';
 
-function setup(uploadSettings = createFakeUploadSettings()) {
+function setup(
+  uploadSettings = createFakeUploadSettings(),
+  improveTranscription = createFakeImproveTranscription(),
+) {
   const props = { mode: 'first' as const, next: jest.fn(), skip: jest.fn(), close: jest.fn() };
   const wrapper = ({ children }: { children: ReactNode }) => (
     <ToastProvider>
-      <ServicesProvider overrides={{ uploadSettings }}>{children}</ServicesProvider>
+      <ServicesProvider overrides={{ uploadSettings, improveTranscription }}>
+        {children}
+      </ServicesProvider>
     </ToastProvider>
   );
   return { uploadSettings, props, wrapper };
@@ -34,6 +40,20 @@ describe('UploadStep', () => {
     await fireEvent.press(screen.getByTestId(wizardTestIds.secondary));
     expect(props.next).toHaveBeenCalledTimes(1);
     expect(props.skip).toHaveBeenCalledTimes(1);
+  });
+
+  it('SetupUploadStep_ShowsSameRow', async () => {
+    const improveTranscription = createFakeImproveTranscription({ joined: true });
+    const { props, wrapper } = setup(createFakeUploadSettings(), improveTranscription);
+    const step = await render(<UploadStep {...props} />, { wrapper });
+
+    const inStep = await screen.findByRole('switch', { name: 'Help improve transcription' });
+    expect(inStep).toBeChecked();
+    expect(screen.getByText('On for your account. Correct words on the web')).toBeOnTheScreen();
+
+    await step.unmount();
+    await render(<UploadStorageSection />, { wrapper });
+    expect(await screen.findByRole('switch', { name: 'Help improve transcription' })).toBeChecked();
   });
 
   it('UploadStepAndSettingsWriteTheSameUploadAudioSetting', async () => {
