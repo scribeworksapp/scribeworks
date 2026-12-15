@@ -18,5 +18,6 @@
   "wordsTotal": 0,
   "byModel": [],
   "byLanguage": [],
-  "recordings": []
+  "recordings": [],
+  "export": { "lines": 0, "summaryLabel": "0 corrected lines · 0 min of audio · 0 people" }
 }

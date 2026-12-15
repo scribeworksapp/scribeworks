@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Agents.Settings;
 using ScribeWorks.WebApi.Features.Corrections.Contracts;
 using ScribeWorks.WebApi.Features.Corrections.Data;
+using ScribeWorks.WebApi.Features.Corrections.Export;
 using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Infrastructure;
 
@@ -15,7 +16,7 @@ namespace ScribeWorks.WebApi.Features.Corrections;
 // rows, and never an undone correction, including one whose undo row was cut, D43), by people who have joined now (D16, D27), over the last days. While the server switch is off the figures
 // are empty but the people stay joined (D30).
 [RegisterPerRequest(For = typeof(IAdminCorrections))]
-public class AdminCorrections(AppDbContext db, TimeProvider clock) : IAdminCorrections
+public class AdminCorrections(AppDbContext db, TimeProvider clock, ICorrectionsExport export) : IAdminCorrections
 {
     private const int WORDS_SHOWN = 10;
     private const int RECORDINGS_SHOWN = 10;
@@ -32,7 +33,7 @@ public class AdminCorrections(AppDbContext db, TimeProvider clock) : IAdminCorre
         if (!settings.ImproveTranscriptionEnabled)
         {
             var since = settings.ImproveTranscriptionChangedAt is { } changed ? string.Create(Culture, $"Off since {changed.UtcDateTime:d MMM yyyy}") : null;
-            return new CorrectionsPageView(false, since, joined, people, Totals([]), [], 0, [], [], []);
+            return new CorrectionsPageView(false, since, joined, people, Totals([]), [], 0, [], [], [], null);
         }
 
         // A huge days would put the cutoff before the first representable date and throw: keep it to ten years, and to a day at least.
@@ -78,7 +79,8 @@ public class AdminCorrections(AppDbContext db, TimeProvider clock) : IAdminCorre
             wordsTotal,
             ByModel(misheard, modelWords),
             ByLanguage(misheard, languageWords),
-            await RecordingsAsync(rows));
+            await RecordingsAsync(rows),
+            await export.SummaryAsync(days));
     }
 
     public async Task<CorrectionsPageView> SetEnabledAsync(bool enabled)

@@ -42,6 +42,7 @@ const page: CorrectionsPageView = {
   recordings: [
     { ownerName: 'a', recordedLabel: 'b', lengthLabel: 'c', model: 'd', corrections: 1 },
   ],
+  export: { lines: 1, summaryLabel: 'a' },
 };
 
 describe('admin corrections against the C2 goldens', () => {
@@ -59,6 +60,7 @@ describe('admin corrections against the C2 goldens', () => {
       byModel: [],
       byLanguage: [],
       recordings: [],
+      export: null,
     } satisfies CorrectionsPageView);
     expectMatchesGolden('admin-corrections/set-enabled-request.json', {
       enabled: false,

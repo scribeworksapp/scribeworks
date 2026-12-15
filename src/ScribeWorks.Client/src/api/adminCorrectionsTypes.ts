@@ -39,6 +39,9 @@ export type CorrectedRecording = {
   corrections: number;
 };
 
+// What Export .zip would hold (C5): the line count, and the panel's one-line summary.
+export type CorrectionsExportView = { lines: number; summaryLabel: string };
+
 // GET /api/admin/corrections?days=90 and PUT /api/admin/corrections/settings. 403 admins_only.
 export type CorrectionsPageView = {
   enabled: boolean;
@@ -51,6 +54,8 @@ export type CorrectionsPageView = {
   byModel: ModelFigure[];
   byLanguage: LanguageFigure[];
   recordings: CorrectedRecording[];
+  // Null only while the server switch is off.
+  export: CorrectionsExportView | null;
 };
 
 export type SetCorrectionsEnabledRequest = { enabled: boolean };
