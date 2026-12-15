@@ -162,7 +162,7 @@ public class CorrectionsJourneyTests : PipelineFixture
         (await DownloadAsync(person, id, "raw")).ShouldContain(RAW_WRITTEN);
         (await DownloadAsync(person, id, "raw")).ShouldNotContain(HEARD);
         (await DownloadAsync(person, id, "clean")).ShouldContain(CLEAN_WRITTEN);
-        await AssertAgentSeesAsync(agent, id, RAW_WRITTEN);
+        await AssertAgentSeesAsync(agent, id, RAW_WRITTEN, CLEAN_WRITTEN);
         (await RebuiltAsync(id)).ShouldBe(RAW_HEARD);
 
         // Clean up again through the web's route, and the model hears the old words once more: clean-up reads the corrected raw line
@@ -194,7 +194,7 @@ public class CorrectionsJourneyTests : PipelineFixture
         await TranscribeAgainAsync(person, id);
         AllTexts(await PageAsync(person, id))[0].ShouldBe(RAW_WRITTEN);
         (await DownloadAsync(person, id, "clean")).ShouldContain(CLEAN_WRITTEN);
-        await AssertAgentSeesAsync(agent, id, RAW_WRITTEN);
+        await AssertAgentSeesAsync(agent, id, RAW_WRITTEN, CLEAN_WRITTEN);
         (await RebuiltAsync(id)).ShouldBe(RAW_HEARD);
         var again = await AdminAsync(Client);
         again.Totals.Total.ShouldBe(1);
@@ -218,7 +218,7 @@ public class CorrectionsJourneyTests : PipelineFixture
     }
 
     // Search finds the line by the new word and the old words are gone; get_transcript reads the new line.
-    private static async Task AssertAgentSeesAsync(McpTestClient agent, Guid id, string line)
+    private static async Task AssertAgentSeesAsync(McpTestClient agent, Guid id, string rawLine, string cleanLine)
     {
         var (searchError, search) = await agent.CallToolAsync(SearchRecordingsTool.NAME, new { query = WRITTEN });
         searchError.ShouldBeFalse();
@@ -227,8 +227,12 @@ public class CorrectionsJourneyTests : PipelineFixture
         oldError.ShouldBeFalse();
         old.GetProperty("hits").EnumerateArray().Any(h => h.TryGetProperty("line", out var l) && l.ValueKind == JsonValueKind.Object).ShouldBeFalse();
 
+        // No version means clean (D5), and version raw still reads the raw line.
         var (transcriptError, transcript) = await agent.CallToolAsync(GetTranscriptTool.NAME, new { recording = id });
         transcriptError.ShouldBeFalse();
-        transcript.GetProperty("lines").EnumerateArray().First().GetProperty("text").GetString().ShouldBe(line);
+        transcript.GetProperty("lines").EnumerateArray().First().GetProperty("text").GetString().ShouldBe(cleanLine);
+        var (rawError, raw) = await agent.CallToolAsync(GetTranscriptTool.NAME, new { recording = id, version = "raw" });
+        rawError.ShouldBeFalse();
+        raw.GetProperty("lines").EnumerateArray().First().GetProperty("text").GetString().ShouldBe(rawLine);
     }
 }

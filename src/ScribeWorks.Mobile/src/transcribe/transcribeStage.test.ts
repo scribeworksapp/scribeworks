@@ -45,7 +45,7 @@ function fakeEngine(onDecode: (n: number) => void = () => {}, failAt = 0) {
       n++;
       if (n === failAt) throw new Error('The model failed.');
       onDecode(n);
-      return { text: `phrase ${n}`, language: 'en', ms: 1 };
+      return { text: `phrase ${n}.`, language: 'en', ms: 1 };
     },
     release: async () => undefined,
   };
@@ -113,7 +113,7 @@ describe('transcribeStage', () => {
     const { repo, recording, run } = await setup({});
     const done = await run();
     const segments = await repo.segments(recording.id);
-    expect(segments.map((s) => s.text)).toEqual(['phrase 1', 'phrase 2', 'phrase 3']);
+    expect(segments.map((s) => s.text)).toEqual(['phrase 1.', 'phrase 2.', 'phrase 3.']);
     segments.forEach((s, i) => {
       expect(s.endMs).toBeGreaterThan(s.startMs);
       if (i > 0) expect(s.startMs).toBeGreaterThanOrEqual(segments[i - 1]!.endMs);
@@ -164,7 +164,7 @@ describe('transcribeStage', () => {
     });
     const paused = await mid.run();
     expect(paused.stage).toBe('paused_battery');
-    expect((await mid.repo.segments(mid.recording.id)).map((s) => s.text)).toEqual(['phrase 1']);
+    expect((await mid.repo.segments(mid.recording.id)).map((s) => s.text)).toEqual(['phrase 1.']);
   });
 
   it('picks up paused_battery when charging', async () => {
@@ -226,7 +226,7 @@ describe('transcribeStage', () => {
       }),
     });
     expect((await run()).stage).toBe('paused_hot');
-    expect((await repo.segments(recording.id)).map((s) => s.text)).toEqual(['phrase 1']);
+    expect((await repo.segments(recording.id)).map((s) => s.text)).toEqual(['phrase 1.']);
   });
 
   it('transcribeStage_CoolResumesFromLastSegment', async () => {
@@ -241,7 +241,7 @@ describe('transcribeStage', () => {
     });
     expect((await run()).stage).toBe('paused_hot');
     const kept = await repo.segments(recording.id);
-    expect(kept.map((s) => s.text)).toEqual(['phrase 1']);
+    expect(kept.map((s) => s.text)).toEqual(['phrase 1.']);
 
     thermal.set(false);
     const done = await run();
@@ -311,7 +311,7 @@ describe('transcribeStage speaker per segment', () => {
       modelId: 'whisper-small',
       decode: async (samples) => {
         decoded.push(samples.length);
-        return { text: `piece ${decoded.length}`, language: 'en', ms: 1 };
+        return { text: `piece ${decoded.length}.`, language: 'en', ms: 1 };
       },
       release: async () => undefined,
     };
@@ -356,7 +356,7 @@ describe('transcribeStage languages', () => {
       modelId: 'whisper-small',
       decode: async (_samples, codes) => {
         seen.push(codes);
-        return { text: 'x', language: 'en', ms: 1 };
+        return { text: 'x.', language: 'en', ms: 1 };
       },
       release: async () => undefined,
     };
@@ -411,8 +411,8 @@ describe('transcribeStage language on every line', () => {
     };
   }
 
-  const english = 'The release is on track for next week and the store copy is ready';
-  const thai = 'สวัสดีทุกคนเรามาเริ่มประชุมกันเลย';
+  const english = 'The release is on track for next week and the store copy is ready.';
+  const thai = 'สวัสดีทุกคนเรามาเริ่มประชุมกันเลย.';
   const mixed: [string, string][] = [
     [english, 'en'],
     [thai, 'th'],
@@ -515,7 +515,7 @@ describe('transcribeStage transcription details', () => {
       decode: async () => {
         n++;
         onDecode(n);
-        return { text: `phrase ${n}`, language: 'en', ms };
+        return { text: `phrase ${n}.`, language: 'en', ms };
       },
       release: async () => undefined,
     };
@@ -582,9 +582,9 @@ describe('transcribeStage transcription details', () => {
     expect(done.transcription?.modelId).toBe('parakeet-tdt-0.6b-int8');
     // The first line was thrown away and the transcript starts from the beginning: three lines, none of the old one.
     expect((await repo.segments(recording.id)).map((l) => l.text)).toEqual([
-      'phrase 2',
-      'phrase 3',
-      'phrase 4',
+      'phrase 2.',
+      'phrase 3.',
+      'phrase 4.',
     ]);
   });
 
@@ -722,9 +722,9 @@ describe('transcribeStage transcription details', () => {
     expect(asked.at(-1)).toBe('whisper-small');
     expect(done.transcription?.modelId).toBe('whisper-small');
     expect((await repo.segments(recording.id)).map((l) => l.text)).toEqual([
-      'phrase 1',
-      'phrase 2',
-      'phrase 3',
+      'phrase 1.',
+      'phrase 2.',
+      'phrase 3.',
     ]);
   });
 });
