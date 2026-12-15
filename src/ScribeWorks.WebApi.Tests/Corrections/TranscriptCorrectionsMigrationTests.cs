@@ -90,8 +90,8 @@ public class TranscriptCorrectionsMigrationTests
         await db.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO "Users" ("Id","Email","Name","State","IsAdmin","CreatedAt") VALUES ({userId},'a@example.test','A','Approved',false,0);
-            INSERT INTO "Recordings" ("Id","UserId","SourceKind","SourceName","ExternalId","Title","RecordedAt","RecordedOffsetMinutes","DurationMs","Words","UploadedAt","Engine","PhoneName")
-                VALUES ({recordingId},{userId},'Plaud','Pin','x','T',0,0,1,0,5,'whisper-small','Pixel 9');
+            INSERT INTO "Recordings" ("Id","UserId","SourceKind","SourceName","ExternalId","Title","RecordedAt","RecordedOffsetMinutes","DurationMs","Words","UploadedAt","SendToWebhooks","SpeakersKeepFixes","SpeakersProgress","Engine","PhoneName")
+                VALUES ({recordingId},{userId},'Plaud','Pin','x','T',0,0,1,0,5,false,false,0,'whisper-small','Pixel 9');
             """);
 
         await db.Database.MigrateAsync();
