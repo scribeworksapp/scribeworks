@@ -48,9 +48,9 @@ const DURATION_MS = 13 * 60 * 1000 + 40_000;
 // Three spoken phrases in 13 minutes 40 seconds of silence. Each has its own loudness, which is how the fake engine
 // knows which phrase it was handed. Phrase 3 comes after the change and is Thai when nobody says what to listen for.
 const phrases = [
-  { atMs: 1000, amplitude: 0.2, heard: 'th', th: 'สวัสดีทุกคน', en: 'Hello everyone' },
-  { atMs: 6000, amplitude: 0.3, heard: 'en', th: 'เริ่มกันเลย', en: 'Let us start' },
-  { atMs: 770_000, amplitude: 0.4, heard: 'th', th: 'กลับมาที่แผน', en: 'Back to the plan' },
+  { atMs: 1000, amplitude: 0.2, heard: 'th', th: 'สวัสดีทุกคน.', en: 'Hello everyone.' },
+  { atMs: 6000, amplitude: 0.3, heard: 'en', th: 'เริ่มกันเลย.', en: 'Let us start.' },
+  { atMs: 770_000, amplitude: 0.4, heard: 'th', th: 'กลับมาที่แผน.', en: 'Back to the plan.' },
 ];
 
 // The audio edge: 16 kHz PCM, one second at a time, from the script above.
@@ -257,9 +257,9 @@ describe('languages journey', () => {
     });
     const lines = await s.repo.segments('rec-1');
     expect(lines.map((l) => [l.text, l.language])).toEqual([
-      ['สวัสดีทุกคน', 'th'],
-      ['Let us start', 'en'],
-      ['Back to the plan', 'en'],
+      ['สวัสดีทุกคน.', 'th'],
+      ['Let us start.', 'en'],
+      ['Back to the plan.', 'en'],
     ]);
 
     // The upload body carries both spans and every line's language.
@@ -285,9 +285,9 @@ describe('languages journey', () => {
     expect(put.serverId).toBe('server-1');
     expect(put.body.languages).toEqual([{ fromMs: 0, codes: ['th'] }]);
     expect(put.body.segments.map((l) => [l.text, l.language])).toEqual([
-      ['สวัสดีทุกคน', 'th'],
-      ['เริ่มกันเลย', 'th'],
-      ['กลับมาที่แผน', 'th'],
+      ['สวัสดีทุกคน.', 'th'],
+      ['เริ่มกันเลย.', 'th'],
+      ['กลับมาที่แผน.', 'th'],
     ]);
     expect(put.body.language).toBe('th');
     expect(await s.repo.get('rec-1')).toMatchObject({
