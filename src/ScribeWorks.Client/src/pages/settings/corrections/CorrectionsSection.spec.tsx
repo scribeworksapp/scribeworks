@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import { CorrectionsSectionStory } from './CorrectionsSectionStory';
 
 const get = 'GET /api/admin/corrections';
@@ -261,4 +261,70 @@ test('CorrectionsSection_Off_WithNoLabel_ShowsNoStatusLine', async ({ mount }) =
   await expect(component.getByRole('switch')).toHaveAccessibleDescription('');
   await expect(component).not.toContainText(/Off since/);
   await expect(component.getByText('Off', { exact: true })).toHaveCount(0);
+});
+
+const exportLink = (component: Locator) => component.getByRole('link', { name: 'Export .zip' });
+
+test('CorrectionsSection_WhenExportHasLines_ShowsExportPanel', async ({ mount }) => {
+  const component = await mount(<CorrectionsSectionStory routes={{ [get]: on }} />);
+
+  const panel = component.getByTestId('corrections-export');
+  await expect(panel).toContainText('Export for testing and training');
+  await expect(panel).toContainText('187 corrected lines · 19 min of audio · 4 people');
+  await expect(panel).toContainText(
+    "Each line has its audio, the words as first written, the corrected words, the language and the speech model. The file has people's voices in it, so keep it somewhere safe.",
+  );
+  await expect(exportLink(component)).toHaveAttribute(
+    'href',
+    '/api/admin/corrections/export?days=90',
+  );
+  await expect(exportLink(component)).toHaveAttribute('download', '');
+});
+
+test('CorrectionsSection_WhenPeriodChanges_ExportLinkFollows', async ({ mount }) => {
+  const component = await mount(
+    <CorrectionsSectionStory routes={{ [days90]: on, [days30]: on }} />,
+  );
+
+  await component.getByLabel('Period').selectOption({ label: 'Last 30 days' });
+  await expect(exportLink(component)).toHaveAttribute(
+    'href',
+    '/api/admin/corrections/export?days=30',
+  );
+});
+
+test('CorrectionsSection_WhenNoExportLines_HidesExportPanel', async ({ mount }) => {
+  const component = await mount(<CorrectionsSectionStory routes={{ [get]: sixWords }} />);
+
+  await expect(component).toContainText('Speech model misheard');
+  await expect(component.getByTestId('corrections-export')).toHaveCount(0);
+});
+
+test('CorrectionsSection_WhenOff_HidesExportPanel', async ({ mount }) => {
+  const component = await mount(<CorrectionsSectionStory routes={{ [get]: off }} />);
+
+  await expect(component).toContainText('Joining is off for this server');
+  await expect(component.getByTestId('corrections-export')).toHaveCount(0);
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`corrections export panel (${scheme})`, async ({ mount, page }) => {
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const component = await mount(<CorrectionsSectionStory routes={{ [get]: on }} />);
+    const panel = component.getByTestId('corrections-export');
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveScreenshot(`corrections-export-${scheme}.png`);
+  });
+}
+
+test('CorrectionsSection_WhenExportDownloaded_ReadsThePageAgain', async ({ mount, page }) => {
+  await page.route('**/api/admin/corrections/export*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/zip', body: '' }),
+  );
+  const component = await mount(<CorrectionsSectionStory routes={{ [get]: on }} afterPut={[]} />);
+
+  await exportLink(component).click();
+
+  await expect.poll(async () => (await reads(page)).length).toBe(2);
 });
