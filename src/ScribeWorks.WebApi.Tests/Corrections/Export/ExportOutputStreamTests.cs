@@ -38,11 +38,24 @@ public class ExportOutputStreamTests
         var inner = new MemoryStream();
         await using var output = new ExportOutputStream(inner);
         output.Write([9, 8], 0, 2);
-        output.Write([7], 0, 1);
+        output.Write((ReadOnlySpan<byte>)[7]);
+        output.Write([6], 0, 1);
 
         await output.FlushAsync();
 
-        inner.ToArray().ShouldBe([9, 8, 7]);
+        inner.ToArray().ShouldBe([9, 8, 7, 6]);
+    }
+
+    [Test]
+    public async Task DisposeAsync_WhenBytesAreHeld_ShouldNotWriteThem()
+    {
+        var inner = new MemoryStream();
+        var output = new ExportOutputStream(inner);
+        output.Write([1, 2], 0, 2);
+
+        await output.DisposeAsync();
+
+        inner.ToArray().ShouldBeEmpty();
     }
 
     [Test]

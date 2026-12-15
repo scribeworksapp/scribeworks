@@ -17,6 +17,7 @@ public class AdminCorrectionsController(IAdminCorrections admin, ICorrectionsExp
     public Task<CorrectionsPageView> Get([FromQuery] int days = 90) => admin.GetAsync(days);
 
     [HttpGet("export")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [Produces("application/zip")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status403Forbidden)]

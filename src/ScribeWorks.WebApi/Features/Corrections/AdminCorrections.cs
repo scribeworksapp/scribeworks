@@ -20,7 +20,7 @@ public class AdminCorrections(AppDbContext db, TimeProvider clock, ICorrectionsE
 {
     private const int WORDS_SHOWN = 10;
     private const int RECORDINGS_SHOWN = 10;
-    private const int MAX_DAYS = 3650;
+    internal const int MAX_DAYS = 3650;
     private const string UNKNOWN = "Unknown";
 
     private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;

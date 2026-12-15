@@ -36,7 +36,7 @@ public class CorrectionsExportWriter : ICorrectionsExportWriter
             await AddAsync(archive, stream, SUMMARY_ENTRY, JsonSerializer.SerializeToUtf8Bytes(SummaryOf(selection), IndentedOptions), cancellationToken);
         }
 
-        // The archive's disposal writes the central directory, which the output stream may be holding.
+        // A safety net: the archive's disposal can leave a last small write held in the output stream.
         await stream.FlushAsync(cancellationToken);
     }
 

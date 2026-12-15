@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Corrections.Export;
 using ScribeWorks.WebApi.Tests.Corrections;
 using ScribeWorks.WebApi.Tests.Corrections.Export;
@@ -15,6 +16,15 @@ namespace ScribeWorks.WebApi.Tests.Contracts;
 [TestFixture]
 public class CorrectionsExportContractTests : CorrectionsFixture
 {
+    private readonly List<WebApplicationFactory<ApiMarker>> _factories = [];
+
+    [TearDown]
+    public void DisposeFactories()
+    {
+        _factories.ForEach(f => f.Dispose());
+        _factories.Clear();
+    }
+
     [Test]
     public async Task Export_WhenAdmin_ShouldStreamAZipThroughTestServer()
     {
@@ -37,6 +47,7 @@ public class CorrectionsExportContractTests : CorrectionsFixture
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         response.Content.Headers.ContentType!.MediaType.ShouldBe("application/zip");
+        response.Headers.CacheControl!.NoStore.ShouldBeTrue();
         response.Content.Headers.ContentDisposition!.ToString().ShouldMatch("^attachment; filename=\"scribeworks-corrections-2026-01-02\\.zip\"$");
         var zip = await ExportZip.ReadAsync(response);
         zip.Names.ShouldBe(["manifest.jsonl", "export.json"]);
@@ -66,6 +77,20 @@ public class CorrectionsExportContractTests : CorrectionsFixture
 
             response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
             await ContractErrors.AssertShapeAsync(response, "improve-transcription/error-improve-transcription-off.json");
+        });
+    }
+
+    [Test]
+    public async Task Export_WhenServerSwitchOffWithTheFake_ShouldAnswer409AndHaveNoPageExport()
+    {
+        using var client = ClientWithTwoLines();
+        await WithServerSwitchAsync(false, async () =>
+        {
+            var response = await client.GetAsync("/api/admin/corrections/export");
+
+            response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+            await ContractErrors.AssertShapeAsync(response, "improve-transcription/error-improve-transcription-off.json");
+            (await JsonOf(await client.GetAsync("/api/admin/corrections")))!["export"].ShouldBeNull();
         });
     }
 
@@ -138,8 +163,9 @@ public class CorrectionsExportContractTests : CorrectionsFixture
         var factory = Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<ICorrectionsExport>();
-            services.AddSingleton<ICorrectionsExport>(new FakeCorrectionsExport(FakeCorrectionsExport.TwoLines()));
+            services.AddScoped<ICorrectionsExport>(sp => new FakeCorrectionsExport(sp.GetRequiredService<AppDbContext>(), FakeCorrectionsExport.TwoLines()));
         }));
+        _factories.Add(factory);
         return ClientFor(factory, ADMIN_EMAIL);
     }
 

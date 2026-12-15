@@ -3,8 +3,8 @@ using System.Text.Json.Nodes;
 
 namespace ScribeWorks.WebApi.Tests.Corrections.Export;
 
-// An export zip read back: manifest lines, export.json, the entry names in order, and each clip's bytes by entry name.
-public sealed record ExportZip(IReadOnlyList<JsonObject> Manifest, JsonObject Summary, IReadOnlyList<string> Names, IReadOnlyDictionary<string, byte[]> Wavs)
+// An export zip read back (ManifestText is the raw file, for checks on the final newline): manifest lines, export.json, the entry names in order, and each clip's bytes by entry name.
+public sealed record ExportZip(IReadOnlyList<JsonObject> Manifest, JsonObject Summary, IReadOnlyList<string> Names, IReadOnlyDictionary<string, byte[]> Wavs, string ManifestText)
 {
     public static async Task<ExportZip> ReadAsync(HttpResponseMessage response)
     {
@@ -14,6 +14,7 @@ public sealed record ExportZip(IReadOnlyList<JsonObject> Manifest, JsonObject Su
         var wavs = new Dictionary<string, byte[]>();
         var manifest = new List<JsonObject>();
         JsonObject? summary = null;
+        var manifestText = string.Empty;
         foreach (var entry in archive.Entries)
         {
             await using var stream = await entry.OpenAsync();
@@ -21,7 +22,8 @@ public sealed record ExportZip(IReadOnlyList<JsonObject> Manifest, JsonObject Su
             await stream.CopyToAsync(content);
             if (entry.FullName == "manifest.jsonl")
             {
-                manifest.AddRange(System.Text.Encoding.UTF8.GetString(content.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => JsonNode.Parse(l)!.AsObject()));
+                manifestText = System.Text.Encoding.UTF8.GetString(content.ToArray());
+                manifest.AddRange(manifestText.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => JsonNode.Parse(l)!.AsObject()));
             }
             else if (entry.FullName == "export.json")
             {
@@ -33,6 +35,6 @@ public sealed record ExportZip(IReadOnlyList<JsonObject> Manifest, JsonObject Su
             }
         }
 
-        return new ExportZip(manifest, summary ?? throw new InvalidOperationException("The zip has no export.json."), names, wavs);
+        return new ExportZip(manifest, summary ?? throw new InvalidOperationException("The zip has no export.json."), names, wavs, manifestText);
     }
 }
