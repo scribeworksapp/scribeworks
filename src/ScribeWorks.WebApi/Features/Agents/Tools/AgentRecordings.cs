@@ -26,6 +26,10 @@ public interface IAgentRecordings
     // Whether any line starts at or after fromMs (and before toMs, when given).
     Task<bool> AnySegmentAsync(Guid recordingId, long fromMs, long? toMs);
 
+    // The stored clean text of these raw lines, keyed by the raw line's index, or null when the recording has no stored clean
+    // text (its clean-up never succeeded). A line with no clean row is missing from the result.
+    Task<IReadOnlyDictionary<int, string>?> CleanTextAsync(Guid recordingId, IReadOnlyCollection<int> indexes);
+
     // Whether the person has any recording at all.
     Task<bool> AnyAsync();
 }
@@ -80,6 +84,19 @@ public sealed class AgentRecordings(AppDbContext db, ICurrentUser currentUser) :
     public Task<bool> AnySegmentAsync(Guid recordingId, long fromMs, long? toMs)
         => db.RecordingSegments.AsNoTracking()
             .AnyAsync(s => s.RecordingId == recordingId && s.StartMs >= fromMs && (toMs == null || s.StartMs < toMs));
+
+    public async Task<IReadOnlyDictionary<int, string>?> CleanTextAsync(Guid recordingId, IReadOnlyCollection<int> indexes)
+    {
+        var cleaned = await db.CleanTranscripts.AsNoTracking().AnyAsync(t => t.RecordingId == recordingId && t.Mode != null);
+        if (!cleaned)
+        {
+            return null;
+        }
+
+        return await db.CleanSegments.AsNoTracking()
+            .Where(c => c.RecordingId == recordingId && indexes.Contains(c.Index))
+            .ToDictionaryAsync(c => c.Index, c => c.Text);
+    }
 
     public Task<bool> AnyAsync() => Scoped().AnyAsync();
 

@@ -56,7 +56,7 @@ delete anything, download audio or change settings.
 | `rename_speaker` | Names a speaker, or puts "Speaker N" back | Rename |
 
 An agent with read access only gets a "not allowed" answer from the two rename tools. `get_transcript` takes a `version` of
-`raw` or `clean`; see the note in [Known limits](#known-limits).
+`clean` (the default) or `raw`; see the note in [Known limits](#known-limits).
 
 ## Seeing and revoking
 
@@ -109,5 +109,5 @@ agent page that is not a pass-through: it opens in the person's browser, so the 
 
 ## Known limits
 
-- `get_transcript` with `version: clean` returns the raw transcript and says so in its `note`, even though clean-up exists.
+- `get_transcript` returns the cleaned-up text by default. A recording that was never cleaned up comes back raw, and `note` says so. Ask for `version: raw` to get the raw text.
 - Agents see only what a person owns, never what was shared with them.

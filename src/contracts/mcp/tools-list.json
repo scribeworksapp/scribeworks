@@ -60,7 +60,7 @@
           "default": null
         },
         "version": {
-          "description": "raw (the default) or clean. There is no cleaned-up version yet, so clean returns the raw transcript and says so in note.",
+          "description": "clean (the default) or raw. Clean is the cleaned-up text, with the person's corrections. A recording that has no cleaned-up text yet comes back raw, and note says so.",
           "type": [
             "string",
             "null"
