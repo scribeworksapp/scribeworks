@@ -18,7 +18,7 @@ public class CorrectionsExportWriter(IBlobStore blobs) : ICorrectionsExportWrite
     private const string AUDIO_MISSING = "audio_missing";
     private const string AUDIO_UNREADABLE = "audio_unreadable";
 
-    private static readonly string[] REASON_ORDER = ["split_cut", "history_inconsistent", "no_time_span", AUDIO_MISSING, AUDIO_UNREADABLE];
+    private static readonly string[] REASON_ORDER = [ExportLines.SPLIT_CUT, ExportLines.HISTORY_INCONSISTENT, ExportLines.NO_TIME_SPAN, AUDIO_MISSING, AUDIO_UNREADABLE];
 
     // The file records carry their own snake_case names. Not the API's options: nulls are written and Thai stays readable (C5).
     public static readonly JsonSerializerOptions JsonOptions = new()
@@ -33,6 +33,8 @@ public class CorrectionsExportWriter(IBlobStore blobs) : ICorrectionsExportWrite
 
     public async Task WriteAsync(ExportSelection selection, Stream stream, CancellationToken cancellationToken)
     {
+        // An unknown reason is a bug in the selection: fail before any clip is cut.
+        selection.LeftOut.ToList().ForEach(l => ReasonRank(l.Reason));
         var written = new List<(ExportRecording Recording, ExportManifestLine Line)>();
         var leftOut = selection.LeftOut.ToList();
         // The archive is disposed only when everything was written, because disposing writes the central directory: a failure half way

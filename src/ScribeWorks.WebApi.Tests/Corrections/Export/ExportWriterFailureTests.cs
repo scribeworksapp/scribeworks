@@ -1,47 +1,68 @@
 using System.IO.Compression;
+using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Features.Corrections.Export;
+using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Tests.Speakers.Engine;
 
 namespace ScribeWorks.WebApi.Tests.Corrections.Export;
 
-// The writer called directly, with a store that fails.
+// What a client gets when the writer fails, through the export route and the real response stream. A store that fails for one key.
 [TestFixture]
-public class ExportWriterFailureTests
+public class ExportWriterFailureTests : ExportWriterFixture
 {
-    private static readonly ExportRun Run = new(null, null, "upload", null, null, null, null);
+    private const string FAILING_KEY = "failing-recording";
 
-    private static ExportLine Line(string id) => new(id, 0, 0, 1000, "a", "b", null, null, [], Run, null, null);
-
-    [Test]
-    public async Task WriteAsync_WhenTheStoreFailsHalfWay_ShouldThrowAndLeaveNoReadableZip()
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
-        EngineRequirements.RequireFfmpeg();
-        var path = Path.Combine(Path.GetTempPath(), $"export-writer-{Guid.NewGuid():N}.wav");
-        await File.WriteAllBytesAsync(path, TestWav.Tone(3));
+        base.ConfigureTestServices!(services);
+        var original = services.Last(d => d.ServiceType == typeof(IBlobStore));
+        services.Remove(original);
+        services.AddSingleton<IBlobStore>(sp => new FailingBlobStore((IBlobStore)original.ImplementationFactory!(sp), FAILING_KEY));
+    };
+
+    [SetUp]
+    public void NeedFfmpeg() => EngineRequirements.RequireFfmpeg();
+
+    // The response is an error, or it breaks off, or what arrived is not a zip that opens. Never a zip that looks complete.
+    private async Task<bool> GotReadableZipAsync()
+    {
+        HttpResponseMessage response;
         try
         {
-            var selection = new ExportSelection(
-                90,
-                [new ExportRecording("r0001", "p01", "good", [Line("r0001-l0000")]), new ExportRecording("r0002", "p02", "bad", [Line("r0002-l0000")])],
-                []);
-            var output = new MemoryStream();
-
-            await Should.ThrowAsync<IOException>(() => new CorrectionsExportWriter(new ThrowingBlobStore(path)).WriteAsync(selection, output, CancellationToken.None));
-
-            Should.Throw<InvalidDataException>(() => new ZipArchive(new MemoryStream(output.ToArray()), ZipArchiveMode.Read).Dispose());
+            response = await Client.GetAsync("/api/admin/corrections/export?days=90");
+            if (response.IsSuccessStatusCode)
+            {
+                await ExportZip.ReadAsync(response);
+            }
         }
-        finally
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or InvalidOperationException)
         {
-            File.Delete(path);
+            return false;
         }
+
+        return response.IsSuccessStatusCode;
     }
 
     [Test]
-    public async Task WriteAsync_WhenALeftOutReasonIsUnknown_ShouldThrow()
+    public async Task Export_WhenTheStoreFailsForTheSecondRecording_ShouldGiveNoReadableZip()
     {
-        var selection = new ExportSelection(90, [], [new ExportLeftOut("made_up", 1)]);
+        var good = await AudioKeyAsync(TestWav.Tone(3));
+        Selection = new ExportSelection(
+            90,
+            [
+                new ExportRecording("r0001", "p01", good, [Line(0, 0, 1000)]),
+                new ExportRecording("r0002", "p02", FAILING_KEY, [Line(0, 0, 1000)]),
+            ],
+            []);
 
-        await Should.ThrowAsync<InvalidOperationException>(
-            () => new CorrectionsExportWriter(new ThrowingBlobStore("none")).WriteAsync(selection, new MemoryStream(), CancellationToken.None));
+        (await GotReadableZipAsync()).ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Export_WhenALeftOutReasonIsUnknown_ShouldGiveNoReadableZip()
+    {
+        Selection = new ExportSelection(90, [], [new ExportLeftOut("made_up", 1)]);
+
+        (await GotReadableZipAsync()).ShouldBeFalse();
     }
 }
