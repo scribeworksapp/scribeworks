@@ -43,9 +43,12 @@ def catalog_hashes() -> dict:
     return out
 
 
-def verify(log=print) -> bool:
+def verify(log=print, only=None) -> bool:
+    """`only` names the models to check; the verified marker is written only when all were."""
     wanted, ok, seen = catalog_hashes(), True, {}
     for model, files in {**FILES, "speakers": SPEAKER_FILES}.items():
+        if only and model not in only:
+            continue
         for role, path in files.items():
             with open(path, "rb") as f:
                 got = (path.stat().st_size, hashlib.file_digest(f, "sha256").hexdigest())
@@ -53,7 +56,7 @@ def verify(log=print) -> bool:
             ok &= same
             seen[f"{model}/{role}"] = got[1]
             log(f"{'same' if same else 'DIFFERENT'}  {model} {role} {got[0]} bytes {got[1][:12]}")
-    if ok:
+    if ok and not only:
         write_json(CACHE / "models-verified.json", seen)
     return ok
 

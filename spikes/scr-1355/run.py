@@ -57,6 +57,11 @@ def main():
     sub = ap.add_subparsers(dest="command", required=True)
     p = sub.add_parser("check", help="the port checks and the scorer's own checks")
     p.add_argument("what", nargs="*", default=["models", "turns", "join", "score", "online", "retry", "level", "cutter"])
+    p.add_argument("--paired", action="store_true", help="only what works without SCR-1355's data: models, K4 twin, after verb, scorer, cutter on A")
+    p = sub.add_parser("paired-report", help="the paired set: agreement, lines, noise labels, checks, speakers")
+    p.add_argument("names", nargs="+")
+    p.add_argument("--app", type=Path, help="a worktree root: lines go through its afterDecode.ts first, before and after are printed")
+    p.add_argument("--out", type=Path, help="also write the table here")
     settings_args(sub.add_parser("one", help="one setting on one meeting"))
     p = sub.add_parser("queue", help="a JSON list of settings; skips what is done")
     p.add_argument("settings", type=Path)
@@ -87,8 +92,13 @@ def main():
     p.add_argument("--both", action="store_true", help="speaker finder and speech model at the same time")
     args = ap.parse_args()
 
+    if args.command == "paired-report":
+        import paired
+        return paired.report(args.names, meetings_for(args), app=args.app and args.app.resolve(), out=args.out)
     if args.command == "check":
         import checks
+        if args.paired:
+            return 0 if checks.run_paired(meetings_for(args)) else 1
         return 0 if checks.run(args.what, meetings_for(args)) else 1
     if args.command in ("table", "compare"):
         import stats
@@ -122,7 +132,8 @@ def main():
                     find_windows(m, float(minutes), audio.of(m), say)
         return
     import models
-    if not (common.CACHE / "models-verified.json").exists() and not models.verify(say):
+    only = ("whisper-small", "speakers") if args.command == "queue" and isinstance(json.loads(args.settings.read_text()), dict) else None
+    if not (common.CACHE / "models-verified.json").exists() and not models.verify(say, only):
         sys.exit("a model file doesn't match the app's catalog")
     from pipeline import expand, queue, run_path
     if args.command == "one":
@@ -132,7 +143,10 @@ def main():
             r = json.loads(run_path(s).read_text())
             say(f"{run_path(s)}\n{json.dumps({k: v for k, v in r['score'].items() if k not in ('blocks', 'token_errors', 'near_at')}, indent=1)}\n{json.dumps(r['counts'])}")
         return 1 if failed else 0
-    settings = expand(json.loads(args.settings.read_text()), meetings)
+    items = json.loads(args.settings.read_text())
+    if isinstance(items, dict):  # paired-runs.json: {name: settings}; the phone's transcript is not a decode
+        items = [{"model": "whisper-small", "set": "paired", **v} for v in items.values() if "source" not in v]
+    settings = expand(items, meetings)
     if args.models:
         settings = [s for s in settings if s["model"] in args.models.split(",")]
     if args.sets:

@@ -27,7 +27,7 @@ def patched_segmenter(tmp: Path, cap_s, pause_ms) -> Path:
     return path
 
 
-def check_cutter(meetings):
+def check_cutter(meetings, seconds=None):
     ok = True
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
@@ -35,7 +35,7 @@ def check_cutter(meetings):
         cases += [(c, p, patched_segmenter(tmp, c, p)) for c, p in ((28, 300), (15, 600), (28, 600), (60, 1000))]
         signals = {}
         for m in meetings:
-            x = load_audio(m["audio"])
+            x = load_audio(m["audio"])[: seconds * 16000 if seconds else None]
             gain = cutter.cutting_gain(x)
             signals[m["id"]] = cutter.apply_gain(x, gain)
         # Speech, then 20 s of steady noise, then speech: makes the recovery path fire whatever the meetings hold.
@@ -245,4 +245,49 @@ def run(what, meetings):
     work["level"] = check_level
     work["retry"] = lambda: check_retry(tune.values())
     results = [work[w]() for w in what]
+    return all(results)
+
+
+def check_level_twin():
+    """PhraseLevelTwinMatchesTheSineAndSilenceFixtures: K4's two fixtures, and its edges."""
+    from phraselevel import phrase_level_db
+    sine = (0.1 * np.sin(2 * np.pi * 1000 * np.arange(16000) / 16000)).astype(np.float32)
+    got = {"sine 0.1 at 1 kHz": phrase_level_db(sine), "silence": phrase_level_db(np.zeros(16000, np.float32)),
+           "319 samples": phrase_level_db(sine[:319]), "320 samples": phrase_level_db(sine[:320])}
+    # Nearest rank, index ceil(0.95 * n) - 1: 19 frames reach the loud last one (index 18); 20 frames stop at 18, still quiet.
+    frames = lambda n: np.concatenate([np.full(320 * (n - 1), 0.001, np.float32), np.full(320, 0.5, np.float32)])
+    at19, at20 = phrase_level_db(frames(19)), phrase_level_db(frames(20))
+    good = (abs(got["sine 0.1 at 1 kHz"] - -23.0) <= 0.1 and got["silence"] == -120 and got["319 samples"] is None
+            and got["320 samples"] is not None and abs(at20 - -60.0) < 0.1 and abs(at19 - 20 * np.log10(0.5)) < 0.1)
+    print(f"{'ok' if good else 'WRONG'}  level twin (PhraseLevelTwinMatchesTheSineAndSilenceFixtures): {got}, 19 frames {at19:.1f}, 20 frames {at20:.1f}")
+    return good
+
+
+def check_after_verb():
+    """AfterVerbRoundTripsWithTheDouble: seconds to milliseconds, language and speaker, both ways, through the `after` verb."""
+    import paired
+    lines = [{"start": 1.2345, "end": 2.5, "text": "so the,", "speaker": 2, "levelDb": -30.0},
+             {"start": 2.6, "end": 4.0, "text": "plan is", "speaker": 2, "levelDb": -31.5},
+             {"start": 4.1, "end": 5.0, "text": "# noise", "speaker": 1, "levelDb": -50.0},
+             {"start": 5.1, "end": 6.0, "text": "last one", "speaker": None, "levelDb": None},
+             {"start": 7.0, "end": 8.0, "text": "kept", "speaker": 3, "levelDb": -20.0}]
+    sent = paired.to_after(lines, "en")["lines"]
+    got = paired.after(lines, "en", HERE / "after_double.ts")
+    want = [{"start": 1.235, "end": 4.0, "text": "so the, plan is", "speaker": 2, "language": "en"},
+            {"start": 5.1, "end": 6.0, "text": "last one", "speaker": None, "language": "en"},
+            {"start": 7.0, "end": 8.0, "text": "kept", "speaker": 3, "language": "en"}]
+    ms = sent[0]["segment"]["startMs"] == 1235 and sent[1]["segment"]["endMs"] == 4000 and sent[0]["levelDb"] == -30.0
+    # No speaker and no language: the keys are absent on the way in, and absent on the way out.
+    bare = paired.after([{"start": 0, "end": 1, "text": "hi", "speaker": None}], None, HERE / "after_double.ts")
+    good = got == want and ms and bare == [{"start": 0.0, "end": 1.0, "text": "hi", "speaker": None}] and "speaker" not in paired.to_after([{"start": 0, "end": 1, "text": "x", "speaker": None}], None)["lines"][0]["segment"]
+    print(f"{'ok' if good else 'WRONG'}  after verb (AfterVerbRoundTripsWithTheDouble): {len(got)} segments out of {len(lines)}" + ("" if good else f"\n got {got}"))
+    return good
+
+
+def run_paired(meetings):
+    """What works without SCR-1355's deleted data."""
+    import models
+    a = [m for m in meetings.values() if m["id"] == "A"]
+    results = [models.verify(only=("whisper-small", "speakers")), check_level_twin(), check_after_verb(), check_score(),
+               check_cutter(a, seconds=300)]
     return all(results)

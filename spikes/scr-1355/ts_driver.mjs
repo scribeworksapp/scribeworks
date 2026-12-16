@@ -1,4 +1,4 @@
-// Runs the app's own TypeScript for the port checks: node ts_driver.mjs <cutter|turns|join> <module.ts> <input> [gain-free]
+// Runs the app's own TypeScript for the port checks: node ts_driver.mjs <cutter|turns|join|after> <module.ts> <input> [gain-free]
 import { readFileSync, writeSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -15,7 +15,15 @@ const say = (value) => {
   for (let at = 0; at < text.length; ) at += writeSync(1, text, at);
 };
 
-if (what === 'cutter') {
+if (what === 'after') {
+  // {lines:[{segment,levelDb}]} -> {segments}: every line pushed in order, then flushed, as the transcriber does.
+  const { lines } = JSON.parse(readFileSync(input, 'utf8'));
+  const segments = [];
+  const after = app.createAfterDecode((segment) => segments.push(segment));
+  for (const line of lines) after.push(line);
+  after.flush();
+  say({ segments });
+} else if (what === 'cutter') {
   const bytes = readFileSync(input);
   const samples = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
   const phrases = [];

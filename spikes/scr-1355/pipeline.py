@@ -8,6 +8,7 @@ from common import RUNS, js_round, load_audio, load_now, load_rttm, write_json
 from decoder import MAX_PADDED_S, Cache, Decoder
 from finder import find_windows
 from models import LANGUAGES
+from phraselevel import phrase_level_db
 from score import VERSION, diarization_error, score
 
 TODAY = {"cap_s": 15, "pause_ms": 300, "order": "turns", "window_min": 10, "join_threshold": speakers.JOIN_THRESHOLD,
@@ -124,8 +125,9 @@ def token_lines(phrase, decoded, turns):
     return [{**line, "text": line["text"].strip()} for line in lines if line["text"].strip()]
 
 
-def transcribe(s, meeting, phrases, turns, decode):
-    """Lines, pieces and cuts. `decode(start sample, end sample)` gives the decoder's result."""
+def transcribe(s, meeting, phrases, turns, decode, level=None):
+    """Lines, pieces and cuts. `decode(start sample, end sample)` gives the decoder's result. `level(a, b)`, when given, is
+    the piece's phraseLevelDb on its own samples before any gain; every line of the piece stores it as `levelDb`."""
     lines, pieces, turn_cuts = [], [], []
     for p in phrases:
         spans = [(p.start_ms, p.end_ms)]
@@ -140,11 +142,15 @@ def transcribe(s, meeting, phrases, turns, decode):
                            "empty": not d["text"], "tokens": len(d["tokens"]), **({"again": d["again"]} if "again" in d else {})})
             if not d["text"]:
                 continue
+            before = len(lines)
             if s["order"] == "token":
                 lines += token_lines(p, d, turns)
             else:
                 lines.append({"start": js_round(start) / 1000, "end": js_round(end) / 1000, "text": d["text"],
                               "speaker": speakers.speaker_of(start, end, turns)})
+            if level:
+                for line in lines[before:]:
+                    line["levelDb"] = level(a, b)
     why = Counter(p.why for p in phrases)
     cuts = {"cap": [p.end_ms / 1000 for p in phrases if p.why == "cap"], "turn": turn_cuts,
             "pause_end": [p.end_ms / 1000 for p in phrases if p.why == "pause"],
@@ -208,7 +214,8 @@ class Runner:
                 s.get("engine", engine.TODAY), s.get("dither"), pad_s, s.get("weights", "int8"))
             return again.decode(once, samples(), a, b, s["retry"], voice) if voice else once(a, b)
 
-        lines, pieces, cuts, why = transcribe(s, meeting, phrases, turns, decode)
+        level = (lambda a, b: phrase_level_db(samples()[a:b])) if meeting["set"] == "paired" else None
+        lines, pieces, cuts, why = transcribe(s, meeting, phrases, turns, decode, level)
         spans = [(p.start_ms / 1000, p.end_ms / 1000) for p in phrases]
         seconds = sum(p["seconds"] for p in pieces)
         return {

@@ -11,7 +11,9 @@ RUN = Path(os.environ.get("SCR1355_RUN", HOME / "_REPOS/scr-1355-run"))
 DATA, RESULTS, CACHE, LOGS = RUN / "data", RUN / "results", RUN / "cache", RUN / "logs"
 RUNS = RESULTS / "runs"
 REPO = Path(__file__).resolve().parents[2]
-APP = REPO / "src/ScribeWorks.Mobile/src"
+# SCR1355_APP names a worktree root whose app source the port checks and ts_driver.mjs load; default is this worktree.
+APP = Path(os.environ.get("SCR1355_APP") or REPO) / "src/ScribeWorks.Mobile/src"
+PAIRED = Path(os.environ.get("SCR1513_RUN", HOME / "_REPOS/scr-1513-run"))
 B861 = HOME / "_REPOS/scr-861-spike-b"
 PROOF = HOME / "_REPOS/scr-1128-run/proof"
 RATE = 16000
@@ -47,10 +49,25 @@ def write_json(path: Path, value) -> None:
     os.replace(tmp, path)
 
 
+def paired_set() -> dict[str, dict]:
+    """The three paired meetings in the shape of the other sets' rows: audio, reference, rttm."""
+    out = {}
+    for name in "ABC":
+        audio = PAIRED / "audio" / f"{name}.wav"
+        if not audio.exists():
+            continue
+        rttm = PAIRED / "reference" / f"{name}.rttm"
+        info = sf.info(audio)
+        out[name] = {"id": name, "set": "paired", "language": "en", "audio": str(audio), "duration_s": info.frames / info.samplerate,
+                     "reference": str(PAIRED / "reference" / f"{name}.json"), "rttm": str(rttm),
+                     "speakers": len({t[2] for t in load_rttm(rttm)})}
+    return out
+
+
 def testset(path=None) -> dict[str, dict]:
     path = Path(path or DATA / "testset.jsonl")
-    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-    return {row["id"]: row for row in rows}
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()] if path.exists() else []
+    return {**{row["id"]: row for row in rows}, **paired_set()}
 
 
 def load_rttm(path) -> list[tuple[float, float, str]]:
