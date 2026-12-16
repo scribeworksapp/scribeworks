@@ -84,6 +84,20 @@ describe('the journey', () => {
     expect(lines.join('\n')).toContain('SCRIBEWORKS_JOURNEY_CODE, SCRIBEWORKS_JOURNEY_VERIFIER');
   });
 
+  it('a closer that never settles still ends with the report and exit 0', async () => {
+    const logged: string[] = [];
+    const hangs: Step = {
+      name: 'opens something',
+      run: async (context) => context.atEnd(() => new Promise<void>(() => undefined)),
+    };
+    const { exitCode, report } = await runJourney(
+      options({ steps: [hangs], closeTimeoutMs: 20, log: (m) => logged.push(m) }),
+    );
+    expect(exitCode).toBe(0);
+    expect(report?.steps).toHaveLength(1);
+    expect(logged).toContain('Closing failed: did not finish in 20 ms');
+  });
+
   it('atEnd runs after a failure', async () => {
     const closed: string[] = [];
     const opening: Step = {

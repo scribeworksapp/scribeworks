@@ -29,6 +29,8 @@ export interface JourneyOptions {
   fetch: typeof fetch;
   // Everything that isn't the report goes here (stderr).
   log(message: string): void;
+  // How long one atEnd closer gets before the journey moves on. Default 5000.
+  closeTimeoutMs?: number;
 }
 
 // K3's exit codes: 0 passed, 1 a step failed, 2 the journey could not run. The report is null in the last case.
@@ -45,6 +47,16 @@ const SETTINGS = [
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+// A closer that never settles (a SignalR stop waiting on a socket) must not end the run: with nothing else pending, Node
+// exits with code 13 before the report is printed. The timer also keeps the event loop alive while we wait.
+function closeWithin(close: () => Promise<void>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`did not finish in ${ms} ms`)), ms);
+  });
+  return Promise.race([close(), timeout]).finally(() => clearTimeout(timer));
 }
 
 // Runs every step in order, each even when an earlier one failed, then the atEnd closers.
@@ -106,7 +118,7 @@ export async function runJourney(options: JourneyOptions): Promise<JourneyOutcom
 
   for (const close of closers) {
     try {
-      await close();
+      await closeWithin(close, options.closeTimeoutMs ?? 5000);
     } catch (error) {
       options.log(`Closing failed: ${messageOf(error)}`);
     }
