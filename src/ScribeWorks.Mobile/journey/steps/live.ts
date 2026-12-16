@@ -47,8 +47,7 @@ export const liveConnectsStep: Step = {
     if (!context.session.get()) throw new MissingInput('a signed-in session');
     const connection = context.connectLive();
     const state: Open = { connection, events: [], wake: [] };
-    open.set(context.ids, state);
-    const notify = () => state.wake.forEach((wake) => wake());
+    const notify = () => [...state.wake].forEach((wake) => wake());
     connection.onEvent((event) => {
       state.events.push(event);
       notify();
@@ -68,6 +67,7 @@ export const liveConnectsStep: Step = {
       },
       'the connection to be live',
     );
+    open.set(context.ids, state);
   },
 };
 
@@ -76,7 +76,7 @@ export const liveHeardStep: Step = {
   name: 'live heard the upload',
   async run(context) {
     const state = open.get(context.ids);
-    if (!state) throw new Error('skipped: a live connection');
+    if (!state) throw new MissingInput('a live connection');
     const id = need(context, 'plain', 'the uploaded recording');
     const heard = () =>
       state.events.find((e) => e.type === 'recordingChanged' && e.recordingId === id);

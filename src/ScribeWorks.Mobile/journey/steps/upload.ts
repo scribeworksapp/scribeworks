@@ -1,6 +1,8 @@
+import createResponse from '../../../contracts/recordings/create-response.json';
 import { makeWav } from '../data/wav';
 import { randomId } from '../data/ids';
 import { PLAIN_AUDIO_MS, plainRecording } from '../data/recordings';
+import { expectShape } from '../shape';
 import type { Step } from '../Step';
 import { MissingInput } from '../skipped';
 import { createAs, expectSame, need, writeTemp } from './support';
@@ -25,6 +27,7 @@ export const uploadAgainStep: Step = {
     const id = need(context, 'plain', 'the uploaded recording');
     const externalId = need(context, 'plainExternal', "the first upload's external id");
     const again = await context.clients.recordings.createRecording(plainRecording(externalId));
+    expectShape(context.lastReply(), createResponse);
     expectSame('id', again.id, id);
     expectSame('created', again.created, false);
   },

@@ -6,11 +6,11 @@ import type { JourneyContext, Step } from '../Step';
 import { expectSame, need } from './support';
 
 // Reads the first recording back: its title, lines, length, and the audio that was sent.
-async function readBack(context: JourneyContext, shape: boolean): Promise<void> {
+async function readBack(context: JourneyContext): Promise<void> {
   const id = need(context, 'plain', 'the uploaded recording');
   const sent = plainRecording('unused');
   const page = await context.clients.recordings.getRecording(id);
-  if (shape) expectShape(context.lastReply(), recordingPage);
+  expectShape(context.lastReply(), recordingPage);
   expectSame('id', page.id, id);
   expectSame('title', page.title, sent.title);
   expectSame('durationMs', page.durationMs, sent.durationMs);
@@ -40,8 +40,5 @@ async function readBack(context: JourneyContext, shape: boolean): Promise<void> 
 
 export const readBackStep: Step = {
   name: 'read back',
-  run: (context) => readBack(context, true),
-  // An older server's page lacks fields added since (languages, canCorrect, ...), which this build doesn't read here:
-  // what the app shows is still checked, the golden's shape is not.
-  olderServer: (context) => readBack(context, false),
+  run: readBack,
 };

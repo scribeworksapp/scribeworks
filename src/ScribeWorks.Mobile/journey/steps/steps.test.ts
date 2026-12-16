@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { golden } from '../../src/upload/goldenShape';
 import { fakeServer, settings } from '../fakeServer';
 import { runJourney } from '../main';
+import { steps } from './index';
 import { meStep } from './me';
 import { signInStep } from './signIn';
 import { uploadAgainStep } from './upload';
@@ -47,5 +48,13 @@ describe('the journey steps', () => {
       ok: false,
       detail: 'skipped: the uploaded recording',
     });
+  });
+
+  it('the full list is in the brief order, with unique names and no olderServer', () => {
+    const names = steps.map((s) => s.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.indexOf('live connects')).toBeLessThan(names.indexOf('upload'));
+    expect(names.indexOf('read back')).toBeLessThan(names.indexOf('live heard the upload'));
+    expect(steps.filter((s) => s.olderServer)).toEqual([]);
   });
 });

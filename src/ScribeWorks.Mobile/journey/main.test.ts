@@ -3,16 +3,13 @@ import { golden, shapeDiff } from '../src/upload/goldenShape';
 import { fakeServer, settings } from './fakeServer';
 import { runJourney, type JourneyOptions } from './main';
 import type { Step } from './Step';
-import { meStep } from './steps/me';
-import { signInStep } from './steps/signIn';
-
-const steps = [signInStep, meStep];
+import { steps } from './steps';
 
 function options(overrides: Partial<JourneyOptions> = {}): JourneyOptions {
   return {
     env: settings,
     app: '0.0.52',
-    steps,
+    steps: steps.slice(0, 2), // the fake server only answers sign in and me
     fetch: fakeServer(),
     log: () => undefined,
     ...overrides,
