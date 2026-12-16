@@ -8,18 +8,18 @@ public sealed class JourneyHarness : IDisposable
 {
     private readonly StringWriter _output = new();
 
-    public JourneyHarness(FakeJourneyServers servers, string[] versions, TimeSpan? timeout = null)
+    public JourneyHarness(FakeJourneyServers servers, string[] versions, TimeSpan? timeout = null, bool githubActions = false, bool realServers = false)
     {
         Root = Path.Combine(Path.GetTempPath(), "appcompat-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Root);
         Servers = servers;
         Handler = new StubHandler();
-        Settings = new JourneySettings(timeout ?? TimeSpan.FromSeconds(30), Path.Combine(Root, "cache"), "node", false, null, null);
+        Settings = new JourneySettings(timeout ?? TimeSpan.FromSeconds(30), Path.Combine(Root, "cache"), "node", githubActions, "journey@example.test", "not-used");
         Check = new JourneysCheck(
             new FakeReleases(versions.Select(FakeReleases.Release).ToArray()),
             new FakeOrigin(),
             new JourneyFiles(new StubHttpClientFactory(Handler), Settings),
-            servers,
+            realServers ? new JourneyServers(TimeProvider.System, Settings) : servers,
             new NodeJourneyRunner(Settings, TimeProvider.System),
             new JourneyOutput(_output, Settings));
     }
@@ -50,7 +50,7 @@ public sealed class JourneyHarness : IDisposable
 
     public string CheckoutFile => Path.Combine(Root, "src", "ScribeWorks.Mobile", "dist-journey", JourneyFiles.ASSET);
 
-    public Task<CheckResult> RunAsync(bool oldServers = false) => Check.RunAsync(new CheckOptions(Root, OldServers: oldServers), CancellationToken.None);
+    public Task<CheckResult> RunAsync(bool oldServers = false, Uri? server = null) => Check.RunAsync(new CheckOptions(Root, Server: server, OldServers: oldServers), CancellationToken.None);
 
     public void Dispose() => Directory.Delete(Root, recursive: true);
 }

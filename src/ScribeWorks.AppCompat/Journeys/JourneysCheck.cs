@@ -29,44 +29,44 @@ public sealed class JourneysCheck(
 
     private async Task<CheckResult> RunReleasesAsync(CheckOptions options, GitHubRepository repository, IReadOnlyList<AppRelease> supported, string checkoutFile, CancellationToken ct)
     {
-        var found = new List<(string Build, string Path)>();
-        var without = new List<string>();
-        foreach (var release in supported)
+        try
         {
-            var path = await files.GetAsync(repository, release, ct);
-            if (path == null)
+            var found = new List<(string Build, string Path)>();
+            var without = new List<string>();
+            foreach (var release in supported)
             {
-                without.Add(release.Version);
+                var path = await files.GetAsync(repository, release, ct);
+                if (path == null)
+                {
+                    without.Add(release.Version);
+                }
+                else
+                {
+                    found.Add((release.Version, path));
+                }
+            }
+
+            if (without.Count > 0)
+            {
+                await output.NoteAsync($"journeys: no journey file for {string.Join(", ", without)} (the release published none), so those builds are not covered.");
+            }
+
+            if (File.Exists(checkoutFile))
+            {
+                found.Add((CHECKOUT, checkoutFile));
             }
             else
             {
-                found.Add((release.Version, path));
+                await output.NotBuiltAsync(checkoutFile);
             }
-        }
 
-        if (without.Count > 0)
-        {
-            await output.NoteAsync($"journeys: no journey file for {string.Join(", ", without)} (the release published none), so those builds are not covered.");
-        }
+            var distinct = await DistinctAsync(found, ct);
+            if (distinct.Count == 0)
+            {
+                await output.NoFileToRunAsync();
+                return CheckResult.CouldNotRun;
+            }
 
-        if (File.Exists(checkoutFile))
-        {
-            found.Add((CHECKOUT, checkoutFile));
-        }
-        else
-        {
-            await output.NoteAsync($"journeys: {checkoutFile} is not built, so this checkout's own client is not run.");
-        }
-
-        var distinct = await DistinctAsync(found, ct);
-        if (distinct.Count == 0)
-        {
-            await output.NoFileToRunAsync();
-            return CheckResult.CouldNotRun;
-        }
-
-        try
-        {
             await using var server = options.Server is { } address ? await servers.UseAddressAsync(address, ct) : await servers.StartThisCheckoutAsync(ct);
             await output.NoteAsync($"journeys: {distinct.Count} distinct file(s) against {server.Name} ({server.Address})");
             var worst = CheckResult.Passed;
@@ -104,12 +104,12 @@ public sealed class JourneysCheck(
             var image = $"{repository.ImageName}:{oldestFirst[i].Commit}";
             try
             {
+                await using var server = await servers.StartImageAsync(image, ct);
                 if (i > 0)
                 {
-                    await output.NoteAsync($"journeys --old-servers: the image of {oldestFirst[i - 1].Tag} does not exist, so {oldestFirst[i].Tag} is the oldest server used.");
+                    await output.NoteAsync($"journeys --old-servers: the image of {oldestFirst[0].Tag} does not exist, so {oldestFirst[i].Tag} is the oldest server used.");
                 }
 
-                await using var server = await servers.StartImageAsync(image, ct);
                 return Worse(worst, await RunFileAsync(file, server, older: true, ct));
             }
             catch (ImageNotFoundException)

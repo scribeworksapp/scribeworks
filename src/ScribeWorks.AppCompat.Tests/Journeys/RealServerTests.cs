@@ -69,9 +69,11 @@ public class RealServerTests
         var script = Path.Combine(folder, "exchange.mjs");
         await File.WriteAllTextAsync(script, EXCHANGE);
         var settings = new JourneySettings(TimeSpan.FromSeconds(60), folder, "node", false, null, null);
+        var container = "";
         try
         {
             await using var server = await new JourneyServers(TimeProvider.System, settings).StartImageAsync("ghcr.io/scribeworksapp/scribeworks:latest", CancellationToken.None);
+            container = ((DockerServer)server).ContainerName;
 
             var login = await server.NewLoginAsync(CancellationToken.None);
             var outcome = await new NodeJourneyRunner(settings, TimeProvider.System).RunAsync(script, login, older: true, CancellationToken.None);
@@ -84,7 +86,7 @@ public class RealServerTests
             Directory.Delete(folder, recursive: true);
         }
 
-        var left = await DockerCommand.RunAsync(CancellationToken.None, "ps", "--all", "--filter", "name=appcompat-", "--quiet");
+        var left = await DockerCommand.RunAsync(CancellationToken.None, "ps", "--all", "--filter", $"name=^{container}$", "--quiet");
         left.Output.Trim().ShouldBeEmpty();
     }
 

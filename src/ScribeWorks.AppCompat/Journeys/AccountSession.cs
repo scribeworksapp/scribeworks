@@ -27,7 +27,7 @@ public sealed class AccountSession : IDisposable
         var http = new HttpClient(new SocketsHttpHandler { UseCookies = false }) { BaseAddress = server };
         try
         {
-            using var response = await http.PostAsJsonAsync("/api/auth/password", new { email, password, returnTo = "/" }, ct);
+            using var response = await SendAsync(() => http.PostAsJsonAsync("/api/auth/password", new { email, password, returnTo = "/" }, ct), server);
             if (!response.IsSuccessStatusCode)
             {
                 throw new JourneyServerException($"Password sign-in on {server} answered {(int)response.StatusCode}. The server needs SCRIBEWORKS_TEST_USER_EMAIL and SCRIBEWORKS_TEST_USER_PASSWORD.");
@@ -53,7 +53,7 @@ public sealed class AccountSession : IDisposable
         };
         request.Headers.Add("Cookie", _cookie);
         request.Headers.Add("Origin", _server.GetLeftPart(UriPartial.Authority));
-        using var response = await _http.SendAsync(request, ct);
+        using var response = await SendAsync(() => _http.SendAsync(request, ct), _server);
         if (!response.IsSuccessStatusCode)
         {
             throw new JourneyServerException($"Asking {_server} for a sign-in code answered {(int)response.StatusCode}.");
@@ -63,6 +63,19 @@ public sealed class AccountSession : IDisposable
         var url = new Uri(body.RootElement.GetProperty("openAppUrl").GetString()!);
         var code = QueryHelpers.ParseQuery(url.Query)["code"].ToString();
         return new JourneyLogin(_server, code, verifier);
+    }
+
+    // An address that can't be reached is the check not running (2), not a crash.
+    private static async Task<HttpResponseMessage> SendAsync(Func<Task<HttpResponseMessage>> send, Uri server)
+    {
+        try
+        {
+            return await send();
+        }
+        catch (HttpRequestException e)
+        {
+            throw new JourneyServerException($"{server} could not be reached: {e.Message}");
+        }
     }
 
     public void Dispose() => _http.Dispose();

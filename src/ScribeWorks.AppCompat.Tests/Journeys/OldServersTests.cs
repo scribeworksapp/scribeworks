@@ -43,7 +43,21 @@ public class OldServersTests
 
         result.ShouldBe(CheckResult.Passed);
         servers.Started.ShouldBe([$"image {LATEST}", "image ghcr.io/owner/repo:commit002"]);
-        harness.Output.ShouldContain("app-v0.0.2 is the oldest server used");
+        harness.Output.ShouldContain("the image of app-v0.0.1 does not exist, so app-v0.0.2 is the oldest server used");
+    }
+
+    [Test]
+    public async Task OldServers_WhenTheOldestTwoImagesAreMissing_ShouldNameTheOldestAndTheOneUsed()
+    {
+        var servers = new FakeJourneyServers("ghcr.io/owner/repo:commit001", "ghcr.io/owner/repo:commit002");
+        using var harness = new JourneyHarness(servers, ["0.0.3", "0.0.2", "0.0.1"]);
+        harness.BuildCheckoutFile(Scripts.Passing());
+
+        var result = await harness.RunAsync(oldServers: true);
+
+        result.ShouldBe(CheckResult.Passed);
+        harness.Output.ShouldContain("the image of app-v0.0.1 does not exist, so app-v0.0.3 is the oldest server used");
+        harness.Output.ShouldNotContain("app-v0.0.2 is the oldest server used");
     }
 
     [Test]
@@ -56,6 +70,7 @@ public class OldServersTests
         var result = await harness.RunAsync(oldServers: true);
 
         result.ShouldBe(CheckResult.CouldNotRun);
+        harness.Output.ShouldNotContain("is the oldest server used");
     }
 
     [Test]

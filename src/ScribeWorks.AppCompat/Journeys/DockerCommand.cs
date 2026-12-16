@@ -2,8 +2,6 @@ using System.Diagnostics;
 
 namespace ScribeWorks.AppCompat.Journeys;
 
-public sealed record DockerResult(int ExitCode, string Output, string Error);
-
 public static class DockerCommand
 {
     public static async Task<DockerResult> RunAsync(CancellationToken ct, params string[] arguments)

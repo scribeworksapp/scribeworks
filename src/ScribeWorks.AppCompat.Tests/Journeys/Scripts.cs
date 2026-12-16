@@ -14,6 +14,14 @@ public static class Scripts
 
     public static string WithProtocol(int protocol) => $"console.log(JSON.stringify({{ protocol: {protocol}, app: '9', steps: [] }}));";
 
+    // A failed step and an exit code of 2: the highest wins.
+    public static string FailingWithExit2() =>
+        "console.log(JSON.stringify({ protocol: 1, app: '0', steps: [{ name: 'upload audio', ok: false, detail: 'x', calls: [] }] }));\nprocess.exit(2);";
+
+    // Exits 1 and reports every step as passed.
+    public static string ExitingOneWithoutAFailedStep() =>
+        "console.log(JSON.stringify({ protocol: 1, app: '0', steps: [{ name: 'sign in', ok: true, detail: null, calls: [] }] }));\nprocess.exit(1);";
+
     public const string SILENT = "process.exit(0);";
 
     public const string HANGING = "setTimeout(() => {}, 60000);";

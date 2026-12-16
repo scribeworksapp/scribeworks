@@ -58,6 +58,9 @@ public sealed class DockerServer : JourneyServer
         }
     }
 
+    // The name `docker ps` shows, so a test can look for this server alone.
+    public string ContainerName => _container;
+
     protected override async ValueTask StopAsync() => await RemoveAsync(_container);
 
     private static async Task PullAsync(string image, TimeProvider clock, CancellationToken ct)

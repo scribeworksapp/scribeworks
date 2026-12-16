@@ -19,7 +19,7 @@ public sealed class JourneyFiles(IHttpClientFactory http, JourneySettings settin
         }
 
         using var client = http.CreateClient();
-        using var response = await client.GetAsync(repository.AssetUrl(release.Tag, ASSET), ct);
+        using var response = await GetResponseAsync(client, repository.AssetUrl(release.Tag, ASSET), ct);
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
             return null;
@@ -35,6 +35,18 @@ public sealed class JourneyFiles(IHttpClientFactory http, JourneySettings settin
         await File.WriteAllBytesAsync(partial, await response.Content.ReadAsByteArrayAsync(ct), ct);
         File.Move(partial, path, overwrite: true);
         return path;
+    }
+
+    private static async Task<HttpResponseMessage> GetResponseAsync(HttpClient client, Uri url, CancellationToken ct)
+    {
+        try
+        {
+            return await client.GetAsync(url, ct);
+        }
+        catch (HttpRequestException e)
+        {
+            throw new JourneyServerException($"Downloading {url} failed: {e.Message}");
+        }
     }
 
     public static async Task<string> HashAsync(string path, CancellationToken ct)

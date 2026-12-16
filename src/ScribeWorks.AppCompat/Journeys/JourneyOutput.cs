@@ -5,6 +5,8 @@ namespace ScribeWorks.AppCompat.Journeys;
 // What the check says about one run: a line for the file, then each failed step with its detail and its calls.
 public sealed class JourneyOutput(TextWriter output, JourneySettings settings)
 {
+    private const string HOW_TO_BUILD = "Build this checkout's: from src, `pnpm install --frozen-lockfile --filter scribe-works-mobile...`, then from src/ScribeWorks.Mobile, `pnpm journey:build`.";
+
     public async Task<CheckResult> ReportAsync(JourneyFile file, string server, JourneyOutcome outcome)
     {
         if (outcome.Report == null)
@@ -33,8 +35,10 @@ public sealed class JourneyOutput(TextWriter output, JourneySettings settings)
     public async Task ErrorAsync(string message)
         => await output.WriteLineAsync(settings.GitHubActions ? $"::error::{message}" : message);
 
-    public async Task NoFileToRunAsync()
-        => await ErrorAsync("journeys: no journey file ran. Build this checkout's: from src, `pnpm install --frozen-lockfile --filter scribe-works-mobile...`, then from src/ScribeWorks.Mobile, `pnpm journey:build`.");
+    public async Task NoFileToRunAsync() => await ErrorAsync($"journeys: no journey file ran. {HOW_TO_BUILD}");
+
+    public async Task NotBuiltAsync(string file)
+        => await NoteAsync($"journeys: {file} is not built, so this checkout's own client is not run. {HOW_TO_BUILD}");
 
     public async Task NoteAsync(string message) => await output.WriteLineAsync(message);
 }

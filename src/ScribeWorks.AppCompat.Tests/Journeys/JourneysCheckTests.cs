@@ -1,4 +1,5 @@
 using ScribeWorks.AppCompat.Checks;
+using ScribeWorks.AppCompat.Journeys;
 
 namespace ScribeWorks.AppCompat.Tests.Journeys;
 
@@ -110,5 +111,66 @@ public class JourneysCheckTests
 
         second.ShouldBe(CheckResult.Passed);
         harness.Runs.ShouldBe(2);
+    }
+
+    [Test]
+    public async Task Journeys_WhenAStepFailsAndTheFileExitsWith2_ShouldReturn2()
+    {
+        using var harness = new JourneyHarness(new FakeJourneyServers(), ["0.0.1"]);
+        harness.Handler.Publish("app-v0.0.1", Scripts.FailingWithExit2());
+
+        var result = await harness.RunAsync();
+
+        result.ShouldBe(CheckResult.CouldNotRun);
+    }
+
+    [Test]
+    public async Task Journeys_WhenTheFileExitsNonZeroWithoutAFailedStep_ShouldNotPass()
+    {
+        using var harness = new JourneyHarness(new FakeJourneyServers(), ["0.0.1"]);
+        harness.Handler.Publish("app-v0.0.1", Scripts.ExitingOneWithoutAFailedStep());
+
+        var result = await harness.RunAsync();
+
+        result.ShouldBe(CheckResult.CouldNotRun);
+        harness.Output.ShouldContain("exited with code 1 but reported no failed step");
+    }
+
+    [Test]
+    public async Task Journeys_WhenTheReleaseDownloadAnswers500_ShouldReturn2AndWriteTheError()
+    {
+        using var harness = new JourneyHarness(new FakeJourneyServers(), ["0.0.1"], githubActions: true);
+        harness.Handler.Break("app-v0.0.1");
+
+        var result = await harness.RunAsync();
+
+        result.ShouldBe(CheckResult.CouldNotRun);
+        harness.Output.ShouldContain("::error::journeys: Downloading app-journey.mjs of app-v0.0.1 answered 500");
+    }
+
+    [Test]
+    public async Task Journeys_WhenTheGivenServerIsUnreachable_ShouldReturn2AndWriteTheError()
+    {
+        using var harness = new JourneyHarness(new FakeJourneyServers(), ["0.0.1"], githubActions: true, realServers: true);
+        harness.Handler.Publish("app-v0.0.1", Scripts.Passing());
+
+        var result = await harness.RunAsync(server: new Uri($"http://127.0.0.1:{FreePort.Find()}"));
+
+        result.ShouldBe(CheckResult.CouldNotRun);
+        harness.Output.ShouldContain("::error::journeys: http://127.0.0.1:");
+        harness.Output.ShouldContain("could not be reached");
+    }
+
+    [Test]
+    public async Task Journeys_WhenTheCheckoutFileIsMissingButReleaseFilesRan_ShouldSayHowToBuildIt()
+    {
+        using var harness = new JourneyHarness(new FakeJourneyServers(), ["0.0.1"]);
+        harness.Handler.Publish("app-v0.0.1", Scripts.Passing());
+
+        var result = await harness.RunAsync();
+
+        result.ShouldBe(CheckResult.Passed);
+        harness.Output.ShouldContain("is not built");
+        harness.Output.ShouldContain("pnpm journey:build");
     }
 }

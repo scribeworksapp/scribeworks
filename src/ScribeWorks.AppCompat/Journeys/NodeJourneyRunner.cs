@@ -88,9 +88,15 @@ public sealed class NodeJourneyRunner(JourneySettings settings, TimeProvider clo
             return JourneyOutcome.CouldNotRun($"{Path.GetFileName(file)} reports protocol {report.Protocol}, and this check reads protocol {JourneyReport.SUPPORTED_PROTOCOL}.");
         }
 
-        if (exitCode == (int)CheckResult.CouldNotRun && !report.Failed.Any())
+        // K3: the highest wins. Exit code 2 is "could not run" whatever the steps say, and a non-zero exit with no failed step is no pass.
+        if (exitCode == (int)CheckResult.CouldNotRun)
         {
             return JourneyOutcome.CouldNotRun($"{Path.GetFileName(file)} exited with code 2.{Tail(error)}");
+        }
+
+        if (exitCode != 0 && !report.Failed.Any())
+        {
+            return JourneyOutcome.CouldNotRun($"{Path.GetFileName(file)} exited with code {exitCode} but reported no failed step.{Tail(error)}");
         }
 
         return JourneyOutcome.Ran(report);
