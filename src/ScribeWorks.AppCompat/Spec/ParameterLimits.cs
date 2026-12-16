@@ -10,10 +10,10 @@ namespace ScribeWorks.AppCompat.Spec;
 public static class ParameterLimits
 {
     // Does the server answer an error when this property is missing? A reference type that isn't nullable and has no default is
-    // refused by MVC; a number or a nullable type is not, unless it says [Required] or is JSON-required.
+    // refused by MVC; a number or a nullable type is not, unless it says [Required] or is JSON-required or marked [PhoneRequired].
     public static bool IsRefused(ParameterInfo parameter, bool jsonRequired)
     {
-        if (jsonRequired || parameter.IsDefined(typeof(RequiredAttribute)))
+        if (jsonRequired || parameter.IsDefined(typeof(RequiredAttribute)) || parameter.IsDefined(typeof(PhoneRequiredAttribute)))
         {
             return true;
         }

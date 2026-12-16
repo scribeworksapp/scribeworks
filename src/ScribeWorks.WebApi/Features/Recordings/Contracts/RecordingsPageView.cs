@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Infrastructure;
+
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
 /// <summary>
@@ -10,5 +12,5 @@ public record RecordingsPageView(
     int Total,
     long TotalDurationMs,
     bool IsEmpty,
-    string Owner,
+    [param: PhoneValues("mine", "others", "all")] string Owner,
     OwnerCounts Counts);

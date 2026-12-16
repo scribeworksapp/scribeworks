@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Infrastructure;
+
 namespace ScribeWorks.WebApi.Features.VoiceProfiles.Contracts;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace ScribeWorks.WebApi.Features.VoiceProfiles.Contracts;
 /// null unless State is "ready". No other contract holds a print.
 /// </summary>
 public record PhoneVoiceProfile(
-    string State,
+    [param: PhoneValues("ready", "none", "off")] string State,
     string? Version,
     string? ModelSha,
     int? Dim,
