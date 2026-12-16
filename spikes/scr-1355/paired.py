@@ -49,7 +49,7 @@ def after(lines, language, module):
              **({"language": s["language"]} if "language" in s else {})} for s in json.loads(done.stdout)["segments"]]
 
 
-def measure(reference, lines, checks):
+def measure(reference, lines, checks, meeting_id):
     ref_tokens, ref_time, hyp_tokens = [], [], []
     for r in reference:
         for t in tokens(r["text"]):
@@ -65,7 +65,9 @@ def measure(reference, lines, checks):
         "speakers": len({str(l.get("speaker")) for l in lines if l.get("speaker") is not None}),
     }
     for c in checks:
-        if "words" in c:
+        if c.get("meeting", meeting_id) != meeting_id:
+            out[c["name"]] = "-"
+        elif "words" in c:
             out[c["name"]] = f"{sum(min(hyp_tokens.count(w), ref_tokens.count(w)) for w in c['words'])}/{sum(ref_tokens.count(w) for w in c['words'])}"
         else:
             idx = [i for i, t in enumerate(ref_time) if c["from"] <= t <= c["to"]]
@@ -101,7 +103,7 @@ def report(names, meetings, app=None, out=None):
             if app:
                 versions = [(f"{name} before", lines), (f"{name} after", after(lines, m["language"], Path(app) / APP_AFTER))]
             for label, ls in versions:
-                v = measure(json.loads(Path(m["reference"]).read_text()), ls, checks)
+                v = measure(json.loads(Path(m["reference"]).read_text()), ls, checks, m["id"])
                 rows.append(f"| {label} | {m['id']} | {v['agree_ref']:.1%} | {v['agree_run']:.1%} | {v['lines']} | {v['short']} | {v['noise']} | {v['speakers']} | "
                             + " | ".join(str(v[c["name"]]) for c in checks) + " |")
     text = "\n".join(rows)
