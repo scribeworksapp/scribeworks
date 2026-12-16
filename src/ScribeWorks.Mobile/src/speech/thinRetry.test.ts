@@ -95,14 +95,14 @@ describe('decodeWithRetry', () => {
     expect((await decodeWithRetry(kept.decode, x, x, 'whisper-small')).ms).toBe(400);
   });
 
-  it('AFailingSecondDecodeKeepsTheFirst', async () => {
+  it('AFailingSecondDecodePropagates', async () => {
     const x = speech(6);
     let n = 0;
     const decode = async (): Promise<Decoded> => {
       if (++n === 2) throw new Error('boom');
       return { text: 'Hello.', language: 'en', ms: 5 };
     };
-    expect((await decodeWithRetry(decode, x, x, 'whisper-small')).text).toBe('Hello.');
+    await expect(decodeWithRetry(decode, x, x, 'whisper-small')).rejects.toThrow('boom');
     const failing = async (): Promise<Decoded> => {
       throw new Error('first');
     };

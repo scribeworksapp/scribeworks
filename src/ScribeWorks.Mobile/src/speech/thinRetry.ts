@@ -85,15 +85,10 @@ export async function decodeWithRetry(
   const edges = [0, ...cuts, gained.length];
   const texts: string[] = [];
   let ms = first.ms;
-  try {
-    for (let i = 0; i + 1 < edges.length; i++) {
-      const part = await decode(gained.subarray(edges[i], edges[i + 1]));
-      ms += part.ms;
-      if (part.text) texts.push(part.text);
-    }
-  } catch {
-    // The first answer stands when the second decode fails.
-    return first;
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const part = await decode(gained.subarray(edges[i], edges[i + 1]));
+    ms += part.ms;
+    if (part.text) texts.push(part.text);
   }
   const text = texts.join(' ');
   // The trial rejects a label or a silence phrase at any level, so the level is passed as the quietest there is.
