@@ -42,5 +42,15 @@
       "text": "Fine, let's pick that up in the follow-up. Thanks everyone."
     }
   ],
-  "sendToWebhooks": true
+  "sendToWebhooks": true,
+  "transcription": {
+    "modelFileVersion": "small.en-q5_1@2026-03",
+    "appVersion": "1.14.0 (212)",
+    "osVersion": "Android 16",
+    "finishedAt": "2026-12-05T08:29:00+07:00",
+    "transcribingMs": 412000,
+    "heatPauses": 2,
+    "batteryPauses": 0,
+    "vocabularyHints": true
+  }
 }

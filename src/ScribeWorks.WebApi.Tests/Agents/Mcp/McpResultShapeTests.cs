@@ -42,6 +42,14 @@ public class McpResultShapeTests
     }
 
     [Test]
+    public void GetAudioLinkResult_ShouldSerialiseToGoldenShape()
+    {
+        var actual = Serialised<GetAudioLinkResult>("mcp/get-audio-link.json");
+
+        actual.ToJsonString().ShouldBe(Golden.Load("mcp/get-audio-link.json").ToJsonString(), "a round trip changes no value");
+    }
+
+    [Test]
     public void GetTranscriptResult_ShouldSerialiseToGoldenShape()
     {
         var actual = Serialised<GetTranscriptResult>("mcp/get-transcript.json");

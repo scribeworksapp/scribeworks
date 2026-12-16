@@ -10,7 +10,8 @@ namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 /// GET /api/recordings/{id} (C2, C4); also the PATCH response. Access is "owner" or "viewer". SharingLabel is the owner's,
 /// SharedLabel the viewer's; CanDownloadAudio is the owner's only (D7); PhoneName and UploadedLabel are null for a viewer.
 /// Webhooks is the webhooks box (H5), the owner's only: null for a viewer, who must not see the owner's webhooks.
-/// Languages is null for a recording without spans (K6). Cleanup is the clean-up of the recording (SCR-4, C-CL1), as the caller sees it.
+/// CanCorrect is true when the caller may correct lines of this recording (they joined Help improve transcription, it is theirs and has
+/// audio on the server); CorrectWaitLabel says why correcting waits while clean-up runs (S6). Languages is null for a recording without spans (K6). Cleanup is the clean-up of the recording (SCR-4, C-CL1), as the caller sees it.
 /// </summary>
 public record RecordingPageView(
     Guid Id,
@@ -40,4 +41,6 @@ public record RecordingPageView(
     bool CanDownloadAudio,
     RecordingWebhooksView? Webhooks,
     SummaryCardView Summary,
-    CleanupView Cleanup);
+    CleanupView Cleanup,
+    bool CanCorrect,
+    string? CorrectWaitLabel);

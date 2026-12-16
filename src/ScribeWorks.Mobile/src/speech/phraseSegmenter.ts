@@ -1,14 +1,17 @@
 // Ported from SlideWorks' phraseSegmenter.ts, for audio that is already decoded rather than live: no growing partial
 // phrases, a 15 s cap, and a cut at the quietest point in the last 2 s of a phrase that reaches the cap.
 //
-// An energy voice detector in JS that cuts 16 kHz mono audio into phrases. It tracks an adaptive noise floor and uses
-// two thresholds (hysteresis): speech starts when a few frames in a row rise well above the floor, and counts as silent
-// only when a frame drops under a lower line. A pause of TRAILING_SILENCE_FRAMES ends the phrase. A phrase that reaches
+// An energy voice detector in JS that cuts 16 kHz mono audio into phrases. The level of a frame is measured after a
+// first-order high-pass, so rumble does not hide speech. The room's level is the 10th percentile of the last 10 s of
+// frame levels, speech included: speech starts when a few frames in a row rise over twice that, and a frame counts as
+// silent when it drops under 1.4 times it. A pause of TRAILING_SILENCE_FRAMES ends the phrase. A phrase that reaches
 // MAX_PHRASE_SAMPLES is cut at its quietest moment in the last SPLIT_WINDOW_FRAMES (between words, not mid-word), and
-// the audio after the cut carries straight on as the next phrase, so nothing is lost or repeated. The floor learns only
-// from quiet frames: it is frozen while a loud run is pending and during a phrase. The one way back from a false
-// trigger (steady noise) is the recovery path: a phrase whose level has stayed almost constant for RECOVER_FRAMES is
-// not speech, so the floor is re-learned from it and the phrase ends. The clock is the audio itself (sample counts).
+// the audio after the cut carries straight on as the next phrase, so nothing is lost or repeated.
+//
+// A finished phrase is held, with the silence after it, until the next one starts: if that is within MERGE_GAP_MS and
+// the two with the silence between them fit the cap, they go on as one phrase. The held phrase is let go when the
+// gap passes, when the cap can no longer be met, or on flush(). The cut samples are the raw audio; only the level is
+// measured after the high-pass. The clock is the audio itself (sample counts).
 import type { Phrase } from './types';
 
 export const TARGET_RATE = 16000;
@@ -20,15 +23,15 @@ export const MAX_PHRASE_SAMPLES = 15 * TARGET_RATE;
 export const SPLIT_WINDOW_FRAMES = 100; // 2 s: a capped phrase ends between 13 and 15 s
 
 const INITIAL_FLOOR = 0.004;
-const START_RATIO = 3;
-const STOP_RATIO = 1.6;
-const MIN_START = 0.012;
-const MIN_STOP = 0.007;
-const FLOOR_FALL = 0.2;
-const FLOOR_RISE = 0.01;
-export const RECOVER_FRAMES = 150; // 3 s
-const SMOOTH_FRAMES = 5; // 100 ms, so the ripple of noise itself does not count as variation
-const STEADY_RATIO = 1.25; // loudest over quietest smoothed level, about 2 dB
+const HIGH_PASS = Math.fround(0.97); // SCR-1513 D12
+const ROLL_FRAMES = 500; // SCR-1513 D12: 10 s of frame levels
+const ROLL_SHARE = 0.1; // SCR-1513 D12: the 10th percentile
+const ROLL_START = 2; // SCR-1513 D12
+const ROLL_STOP = 1.4; // SCR-1513 D12
+const ROLL_MIN = 1 / 32768; // SCR-1513 D12: one 16-bit step, for digital silence
+export const MERGE_GAP_MS = 1000; // SCR-1513 D13
+// A phrase that starts later can begin at most this many frames before the frame being read: a pre-roll and a loud run.
+const START_REACH_FRAMES = PREROLL_FRAMES + START_FRAMES;
 
 export interface PhraseSegmenter {
   push(samples: Float32Array): void;
@@ -36,12 +39,6 @@ export interface PhraseSegmenter {
   flush(): void;
   // For tests and diagnostics.
   readonly noiseFloor: number;
-}
-
-function rms(frame: Float32Array): number {
-  let sum = 0;
-  for (const x of frame) sum += x * x;
-  return Math.sqrt(sum / frame.length);
 }
 
 function join(chunks: Float32Array[], length: number): Float32Array {
@@ -54,136 +51,200 @@ function join(chunks: Float32Array[], length: number): Float32Array {
   return out;
 }
 
+// The level of the room now: a low percentile of the last ROLL_FRAMES frame levels, kept in order.
+function createRollingFloor() {
+  const recent: number[] = [];
+  const ordered: number[] = [];
+  const indexOf = (value: number) => {
+    let low = 0;
+    let high = ordered.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (ordered[mid]! < value) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  };
+  return {
+    add(level: number): number {
+      recent.push(level);
+      ordered.splice(indexOf(level), 0, level);
+      if (recent.length > ROLL_FRAMES) ordered.splice(indexOf(recent.shift()!), 1);
+      return Math.max(ordered[Math.floor(ordered.length * ROLL_SHARE)]!, ROLL_MIN);
+    },
+  };
+}
+
+interface Piece {
+  start: number; // first frame
+  end: number; // frame after the last
+  frames: Float32Array[];
+}
+
 export function createPhraseSegmenter(
   originMs: number,
   onPhrase: (phrase: Phrase) => void,
 ): PhraseSegmenter {
   let floor = INITIAL_FLOOR;
-  const lastLevels: number[] = [];
-  let held: number[] = [];
+  const room = createRollingFloor();
   let pending = new Float32Array(0);
   let framesSeen = 0;
-  const preroll: Float32Array[] = [];
+  let previous: number | null = null; // the last sample of the frame before, for the high-pass
+  // Frames not in a phrase: the last few (the pre-roll), and all those since the held phrase ended.
+  let quiet: { frame: Float32Array; level: number }[] = [];
+  let quietFrom = 0;
   let loudRun = 0;
-  let runFrames: Float32Array[] = [];
+  let preroll = 0;
 
   let inPhrase = false;
-  // The phrase's frames, and each one's level (for the split).
+  // The open piece: its frames, and each one's level after the high-pass (for the split).
+  let start = 0;
   let chunks: Float32Array[] = [];
   let levels: number[] = [];
-  let length = 0;
   let silentRun = 0;
+  let joining: Float32Array[] | null = null; // the silence between the held phrase and the open piece, when they may join
+
+  let held: Piece | null = null;
   let phraseId = 0;
-  let startedAt = 0;
 
   const msAt = (frameIndex: number) => originMs + (frameIndex * FRAME_SAMPLES * 1000) / TARGET_RATE;
 
-  const emit = (endedAtMs: number) =>
-    onPhrase({ id: phraseId, samples: join(chunks, length), startedAtMs: startedAt, endedAtMs });
+  const release = () => {
+    if (!held) return;
+    const length = held.frames.reduce((n, f) => n + f.length, 0);
+    phraseId++;
+    onPhrase({
+      id: phraseId,
+      samples: join(held.frames, length),
+      startedAtMs: msAt(held.start),
+      endedAtMs: msAt(held.end),
+    });
+    held = null;
+    joining = null;
+  };
 
-  const end = (endFrame: number) => {
-    emit(msAt(endFrame));
-    inPhrase = false;
+  // A piece is finished: it joins the held phrase when it started within the gap and the whole fits the cap.
+  const finish = (end: number) => {
+    const piece: Piece = { start, end, frames: chunks };
+    if (held && joining && (end - held.start) * FRAME_SAMPLES <= MAX_PHRASE_SAMPLES) {
+      held = { start: held.start, end, frames: [...held.frames, ...joining, ...piece.frames] };
+    } else {
+      release();
+      held = piece;
+    }
+    joining = null;
     chunks = [];
     levels = [];
-    length = 0;
-    silentRun = 0;
-    loudRun = 0;
-    runFrames = [];
-    held = [];
-    lastLevels.length = 0;
+    quiet = [];
+    quietFrom = end;
   };
 
-  const add = (frame: Float32Array, level = rms(frame)) => {
-    chunks.push(frame);
-    levels.push(level);
-    length += frame.length;
+  // The open piece starts at `at`; the held phrase may join it.
+  const begin = (at: number, lead: Float32Array[]) => {
+    start = at;
+    chunks = lead;
+    joining = null;
+    if (held) {
+      if ((at - held.end) * 20 <= MERGE_GAP_MS) {
+        // `quiet` starts at the held phrase's end, so the silence between is everything in it before the piece.
+        joining = quiet.slice(0, at - quietFrom).map((q) => q.frame);
+      } else release();
+    }
   };
 
-  // The phrase is at the cap: end it at the quietest frame boundary in the last SPLIT_WINDOW_FRAMES (each level
-  // smoothed over its neighbours, the later one on a tie), and start the next phrase with the frames after the cut.
+  // The piece is at the cap: end it at the quietest frame boundary in the last SPLIT_WINDOW_FRAMES (each level smoothed
+  // over its neighbours, the later one on a tie), and start the next piece with the frames after the cut.
   const split = () => {
     let cut = chunks.length;
     let quietest = Infinity;
     for (let i = Math.max(1, chunks.length - SPLIT_WINDOW_FRAMES); i < chunks.length; i++) {
       const around = levels.slice(Math.max(0, i - 2), i + 3);
-      const smoothed = around.reduce((sum, x) => sum + x, 0) / around.length;
+      let sum = 0;
+      for (const x of around) sum += x;
+      const smoothed = sum / around.length;
       if (smoothed <= quietest) {
         quietest = smoothed;
         cut = i;
       }
     }
-    const restChunks = chunks.slice(cut);
+    const rest = chunks.slice(cut);
     const restLevels = levels.slice(cut);
+    const at = start + cut;
     chunks = chunks.slice(0, cut);
-    length = chunks.reduce((n, c) => n + c.length, 0);
-    const cutAt = startedAt + (length * 1000) / TARGET_RATE;
-    emit(cutAt);
-    phraseId++;
-    startedAt = cutAt;
-    chunks = [];
-    levels = [];
-    length = 0;
-    held = [];
-    restChunks.forEach((frame, i) => add(frame, restLevels[i]));
+    finish(at);
+    begin(at, rest);
+    levels = restLevels;
   };
 
   const frameIn = (frame: Float32Array) => {
-    const level = rms(frame);
+    // The level after a first-order high-pass, rounded to 32 bits as the harness's twin does.
+    let sum = 0;
+    for (let k = 0; k < frame.length; k++) {
+      const x = frame[k]!;
+      const y = previous === null ? x : Math.fround(x - Math.fround(HIGH_PASS * previous));
+      previous = x;
+      sum += y * y;
+    }
+    const level = Math.sqrt(sum / FRAME_SAMPLES);
+    const index = framesSeen;
     framesSeen++;
+    floor = room.add(level);
+    const startLine = floor * ROLL_START;
+    const stopLine = floor * ROLL_STOP;
+
     if (!inPhrase) {
-      const startLine = Math.max(floor * START_RATIO, MIN_START);
+      quiet.push({ frame, level });
       if (level > startLine) {
         loudRun++;
-        runFrames.push(frame);
         if (loudRun >= START_FRAMES) {
           inPhrase = true;
-          phraseId++;
-          // The pre-roll is the quiet audio just before the loud run; it keeps a soft first consonant.
-          const lead = preroll.slice(-PREROLL_FRAMES);
-          startedAt = msAt(framesSeen - runFrames.length - lead.length);
-          chunks = [];
-          levels = [];
-          length = 0;
+          const from = index + 1 - loudRun - preroll;
           silentRun = 0;
-          held = [];
-          lastLevels.length = 0;
-          for (const f of [...lead, ...runFrames]) add(f);
-          preroll.length = 0;
-          runFrames = [];
           loudRun = 0;
+          preroll = 0;
+          const lead = quiet.slice(from - quietFrom);
+          begin(
+            from,
+            lead.map((q) => q.frame),
+          );
+          levels = lead.map((q) => q.level);
+          quiet = [];
+          quietFrom = framesSeen;
+          return;
         }
-        return;
+      } else {
+        preroll = Math.min(PREROLL_FRAMES, preroll + loudRun + 1);
+        loudRun = 0;
       }
-      // Not loud: the floor follows quiet audio (down fast, up slowly), and any short loud run is put back as quiet.
-      floor += (level - floor) * (level < floor ? FLOOR_FALL : FLOOR_RISE);
-      floor = Math.max(floor, 0.0005);
-      for (const f of runFrames) preroll.push(f);
-      runFrames = [];
-      loudRun = 0;
-      preroll.push(frame);
-      if (preroll.length > PREROLL_FRAMES) preroll.splice(0, preroll.length - PREROLL_FRAMES);
+      // Let the held phrase go once no phrase that starts from here on can join it.
+      if (held && (framesSeen - held.end - START_REACH_FRAMES) * 20 > MERGE_GAP_MS) release();
+      // Keep the pre-roll, and everything since the held phrase ended while it may still be joined.
+      const keepFrom = held ? held.end : framesSeen - START_REACH_FRAMES;
+      const drop = Math.min(quiet.length, Math.max(0, keepFrom - quietFrom));
+      if (drop > 0) {
+        quiet = quiet.slice(drop);
+        quietFrom += drop;
+      }
       return;
     }
 
-    add(frame, level);
-    lastLevels.push(level);
-    if (lastLevels.length > SMOOTH_FRAMES) lastLevels.shift();
-    held.push(lastLevels.reduce((sum, x) => sum + x, 0) / lastLevels.length);
-    if (held.length >= RECOVER_FRAMES) {
-      const recent = held.slice(-RECOVER_FRAMES);
-      const quietest = Math.min(...recent);
-      if (Math.max(...recent) < quietest * STEADY_RATIO) {
-        // Not speech: re-learn the floor from it and let the phrase go.
-        floor = Math.max(recent.reduce((sum, x) => sum + x, 0) / recent.length, 0.0005);
-        end(framesSeen);
-        return;
-      }
-      held = recent;
+    chunks.push(frame);
+    levels.push(level);
+    silentRun = level < stopLine ? silentRun + 1 : 0;
+    if (silentRun >= TRAILING_SILENCE_FRAMES) {
+      finish(framesSeen);
+      inPhrase = false;
+    } else if (chunks.length * FRAME_SAMPLES >= MAX_PHRASE_SAMPLES) {
+      split();
+    } else if (
+      held &&
+      joining &&
+      (framesSeen - SPLIT_WINDOW_FRAMES - held.start) * FRAME_SAMPLES > MAX_PHRASE_SAMPLES
+    ) {
+      // This piece ends at the current frame at the earliest, or up to SPLIT_WINDOW_FRAMES before it when the cap cuts
+      // it: however it ends, the two can no longer fit the cap.
+      release();
     }
-    silentRun = level < Math.max(floor * STOP_RATIO, MIN_STOP) ? silentRun + 1 : 0;
-    if (silentRun >= TRAILING_SILENCE_FRAMES) end(framesSeen);
-    else if (length >= MAX_PHRASE_SAMPLES) split();
   };
 
   return {
@@ -202,7 +263,11 @@ export function createPhraseSegmenter(
       pending = all.slice(at);
     },
     flush() {
-      if (inPhrase) end(framesSeen);
+      if (inPhrase) {
+        finish(framesSeen);
+        inPhrase = false;
+      }
+      release();
       pending = new Float32Array(0);
     },
   };

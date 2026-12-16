@@ -41,6 +41,7 @@ import { createFakeVoiceProfileApi } from '../core/voice/fakeVoiceProfileApi';
 import { createFakeVocabularyStore } from '../core/vocabulary/fakeVocabularyStore';
 import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
 import { createFakeAgentsApi } from '../agents/fakeAgentsApi';
+import { createFakeImproveTranscription } from '../core/account/fakeImproveTranscription';
 import { createFakeAdminSetupApi } from '../core/admin/fakeAdminSetupApi';
 import { createFakeAiApi } from '../core/ai/fakeAiApi';
 import { createFakeWebhooksApi } from '../core/webhooks/fakeWebhooksApi';
@@ -60,6 +61,7 @@ export function createCoreFakeServices(): Services {
     speakers: createFakeSpeakersApi(),
     pendingNames: createFakePendingNames(),
     webhooks: createFakeWebhooksApi(),
+    improveTranscription: createFakeImproveTranscription(),
     agents: createFakeAgentsApi(),
     ai: createFakeAiApi(),
     adminSetup: createFakeAdminSetupApi(),

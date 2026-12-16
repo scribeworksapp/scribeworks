@@ -8,6 +8,8 @@ export type WriteAsDialogProps = {
   isAdmin: boolean;
   // The selected text; it becomes the heard-as form.
   heardAs: string;
+  // What to write instead, when it is already known (after a correction); empty when the person types it.
+  initialWriteAs?: string;
   // Viewport position under the selection, where the popover opens.
   anchor: { top: number; left: number };
   // Where focus goes when it closes: the transcript element the selection was made in.
@@ -50,6 +52,7 @@ export function WriteAsDialog({
   recordingId,
   isAdmin,
   heardAs,
+  initialWriteAs = '',
   anchor,
   returnFocusTo,
   onClose,
@@ -78,7 +81,7 @@ export function WriteAsDialog({
   }, [returnFocusTo]);
 
   const [heard, setHeard] = useState(heardAs);
-  const [writeAs, setWriteAs] = useState('');
+  const [writeAs, setWriteAs] = useState(initialWriteAs);
   const [list, setList] = useState<VocabularyList>('mine');
   const [cleanThis, setCleanThis] = useState(true);
   const [cleanOthers, setCleanOthers] = useState(true);

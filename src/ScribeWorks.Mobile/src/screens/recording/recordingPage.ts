@@ -335,6 +335,8 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
       stage: 'queued',
       progress: 0,
       error: undefined,
+      // The new transcription is its own record: its model, time and pauses start from nothing.
+      transcription: undefined,
       ...(spans ? { languages: spans } : {}),
       ...(rec.serverId ? { transcriptPending: true } : {}),
     });

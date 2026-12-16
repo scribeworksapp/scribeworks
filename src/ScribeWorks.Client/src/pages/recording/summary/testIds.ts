@@ -12,4 +12,5 @@ export const summaryTestIds = {
   editor: 'summary-editor',
   historyPanel: 'summary-history-panel',
   details: 'summary-details',
+  transcriptChanged: 'summary-transcript-changed',
 } as const;
