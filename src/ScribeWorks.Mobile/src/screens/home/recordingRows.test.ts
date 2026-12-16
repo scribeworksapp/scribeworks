@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { durationLabel, groupRows, rowMeta, rowWhen, sharedMeta } from './recordingRows';
+import {
+  accessLabel,
+  durationLabel,
+  groupRows,
+  rowMeta,
+  rowWhen,
+  sharedMeta,
+} from './recordingRows';
 
 describe('durationLabel', () => {
   it.each([
@@ -56,5 +63,19 @@ describe('rowWhen', () => {
   it('is the clock time today and the weekday and time on other days', () => {
     expect(rowWhen(row)).toBe('12:44');
     expect(rowWhen(row, true)).toBe('Wed 12:44');
+  });
+});
+
+describe('accessLabel', () => {
+  const row = (access: string, sharingLabel: string | null) => ({ access, sharingLabel }) as never;
+
+  it.each([
+    ['link', null, 'Link'],
+    ['view', null, 'View'],
+    ['owner', null, 'View'],
+    ['unknown', 'Team space', 'Team space'],
+    ['unknown', null, null],
+  ])('%s with label %s shows %s', (access, label, shown) => {
+    expect(accessLabel(row(access, label))).toBe(shown);
   });
 });

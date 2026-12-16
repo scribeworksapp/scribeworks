@@ -390,6 +390,36 @@ describe('home shared chip', () => {
     expect(screen.queryByText('View')).toBeNull();
   });
 
+  it("shows the server's label for an access level it does not know, and no Link or View", async () => {
+    const api = createFakeRecordingsApi();
+    const page = await api.listShared();
+    api.listShared = async () => ({
+      ...page,
+      rows: [{ ...page.rows[0], access: 'unknown' as const, sharingLabel: 'Team space' }],
+    });
+    await renderWith(api);
+
+    await fireEvent.press(await screen.findByText(/^Shared \d/));
+    expect(await screen.findByText('Team space')).toBeTruthy();
+    expect(screen.queryByText('Link')).toBeNull();
+    expect(screen.queryByText('View')).toBeNull();
+  });
+
+  it('shows no pill for an unknown access level the server did not label', async () => {
+    const api = createFakeRecordingsApi();
+    const page = await api.listShared();
+    api.listShared = async () => ({
+      ...page,
+      rows: [{ ...page.rows[0], access: 'unknown' as const, sharingLabel: null }],
+    });
+    await renderWith(api);
+
+    await fireEvent.press(await screen.findByText(/^Shared \d/));
+    expect(await screen.findByText('Mia Chen · 2 Dec 2026, 09:05 · 3:41')).toBeTruthy();
+    expect(screen.queryByText('Link')).toBeNull();
+    expect(screen.queryByText('View')).toBeNull();
+  });
+
   it('keeps the list when offline and re-checks the session when refused', async () => {
     const offline = createFakeRecordingsApi();
     offline.listShared = async () => {

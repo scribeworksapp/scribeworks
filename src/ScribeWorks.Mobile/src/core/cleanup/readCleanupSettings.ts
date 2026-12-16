@@ -1,6 +1,22 @@
-import type { CleanupSettingsView } from './types';
+import { known } from '../compat/known';
+import {
+  cleanupModelStates,
+  cleanupModes,
+  cleanupOpenIns,
+  type CleanupSettingsView,
+} from './types';
 
-// TODO: turn values this build doesn't know into 'unknown'
+// The reply is parsed JSON, so each closed set goes through `known` before any screen sees it.
 export function readCleanupSettings(reply: CleanupSettingsView): CleanupSettingsView {
-  return reply;
+  return {
+    ...reply,
+    openIn: known(cleanupOpenIns, reply.openIn),
+    defaultMode: known(cleanupModes, reply.defaultMode),
+    modes: reply.modes.map((mode) => ({
+      ...mode,
+      id: known(cleanupModes, mode.id),
+      isDefault: mode.id === reply.defaultMode,
+    })),
+    model: { ...reply.model, state: known(cleanupModelStates, reply.model.state) },
+  };
 }

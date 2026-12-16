@@ -212,3 +212,19 @@ describe('httpSpeakersApi', () => {
     });
   });
 });
+
+describe('speakers values this build does not know', () => {
+  it('every closed value is read as unknown', async () => {
+    const page = golden('speakers/recording-page-speakers-matched.json') as {
+      speakers: { state: string; source: string | null; rows: { match: string | null }[] };
+    };
+    page.speakers.state = 'a_new_state';
+    page.speakers.source = 'a_new_source';
+    page.speakers.rows[1].match = 'a_new_match';
+    const { api } = apiWith(() => ({ status: 200, body: page }));
+    const read = await api.get('rec-1');
+    expect(read.speakers.state).toBe('unknown');
+    expect(read.speakers.source).toBe('unknown');
+    expect(read.speakers.rows[1].match).toBe('unknown');
+  });
+});

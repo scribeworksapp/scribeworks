@@ -1,6 +1,7 @@
-import type { SummaryCard } from './types';
+import { known } from '../compat/known';
+import { summaryStates, type SummaryCard } from './types';
 
-// TODO: turn values this build doesn't know into 'unknown'
+// The reply is parsed JSON, so the closed set goes through `known` before any screen sees it.
 export function readSummary(reply: SummaryCard): SummaryCard {
-  return reply;
+  return { ...reply, state: known(summaryStates, reply.state) };
 }
