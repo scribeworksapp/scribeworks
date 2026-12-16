@@ -13,13 +13,13 @@ import { concat, hiss, speech } from '../speech/test-support/synthetic';
 import { createSherpaTranscriber } from './sherpaTranscriber';
 import { createTranscribeStage } from './transcribeStage';
 
-// Three phrases: speech at about 0.5 s, 2.5 s and 4.5 s, with a pause between each.
+// Three phrases: speech at about 0.5 s, 3.6 s and 6.7 s, with pauses longer than the 1 s merge between them.
 const audio = concat(
   hiss(500, 0.002),
   speech(800),
-  hiss(900, 0.002, 2),
+  hiss(2000, 0.002, 2),
   speech(800),
-  hiss(900, 0.002, 3),
+  hiss(2000, 0.002, 3),
   speech(800),
   hiss(1200, 0.002, 4),
 );
