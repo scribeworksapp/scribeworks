@@ -30,6 +30,10 @@ async function serve(page: Page, me: string, routes: Record<string, string>) {
   });
 }
 
+// An admin's Settings nav adds Corrections once /api/me resolves; a shot taken before that has no such item.
+const settleAdminNav = (page: Page) =>
+  expect(page.getByRole('tab', { name: 'Corrections' })).toBeVisible();
+
 const views: {
   name: string;
   route: string;
@@ -87,6 +91,7 @@ test.describe('design parity: W1–W5 in light and dark', () => {
         await mount(<DesignParityStory />, { hooksConfig: { route: view.route } });
 
         await expect(page.getByText(view.wait).first()).toBeVisible();
+        if (view.route === '/settings') await settleAdminNav(page);
         await expect(page).toHaveScreenshot(`${view.name}-${scheme}.png`, { fullPage: true });
       });
     }
@@ -116,6 +121,7 @@ test.describe('design parity: W5 Settings People and Storage tabs in light and d
 
         await page.getByRole('tab', { name: view.tab }).click();
         await expect(page.getByText(view.wait).first()).toBeVisible();
+        await settleAdminNav(page);
         await expect(page).toHaveScreenshot(`${view.name}-${scheme}.png`, { fullPage: true });
       });
     }

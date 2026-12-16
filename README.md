@@ -26,6 +26,7 @@ ScribeWorks can also:
 - work out who said what, and let you name the voices
 - tidy up a transcript and write a summary, using an AI model you choose
 - share a recording with other people on your server
+- let people who opt in fix wrong words in their transcripts on the web, with the admins seeing which words get corrected
 - let an AI assistant such as Claude search and read your recordings over MCP
 - start a recording from a locked phone, and pause or stop it from a watch
 

@@ -42,7 +42,7 @@ own scheme such as `cursor://`. A request that has expired, or was already answe
 ## What an agent can do
 
 An agent can reach only the recordings its person owns. A recording someone shared with them is not included. It can't
-delete anything, download audio or change settings.
+delete anything or change settings.
 
 | Tool | What it does | Needs |
 |---|---|---|
@@ -50,13 +50,14 @@ delete anything, download audio or change settings.
 | `search_recordings` | Searches titles and what was said. Each hit has the line, its time, who said it and a link that opens the recording at that moment | Read |
 | `get_recording` | One recording: when, how long, its main language, how many 15-minute transcript pages there are, and its speakers with their ids | Read |
 | `get_transcript` | The transcript, at most 15 minutes of audio at a time, with each line's time, speaker and link. Paged | Read |
+| `get_audio_link` | A link to the recording's audio, so the file can go straight to disk (`curl -o`) without passing through the model. The link needs no sign-in and stops working after 1 hour. The result has the link, when it expires, the content type, a suggested file name and the duration. A recording with no stored audio gives an error | Read |
 | `get_summary` | The summary: overview, then sections with their items, owners and times | Read |
 | `list_action_items` | Action items from summaries, for one recording or a date range, with owner and link | Read |
 | `rename_recording` | Changes a recording's title | Rename |
 | `rename_speaker` | Names a speaker, or puts "Speaker N" back | Rename |
 
 An agent with read access only gets a "not allowed" answer from the two rename tools. `get_transcript` takes a `version` of
-`raw` or `clean`; see the note in [Known limits](#known-limits).
+`clean` (the default) or `raw`; see the note in [Known limits](#known-limits).
 
 ## Seeing and revoking
 
@@ -109,5 +110,6 @@ agent page that is not a pass-through: it opens in the person's browser, so the 
 
 ## Known limits
 
-- `get_transcript` with `version: clean` returns the raw transcript and says so in its `note`, even though clean-up exists.
+- `get_transcript` returns the cleaned-up text by default. A recording that was never cleaned up comes back raw, and `note` says so. Ask for `version: raw` to get the raw text.
+- An audio link works for anyone who has it until it expires, even for a recording that is left out of webhooks. Ask for a new one when it runs out.
 - Agents see only what a person owns, never what was shared with them.

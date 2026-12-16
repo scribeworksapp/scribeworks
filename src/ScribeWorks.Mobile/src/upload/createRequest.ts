@@ -4,6 +4,7 @@ import type {
   CreateRecordingRequest,
   PhoneSpeakersBlock,
   ReplaceTranscriptRequest,
+  TranscriptionDetails,
 } from '../core/upload/RecordingsApi';
 
 // The speakers block of a row whose speakers are done, or undefined; the same block goes in a create and a replace.
@@ -43,6 +44,23 @@ function spansWithin(spans: readonly LanguageSpan[], durationMs: number): Langua
     .map((span) => ({ fromMs: span.fromMs, codes: [...span.codes] }));
 }
 
+// D32: how the row's transcript was made, for both requests. Only what the phone knows: a row from before has none of
+// it, and a run that never finished has no finish time. Undefined when nothing is stored.
+export function transcriptionDetails(rec: LocalRecording): TranscriptionDetails | undefined {
+  const run = rec.transcription;
+  if (!run) return undefined;
+  return {
+    ...(run.modelFileVersion ? { modelFileVersion: run.modelFileVersion } : {}),
+    ...(run.appVersion ? { appVersion: run.appVersion } : {}),
+    ...(run.osVersion ? { osVersion: run.osVersion } : {}),
+    ...(run.finishedAt ? { finishedAt: run.finishedAt } : {}),
+    transcribingMs: run.transcribingMs,
+    heatPauses: run.heatPauses,
+    batteryPauses: run.batteryPauses,
+    ...(run.vocabularyHints !== undefined ? { vocabularyHints: run.vocabularyHints } : {}),
+  };
+}
+
 // The C1 body of a row that finished transcribing. With C5 speakers done (and their turns), the body carries the
 // speakers block and each segment's speaker; otherwise neither. A row with spans sends them (K6).
 export function buildCreateRequest(
@@ -50,6 +68,7 @@ export function buildCreateRequest(
   segments: Segment[],
   phoneName: string,
   turns?: SpeakerTurn[],
+  transcription?: TranscriptionDetails,
 ): CreateRecordingRequest {
   if (!rec.language || !rec.engine) {
     throw new Error('The transcript has no language or engine');
@@ -71,6 +90,7 @@ export function buildCreateRequest(
     ...(rec.bookmarksMs?.length ? { bookmarksMs: rec.bookmarksMs } : {}),
     ...(rec.startedFrom === 'lockScreen' ? { startedFrom: 'lockScreen' as const } : {}),
     ...(rec.languages?.length ? { languages: spansWithin(rec.languages, rec.durationMs) } : {}),
+    ...(transcription ? { transcription } : {}),
   };
 }
 
@@ -81,6 +101,7 @@ export function buildReplaceRequest(
   phoneName: string,
   transcribedAt: string,
   turns?: SpeakerTurn[],
+  transcription?: TranscriptionDetails,
 ): ReplaceTranscriptRequest {
   if (!rec.language || !rec.engine) {
     throw new Error('The transcript has no language or engine');
@@ -95,5 +116,6 @@ export function buildReplaceRequest(
     languages: spansWithin(rec.languages, rec.durationMs),
     segments: lines(segments, speakers !== undefined),
     ...(speakers ? { speakers } : {}),
+    ...(transcription ? { transcription } : {}),
   };
 }

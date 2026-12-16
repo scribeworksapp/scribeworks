@@ -49,6 +49,7 @@ const glyphs = {
   grip: 'drag-vertical',
   plus: 'plus',
   language: 'translate',
+  waveform: 'waveform',
 } as const satisfies Record<string, ComponentProps<typeof MaterialCommunityIcons>['name']>;
 
 export type IconName = keyof typeof glyphs;
