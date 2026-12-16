@@ -284,10 +284,29 @@ def check_after_verb():
     return good
 
 
+def check_whisper_retry():
+    """A piece of 3 s of tone with an empty first decode is thin, and 3 s of silence isn't; plain speech with enough words isn't."""
+    import again
+    rng = np.random.default_rng(1)
+    tone = (0.1 * np.sin(2 * np.pi * 440 * np.arange(48000) / 16000)).astype(np.float32) + rng.standard_normal(48000).astype(np.float32) * 1e-4
+    quiet_start = np.concatenate([np.full(8000, 1e-4, np.float32), tone[8000:]])
+    silence = np.zeros(48000, np.float32)
+    cases = {"3 s of tone, empty decode": (again.is_thin(quiet_start, ""), True), "3 s of silence": (again.is_thin(silence, ""), False),
+             "3 s of tone, 2 words": (again.is_thin(quiet_start, "one two"), True),
+             "3 s of tone, 3 words a second": (again.is_thin(quiet_start, " ".join(["w"] * 9)), False),
+             "thank you is silence": (again.is_silence_or_label("Thank you."), True), "label": (again.is_silence_or_label("[BLANK_AUDIO]"), True),
+             "speech": (again.is_silence_or_label("Thank you for the plan."), False)}
+    ok = True
+    for name, (got, want) in cases.items():
+        ok &= got == want
+        print(f"{'ok' if got == want else 'WRONG'}  whisper retry: {name}: {got}")
+    return ok
+
+
 def run_paired(meetings):
     """What works without SCR-1355's deleted data."""
     import models
     a = [m for m in meetings.values() if m["id"] == "A"]
-    results = [models.verify(only=("whisper-small", "speakers")), check_level_twin(), check_after_verb(), check_score(),
+    results = [models.verify(only=("whisper-small", "speakers")), check_level_twin(), check_whisper_retry(), check_after_verb(), check_score(),
                check_cutter(a, seconds=300)]
     return all(results)
