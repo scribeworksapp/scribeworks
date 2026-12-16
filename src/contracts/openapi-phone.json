@@ -3233,7 +3233,8 @@
       "PhoneOwnerHint": {
         "required": [
           "number",
-          "score"
+          "score",
+          "modelSha"
         ],
         "type": "object",
         "properties": {

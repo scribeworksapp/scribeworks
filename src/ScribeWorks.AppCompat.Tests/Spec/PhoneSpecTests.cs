@@ -87,6 +87,14 @@ public class PhoneSpecTests
     }
 
     [Test]
+    public void Spec_WhenNullableParameterIsMarkedPhoneRequired_ShouldBeRequired()
+    {
+        var required = Schema("MarkedRequest")["required"]!.AsArray().Select(v => (string)v!).ToList();
+
+        required.ShouldBe(["name", "sha"]);
+    }
+
+    [Test]
     public void Spec_WhenRecordIsOnlyAPropertyOfAnother_ShouldKeepItsPhoneValues()
     {
         var direction = Schema("NestedInner")["properties"]!["direction"]!["enum"]!.AsArray();

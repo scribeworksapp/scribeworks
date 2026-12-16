@@ -93,25 +93,49 @@ public class PhoneValuesTests
     }
 
     [Test]
-    public void Records_WhenAnnotated_ShouldBeInTheTable()
+    public void Goldens_WhenAnnotatedFieldIsMissing_ShouldFailUnlessNullable()
     {
-        var reachable = new HashSet<Type>();
-        foreach (var (_, _, record) in Table)
-        {
-            Walk(record, reachable);
-        }
+        var problems = new List<string>();
+        Check(JsonNode.Parse("""{"inner":{}}"""), typeof(Sample), "sample.json", "$", problems);
 
-        var missing = typeof(PhoneValuesAttribute).Assembly.GetTypes()
-            .Where(HasPhoneValues)
-            .Where(t => !reachable.Contains(t))
-            .Select(t => t.FullName)
-            .Order()
-            .ToList();
-
-        missing.ShouldBeEmpty("These records carry [PhoneValues] but no golden in the table reaches them");
+        problems.ShouldBe(["sample.json $.inner.colour: missing is not one of red, green"]);
     }
 
-    private static void Check(JsonNode? node, Type type, string golden, string path, List<string> problems)
+    [Test]
+    public void Goldens_WhenValueIsNotAString_ShouldNotMatchTheSameText()
+    {
+        var problems = new List<string>();
+        Check(JsonNode.Parse("""{"state":5,"inner":{"colour":true}}"""), typeof(Numbers), "sample.json", "$", problems);
+
+        problems.ShouldBe(["sample.json $.state: 5 is not one of 5, 6", "sample.json $.inner.colour: true is not one of true, false"]);
+    }
+
+    [Test]
+    public void Records_WhenAnnotated_ShouldBeInTheTable()
+    {
+        var goldens = GoldenFiles().Select(c => ((string)c.Arguments[0]!, (JsonNode?)Golden.Load((string)c.Arguments[0]!), (Type)c.Arguments[1]!));
+        var annotated = typeof(PhoneValuesAttribute).Assembly.GetTypes().Where(HasPhoneValues);
+
+        Uncovered(goldens, annotated).ShouldBeEmpty("These records carry [PhoneValues] but no golden holds an object for them");
+    }
+
+    [Test]
+    public void Records_WhenNoGoldenHoldsAnObjectForARecord_ShouldNameIt()
+    {
+        var goldens = new[] { ("sample.json", JsonNode.Parse("""{"state":"awake","inner":null,"items":[]}"""), typeof(Sample)) };
+
+        Uncovered(goldens, [typeof(Sample), typeof(SampleInner)]).ShouldBe([typeof(SampleInner).FullName!]);
+    }
+
+    [Test]
+    public void Records_WhenAGoldenHoldsAnObjectForARecord_ShouldNotNameIt()
+    {
+        var goldens = new[] { ("sample.json", JsonNode.Parse("""{"state":"awake","inner":null,"items":[{"colour":"red"}]}"""), typeof(Sample)) };
+
+        Uncovered(goldens, [typeof(Sample), typeof(SampleInner)]).ShouldBeEmpty();
+    }
+
+    private static void Check(JsonNode? node, Type type, string golden, string path, List<string> problems, HashSet<Type>? covered = null)
     {
         type = Unwrap(type);
         if (node is JsonArray array)
@@ -119,7 +143,7 @@ public class PhoneValuesTests
             var element = ElementOf(type);
             for (var i = 0; i < array.Count; i++)
             {
-                Check(array[i], element ?? type, golden, $"{path}[{i}]", problems);
+                Check(array[i], element ?? type, golden, $"{path}[{i}]", problems, covered);
             }
 
             return;
@@ -130,49 +154,43 @@ public class PhoneValuesTests
             return;
         }
 
+        covered?.Add(type);
         foreach (var parameter in constructor.GetParameters())
         {
-            if (!TryGet(json, parameter.Name!, out var value))
-            {
-                continue;
-            }
-
             var here = $"{path}.{JsonName(parameter.Name!)}";
+            var found = TryGet(json, parameter.Name!, out var value);
             if (parameter.GetCustomAttribute<PhoneValuesAttribute>() is { } phone)
             {
-                var text = TextOf(value);
                 var nullable = new NullabilityInfoContext().Create(parameter).WriteState == NullabilityState.Nullable;
-                if (text is null ? !nullable : !phone.Values.Contains(text))
+                if (!found ? !nullable : !IsAllowed(value, phone, nullable))
                 {
-                    var shown = text is null ? "null" : $"\"{text}\"";
+                    var shown = found ? (value?.ToJsonString() ?? "null") : "missing";
                     problems.Add($"{golden} {here}: {shown} is not one of {string.Join(", ", phone.Values)}");
                 }
             }
-            else
+            else if (found)
             {
-                Check(value, parameter.ParameterType, golden, here, problems);
+                Check(value, parameter.ParameterType, golden, here, problems, covered);
             }
         }
     }
 
-    private static void Walk(Type type, HashSet<Type> seen)
+    // Only a JSON string can be one of the set, so 5 or true never matches "5" or "true".
+    private static bool IsAllowed(JsonNode? value, PhoneValuesAttribute phone, bool nullable)
+        => value is null
+            ? nullable
+            : value.GetValueKind() == System.Text.Json.JsonValueKind.String && phone.Values.Contains(value.GetValue<string>());
+
+    // The annotated records that none of the goldens holds a non-null object for, at the place the record says it sits.
+    private static List<string> Uncovered(IEnumerable<(string Golden, JsonNode? Json, Type Record)> goldens, IEnumerable<Type> annotated)
     {
-        type = Unwrap(type);
-        if (ElementOf(type) is { } element)
+        var covered = new HashSet<Type>();
+        foreach (var (golden, json, record) in goldens)
         {
-            Walk(element, seen);
-            return;
+            Check(json, record, golden, "$", [], covered);
         }
 
-        if (Constructor(type) is not { } constructor || !seen.Add(type))
-        {
-            return;
-        }
-
-        foreach (var parameter in constructor.GetParameters())
-        {
-            Walk(parameter.ParameterType, seen);
-        }
+        return annotated.Where(t => !covered.Contains(t)).Select(t => t.FullName!).Order().ToList();
     }
 
     private static bool HasPhoneValues(Type type)
@@ -195,16 +213,6 @@ public class PhoneValuesTests
 
         var isList = type != typeof(string) && type.IsGenericType && type.GetGenericArguments().Length == 1 && typeof(System.Collections.IEnumerable).IsAssignableFrom(type);
         return isList ? type.GetGenericArguments()[0] : null;
-    }
-
-    private static string? TextOf(JsonNode? value)
-    {
-        if (value is null)
-        {
-            return null;
-        }
-
-        return value.GetValueKind() == System.Text.Json.JsonValueKind.String ? value.GetValue<string>() : value.ToJsonString();
     }
 
     private static string JsonName(string name) => char.ToLowerInvariant(name[0]) + name[1..];
@@ -244,4 +252,10 @@ public class PhoneValuesTests
         IReadOnlyList<SampleInner>? Items);
 
     private sealed record SampleInner([param: PhoneValues("red", "green")] string Colour);
+
+    private sealed record Numbers(
+        [param: PhoneValues("5", "6")] string State,
+        NumbersInner Inner);
+
+    private sealed record NumbersInner([param: PhoneValues("true", "false")] string Colour);
 }
