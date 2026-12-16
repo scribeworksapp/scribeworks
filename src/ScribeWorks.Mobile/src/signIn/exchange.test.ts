@@ -88,4 +88,18 @@ describe('exchange', () => {
       Authorization: 'Bearer entra',
     });
   });
+
+  it('exchangeCode sends it', async () => {
+    const calls: { headers: HeadersInit }[] = [];
+    const fake = (async (_url: string, init: RequestInit) => {
+      calls.push({ headers: init.headers ?? {} });
+      return new Response(JSON.stringify(golden), { status: 201 });
+    }) as unknown as typeof fetch;
+
+    await exchangeCode(fake, 'https://scribe.example', 'c0de', 'v3rifier', {
+      'X-App-Version': '0.0.52',
+    });
+
+    expect(calls[0]?.headers).toMatchObject({ 'X-App-Version': '0.0.52' });
+  });
 });

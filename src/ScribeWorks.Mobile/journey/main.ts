@@ -1,4 +1,5 @@
 import { createLiveConnection } from '@scribeworks/core';
+import { appVersionHeader } from '../src/auth/appVersionHeader';
 import { createFakeAuthHeaderSource } from '../src/auth/fakeAuthHeaderSource';
 import { createPhoneClients } from '../src/compat/phoneClients';
 import { createFakeSessionStore } from '../src/core/session/fakeSessionStore';
@@ -56,14 +57,18 @@ export async function runJourney(options: JourneyOptions): Promise<JourneyOutcom
 
   const recording = createRecordingPorts(options.fetch);
   const session = createFakeSessionStore();
-  const clients = createPhoneClients(session, recording.ports, createFakeAuthHeaderSource(session));
+  const clients = createPhoneClients(
+    session,
+    recording.ports,
+    createFakeAuthHeaderSource(session, options.app),
+  );
   const closers: (() => Promise<void>)[] = [];
   const context: JourneyContext = {
     signIn: {
       server: options.env.SCRIBEWORKS_JOURNEY_SERVER!,
       code: options.env.SCRIBEWORKS_JOURNEY_CODE!,
       verifier: options.env.SCRIBEWORKS_JOURNEY_VERIFIER!,
-      headers: {},
+      headers: appVersionHeader(options.app),
     },
     session,
     ports: recording.ports,

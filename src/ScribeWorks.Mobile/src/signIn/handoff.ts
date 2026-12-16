@@ -192,7 +192,11 @@ async function classifyProbeResponse(response: Response): Promise<ServerProbe> {
 }
 
 // S12 / C-E3: before the browser opens, classify the typed address within SERVER_PROBE_TIMEOUT_MS.
-export async function probeServer(fetcher: typeof fetch, origin: string): Promise<ServerProbe> {
+export async function probeServer(
+  fetcher: typeof fetch,
+  origin: string,
+  extraHeaders?: Record<string, string>,
+): Promise<ServerProbe> {
   const abort = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timedOut = new Promise<ServerProbe>((resolve) => {
@@ -203,7 +207,10 @@ export async function probeServer(fetcher: typeof fetch, origin: string): Promis
   });
   const probe = async (): Promise<ServerProbe> => {
     try {
-      const response = await fetcher(appUrl(origin, '/api/auth/options'), { signal: abort.signal });
+      const response = await fetcher(appUrl(origin, '/api/auth/options'), {
+        signal: abort.signal,
+        headers: extraHeaders,
+      });
       return await classifyProbeResponse(response);
     } catch {
       return { kind: 'not-scribeworks' };

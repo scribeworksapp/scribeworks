@@ -3,7 +3,9 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Image, type ImageSourcePropType, StyleSheet, Text, TextInput, View } from 'react-native';
 import appIcon from '../../../assets/app-icon-1024.png';
+import { appVersionHeader } from '../../auth/appVersionHeader';
 import { exchangeHeaders } from '../../auth/requestHeaders';
+import { appVersion } from '../../settings/summaries/about';
 import { ExchangeError, exchangeCode } from '../../signIn/exchange';
 import { EntraSignInError, type EntraTokens } from '../../signIn/entra/EntraSignIn';
 import {
@@ -82,7 +84,7 @@ export function SignInScreen() {
     setPending(false);
     try {
       // S12: ask the typed address before the browser opens.
-      const probe = await probeServer(fetch, server);
+      const probe = await probeServer(fetch, server, appVersionHeader(appVersion().version));
       if (probe.kind === 'not-scribeworks') return fail(notAServer(server));
 
       const verifier = newVerifier(randomBytes);
@@ -121,13 +123,10 @@ export function SignInScreen() {
         ready: 'waiting',
         host: hostOf(server),
       });
-      const stored = await exchangeCode(
-        fetch,
-        server,
-        redirect.code,
-        verifier,
-        entra ? exchangeHeaders(entra.accessToken) : undefined,
-      );
+      const stored = await exchangeCode(fetch, server, redirect.code, verifier, {
+        ...appVersionHeader(appVersion().version),
+        ...(entra ? exchangeHeaders(entra.accessToken) : {}),
+      });
       if (entra) {
         entraTokens.setRefreshToken(entra.refreshToken);
         entraTokens.setAccess({
