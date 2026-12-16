@@ -10,7 +10,7 @@ from common import RATE, RUN, load_rttm, testset
 from finder import window_spans, windows_path
 
 OUT = RUN / "results/speakers"
-SETS = ("en-tune", "en-check", "en-fresh", "long", "th-tune", "th-check")
+SETS = ("paired", "en-tune", "en-check", "en-fresh", "long", "th-tune", "th-check")
 MEETINGS = testset()
 HOP = 100  # frames a second for the error rate
 COLLAR_S = 0.25  # each side of a reference boundary: score.py's collar of 0.5 is the whole width
