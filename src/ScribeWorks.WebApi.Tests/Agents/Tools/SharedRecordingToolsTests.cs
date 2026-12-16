@@ -30,6 +30,7 @@ public class SharedRecordingToolsTests : ToolsFixture
             {
                 (GetRecordingTool.NAME, new { recording = id }),
                 (GetTranscriptTool.NAME, new { recording = id }),
+                (GetAudioLinkTool.NAME, new { recording = id }),
                 (RenameRecordingTool.NAME, new { recording = id, title = "Mine now" }),
             })
             {

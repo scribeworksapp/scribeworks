@@ -65,6 +65,8 @@ export type SummaryCard = {
   details: SummaryDetails | null;
   // The model's title for the recording, while the title is untouched and not dismissed.
   suggestedTitle: string | null;
+  // A correction was saved after the summary was made (D4).
+  transcriptChanged: boolean;
 };
 
 // POST /api/recordings/{id}/summary (202 + SummaryCard)

@@ -14,6 +14,8 @@ public sealed class ServerSettingsConfiguration : IEntityTypeConfiguration<Serve
         settings.Property(s => s.VoiceProfilesEnabled).HasDefaultValue(false);
         settings.Property(s => s.VoiceUnusedMonths).HasDefaultValue(ServerSettings.VOICE_UNUSED_MONTHS_DEFAULT).HasSentinel(ServerSettings.VOICE_UNUSED_MONTHS_DEFAULT);
         settings.Property(s => s.VoicePolicyUrl).HasMaxLength(ServerSettings.VOICE_POLICY_URL_MAX);
+        // The existing row takes the column default: on. The sentinel is the default itself, so an admin's off is written as off.
+        settings.Property(s => s.ImproveTranscriptionEnabled).HasDefaultValue(true).HasSentinel(true);
         settings.Property(s => s.SignUpMode).HasMaxLength(20);
         settings.Property(s => s.AllowedDomains).HasMaxLength(ServerSettings.ALLOWED_DOMAINS_MAX);
         settings.ToTable(table =>
@@ -27,6 +29,7 @@ public sealed class ServerSettingsConfiguration : IEntityTypeConfiguration<Serve
             AgentsEnabled = true,
             VoiceProfilesEnabled = false,
             VoiceUnusedMonths = ServerSettings.VOICE_UNUSED_MONTHS_DEFAULT,
+            ImproveTranscriptionEnabled = true,
         });
     }
 }

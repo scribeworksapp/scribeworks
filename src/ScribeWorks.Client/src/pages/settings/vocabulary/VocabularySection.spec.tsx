@@ -121,6 +121,31 @@ test('a blank write-as shows the field error', async ({ mount, page }) => {
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
+test('a save refused with a bare error code shows plain words, not the code', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(
+    <VocabularySectionStory
+      routes={{
+        [mine]: 'vocabulary/page-mine.json',
+        'POST /api/vocabulary': {
+          status: 409,
+          file: 'improve-transcription/error-improve-transcription-off.json',
+        },
+      }}
+    />,
+  );
+
+  await component.getByRole('button', { name: 'Add word' }).click();
+  await page.getByLabel('Write as').fill('kubectl');
+  await page.getByLabel('Heard as').fill('cube control');
+  await page.getByRole('button', { name: 'Add word' }).last().click();
+
+  await expect(page.getByRole('status')).toContainText('Could not save that word.');
+  await expect(page.getByText('improve_transcription_off')).toHaveCount(0);
+});
+
 test('a failed delete leaves the row', async ({ mount, page }) => {
   const id = '0b6f2f0e-6f51-4c1b-9d57-5d0c1f6a1a02';
   const component = await mount(

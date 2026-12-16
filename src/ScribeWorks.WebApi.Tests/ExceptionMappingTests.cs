@@ -38,6 +38,17 @@ public class ExceptionMappingTests : ApiTestFixture
     }
 
     [Test]
+    public async Task Conflict_WhenBodyGiven_ShouldReturnThatBody()
+    {
+        var response = await Client.GetAsync("/api/probes/conflict-body");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var body = (await response.Content.ReadFromJsonAsync<JsonNode>())!;
+        body["error"]!.GetValue<string>().ShouldBe("line_changed");
+        body["currentText"]!.GetValue<string>().ShouldBe("It now says this.");
+    }
+
+    [Test]
     public async Task BadRequest_WhenNoField_ShouldOmitField()
     {
         var response = await Client.GetAsync("/api/probes/bad-request-no-field");
