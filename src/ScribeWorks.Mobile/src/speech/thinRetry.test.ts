@@ -56,6 +56,15 @@ describe('decodeWithRetry', () => {
     expect((await decodeWithRetry(decode, x, x, 'whisper-small')).text).toBe('one two three');
   });
 
+  it('UnspacedTextCountsWordsByCharacters', async () => {
+    const x = speech(4);
+    const { decode, calls } = engine(['วันนี้เราจะคุยเรื่องแผนงาน.', 'a', 'b', 'c']);
+    expect((await decodeWithRetry(decode, x, x, 'whisper-small')).text).toBe(
+      'วันนี้เราจะคุยเรื่องแผนงาน.',
+    );
+    expect(calls).toHaveLength(1);
+  });
+
   it('OtherModelsNeverRetry', async () => {
     const x = speech(6);
     const { decode, calls } = engine(['Hello.']);

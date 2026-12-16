@@ -1,3 +1,4 @@
+import { speechWords } from '../core/languages/languages';
 import { isNoiseLine } from './noiseLines';
 import type { Decoded } from './types';
 
@@ -37,10 +38,9 @@ function voiceSeconds(levels: readonly number[]): number {
   return levels.filter((level) => level > 0 && level >= least).length / FRAMES_PER_SECOND;
 }
 
-const HAS_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
-
+// Words the way every language counts them, so text without spaces (Thai, Japanese) isn't one long word.
 function countWords(text: string): number {
-  return text.split(/\s+/).filter((chunk) => HAS_LETTER_OR_DIGIT.test(chunk)).length;
+  return speechWords(text);
 }
 
 // The cut points as sample offsets into the piece: the quietest smoothed frame in each window.
