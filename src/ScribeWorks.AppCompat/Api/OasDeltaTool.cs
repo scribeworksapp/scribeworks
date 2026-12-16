@@ -19,7 +19,13 @@ public static class OasDeltaTool
         }
 
         var (exitCode, output, error) = await RunAsync(repositoryRoot, arguments, ct);
-        if (!TryParse(output, out var breaks) || exitCode > 1)
+        return Interpret(exitCode, output, error);
+    }
+
+    // Exit 1 means breaks were found. Exit 1 with none parsed, or any other non-zero exit, is a failure to run, never a pass.
+    public static IReadOnlyList<ApiBreak> Interpret(int exitCode, string output, string error)
+    {
+        if (!TryParse(output, out var breaks) || exitCode > 1 || (exitCode == 1 && breaks.Count == 0))
         {
             throw new ApiCheckCannotRunException($"OasDelta did not run (exit {exitCode}). Run `{RESTORE_COMMAND}` and try again. {FirstLine(error, output)}".TrimEnd());
         }

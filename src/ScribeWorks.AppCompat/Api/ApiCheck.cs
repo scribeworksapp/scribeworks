@@ -27,7 +27,7 @@ public sealed class ApiCheck(ISupportedReleases releases, TextWriter output) : I
             await output.WriteLineAsync($"api: could not run: {e.Message}");
             return CheckResult.CouldNotRun;
         }
-        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             await output.WriteLineAsync($"api: could not run: {e.Message}");
             return CheckResult.CouldNotRun;
@@ -43,6 +43,16 @@ public sealed class ApiCheck(ISupportedReleases releases, TextWriter output) : I
         if (!File.Exists(baselinePath))
         {
             throw new ApiCheckCannotRunException($"{BASELINE_PATH} is missing. Restore it from main.");
+        }
+
+        var ownOpenValues = Path.Combine(root, OpenValues.PATH);
+        if (File.Exists(ownOpenValues))
+        {
+            var ownProblems = OpenValues.Problems(OpenValues.Parse(await File.ReadAllTextAsync(ownOpenValues, ct)), newDocument);
+            if (ownProblems.Count > 0)
+            {
+                throw new ApiCheckCannotRunException($"{OpenValues.PATH} in this checkout can't be used: {string.Join(" ", ownProblems)}");
+            }
         }
 
         var supported = await releases.ListAsync(ct);
@@ -78,7 +88,7 @@ public sealed class ApiCheck(ISupportedReleases releases, TextWriter output) : I
                         found[key] = seen;
                     }
 
-                    seen.Builds.AddRange(group.IsBaseline ? [BASELINE_NAME] : group.Versions);
+                    seen.Builds.AddRange(Named(group));
                 }
             }
 
@@ -183,6 +193,9 @@ public sealed class ApiCheck(ISupportedReleases releases, TextWriter output) : I
         return CheckResult.Failed;
     }
 
-    private static string Describe(DocumentGroup group)
-        => group.IsBaseline ? BASELINE_NAME : Builds.Describe(group.Versions);
+    // A release without the document is covered by the baseline, so it is named next to it.
+    private static IEnumerable<string> Named(DocumentGroup group)
+        => group.IsBaseline ? [.. group.Versions, BASELINE_NAME] : group.Versions;
+
+    private static string Describe(DocumentGroup group) => Builds.Describe(Named(group));
 }

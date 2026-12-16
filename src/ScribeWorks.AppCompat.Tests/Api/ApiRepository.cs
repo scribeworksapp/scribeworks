@@ -36,6 +36,9 @@ public sealed class ApiRepository : IDisposable
 
     public void WriteBaseline(string document) => File.WriteAllText(Path.Combine(Root, ApiCheck.BASELINE_PATH), document);
 
+    // The checkout's own list, not a release's.
+    public void WriteOwnOpenValues(string text) => File.WriteAllText(Path.Combine(Root, OpenValues.PATH), text);
+
     public void WriteAccepted(string text) => File.WriteAllText(Path.Combine(Root, ApiCheck.ACCEPTED_PATH), text);
 
     // Commits the release's own document (and open-values list, when there is one) and records it as a supported release.

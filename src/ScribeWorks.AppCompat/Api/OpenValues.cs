@@ -33,11 +33,12 @@ public static class OpenValues
         var problems = new List<string>();
         foreach (var entry in entries)
         {
-            if (newDocument["components"]?["schemas"]?[entry.Schema]?["properties"]?[entry.Property] == null)
+            var property = newDocument["components"]?["schemas"]?[entry.Schema]?["properties"]?[entry.Property];
+            if (property == null)
             {
                 problems.Add($"{entry} is not in the current document.");
             }
-            else if (usedByRequests.Contains(entry.Schema))
+            else if (usedByRequests.Contains(entry.Schema) || ReachedSchemas(newDocument, property).Any(usedByRequests.Contains))
             {
                 problems.Add($"{entry} is used by a request, and the app sends its values.");
             }
@@ -99,6 +100,41 @@ public static class OpenValues
                 MarkEnums(document, child, seen);
             }
         }
+    }
+
+    // The shared schemas MarkEnums would change for a property: the ones it reaches by $ref before an enum.
+    private static HashSet<string> ReachedSchemas(JsonNode document, JsonNode property)
+    {
+        var reached = new HashSet<string>(StringComparer.Ordinal);
+        var queue = new Queue<JsonNode>();
+        queue.Enqueue(property);
+        while (queue.Count > 0)
+        {
+            if (queue.Dequeue() is not JsonObject schema || schema["enum"] is JsonArray)
+            {
+                continue;
+            }
+
+            if (schema["$ref"]?.GetValue<string>() is { } reference
+                && reference.StartsWith(SCHEMA_PREFIX, StringComparison.Ordinal))
+            {
+                var name = reference[SCHEMA_PREFIX.Length..];
+                if (reached.Add(name) && document["components"]?["schemas"]?[name] is { } target)
+                {
+                    queue.Enqueue(target);
+                }
+            }
+
+            foreach (var key in new[] { "items", "allOf", "oneOf", "anyOf" })
+            {
+                foreach (var child in Children(schema[key]))
+                {
+                    queue.Enqueue(child);
+                }
+            }
+        }
+
+        return reached;
     }
 
     private static IEnumerable<JsonNode> Children(JsonNode? node) => node switch

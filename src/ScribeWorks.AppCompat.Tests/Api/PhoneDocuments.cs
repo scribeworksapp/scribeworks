@@ -14,9 +14,9 @@ public static class PhoneDocuments
 
     public static string Json(string singleQuoted) => singleQuoted.Replace('\'', '"');
 
-    public static string Make(string? reply = null, string? request = null, bool withPostRoute = true)
+    public static string Make(string? reply = null, string? request = null, bool withPostRoute = true, string? extraSchemas = null)
         => Json("{'openapi':'3.1.0','info':{'title':'t','version':'1'},'paths':{" + GET_ROUTE + (withPostRoute ? "," + POST_ROUTE : "") + "},'components':{'schemas':{'Rec':")
-            + (reply ?? REPLY) + ",\"Req\":" + (request ?? REQUEST) + "}}}";
+            + (reply ?? REPLY) + ",\"Req\":" + (request ?? REQUEST) + (extraSchemas == null ? "" : "," + extraSchemas) + "}}}";
 
     public static string WithState(params string[] values)
         => Make(reply: Json("{'type':'object','required':['id'],'properties':{'id':{'type':'string'},'state':{'type':'string','enum':[")

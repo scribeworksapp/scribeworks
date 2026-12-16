@@ -99,6 +99,115 @@ public class ApiCheckTests
     }
 
     [Test]
+    public async Task Api_WhenTwoReleasesShareADocument_ShouldCompareOneDocumentForBoth()
+    {
+        Prepare(PhoneDocuments.Make(), PhoneDocuments.Make());
+        _repository.Release("0.0.52", PhoneDocuments.Make());
+        _repository.Release("0.0.53", PhoneDocuments.Make());
+        _repository.Release("0.0.54", PhoneDocuments.Make());
+
+        (await RunAsync()).ShouldBe(CheckResult.Passed);
+        _output.ToString().ShouldContain("against 2 distinct documents");
+    }
+
+    [Test]
+    public async Task Api_WhenAReleaseHasDifferentDocuments_ShouldCompareEachOnce()
+    {
+        Prepare(PhoneDocuments.Make(), PhoneDocuments.Make());
+        _repository.Release("0.0.52", PhoneDocuments.Make());
+        _repository.Release("0.0.53", PhoneDocuments.WithState("a"));
+
+        (await RunAsync()).ShouldBe(CheckResult.Passed);
+        _output.ToString().ShouldContain("against 3 distinct documents");
+    }
+
+    [Test]
+    public async Task Api_WhenATaggedReleaseHasNoDocument_ShouldNameItNextToTheBaseline()
+    {
+        var current = PhoneDocuments.Make(reply: PhoneDocuments.Json("{'type':'object','required':['id'],'properties':{'id':{'type':'string'}}}"));
+        Prepare(current, PhoneDocuments.Make());
+        _repository.Release("0.0.52", null);
+
+        (await RunAsync()).ShouldBe(CheckResult.Failed);
+        var text = _output.ToString();
+        text.ShouldContain("Breaks app 0.0.52 and the builds before the first tag (14 to 51).");
+    }
+
+    [Test]
+    public async Task Api_WhenAReplyPropertyUsesAnEnumARequestAlsoUses_ShouldReturn2AndNameTheEntry()
+    {
+        var state = PhoneDocuments.Json("\"State\":{'type':'string','enum':['a','b']}");
+        var document = PhoneDocuments.Make(
+            reply: PhoneDocuments.Json("{'type':'object','required':['id'],'properties':{'id':{'type':'string'},'state':{'$ref':'#/components/schemas/State'}}}"),
+            request: PhoneDocuments.Json("{'type':'object','required':['title'],'properties':{'title':{'type':'string'},'kind':{'$ref':'#/components/schemas/State'}}}"),
+            extraSchemas: state);
+        Prepare(document, document);
+        _repository.Release("0.0.52", document, PhoneDocuments.OpenValues("Rec.state"));
+
+        (await RunAsync()).ShouldBe(CheckResult.CouldNotRun);
+        _output.ToString().ShouldContain("Rec.state");
+    }
+
+    [Test]
+    public async Task Api_WhenTheCheckoutsOwnOpenEntryIsUnknown_ShouldReturn2AndNameTheEntry()
+    {
+        Prepare(PhoneDocuments.Make(), PhoneDocuments.Make());
+        _repository.WriteOwnOpenValues(PhoneDocuments.OpenValues("Rec.nothing"));
+
+        (await RunAsync()).ShouldBe(CheckResult.CouldNotRun);
+        _output.ToString().ShouldContain("Rec.nothing");
+    }
+
+    [Test]
+    public async Task Api_WhenTheCheckoutsOwnOpenEntryIsUsedByARequest_ShouldReturn2AndNameTheEntry()
+    {
+        Prepare(PhoneDocuments.Make(), PhoneDocuments.Make());
+        _repository.WriteOwnOpenValues(PhoneDocuments.OpenValues("Req.title"));
+
+        (await RunAsync()).ShouldBe(CheckResult.CouldNotRun);
+        _output.ToString().ShouldContain("Req.title");
+    }
+
+    [Test]
+    public async Task Api_WhenAReleaseDocumentIsNotJson_ShouldReturn2()
+    {
+        Prepare(PhoneDocuments.Make(), PhoneDocuments.Make());
+        _repository.Release("0.0.52", "{not json", PhoneDocuments.OpenValues("Rec.id"));
+
+        (await RunAsync()).ShouldBe(CheckResult.CouldNotRun);
+        _output.ToString().ShouldContain("could not run");
+    }
+
+    [Test]
+    [NonParallelizable]
+    public async Task Api_WhenRunningInGitHubActions_ShouldWriteErrorLines()
+    {
+        var current = PhoneDocuments.Make(reply: PhoneDocuments.Json("{'type':'object','required':['id'],'properties':{'id':{'type':'string'}}}"));
+        Prepare(current, current);
+        _repository.Release("0.0.52", PhoneDocuments.Make());
+        var before = Environment.GetEnvironmentVariable("GITHUB_ACTIONS");
+        Environment.SetEnvironmentVariable("GITHUB_ACTIONS", "true");
+        try
+        {
+            (await RunAsync()).ShouldBe(CheckResult.Failed);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GITHUB_ACTIONS", before);
+        }
+
+        _output.ToString().ShouldContain("::error::GET /api/recordings/{id}: removed the required property");
+    }
+
+    [Test]
+    public void Api_WhenOasDeltaExitsWithOneAndNoParsedBreaks_ShouldNotPass()
+    {
+        Should.Throw<ApiCheckCannotRunException>(() => OasDeltaTool.Interpret(1, "[]", "boom"));
+        Should.Throw<ApiCheckCannotRunException>(() => OasDeltaTool.Interpret(3, "[]", ""));
+        OasDeltaTool.Interpret(0, "[]", "").ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task Api_WhenBreakIsAccepted_ShouldPass()
     {
         var current = PhoneDocuments.Make(reply: PhoneDocuments.Json("""{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}"""));
