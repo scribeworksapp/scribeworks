@@ -228,6 +228,10 @@ async function transcribeAgainAsThaiOnly() {
   await fireEvent.press(screen.getByTestId('transcribe-again-go'));
 }
 
+// Each test decodes 13 minutes 40 seconds of audio, twice: 7 s on a 16-core laptop, over the 15 s default on a busy
+// 4-vCPU runner.
+jest.setTimeout(60_000);
+
 describe('languages journey', () => {
   it('records in three languages, drops Thai at 12:47, uploads, then transcribes again as Thai only', async () => {
     const s = await setup();
