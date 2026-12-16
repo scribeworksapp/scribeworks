@@ -3,7 +3,10 @@ import { golden, shapeDiff } from '../src/upload/goldenShape';
 import { fakeServer, settings } from './fakeServer';
 import { runJourney, type JourneyOptions } from './main';
 import type { Step } from './Step';
-import { steps } from './steps';
+import { meStep } from './steps/me';
+import { signInStep } from './steps/signIn';
+
+const steps = [signInStep, meStep];
 
 function options(overrides: Partial<JourneyOptions> = {}): JourneyOptions {
   return {

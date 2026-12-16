@@ -1,4 +1,7 @@
-import type { CreateRecordingRequest, PhoneSpeakersBlock } from '../../src/core/upload/RecordingsApi';
+import type {
+  CreateRecordingRequest,
+  PhoneSpeakersBlock,
+} from '../../src/core/upload/RecordingsApi';
 import type { Segment } from '../../src/core/recordings/types';
 
 const RECORDED_AT = '2026-12-05T07:15:00+07:00';
@@ -64,8 +67,20 @@ export function awkwardRecording(externalId: string): CreateRecordingRequest {
   return {
     ...base(externalId, AWKWARD_TITLE, [
       { startMs: 0, endMs: 4000, text: 'สวัสดีทุกคน เรามาเริ่มประชุมกันเลย', language: 'th', speaker: 1 },
-      { startMs: 4000, endMs: 8000, text: 'First, a plan 📋 with “curly quotes”, emoji 😀🎉 and tabs\tin it.', language: 'en', speaker: 2 },
-      { startMs: 8000, endMs: 11000, text: 'A line nobody was heard saying.', language: 'en', speaker: null },
+      {
+        startMs: 4000,
+        endMs: 8000,
+        text: 'First, a plan 📋 with “curly quotes”, emoji 😀🎉 and tabs\tin it.',
+        language: 'en',
+        speaker: 2,
+      },
+      {
+        startMs: 8000,
+        endMs: 11000,
+        text: 'A line nobody was heard saying.',
+        language: 'en',
+        speaker: null,
+      },
     ]),
     bookmarksMs: [4000, 8000],
     languages: [
@@ -110,8 +125,26 @@ export function speakersBlock(): PhoneSpeakersBlock {
 // The same lines with the second one reworded, as a better transcription would give them.
 export function replacementSegments(): Segment[] {
   return [
-    { startMs: 0, endMs: 4000, text: 'Shall we begin with the budget?', language: 'en', speaker: 1 },
-    { startMs: 4000, endMs: 9000, text: 'Yes, the budget first, then the plan.', language: 'en', speaker: 2 },
-    { startMs: 9000, endMs: 12000, text: 'Good, I have the figures here.', language: 'en', speaker: 1 },
+    {
+      startMs: 0,
+      endMs: 4000,
+      text: 'Shall we begin with the budget?',
+      language: 'en',
+      speaker: 1,
+    },
+    {
+      startMs: 4000,
+      endMs: 9000,
+      text: 'Yes, the budget first, then the plan.',
+      language: 'en',
+      speaker: 2,
+    },
+    {
+      startMs: 9000,
+      endMs: 12000,
+      text: 'Good, I have the figures here.',
+      language: 'en',
+      speaker: 1,
+    },
   ];
 }

@@ -19,7 +19,11 @@ export function makeWav(durationMs = 600, sampleRate = 8000): Uint8Array {
   text(36, 'data');
   view.setUint32(40, samples * 2, true);
   for (let i = 0; i < samples; i++) {
-    view.setInt16(44 + i * 2, Math.round(2000 * Math.sin((2 * Math.PI * 220 * i) / sampleRate)), true);
+    view.setInt16(
+      44 + i * 2,
+      Math.round(2000 * Math.sin((2 * Math.PI * 220 * i) / sampleRate)),
+      true,
+    );
   }
   return bytes;
 }
