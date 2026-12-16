@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { createHttpAccountApi } from '../../../account/httpAccountApi';
 import { ApiFailure } from '../../../core/upload/RecordingsApi';
 import { refreshMe } from '../../../session/refreshMe';
 import { useServices } from '../../../services/ServicesProvider';
@@ -17,7 +16,6 @@ import {
   type,
   useTheme,
 } from '../../../theme';
-import { expoHttpPorts } from '../../../upload/expoHttpPorts';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import type { SearchEntry, SectionModule } from '../../../settings/types';
 import { settingsSectionTestIds } from '../../screenTestIds';
@@ -61,17 +59,13 @@ export function serverHost(serverUrl: string): string {
 // signs out; the session can be ended from Settings › Phones on the web.
 export function AccountSection() {
   const { colors } = useTheme();
-  const { session, api, authHeaders } = useServices();
+  const { session, api, account } = useServices();
   const current = useSyncExternalStore(session.subscribe, session.get);
   const [busy, setBusy] = useState(false);
   const [method, setMethod] = useState<SignInMethod | null>(null);
   const [thisPhone, setThisPhone] = useState<ThisPhone | null>(null);
   const [sharedCount, setSharedCount] = useState<number | null>(null);
   const router = useRouter();
-  const account = useMemo(
-    () => createHttpAccountApi(session, expoHttpPorts, authHeaders),
-    [session, authHeaders],
-  );
   const serverUrl = current?.serverUrl;
   const secret = current?.secret;
 
