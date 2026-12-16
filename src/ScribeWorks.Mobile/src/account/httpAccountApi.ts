@@ -1,13 +1,17 @@
+import { known, type OrUnknown } from '../core/compat/known';
 import type { AuthHeaderSource } from '../auth/AuthHeaderSource';
 import type { SessionStore } from '../core/session/SessionStore';
 import { createRequester, type HttpPorts } from '../upload/httpRecordingsApi';
 
 // GET /api/auth/options: how this server signs people in. The phone reads mode and proxy.
+export const signInModes = ['google', 'proxy', 'off'] as const;
+export const signupModes = ['approval', 'invite_only'] as const;
+
 export interface AuthOptions {
-  mode: string;
+  mode: OrUnknown<(typeof signInModes)[number]>;
   proxy: { name: string } | null;
   google?: boolean;
-  signupMode?: string;
+  signupMode?: OrUnknown<(typeof signupModes)[number]>;
   allowedDomains?: string[];
   password?: boolean;
 }
@@ -34,6 +38,14 @@ export interface AccountApi {
   endThisSession(): Promise<void>;
 }
 
+function readAuthOptions(reply: AuthOptions): AuthOptions {
+  return {
+    ...reply,
+    mode: known(signInModes, reply.mode),
+    ...(reply.signupMode === undefined ? {} : { signupMode: known(signupModes, reply.signupMode) }),
+  };
+}
+
 export function createHttpAccountApi(
   session: SessionStore,
   ports: Pick<HttpPorts, 'fetch'>,
@@ -43,7 +55,7 @@ export function createHttpAccountApi(
   return {
     async options() {
       const { body } = await send('/api/auth/options');
-      return JSON.parse(body) as AuthOptions;
+      return readAuthOptions(JSON.parse(body) as AuthOptions);
     },
     async devices() {
       const { body } = await send('/api/auth/device-sessions');

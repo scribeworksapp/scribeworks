@@ -34,7 +34,7 @@ describe('httpAiApi', () => {
     const ports: HttpPorts = {
       fetch: async (_url, init) => {
         calls.push({ headers: init?.headers });
-        return new Response(JSON.stringify({}), { status: 200 });
+        return new Response(JSON.stringify(golden('ai/settings-member.json')), { status: 200 });
       },
       uploadFile: async () => ({ status: 200, body: '' }),
     };

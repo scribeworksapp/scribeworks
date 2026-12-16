@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import type { AuthOptions } from '../../../account/httpAccountApi';
 import { ApiFailure } from '../../../core/upload/RecordingsApi';
 import { refreshMe } from '../../../session/refreshMe';
 import { useServices } from '../../../services/ServicesProvider';
@@ -29,7 +30,7 @@ export const accountTestIds = {
 
 // The part of GET /api/app/auth/options (C7) that says how this phone signed in.
 interface SignInMethod {
-  mode: string;
+  mode: AuthOptions['mode'];
   proxy: { name: string } | null;
 }
 
@@ -46,6 +47,8 @@ function methodLine(method: SignInMethod | null, email: string | null): string |
     return email ? `${method.proxy.name} · ${email}` : method.proxy.name;
   }
   if (method?.mode === 'google') return `Signed in with Google${who}`;
+  // A sign-in mode this build doesn't know: signed in, without saying how.
+  if (method?.mode === 'unknown') return 'Signed in';
   return null;
 }
 
@@ -152,19 +155,22 @@ export function AccountSection() {
             title={serverHost(current.serverUrl)}
             description={via ?? `${me.name ?? 'Signed in'} · ${me.email}`}
             right={
-              <View
-                style={[
-                  styles.pill,
-                  { backgroundColor: pending ? colors.waitSoft : colors.okSoft },
-                ]}
-              >
-                <Text
-                  {...chromeText}
-                  style={[type.caption, { color: pending ? colors.wait : colors.ok }]}
+              // A state this build doesn't know says neither Connected nor Waiting.
+              me.state === 'unknown' ? undefined : (
+                <View
+                  style={[
+                    styles.pill,
+                    { backgroundColor: pending ? colors.waitSoft : colors.okSoft },
+                  ]}
                 >
-                  {pending ? 'Waiting for approval' : 'Connected'}
-                </Text>
-              </View>
+                  <Text
+                    {...chromeText}
+                    style={[type.caption, { color: pending ? colors.wait : colors.ok }]}
+                  >
+                    {pending ? 'Waiting for approval' : 'Connected'}
+                  </Text>
+                </View>
+              )
             }
           />
         </SettingsAnchor>
@@ -208,15 +214,17 @@ export function AccountSection() {
       </View>
       <SectionHeader label="Your account" />
       <View style={[styles.card, card]}>
-        <SettingsAnchor rowId="account.role">
-          <View
-            testID={accountTestIds.role}
-            accessible
-            accessibilityLabel={`Role, ${me.isAdmin ? 'Admin' : 'Member'}`}
-          >
-            <ListRow title="Role" value={me.isAdmin ? 'Admin' : 'Member'} />
-          </View>
-        </SettingsAnchor>
+        {me.state === 'unknown' ? null : (
+          <SettingsAnchor rowId="account.role">
+            <View
+              testID={accountTestIds.role}
+              accessible
+              accessibilityLabel={`Role, ${me.isAdmin ? 'Admin' : 'Member'}`}
+            >
+              <ListRow title="Role" value={me.isAdmin ? 'Admin' : 'Member'} />
+            </View>
+          </SettingsAnchor>
+        )}
         <SettingsAnchor rowId="account.shared">
           <Tappable
             shape="row"
@@ -224,7 +232,7 @@ export function AccountSection() {
             accessibilityRole="button"
             accessibilityLabel={sharedLabel}
             onPress={() => router.push('/?shared=1')}
-            style={hairline}
+            style={me.state === 'unknown' ? undefined : hairline}
             pressedStyle={{ backgroundColor: colors.edge }}
           >
             <ListRow
