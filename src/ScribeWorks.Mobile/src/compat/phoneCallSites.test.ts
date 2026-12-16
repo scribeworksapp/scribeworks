@@ -12,7 +12,7 @@ const OUTSIDE_THE_CLIENTS = ['signIn/exchange.ts', 'signIn/handoff.ts', 'upload/
   (file) => join(SRC, ...file.split('/')),
 );
 
-const CALLS_SERVER = /['`]\/api\//;
+const CALLS_SERVER = /["'`]\/api\//;
 const IS_TEST_OR_FAKE = /(\.test\.tsx?|\.spec\.tsx?)$|(^|[\\/])fake[^\\/]*\.tsx?$/;
 
 function sourceFiles(directory: string): string[] {
@@ -25,7 +25,7 @@ function sourceFiles(directory: string): string[] {
 
 // The modules a source text imports from its own folder tree, as paths without an extension.
 function relativeImports(file: string, source: string): string[] {
-  return [...source.matchAll(/from\s+'(\.[^']*)'/g)].map((match) =>
+  return [...source.matchAll(/from\s+["'`](\.[^"'`]*)["'`]/g)].map((match) =>
     resolve(dirname(file), match[1]),
   );
 }

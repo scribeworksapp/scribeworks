@@ -212,6 +212,7 @@ async function recordPhoneCalls(): Promise<Call[]> {
         );
       }
       caller = key;
+      const before = calls.length;
       try {
         const result = method(...args);
         // audioSource hands the address to the player instead of calling it.
@@ -223,6 +224,9 @@ async function recordPhoneCalls(): Promise<Call[]> {
         }
       } catch {
         // The empty reply may not parse; the request is already recorded.
+      }
+      if (calls.length === before) {
+        throw new Error(`${key} made no call: it failed before reaching the ports`);
       }
     }
   }
