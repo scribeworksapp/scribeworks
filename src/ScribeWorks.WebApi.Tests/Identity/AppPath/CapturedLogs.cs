@@ -56,5 +56,3 @@ public sealed class CapturedLogs : ILoggerProvider, ISupportExternalScope
         }
     }
 }
-
-public sealed record CapturedLine(string Category, LogLevel Level, string Message, IReadOnlyDictionary<string, string> Scope);

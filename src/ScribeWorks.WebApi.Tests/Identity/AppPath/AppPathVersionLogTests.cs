@@ -1,4 +1,6 @@
 using System.Net;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -17,7 +19,7 @@ public class AppPathVersionLogTests : DeviceSignInFixture
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
         services.RemoveAll<ILoggerFactory>();
-        services.AddSingleton<ILoggerFactory>(new LoggerFactory([_logs]));
+        services.AddSingleton<ILoggerFactory>(_ => new LoggerFactory([_logs]));
     };
 
     private static string Category => typeof(AppPathMiddleware).FullName!;
@@ -37,17 +39,22 @@ public class AppPathVersionLogTests : DeviceSignInFixture
     public async Task AppRequest_WhenVersionIsSent_ShouldLogIt()
     {
         using var phone = PhoneWith(SecretOf(await SignInPhoneAsync(Client)));
-        var before = PhoneLines.Count();
+        var before = _logs.Lines.Count;
+        var phoneBefore = PhoneLines.Count();
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/app/recordings?q=private-search");
         request.Headers.Add("X-App-Version", "0.0.52");
         (await phone.SendAsync(request)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        var line = PhoneLines.Skip(before).ShouldHaveSingleItem();
+        var line = PhoneLines.Skip(phoneBefore).ShouldHaveSingleItem();
         line.Level.ShouldBe(LogLevel.Information);
         line.Message.ShouldBe("Phone request GET /api/app/recordings from app 0.0.52");
         line.Message.ShouldNotContain("private-search");
         line.Scope["AppVersion"].ShouldBe("0.0.52");
+
+        // The scope stays open for the rest of the request: a line written further down the pipeline carries it too.
+        _logs.Lines.Skip(before).Where(other => other.Category != Category && other.Scope.TryGetValue("AppVersion", out var version) && version == "0.0.52")
+            .ShouldNotBeEmpty();
     }
 
     [Test]
@@ -65,17 +72,32 @@ public class AppPathVersionLogTests : DeviceSignInFixture
     [TestCaseSource(nameof(JunkVersions))]
     public async Task AppRequest_WhenVersionIsJunk_ShouldIgnoreItAndAnswerTheSame(string junk)
     {
-        using var phone = PhoneWith(SecretOf(await SignInPhoneAsync(Client)));
-        var plain = await phone.GetAsync("/api/app/me");
+        var secret = SecretOf(await SignInPhoneAsync(Client));
+        var plain = await GetMeAsync(secret, null);
         var before = PhoneLines.Count();
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/app/me");
-        request.Headers.TryAddWithoutValidation("X-App-Version", junk.Replace("\n", " "));
-        var withJunk = await phone.SendAsync(request);
+        var withJunk = await GetMeAsync(secret, junk);
 
-        withJunk.StatusCode.ShouldBe(plain.StatusCode);
-        (await withJunk.Content.ReadAsStringAsync()).ShouldBe(await plain.Content.ReadAsStringAsync());
+        withJunk.Status.ShouldBe(plain.Status);
+        withJunk.Body.ShouldBe(plain.Body);
         PhoneLines.Skip(before).ShouldBeEmpty();
+    }
+
+    // HttpClient refuses a raw newline in a header, so the junk goes straight onto the test server's request.
+    private async Task<(int Status, string Body)> GetMeAsync(string secret, string? version)
+    {
+        var context = await Factory.Server.SendAsync(http =>
+        {
+            http.Request.Method = HttpMethods.Get;
+            http.Request.Path = "/api/app/me";
+            http.Request.Headers.Authorization = $"Bearer {secret}";
+            if (version is not null)
+            {
+                http.Request.Headers[AppPathMiddleware.VERSION_HEADER] = version;
+            }
+        });
+        using var reader = new StreamReader(context.Response.Body);
+        return (context.Response.StatusCode, await reader.ReadToEndAsync());
     }
 
     [Test]
