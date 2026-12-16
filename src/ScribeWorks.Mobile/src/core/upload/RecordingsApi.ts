@@ -114,7 +114,7 @@ export interface Me {
   name: string | null;
   email: string | null;
   photoUrl: string | null;
-  state: OrUnknown<'approved' | 'pending'> | null;
+  state: OrUnknown<'approved' | 'pending' | 'rejected'> | null;
   isAdmin: boolean;
 }
 

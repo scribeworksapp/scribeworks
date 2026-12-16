@@ -84,6 +84,22 @@ describe('a value the app has never seen', () => {
     expect(screen.getAllByText('scribe.example')).toHaveLength(2);
   });
 
+  it('a rejected account has no role', async () => {
+    const session = sessionWith({ state: 'rejected', isAdmin: true });
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 404 }));
+    await render(
+      <ServicesProvider overrides={withSessionAuth(session, {})}>
+        <AccountSection />
+        <AccountCard />
+      </ServicesProvider>,
+    );
+    expect(screen.queryByTestId(accountTestIds.role)).toBeNull();
+    expect(screen.queryByText('Admin')).toBeNull();
+    expect(screen.queryByText('Member')).toBeNull();
+    expect(screen.queryByText('Connected')).toBeNull();
+    expect(screen.getAllByText('scribe.example')).toHaveLength(2);
+  });
+
   it('an unknown sign-in mode says signed in without saying how', async () => {
     const session = sessionWith({});
     const fetchSpy = jest

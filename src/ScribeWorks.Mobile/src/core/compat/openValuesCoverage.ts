@@ -68,6 +68,23 @@ function hasEnum(document: PhoneDocument, node: Node, seen = new Set<string>()):
   return children(node).some((child) => hasEnum(document, child, seen));
 }
 
+// The shared schemas a property reaches by $ref before it finds an enum: the ones the api check would change for it.
+function reachedSchemas(document: PhoneDocument, property: Node): Set<string> {
+  const reached = new Set<string>();
+  const queue: Node[] = [property];
+  for (let node = queue.shift(); node !== undefined; node = queue.shift()) {
+    if (Array.isArray(node.enum)) continue;
+    const name = refName(node);
+    if (name !== null && !reached.has(name)) {
+      reached.add(name);
+      const target = document.components.schemas[name];
+      if (target) queue.push(target);
+    }
+    queue.push(...children(node));
+  }
+  return reached;
+}
+
 function propertyOf(document: PhoneDocument, entry: string): Node | null {
   const dot = entry.indexOf('.');
   const schema = document.components.schemas[entry.slice(0, dot)];
@@ -110,8 +127,13 @@ export function coverageProblems(document: PhoneDocument, file: OpenValuesFile):
     if (property === null) problems.push(`${entry} is listed and is not in the document.`);
     else if (!hasEnum(document, property))
       problems.push(`${entry} is listed and has no allowed values in the document.`);
-    else if (requests.has(schema))
+    else if (
+      requests.has(schema) ||
+      [...reachedSchemas(document, property)].some((r) => requests.has(r))
+    )
       problems.push(`${entry} is used by a request, and the app sends its values.`);
+    else if (!replies.has(schema))
+      problems.push(`${entry} is listed and its schema is not used by any reply.`);
   }
   for (const entry of open.filter((e) => closed.includes(e))) {
     problems.push(`${entry} is in both lists.`);

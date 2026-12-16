@@ -85,6 +85,13 @@ describe('recording', () => {
     expect(screen.getByText(/Closing the app doesn't stop it/)).toBeOnTheScreen();
   });
 
+  it('recording: a summary waiting for the model opens on the summary tab with its progress', async () => {
+    const running = golden('summary-card-running');
+    await setup({ ...running, state: 'waiting', stateLabel: 'Waiting for the model' });
+    expect(await screen.findByTestId('summary-progress')).toBeOnTheScreen();
+    expect(screen.getByText(/Waiting for the model/)).toBeOnTheScreen();
+  });
+
   it('SummaryTab: shows the overview and sections at the new sizes', async () => {
     await render(
       <SummaryTab

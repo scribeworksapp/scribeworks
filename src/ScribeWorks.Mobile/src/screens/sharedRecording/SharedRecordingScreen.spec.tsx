@@ -179,6 +179,15 @@ describe('shared recording', () => {
     expect(screen.getByText('Okay, let us start.')).toBeOnTheScreen();
   });
 
+  it('a summary waiting for the model keeps the Summary tab for a viewer, with its progress', async () => {
+    await withPage((page) => ({
+      ...page,
+      summary: { ...page.summary, state: 'waiting', stateLabel: 'Waiting for the model' },
+    }));
+    expect(await screen.findByTestId('summary-progress')).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'Summary' })).toBeOnTheScreen();
+  });
+
   it('SharedRecordingScreen: the template label sits in the tab row on the Summary tab only', async () => {
     await withPage(ready);
     const tabs = await screen.findByTestId('recording-tabs');

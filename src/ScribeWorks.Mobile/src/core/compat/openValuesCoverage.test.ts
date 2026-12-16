@@ -85,6 +85,43 @@ describe('open values coverage', () => {
     ]);
   });
 
+  it('an entry whose property reaches a schema a request uses is named', () => {
+    const shared: PhoneDocument = {
+      ...small,
+      components: {
+        schemas: {
+          ...small.components.schemas,
+          ThingView: {
+            properties: { state: ref('Kind'), many: { type: 'array', items: ref('Kind') } },
+          },
+          ThingRequest: { properties: { mode: ref('Kind') } },
+          Kind: { enum: ['k'] },
+        },
+      },
+    };
+    expect(
+      coverageProblems(shared, { open: { a: ['ThingView.state', 'ThingView.many'] }, closed: {} }),
+    ).toEqual([
+      'ThingView.state is used by a request, and the app sends its values.',
+      'ThingView.many is used by a request, and the app sends its values.',
+    ]);
+  });
+
+  it('an entry whose schema no reply uses is named', () => {
+    const unused: PhoneDocument = {
+      ...small,
+      components: {
+        schemas: {
+          ...small.components.schemas,
+          Orphan: { properties: { state: { enum: ['a'] } } },
+        },
+      },
+    };
+    expect(
+      coverageProblems(unused, { open: { a: ['ThingView.state', 'Orphan.state'] }, closed: {} }),
+    ).toEqual(['Orphan.state is listed and its schema is not used by any reply.']);
+  });
+
   it('an entry that is not in the document, or has no allowed values, is named', () => {
     const problems = coverageProblems(small, {
       open: { a: ['ThingView.state', 'ThingView.gone', 'ThingView.label'] },

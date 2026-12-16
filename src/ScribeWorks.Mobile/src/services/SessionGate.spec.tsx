@@ -104,6 +104,14 @@ describe('gate', () => {
     expect(screen.getByTestId('app')).toBeOnTheScreen();
   });
 
+  it('a rejected account shows its own banner and not the approved app alone', async () => {
+    await mount(createFakeSessionStore(sessionWith(me('rejected'))), me('rejected'));
+
+    const banner = screen.getByTestId(gateTestIds.rejected);
+    expect(within(banner).getByText('This account was not approved')).toBeOnTheScreen();
+    expect(screen.queryByTestId(gateTestIds.unknownState)).toBeNull();
+  });
+
   it('approval on launch refresh clears the banner', async () => {
     const session = createFakeSessionStore(sessionWith(me('pending')));
     await mount(session, me('approved'));
