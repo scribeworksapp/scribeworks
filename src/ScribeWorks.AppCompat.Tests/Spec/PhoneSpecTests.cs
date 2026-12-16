@@ -103,13 +103,13 @@ public class PhoneSpecTests
     }
 
     [Test]
-    public async Task Spec_WhenGeneratedFromTheServer_ShouldHaveThe40PhoneOperations()
+    public async Task Spec_WhenGeneratedFromTheServer_ShouldHaveThe42PhoneOperations()
     {
         var server = JsonNode.Parse(await new PhoneSpec().GenerateAsync(CancellationToken.None))!;
 
         var operations = server["paths"]!.AsObject().Sum(path => path.Value!.AsObject().Count);
 
-        operations.ShouldBe(40);
+        operations.ShouldBe(42);
         server["servers"].ShouldBeNull();
     }
 

@@ -1444,6 +1444,62 @@
         }
       }
     },
+    "/api/settings/improve-transcription": {
+      "get": {
+        "tags": [
+          "ImproveTranscription"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImproveTranscriptionView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ImproveTranscription"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetImproveTranscriptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImproveTranscriptionView"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/settings/cleanup": {
       "get": {
         "tags": [
@@ -3044,6 +3100,39 @@
           }
         }
       },
+      "ImproveTranscriptionView": {
+        "required": [
+          "shown",
+          "joined",
+          "sinceLabel",
+          "canJoin",
+          "needsAudioLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "shown": {
+            "type": "boolean"
+          },
+          "joined": {
+            "type": "boolean"
+          },
+          "sinceLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canJoin": {
+            "type": "boolean"
+          },
+          "needsAudioLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "LanguageSpanInput": {
         "required": [
           "fromMs",
@@ -4528,6 +4617,17 @@
           }
         }
       },
+      "SetImproveTranscriptionRequest": {
+        "required": [
+          "joined"
+        ],
+        "type": "object",
+        "properties": {
+          "joined": {
+            "type": "boolean"
+          }
+        }
+      },
       "SignUpSettingsRequest": {
         "type": "object",
         "properties": {
@@ -5799,6 +5899,9 @@
     },
     {
       "name": "DeviceSessions"
+    },
+    {
+      "name": "ImproveTranscription"
     },
     {
       "name": "CleanupSettings"
