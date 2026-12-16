@@ -63,7 +63,9 @@ A build is supported for 60 days after its commit, plus any version listed in `a
 { "days": 60, "also": [] }
 ```
 
-Builds 14 to 51 went out before the first tag. One frozen document, `src/contracts/app-baseline/openapi-phone.json`, stands for all of them, and the check always compares against it. Builds before 14 used another path and aren't supported. The check can't tell which builds are still installed, because the app only recently started to send its version (the `X-App-Version` header, which the server logs).
+Builds 14 to 51 went out before the first tag. One frozen document, `src/contracts/app-baseline/openapi-phone.json`, stands for all of them, and the check compares against it while those builds are in support. Builds before 14 used another path and aren't supported. The check can't tell which builds are still installed, because the app only recently started to send its version (the `X-App-Version` header, which the server logs).
+
+The builds before the first `app-v` tag (14 to 51) don't list open values, so `api` counts every set in them as closed. Once the first `app-v` tag's commit is older than the support window in `app-support.json`, those builds are out of support. `api` then stops comparing with the baseline and prints a line saying so, and you can delete `src/contracts/app-baseline/`. From then on, adding a value to an open field passes once every supported release lists it.
 
 Without the tags in your clone, `api` says so and compares the baseline only. Run `git fetch --tags`. A release published without a journey file is listed, and `journeys` says its builds aren't covered.
 
@@ -122,7 +124,7 @@ journeys: step 'upload' failed on image ghcr.io/scribeworksapp/scribeworks:lates
 spec: src/contracts/openapi-phone.json is out of date. Run `dotnet run --project src/ScribeWorks.AppCompat -- spec` and commit the result.
 ```
 
-Shapes on older servers: `journeys --old-servers` also compares each reply with the golden shape, so a field added to a reply since the older image was built makes the step fail there (against build 32's image the recording page lacks several newer fields). Whether older-server runs should check values only is an open question on the Feature; today the shape check runs.
+Shapes on older servers: `journeys --old-servers` also compares each reply with the golden shape, so a field added to a reply since the older image was built makes the step fail there (against build 32's image the recording page lacks several newer fields). The shape check runs on older servers too, so a reply field added since the oldest supported release fails there. Use `olderServer` on a step only for an endpoint that older servers don't have.
 
 ## Changing an endpoint safely
 
@@ -208,8 +210,6 @@ To make a field open:
 3. Add its row to the group's table in `src/ScribeWorks.Mobile/src/core/compat/` (`openValues.recordings.ts`, `openValues.voice.ts` or `openValues.account.ts`). `openValues.test.ts` feeds each listed field the value `a_new_value` and expects `'unknown'` back, and it fails if the file and the tables disagree.
 
 The API check reads `app-open-values.json` at each release's tag. A new value passes only for builds whose release lists the field. Builds that went out without the file, and the baseline, count as closed everywhere, so the first value you add to a set fails until every build that predates the list is out of support or you accept the break on purpose. So add the app's handling first, release it, and add the value to the server once the builds without the handling are out of support.
-
-In the runs so far, adding a value to a set that the list names failed against the baseline (builds 14 to 51) and nothing else. The same change passed against a release that listed the field, and failed against a release that didn't.
 
 ## When the check can't run
 
