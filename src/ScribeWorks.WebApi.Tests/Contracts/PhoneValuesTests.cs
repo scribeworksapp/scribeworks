@@ -31,6 +31,9 @@ public class PhoneValuesTests
         ("cleanup-settings", "request", typeof(Features.CleanupSettings.Contracts.UpdateCleanupSettingsRequest)),
         ("setup", "admin-setup", typeof(Features.Setup.AdminSetupView)),
         ("summaries", "summary-card-", typeof(Features.Summaries.Contracts.SummaryCardView)),
+        ("vocabulary", "add-result", typeof(Features.Vocabulary.Contracts.AddTermResult)),
+        ("vocabulary", "page-", typeof(Features.Vocabulary.Contracts.VocabularyPageView)),
+        ("vocabulary", "term-row", typeof(Features.Vocabulary.Contracts.TermRowView)),
         ("vocabulary", "add-request", typeof(Features.Vocabulary.Contracts.AddTermRequest)),
         ("vocabulary", "phone", typeof(Features.Vocabulary.Contracts.PhoneVocabularyView)),
         ("voice-profiles", "chunk-result-", typeof(Features.VoiceProfiles.Contracts.ChunkResult)),
@@ -72,6 +75,15 @@ public class PhoneValuesTests
         Check(JsonNode.Parse("""{"state":"sleeping","inner":{"colour":"red"},"items":[{"colour":"blue"}]}"""), typeof(Sample), "sample.json", "$", problems);
 
         problems.ShouldBe(["sample.json $.state: \"sleeping\" is not one of awake, asleep", "sample.json $.items[0].colour: \"blue\" is not one of red, green"]);
+    }
+
+    [Test]
+    public void Goldens_WhenAListHoldsAValueOutsideTheSet_ShouldNameTheItem()
+    {
+        var problems = new List<string>();
+        Check(JsonNode.Parse("""{"tags":["red","blue",null]}"""), typeof(Tagged), "sample.json", "$", problems);
+
+        problems.ShouldBe(["sample.json $.tags[1]: \"blue\" is not one of red, green", "sample.json $.tags[2]: null is not one of red, green"]);
     }
 
     [Test]
@@ -162,7 +174,18 @@ public class PhoneValuesTests
             if (parameter.GetCustomAttribute<PhoneValuesAttribute>() is { } phone)
             {
                 var nullable = new NullabilityInfoContext().Create(parameter).WriteState == NullabilityState.Nullable;
-                if (!found ? !nullable : !IsAllowed(value, phone, nullable))
+                if (value is JsonArray items)
+                {
+                    // A list of values: each item must be one of the set.
+                    for (var i = 0; i < items.Count; i++)
+                    {
+                        if (!IsAllowed(items[i], phone, false))
+                        {
+                            problems.Add($"{golden} {here}[{i}]: {items[i]?.ToJsonString() ?? "null"} is not one of {string.Join(", ", phone.Values)}");
+                        }
+                    }
+                }
+                else if (!found ? !nullable : !IsAllowed(value, phone, nullable))
                 {
                     var shown = found ? (value?.ToJsonString() ?? "null") : "missing";
                     problems.Add($"{golden} {here}: {shown} is not one of {string.Join(", ", phone.Values)}");
@@ -252,6 +275,8 @@ public class PhoneValuesTests
         IReadOnlyList<SampleInner>? Items);
 
     private sealed record SampleInner([param: PhoneValues("red", "green")] string Colour);
+
+    private sealed record Tagged([param: PhoneValues("red", "green")] IReadOnlyList<string> Tags);
 
     private sealed record Numbers(
         [param: PhoneValues("5", "6")] string State,

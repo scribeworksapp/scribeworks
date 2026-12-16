@@ -41,7 +41,8 @@
       "AiProviderStepView.reason",
       "WhoCanJoinStepView.reason",
       "SignUpSettingsView.mode",
-      "PhoneTermView.list"
+      "PhoneTermView.list",
+      "TermRowView.flags"
     ]
   },
   "closed": {
