@@ -150,6 +150,8 @@ jobs:
           path: models
           key: speaker-models-${{ hashFiles('src/tools/fetch-speaker-models.sh', 'src/tools/speaker-models.sha256') }}
       - run: src/tools/fetch-speaker-models.sh "$SCRIBEWORKS_MODELS_PATH"
+      # OasDelta, which the api check in ScribeWorks.AppCompat.Tests runs: without it those tests fail as "could not run".
+      - run: dotnet tool restore
       - run: dotnet test src/ScribeWorks.slnx --configuration Release
 
   backend-postgres:
@@ -205,6 +207,8 @@ jobs:
           path: models
           key: speaker-models-${{ hashFiles('src/tools/fetch-speaker-models.sh', 'src/tools/speaker-models.sha256') }}
       - run: src/tools/fetch-speaker-models.sh "$SCRIBEWORKS_MODELS_PATH"
+      # OasDelta, which the api check in ScribeWorks.AppCompat.Tests runs: without it those tests fail as "could not run".
+      - run: dotnet tool restore
       - run: dotnet test src/ScribeWorks.slnx --configuration Release
 
   frontend:
@@ -539,9 +543,11 @@ jobs:
       - name: Build this checkout's journey file
         run: pnpm --dir ScribeWorks.Mobile run journey:build
         working-directory: src
+      # Release, as the backend jobs build: the runner's newest SDK (11) fails a Debug build of this project on a static web
+      # assets check (Microsoft.NET.Sdk.BlazorWeb.HotReload), and nothing here needs Debug.
       - name: Check the API and the supported releases
         id: compat
-        run: dotnet run --project src/ScribeWorks.AppCompat
+        run: dotnet run --configuration Release --project src/ScribeWorks.AppCompat
       - name: Check this checkout's app against older servers
         if: ${{ !cancelled() && steps.compat.conclusion != 'skipped' }}
-        run: dotnet run --project src/ScribeWorks.AppCompat -- journeys --old-servers
+        run: dotnet run --configuration Release --project src/ScribeWorks.AppCompat -- journeys --old-servers
