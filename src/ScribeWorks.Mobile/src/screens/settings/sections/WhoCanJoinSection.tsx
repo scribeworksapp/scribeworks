@@ -236,6 +236,8 @@ export function WhoCanJoinSection({ step }: SectionProps) {
         onClose={() => setSheet(false)}
         onSave={async (domain) => {
           if (view.allowedDomains.includes(domain)) return;
+          // With a mode this build doesn't know nothing can be saved: keep the sheet open and the domain typed.
+          if (!firstRun && !requestOf(view)) throw new Error(pickFirst);
           try {
             await change({ ...view, allowedDomains: [...view.allowedDomains, domain] });
           } catch (e) {

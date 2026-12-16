@@ -9,11 +9,9 @@ import {
 
 // Each reply is parsed JSON, so each closed set goes through `known` before any screen sees it.
 export function readAiSettings(reply: AiSettingsView): AiSettingsView {
-  // A reply without tasks (an empty body in a header test) has none to read.
-  const tasks = reply.tasks ?? [];
   return {
     ...reply,
-    tasks: tasks.map((task) => ({
+    tasks: reply.tasks.map((task) => ({
       ...task,
       task: known(aiTasks, task.task),
       where: task.where === null ? null : known(aiWheres, task.where),

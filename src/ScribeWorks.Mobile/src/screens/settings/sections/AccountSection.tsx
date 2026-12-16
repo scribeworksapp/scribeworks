@@ -47,6 +47,8 @@ function methodLine(method: SignInMethod | null, email: string | null): string |
     return email ? `${method.proxy.name} · ${email}` : method.proxy.name;
   }
   if (method?.mode === 'google') return `Signed in with Google${who}`;
+  // A sign-in mode this build doesn't know: signed in, without saying how.
+  if (method?.mode === 'unknown') return 'Signed in';
   return null;
 }
 
@@ -230,7 +232,7 @@ export function AccountSection() {
             accessibilityRole="button"
             accessibilityLabel={sharedLabel}
             onPress={() => router.push('/?shared=1')}
-            style={hairline}
+            style={me.state === 'unknown' ? undefined : hairline}
             pressedStyle={{ backgroundColor: colors.edge }}
           >
             <ListRow

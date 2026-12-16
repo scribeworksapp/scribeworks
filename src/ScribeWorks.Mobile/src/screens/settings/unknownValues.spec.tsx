@@ -86,7 +86,7 @@ describe('a value the app has never seen', () => {
 
   it('an unknown sign-in mode says signed in without saying how', async () => {
     const session = sessionWith({});
-    jest
+    const fetchSpy = jest
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(
         new Response(
@@ -98,8 +98,11 @@ describe('a value the app has never seen', () => {
         <AccountSection />
       </ServicesProvider>,
     );
-    expect(await screen.findByText('Sam · sam@acme.example')).toBeOnTheScreen();
+    // The line reads "Signed in" only once the options reply is applied; before it the card shows the name and email.
+    expect(await screen.findByText('Signed in')).toBeOnTheScreen();
+    expect(fetchSpy.mock.calls.some(([url]) => String(url).includes('/auth/options'))).toBe(true);
     expect(screen.queryByText(/with Google/)).toBeNull();
+    expect(screen.queryByText('Sam · sam@acme.example')).toBeNull();
   });
 
   describe('who can join', () => {
@@ -171,6 +174,16 @@ describe('a value the app has never seen', () => {
       ]);
       expect(step.next).toHaveBeenCalledTimes(1);
     });
+    it('adding a domain with an unknown who-can-join mode keeps the sheet and the domain', async () => {
+      const { wrap, adminSetup } = arrange(unknownMode);
+      await render(wrap(<WhoCanJoinSection />));
+      await fireEvent.press(await screen.findByText('Add a domain'));
+      await fireEvent.changeText(screen.getByLabelText('Domain'), 'new.example');
+      await fireEvent.press(screen.getByLabelText('Add'));
+      expect(await screen.findByText('Pick who can join first.')).toBeOnTheScreen();
+      expect(saves(adminSetup)).toEqual([]);
+      expect(screen.getByLabelText('Domain').props.value).toBe('new.example');
+    });
   });
 
   it('an unknown vocabulary list is listed under all and not editable', async () => {
@@ -222,5 +235,39 @@ describe('a value the app has never seen', () => {
     expect(screen.getByLabelText('Edit kubectl')).toBeOnTheScreen();
     await fireEvent.press(screen.getByLabelText(/^Mine/));
     expect(screen.queryByText('Halyard')).toBeNull();
+  });
+
+  it('an unknown vocabulary flag is left out', async () => {
+    const stored: StoredVocabulary = {
+      stamp: 's',
+      syncedAt: new Date().toISOString(),
+      hotwords: [],
+      counts: { all: 0, mine: 0, server: 0 },
+      rows: [],
+    };
+    const api = createFakeRecordingsApi();
+    const addTerm = api.addTerm;
+    api.addTerm = async (request) => {
+      const result = await addTerm(request);
+      return { ...result, term: { ...result.term, flags: ['unknown'] } };
+    };
+    await render(
+      <ServicesProvider
+        overrides={{
+          api,
+          vocabularyStore: createFakeVocabularyStore(stored),
+          syncVocabulary: jest.fn(async () => undefined),
+        }}
+      >
+        <ToastProvider>
+          <VocabularyScreen />
+        </ToastProvider>
+      </ServicesProvider>,
+    );
+    await fireEvent.press(await screen.findByLabelText('Add a word'));
+    await fireEvent.changeText(screen.getByLabelText('Write as'), 'Okafor');
+    await fireEvent.press(screen.getByText('Save'));
+    await waitFor(() => expect(screen.queryByLabelText('Write as')).not.toBeOnTheScreen());
+    expect(screen.queryByText(/unknown/i)).toBeNull();
   });
 });
