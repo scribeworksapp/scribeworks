@@ -33,9 +33,13 @@ export function cleanRows(segments: CleanSegment[]): TranscriptRow[] {
   }));
 }
 
-// Only a ready or partial run carries segments (C-CL2).
+// Only a ready or partial run carries segments (C-CL2). A state this build doesn't know shows the raw text.
+function cleanSegmentsOf(view: CleanupView | null): CleanSegment[] | null {
+  return view && (view.state === 'ready' || view.state === 'partial') ? view.segments : null;
+}
+
 export function hasCleanText(view: CleanupView | null): boolean {
-  return (view?.segments ?? null) !== null;
+  return cleanSegmentsOf(view) !== null;
 }
 
 export function transcriptRows(
@@ -43,7 +47,8 @@ export function transcriptRows(
   view: CleanupView | null,
   version: TranscriptVersion,
 ): TranscriptRow[] {
-  return version === 'clean' && view?.segments ? cleanRows(view.segments) : rawRows(segments);
+  const clean = cleanSegmentsOf(view);
+  return version === 'clean' && clean ? cleanRows(clean) : rawRows(segments);
 }
 
 // The clean line for each raw segment index, for the speakers list. Empty on Raw, so the list shows the raw words.
@@ -51,8 +56,9 @@ export function cleanLinesByIndex(
   view: CleanupView | null,
   version: TranscriptVersion,
 ): ReadonlyMap<number, TranscriptRow> | undefined {
-  if (version !== 'clean' || !view?.segments) return undefined;
-  return new Map(cleanRows(view.segments).map((r) => [r.index, r]));
+  const clean = cleanSegmentsOf(view);
+  if (version !== 'clean' || !clean) return undefined;
+  return new Map(cleanRows(clean).map((r) => [r.index, r]));
 }
 
 // A line's text cut at its vocabulary fixes. Offsets that do not fit the text are ignored, so a bad span never hides words.

@@ -14,9 +14,9 @@ export interface CleanupStatusProps {
   error?: string | null;
 }
 
-// A run can only start again once nothing is running and a model is set up.
+// A run can only start again from a state this build knows is at rest. A state it doesn't know offers nothing.
 function canPickMode(view: CleanupView): boolean {
-  return view.state !== 'queued' && view.state !== 'running' && view.state !== 'notSetUp';
+  return ['none', 'off', 'ready', 'partial', 'failed'].includes(view.state);
 }
 
 // P12 and D4: clean-up's quiet label at the end of the row. A tap opens the mode menu, or says why there is none.
@@ -25,7 +25,11 @@ export function CleanupStatus({ view, onPickMode, onExplain, error = null }: Cle
   const { colors } = useTheme();
   if (!view) return null;
   const label = cleanupQuietLabel(view);
-  const modeLabel = view.modes.find((m) => m.id === (view.mode ?? view.defaultMode))?.label ?? '';
+  const shown = view.mode ?? view.defaultMode;
+  const modeLabel =
+    shown === 'unknown'
+      ? (view.card?.modeLabel ?? '')
+      : (view.modes.find((m) => m.id === shown)?.label ?? '');
   const pick = canPickMode(view);
   const reason = label?.reason;
   const actionable = pick || reason !== undefined;

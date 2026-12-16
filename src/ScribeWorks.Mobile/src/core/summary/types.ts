@@ -1,14 +1,19 @@
 // Mirrors C1, the summary card view (src/contracts/summaries/summary-card*.json).
-export type SummaryState =
-  | 'none'
-  | 'notSetUp'
-  | 'tooShort'
-  | 'queued'
-  | 'detecting'
-  | 'summarising'
-  | 'combining'
-  | 'failed'
-  | 'ready';
+import type { OrUnknown } from '../compat/known';
+
+export const summaryStates = [
+  'none',
+  'notSetUp',
+  'tooShort',
+  'queued',
+  'detecting',
+  'summarising',
+  'combining',
+  'failed',
+  'ready',
+] as const;
+// A state this build doesn't know arrives as 'unknown' (see readSummary).
+export type SummaryState = OrUnknown<(typeof summaryStates)[number]>;
 
 export interface SummaryTemplateRef {
   id: string;

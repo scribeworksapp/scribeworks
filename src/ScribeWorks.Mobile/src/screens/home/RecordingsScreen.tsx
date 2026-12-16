@@ -45,6 +45,7 @@ import {
   groupRows,
   rowMeta,
   rowWhen,
+  accessLabel,
   sharedMeta,
   sourceChips,
 } from './recordingRows';
@@ -323,11 +324,13 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
                     )
                   }
                   right={
-                    <View style={[styles.accessPill, { borderColor: colors.edgeStrong }]}>
-                      <Text {...chromeText} style={[type.caption, { color: colors.inkMuted }]}>
-                        {item.access === 'link' ? 'Link' : 'View'}
-                      </Text>
-                    </View>
+                    accessLabel(item) === null ? undefined : (
+                      <View style={[styles.accessPill, { borderColor: colors.edgeStrong }]}>
+                        <Text {...chromeText} style={[type.caption, { color: colors.inkMuted }]}>
+                          {accessLabel(item)}
+                        </Text>
+                      </View>
+                    )
                   }
                 />
               </View>

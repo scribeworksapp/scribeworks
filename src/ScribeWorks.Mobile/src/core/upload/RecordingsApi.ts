@@ -1,3 +1,4 @@
+import type { OrUnknown } from '../compat/known';
 import type { SourceKind } from '../sources/types';
 import type { Segment } from '../recordings/types';
 import type { LanguageSpan } from '../languages/spans';
@@ -102,12 +103,18 @@ export interface Me {
 
 // C4 as the phone reads it. The nullable fields are typed by hand: the golden's first row holds a null in every
 // field that is null on either kind of row.
-export type ServerRowAccess = 'owner' | 'view' | 'link';
+export const serverRowAccesses = ['owner', 'view', 'link'] as const;
+export type ServerRowAccess = OrUnknown<(typeof serverRowAccesses)[number]>;
+
+// The kinds this build can name; the server may add more. A reply holds OrUnknown<SourceKind>, a request SourceKind.
+export const serverSourceKinds: readonly SourceKind[] = ['mic', 'file', 'plaud'];
+
+export const serverPageAccesses = ['owner', 'viewer'] as const;
 
 export interface SharedRecordingRow {
   id: string;
   title: string;
-  sourceKind: SourceKind;
+  sourceKind: OrUnknown<SourceKind>;
   sourceLabel: string;
   recordedLabel: string;
   lengthLabel: string;
@@ -127,7 +134,7 @@ export interface SharedRecordingRow {
 // GET /api/recordings?owner=others
 export interface SharedRecordingsPage {
   rows: SharedRecordingRow[];
-  sources: { kind: SourceKind; label: string; count: number }[];
+  sources: { kind: OrUnknown<SourceKind>; label: string; count: number }[];
   total: number;
   totalDurationMs: number;
   isEmpty: boolean;
@@ -150,7 +157,7 @@ export interface ServerRecordingLanguages {
 export interface ServerRecordingPage {
   id: string;
   title: string;
-  sourceKind: SourceKind;
+  sourceKind: OrUnknown<SourceKind>;
   sourceLabel: string;
   recordedLabel: string;
   uploadedLabel: string | null;
@@ -168,7 +175,7 @@ export interface ServerRecordingPage {
   audioLabel: string | null;
   segments: ServerSegment[];
   speakers: SpeakersView;
-  access: 'owner' | 'viewer';
+  access: OrUnknown<(typeof serverPageAccesses)[number]>;
   ownerName: string;
   sharingLabel: string | null;
   sharedLabel: string | null;

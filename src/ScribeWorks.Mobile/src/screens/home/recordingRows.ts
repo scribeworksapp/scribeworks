@@ -81,6 +81,14 @@ export function rowWhen(row: LocalRecording, withDay = false): string {
   return [weekday, time].filter(Boolean).join(' ');
 }
 
+// The pill on a shared row. An access level this build doesn't know gets the server's own words for how it was shared,
+// and no pill when the server sent none: it never guesses "Link" or "View".
+export function accessLabel(row: SharedRecordingRow): string | null {
+  if (row.access === 'link') return 'Link';
+  if (row.access === 'view' || row.access === 'owner') return 'View';
+  return row.sharingLabel;
+}
+
 // "Priya Shah · 2 Dec 2026, 09:05 · 47:31": the owner where the source would be, then the server's own labels.
 export function sharedMeta(row: SharedRecordingRow): string {
   return [row.ownerName, row.recordedLabel, row.lengthLabel].join(' · ');

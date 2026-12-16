@@ -1,4 +1,4 @@
-import type { CleanupView } from '../../core/cleanup/types';
+import type { CleanupBannerKind, CleanupView } from '../../core/cleanup/types';
 import type { PhoneSpeakers, PipelineStage } from '../../core/recordings/types';
 import type { SpeakersState } from '../../core/speakers/SpeakersApi';
 import { pickBanner, type BannerTone } from '../../theme/pickBanner';
@@ -286,12 +286,17 @@ function cleanupNotices(input: NoticeInput): RecordingNotice[] {
   if (!input.onTranscript || !banner) return [];
   const text = `${banner.title} · ${banner.text}`;
   const action = banner.action;
-  const kinds: Partial<Record<string, { tone: BannerTone; kind: NoticeActionKind }>> = {
+  // The kinds with no entry (running, keptRaw, notSetUp) are shown elsewhere, not as a notice.
+  const kinds: Partial<Record<CleanupBannerKind, { tone: BannerTone; kind: NoticeActionKind }>> = {
     failed: { tone: 'failed', kind: 'cleanupRetry' },
     off: { tone: 'suggestion', kind: 'cleanupAgain' },
     partFailed: { tone: 'needs', kind: 'cleanupRetryPart' },
     vocabularyChanged: { tone: 'suggestion', kind: 'cleanupAgain' },
   };
+  // A banner this build doesn't know shows its title and text and no button; so does an action it doesn't know.
+  if (banner.kind === 'unknown') {
+    return [{ id: 'cleanup-unknown', tone: 'suggestion', text, detail: banner.text }];
+  }
   const found = kinds[banner.kind];
   if (!found) return [];
   return [
@@ -300,9 +305,10 @@ function cleanupNotices(input: NoticeInput): RecordingNotice[] {
       tone: found.tone,
       text,
       detail: banner.text,
-      action: action
-        ? { kind: found.kind, label: action.label, partIndex: action.partIndex }
-        : undefined,
+      action:
+        action && action.kind !== 'unknown'
+          ? { kind: found.kind, label: action.label, partIndex: action.partIndex }
+          : undefined,
     },
   ];
 }
