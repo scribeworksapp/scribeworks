@@ -3,6 +3,7 @@ import type { SessionStore } from '../session/SessionStore';
 import { ApiFailure } from '../upload/RecordingsApi';
 import { appUrl } from '../../upload/appUrl';
 import { failureFor, type HttpPorts } from '../../upload/httpRecordingsApi';
+import { readAiSettings, readRecordingAi } from './readAi';
 import type { AiApi, AiSettingsView, RecordingAiView } from './AiApi';
 
 // Failures are ApiFailure as in httpRecordingsApi; a 404 on a recording's AI card is null, not a failure.
@@ -30,13 +31,13 @@ export function createHttpAiApi(
     async getAiSettings() {
       const { status, body } = await get('/api/settings/ai');
       if (status < 200 || status >= 300) throw failureFor(status, body);
-      return JSON.parse(body) as AiSettingsView;
+      return readAiSettings(JSON.parse(body) as AiSettingsView);
     },
     async getRecordingAi(serverId) {
       const { status, body } = await get(`/api/recordings/${encodeURIComponent(serverId)}/ai`);
       if (status === 404) return null;
       if (status < 200 || status >= 300) throw failureFor(status, body);
-      return JSON.parse(body) as RecordingAiView;
+      return readRecordingAi(JSON.parse(body) as RecordingAiView);
     },
   };
 }

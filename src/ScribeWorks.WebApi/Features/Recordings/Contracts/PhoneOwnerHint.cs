@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
@@ -9,4 +10,4 @@ namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 public record PhoneOwnerHint(
     [property: JsonRequired] int Number,
     [property: JsonRequired] double Score,
-    string? ModelSha);
+    [param: PhoneRequired] string? ModelSha);

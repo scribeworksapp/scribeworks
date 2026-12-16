@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { AdminSetupError, type SignUpSettings } from '../../../core/admin/AdminSetupApi';
+import {
+  AdminSetupError,
+  type SignUpRequest,
+  type SignUpSettings,
+} from '../../../core/admin/AdminSetupApi';
+import { whoCanJoinApplies } from '../../../core/admin/readAdmin';
 import { isPublicEmailDomain } from '../../../core/admin/publicEmailDomains';
 import { useServices } from '../../../services/ServicesProvider';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
@@ -13,7 +18,14 @@ import {
 import { IconButton, radius, SettingsRow, space, type, useTheme, useToast } from '../../../theme';
 import { AddDomainSheet } from '../AddDomainSheet';
 
-type Mode = SignUpSettings['mode'];
+type Mode = SignUpRequest['mode'];
+
+const pickFirst = 'Pick who can join first.';
+
+// What to save: null while the server's mode is one this build doesn't know, so saving needs a pick.
+function requestOf(view: SignUpSettings): SignUpRequest | null {
+  return view.mode === 'unknown' ? null : { mode: view.mode, allowedDomains: view.allowedDomains };
+}
 
 const approveText = 'Anyone can sign in with Google, then waits until you approve them';
 const inviteText =
@@ -73,10 +85,15 @@ export function WhoCanJoinSection({ step }: SectionProps) {
       setView(next);
       return;
     }
+    const request = requestOf(next);
+    if (!request) {
+      toast.show(pickFirst, { tone: 'error' });
+      return;
+    }
     const before = view;
     setView(next);
     try {
-      setView(await adminSetup.setSignUp({ mode: next.mode, allowedDomains: next.allowedDomains }));
+      setView(await adminSetup.setSignUp(request));
     } catch (e) {
       setView(before);
       if (!(e instanceof AdminSetupError && e.code === 'invalid_domain')) {
@@ -90,9 +107,14 @@ export function WhoCanJoinSection({ step }: SectionProps) {
   const saveRef = useRef<() => Promise<void>>(async () => undefined);
   saveRef.current = async () => {
     if (!view) return;
+    const request = requestOf(view);
+    if (!request) {
+      toast.show(pickFirst, { tone: 'error' });
+      return;
+    }
     setSaving(true);
     try {
-      await adminSetup.setSignUp({ mode: view.mode, allowedDomains: view.allowedDomains });
+      await adminSetup.setSignUp(request);
     } catch {
       setSaving(false);
       toast.show("Couldn't save that. Try again.", { tone: 'error' });
@@ -214,6 +236,8 @@ export function WhoCanJoinSection({ step }: SectionProps) {
         onClose={() => setSheet(false)}
         onSave={async (domain) => {
           if (view.allowedDomains.includes(domain)) return;
+          // With a mode this build doesn't know nothing can be saved: keep the sheet open and the domain typed.
+          if (!firstRun && !requestOf(view)) throw new Error(pickFirst);
           try {
             await change({ ...view, allowedDomains: [...view.allowedDomains, domain] });
           } catch (e) {
@@ -241,7 +265,7 @@ function useVisible(): boolean {
     }
     let live = true;
     adminSetup.setup().then(
-      (view) => live && setShow(view.whoCanJoin.reason !== 'not_google'),
+      (view) => live && setShow(whoCanJoinApplies(view.whoCanJoin)),
       () => live && setShow(false),
     );
     return () => {

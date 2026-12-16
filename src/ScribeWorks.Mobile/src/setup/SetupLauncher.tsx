@@ -13,7 +13,7 @@ export function SetupLauncher() {
   const router = useRouter();
   const pathname = usePathname();
   const opened = useRef(false);
-  const approved = current !== null && current.me.state !== 'pending';
+  const approved = current !== null && current.me.state === 'approved';
 
   useEffect(() => {
     if (opened.current || !approved || pathname === '/setup') return;

@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Infrastructure;
+
 namespace ScribeWorks.WebApi.Features.Summaries.Contracts;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace ScribeWorks.WebApi.Features.Summaries.Contracts;
 /// TranscriptChanged is true when a correction was saved after the summary was made (D4).
 /// </summary>
 public record SummaryCardView(
-    string State,
+    [param: PhoneValues("none", "notSetUp", "tooShort", "queued", "detecting", "summarising", "combining", "waiting", "failed", "ready")] string State,
     string StateLabel,
     string? StateDetail,
     int? PartsDone,

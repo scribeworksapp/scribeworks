@@ -10,7 +10,7 @@ themselves, as the Trigger column says:
 
 | Workflow | File | Trigger | Does |
 |---|---|---|---|
-| Mobile release | [mobile-release.yml](../.github/workflows/mobile-release.yml) | By hand, or a push to `main` that changes `src/ScribeWorks.Mobile/**` or `store/**` | Builds on EAS, optionally submits to TestFlight and Play internal testing, [sets up TestFlight](#testflight-testers), pushes the store listing. A push run [does all of it, on both platforms](#every-merge-goes-to-testers-and-the-stores). |
+| Mobile release | [mobile-release.yml](../.github/workflows/mobile-release.yml) | By hand, or a push to `main` that changes `src/ScribeWorks.Mobile/**` or `store/**` | Builds on EAS, optionally submits to TestFlight and Play internal testing, [sets up TestFlight](#testflight-testers), pushes the store listing, and [tags the release with its journey file](#what-a-release-leaves-behind). A push run [does all of it, on both platforms](#every-merge-goes-to-testers-and-the-stores). |
 | Store submit | [store-submit.yml](../.github/workflows/store-submit.yml) | By hand | Sends the build testers already have to review. Never pushes the listing. |
 | Store listing | [store-listing.yml](../.github/workflows/store-listing.yml) | Pull requests that touch `store/**` | Pull-request check for `store/`. Not a required check (it is path-filtered). |
 | CI caches | [ci-caches.yml](../.github/workflows/ci-caches.yml) | Push to `main`, or by hand | Saves the Android CI build's caches from `main`. Not part of a release. |
@@ -261,6 +261,38 @@ sleep 10; gh run watch -R scribeworksapp/scribeworks --exit-status $(gh run list
   first review, Play refuses anything but a draft outside internal testing; use `-f play_release_status=draft` once.
 - App Store: attaches the newest processed TestFlight build to the version on Prepare for Submission and submits it
   for review. Release after approval is manual (the listing push sets `automatic_release false`).
+
+## What a release leaves behind
+
+Every finished build leaves a Git tag and a pre-release on GitHub, both named `app-v<version>` (for example
+`app-v0.0.47`). The tag marks the commit that was built. The pre-release holds one file, `app-journey.mjs`: the app's
+own HTTP clients and a scripted journey of what the app does (sign in, upload, read back). It is a pre-release, never
+the latest release.
+
+A pull request's `app-compat` check reads both. It finds the commit from the tag and compares the phone's OpenAPI
+document with the one at that commit. It runs the journey file against the pull request's server, so a change that
+breaks an app people still have fails before it merges. Mobile release's `publish-journey` job creates them after the
+build, and uploads the file again if you re-run it.
+
+Don't delete these tags or pre-releases. Without them the check can't tell what a build needed, and it stops covering
+that build.
+
+A build counts as supported for 60 days after its commit. To keep an older one, add its version to `also` in
+`src/contracts/app-support.json`, in a pull request:
+
+```json
+{ "days": 60, "also": ["0.0.47"] }
+```
+
+To run the checks on your machine, from the repository root:
+
+```bash
+(cd src && pnpm --dir ScribeWorks.Mobile run journey:build)
+dotnet run --project src/ScribeWorks.AppCompat
+dotnet run --project src/ScribeWorks.AppCompat -- journeys --old-servers
+```
+
+The last one needs Docker. Exit code 0 means passed, 1 a check failed, 2 a check couldn't run.
 
 ## Bump the major or minor version
 

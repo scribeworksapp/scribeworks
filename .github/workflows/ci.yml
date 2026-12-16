@@ -30,6 +30,7 @@ jobs:
       # Unlike the other filters this one also applies to a manual run: the image job costs minutes on two architectures.
       image: ${{ steps.filter.outputs.image == 'true' }}
       store: ${{ github.event_name != 'pull_request' || steps.filter.outputs.store == 'true' }}
+      appcompat: ${{ github.event_name != 'pull_request' || steps.filter.outputs.appcompat == 'true' }}
     steps:
       # On a pull request the filter reads the changed files from the API; on a push it diffs the commits, so it needs a checkout.
       - uses: actions/checkout@v4
@@ -82,6 +83,17 @@ jobs:
               - store/**
               - .github/workflows/ci.yml
               - .github/workflows/mobile-release.yml
+            # What can break an installed app: the server, the phone's clients, and the checks themselves.
+            appcompat:
+              - *workspace
+              - src/ScribeWorks.WebApi/**
+              - src/ScribeWorks.AppCompat/**
+              - src/ScribeWorks.AppCompat.Tests/**
+              - src/Directory.Build.props
+              - src/ScribeWorks.Mobile/**
+              - src/ScribeWorks.Core.Client/**
+              - src/contracts/**
+              - dotnet-tools.json
 
   backend:
     runs-on: ubuntu-latest
@@ -495,3 +507,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -I -m unittest discover -s store/tests
+
+  # Keeps installed phone apps working (appcompat filter): the phone's OpenAPI document against each supported release,
+  # and each release's own client against this server (src/ScribeWorks.AppCompat). Not a required check. Both commands
+  # fail the job, and the second runs even when the first failed, so one run shows every problem.
+  app-compat:
+    needs: changes
+    if: needs.changes.outputs.appcompat == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Every tag and commit, so a release's commit can be found; the file contents of old commits are fetched only when read.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: src/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: src/pnpm-lock.yaml
+      - run: dotnet tool restore
+      - run: pnpm install --frozen-lockfile --filter scribe-works-mobile...
+        working-directory: src
+      - name: Build this checkout's journey file
+        run: pnpm --dir ScribeWorks.Mobile run journey:build
+        working-directory: src
+      - name: Check the API and the supported releases
+        id: compat
+        run: dotnet run --project src/ScribeWorks.AppCompat
+      - name: Check this checkout's app against older servers
+        if: ${{ !cancelled() && steps.compat.conclusion != 'skipped' }}
+        run: dotnet run --project src/ScribeWorks.AppCompat -- journeys --old-servers
