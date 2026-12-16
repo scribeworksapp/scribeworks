@@ -173,7 +173,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         }
 
         var contentType = recording.AudioContentType!;
-        var downloadName = download ? $"{recording.Title}.{RecordingLabels.Extension(contentType)}" : null;
+        var downloadName = download ? RecordingLabels.DownloadName(recording.Title, contentType) : null;
         var content = await blobs.OpenReadAsync(recording.AudioBlobKey, cancellationToken);
         if (content is null)
         {

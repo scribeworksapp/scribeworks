@@ -8,7 +8,8 @@ using ScribeWorks.WebApi.Infrastructure;
 namespace ScribeWorks.WebApi.Features.Webhooks.Delivery;
 
 // Answers a fetch link: the transcript as JSON, or the audio bytes. Anything that isn't a good link to a recording that is
-// still there and still sent to webhooks is the same 404, and the reply never says why.
+// still there and still sent to webhooks is the same 404, and the reply never says why. A link an agent was given (get_audio_link)
+// is for audio of a recording its person owns, so it skips the webhook opt-out and needs only that the recording is not deleted.
 public interface IFetchReader
 {
     Task<IActionResult> OpenAsync(string token, CancellationToken cancellationToken = default);
@@ -23,7 +24,7 @@ public sealed class FetchReader(AppDbContext db, IFetchLinks links, IBlobStore b
     {
         var target = links.Read(token) ?? throw new NotFoundException(NOT_FOUND);
         var recording = await db.Recordings.AsNoTracking()
-            .SingleOrDefaultAsync(r => r.Id == target.RecordingId && r.DeletedAt == null && r.SendToWebhooks, cancellationToken)
+            .SingleOrDefaultAsync(r => r.Id == target.RecordingId && r.DeletedAt == null && (target.ForAgent || r.SendToWebhooks), cancellationToken)
             ?? throw new NotFoundException(NOT_FOUND);
 
         if (target.Kind == FetchLinks.AUDIO)
