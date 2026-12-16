@@ -11,7 +11,12 @@ public interface IFetchLinks
 {
     FetchLink Issue(string kind, Guid recordingId);
 
-    // Null for a token that is tampered with, made for another purpose, or past its expiry. It never says which.
+    // A one-hour audio link for an agent (SCR-1540). It is sealed for its own purpose, so a webhook token never reads as an
+    // agent link and an agent token never reads as a webhook link.
+    FetchLink IssueForAgent(Guid recordingId);
+
+    // Null for a token that is tampered with, made for another purpose, or past its expiry. It never says which. Target.ForAgent
+    // says which kind of link it was.
     FetchTarget? Read(string token);
 }
 
@@ -24,25 +29,41 @@ public sealed class FetchLinks(IDataProtectionProvider protection, TimeProvider 
 
     private const string PURPOSE = "webhook-fetch";
 
+    private const string AGENT_PURPOSE = "agent-fetch";
+
     private const char SEPARATOR = '|';
 
     private static readonly TimeSpan LIFETIME = TimeSpan.FromHours(24);
 
-    private IDataProtector Protector => protection.CreateProtector(PURPOSE);
+    private static readonly TimeSpan AGENT_LIFETIME = TimeSpan.FromHours(1);
 
-    public FetchLink Issue(string kind, Guid recordingId)
-    {
-        var expiresAt = DateTimeOffset.FromUnixTimeSeconds((clock.GetUtcNow() + LIFETIME).ToUnixTimeSeconds());
-        var plain = string.Join(SEPARATOR, kind, recordingId.ToString("D"), expiresAt.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
-        return new FetchLink(Protector.Protect(plain), expiresAt);
-    }
+    public FetchLink Issue(string kind, Guid recordingId) => Seal(PURPOSE, kind, recordingId, LIFETIME);
+
+    public FetchLink IssueForAgent(Guid recordingId) => Seal(AGENT_PURPOSE, AUDIO, recordingId, AGENT_LIFETIME);
 
     public FetchTarget? Read(string token)
+    {
+        if (Open(PURPOSE, token, forAgent: false) is { } webhook)
+        {
+            return webhook;
+        }
+
+        return Open(AGENT_PURPOSE, token, forAgent: true) is { Kind: AUDIO } agent ? agent : null;
+    }
+
+    private FetchLink Seal(string purpose, string kind, Guid recordingId, TimeSpan lifetime)
+    {
+        var expiresAt = DateTimeOffset.FromUnixTimeSeconds((clock.GetUtcNow() + lifetime).ToUnixTimeSeconds());
+        var plain = string.Join(SEPARATOR, kind, recordingId.ToString("D"), expiresAt.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
+        return new FetchLink(protection.CreateProtector(purpose).Protect(plain), expiresAt);
+    }
+
+    private FetchTarget? Open(string purpose, string token, bool forAgent)
     {
         string plain;
         try
         {
-            plain = Protector.Unprotect(token);
+            plain = protection.CreateProtector(purpose).Unprotect(token);
         }
         catch (System.Security.Cryptography.CryptographicException)
         {
@@ -58,6 +79,6 @@ public sealed class FetchLinks(IDataProtectionProvider protection, TimeProvider 
             return null;
         }
 
-        return clock.GetUtcNow().ToUnixTimeSeconds() > expiry ? null : new FetchTarget(parts[0], recordingId);
+        return clock.GetUtcNow().ToUnixTimeSeconds() > expiry ? null : new FetchTarget(parts[0], recordingId, forAgent);
     }
 }

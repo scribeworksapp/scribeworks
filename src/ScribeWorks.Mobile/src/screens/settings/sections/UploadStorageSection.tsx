@@ -7,6 +7,8 @@ import { radius, SettingsRow, space, Toggle, useTheme, useToast } from '../../..
 import { settingsSectionTestIds } from '../../screenTestIds';
 import { OptionSheet } from '../OptionSheet';
 import { WhatLeavesSheet } from '../WhatLeavesSheet';
+import { ImproveRow } from '../improve/ImproveRow';
+import { useUploadAudioSwitch } from '../improve/useUploadAudioSwitch';
 
 // 0 keeps audio forever.
 export const keepAudioOptions = [
@@ -34,20 +36,23 @@ const uploadAudioDescription = 'Off keeps audio on this phone; only text is sent
 // P5 words the same switch for someone setting up: what it buys them.
 function UploadAudioRow({ inStep }: { inStep?: boolean }) {
   const uploadSettings = useUploadSettings();
-  const failed = useSaveFailed();
+  const turnOff = useUploadAudioSwitch();
   return (
-    <SettingsRow
-      title="Upload audio"
-      description={inStep ? 'So you can play it on the web' : uploadAudioDescription}
-      right={
-        <Toggle
-          accessibilityLabel="Upload audio"
-          value={uploadSettings.get().uploadAudio}
-          onChange={(next) => uploadSettings.set({ uploadAudio: next })}
-          onError={failed}
-        />
-      }
-    />
+    <>
+      <SettingsRow
+        title="Upload audio"
+        description={inStep ? 'So you can play it on the web' : uploadAudioDescription}
+        right={
+          <Toggle
+            accessibilityLabel="Upload audio"
+            value={uploadSettings.get().uploadAudio}
+            onChange={turnOff.onChange}
+            onError={turnOff.onError}
+          />
+        }
+      />
+      {turnOff.sheet}
+    </>
   );
 }
 
@@ -91,6 +96,9 @@ export function UploadStorageSection({ step }: SectionProps) {
       >
         <SettingsAnchor rowId="upload-storage.upload-audio">
           <UploadAudioRow inStep={step !== undefined} />
+        </SettingsAnchor>
+        <SettingsAnchor rowId="upload-storage.improve-transcription">
+          <ImproveRow divider />
         </SettingsAnchor>
         <SettingsAnchor rowId="upload-storage.mobile-data">
           <View style={divider}>
@@ -150,6 +158,12 @@ const search: readonly SearchEntry[] = [
     description: uploadAudioDescription,
     keywords: ['privacy', 'text only', 'send', 'speakers'],
     Row: UploadAudioRow,
+  },
+  {
+    rowId: 'upload-storage.improve-transcription',
+    title: 'Help improve transcription',
+    description: 'Lets this server learn from your recordings',
+    keywords: ['training', 'corrections', 'correct words', 'speech model', 'opt in'],
   },
   {
     rowId: 'upload-storage.mobile-data',

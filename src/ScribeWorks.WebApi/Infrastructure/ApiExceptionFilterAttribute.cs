@@ -17,7 +17,7 @@ public sealed class ApiExceptionFilterAttribute : ExceptionFilterAttribute
             UnauthorizedException e => new ObjectResult(new ErrorResponse(e.Message)) { StatusCode = StatusCodes.Status401Unauthorized },
             ForbiddenException e => new ObjectResult(new ErrorResponse(e.Message)) { StatusCode = StatusCodes.Status403Forbidden },
             GoneException e => new ObjectResult(new ErrorResponse(e.Message)) { StatusCode = StatusCodes.Status410Gone },
-            ConflictException e => new ConflictObjectResult(new ErrorResponse(e.Message)),
+            ConflictException e => new ConflictObjectResult(e.Body ?? new ErrorResponse(e.Message)),
             UnsupportedMediaTypeException e => new ObjectResult(new ErrorResponse(e.Message)) { StatusCode = StatusCodes.Status415UnsupportedMediaType },
             TooManyRequestsException e => new ObjectResult(new ErrorResponse(e.Message)) { StatusCode = StatusCodes.Status429TooManyRequests },
             _ => null,

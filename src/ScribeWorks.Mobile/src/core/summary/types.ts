@@ -74,4 +74,6 @@ export interface SummaryCard {
   copyText: string | null;
   details: SummaryDetails | null;
   suggestedTitle?: string | null;
+  // SCR-1425: a correction was saved on the web after this summary was made. The phone doesn't show it.
+  transcriptChanged: boolean;
 }

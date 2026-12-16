@@ -33,3 +33,4 @@ export { ExternalLinkIcon } from './ExternalLinkIcon';
 export { UsersIcon } from './UsersIcon';
 export { BookIcon } from './BookIcon';
 export { AlertIcon } from './AlertIcon';
+export { WaveformIcon } from './WaveformIcon';

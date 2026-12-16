@@ -20,6 +20,10 @@ export interface TranscribeResult {
   language: string;
   engine: string;
   words: number;
+  // Time spent decoding phrases in this run, in ms.
+  decodeMs: number;
+  // Whether vocabulary hints went to the engine.
+  vocabularyHints: boolean;
 }
 
 export interface Transcriber {

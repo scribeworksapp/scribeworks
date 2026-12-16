@@ -250,6 +250,17 @@ export function describeRecordingsRepoContract(
       ]);
     });
 
+    it('transcription: the run is kept, and a patch of undefined clears it', async () => {
+      const { recording } = await repo.add(input());
+      expect(recording.transcription).toBeUndefined();
+      const run = { modelId: 'whisper-small', transcribingMs: 9, heatPauses: 1, batteryPauses: 2 };
+
+      expect((await repo.update(recording.id, { transcription: run })).transcription).toEqual(run);
+      expect((await repo.get(recording.id))?.transcription).toEqual(run);
+      await repo.update(recording.id, { transcription: undefined });
+      expect((await repo.get(recording.id))?.transcription).toBeUndefined();
+    });
+
     it('languages: a patch can set the spans and clear transcriptPending, and clearSegments keeps them', async () => {
       const { recording } = await repo.add(input());
       expect(recording.languages).toBeUndefined();

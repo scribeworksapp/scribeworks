@@ -27,4 +27,9 @@ public class ServerSettings
     public string? SignUpMode { get; set; }
 
     public string? AllowedDomains { get; set; }
+
+    // The admin's switch for Help improve transcription (on by default) and when an admin last changed it; null = never changed.
+    public bool ImproveTranscriptionEnabled { get; set; } = true;
+
+    public DateTimeOffset? ImproveTranscriptionChangedAt { get; set; }
 }
