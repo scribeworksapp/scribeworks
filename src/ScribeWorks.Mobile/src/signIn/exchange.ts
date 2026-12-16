@@ -1,5 +1,6 @@
 import type { Session } from '../core/session/SessionStore';
 import { appUrl } from '../upload/appUrl';
+import { readMe } from '../core/account/readMe';
 import type { Me } from '../core/upload/RecordingsApi';
 
 // C4 exchange: POST /api/app/auth/device-sessions/exchange { code, verifier } answers 201 { session, secret, me }; a refusal is
@@ -26,10 +27,12 @@ export function parseExchangeResponse(serverUrl: string, body: unknown): Session
   if (typeof session.id !== 'string' || typeof secret !== 'string' || !secret) {
     throw new ExchangeError(null);
   }
-  if (me.signedIn !== true || (me.state !== 'approved' && me.state !== 'pending')) {
+  if (me.signedIn !== true || typeof me.state !== 'string') {
     throw new ExchangeError(null);
   }
-  return { serverUrl, secret, deviceId: session.id, me: me as unknown as Me };
+  // An account state this build doesn't know reads as 'unknown' (readMe): the sign-in works and the screens show the
+  // least they can, instead of the sign-in failing.
+  return { serverUrl, secret, deviceId: session.id, me: readMe(me as unknown as Me) };
 }
 
 export async function exchangeCode(
