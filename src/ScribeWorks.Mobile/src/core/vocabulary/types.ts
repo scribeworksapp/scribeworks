@@ -1,6 +1,9 @@
+import type { OrUnknown } from '../compat/known';
 // SCR-4 vocabulary contracts as the phone reads them (C-V2, C-V3, C-V7). The goldens are in src/contracts/vocabulary/.
-export type VocabularyList = 'mine' | 'server';
-export type VocabularyTermSource = 'typed' | 'transcript' | 'csv';
+export const vocabularyLists = ['mine', 'server'] as const;
+export type VocabularyList = (typeof vocabularyLists)[number];
+export const vocabularyTermSources = ['typed', 'transcript', 'csv'] as const;
+export type VocabularyTermSource = (typeof vocabularyTermSources)[number];
 
 // One row of the phone's vocabulary list (C-V7).
 export interface PhoneVocabularyRow {
@@ -8,7 +11,7 @@ export interface PhoneVocabularyRow {
   writeAs: string;
   heardAs: string[];
   note: string | null;
-  list: VocabularyList;
+  list: OrUnknown<VocabularyList>;
   locked: boolean;
   overridesServer: boolean;
   appliedLabel: string;
@@ -39,7 +42,8 @@ export interface AddTermRequest {
   cleanUpRecordingIds: string[];
 }
 
-export type TermFlag = 'commonWord' | 'overridesServer' | 'spellingOnly';
+export const termFlags = ['commonWord', 'overridesServer', 'spellingOnly'] as const;
+export type TermFlag = (typeof termFlags)[number];
 
 // C-V2 TermRowView, as the add and update calls answer it.
 export interface TermRowView {
@@ -51,7 +55,7 @@ export interface TermRowView {
   lastAppliedLabel: string;
   addedLabel: string;
   addedByLabel: string;
-  flags: TermFlag[];
+  flags: OrUnknown<TermFlag>[];
   cleaningCount: number;
 }
 

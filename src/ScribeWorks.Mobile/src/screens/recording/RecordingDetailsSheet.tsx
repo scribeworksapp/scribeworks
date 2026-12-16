@@ -64,7 +64,7 @@ export function RecordingDetailsSheet({
         </View>
         <LanguagesRow rec={rec} segments={segments} last={tasks.length === 0} />
         {tasks.map((task, i) => (
-          <View key={task.task} style={[...row, i === tasks.length - 1 && styles.last]}>
+          <View key={`${task.task}-${i}`} style={[...row, i === tasks.length - 1 && styles.last]}>
             <View style={styles.grow}>
               <Text {...chromeText} style={title}>
                 {task.label}

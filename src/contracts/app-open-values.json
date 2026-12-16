@@ -8,7 +8,22 @@
       "PhoneVoiceProfile.state"
     ],
     "recordings": [],
-    "account": []
+    "account": [
+      "MeView.state",
+      "AuthOptionsView.mode",
+      "AuthOptionsView.signupMode",
+      "TaskModelView.task",
+      "TaskModelView.where",
+      "TaskModelView.fallbackWhere",
+      "RecordingAiTaskView.task",
+      "RecordingAiTaskView.where",
+      "RegenerateOptionView.where",
+      "AiProviderStepView.reason",
+      "WhoCanJoinStepView.reason",
+      "SignUpSettingsView.mode",
+      "PhoneTermView.list",
+      "TermRowView.flags"
+    ]
   },
   "closed": {}
 }
