@@ -50,13 +50,13 @@ const holdingJoiner = (on: (s: Segment) => void) => {
   return { push: (s: Segment) => void held.push(s), flush: () => held.splice(0).forEach(on) };
 };
 
-// Three phrases about two seconds apart.
+// Three phrases about three seconds apart, so the 1 s merge keeps them separate.
 const three = concat(
   hiss(500, 0.002),
   speech(800),
-  hiss(900, 0.002, 2),
+  hiss(2000, 0.002, 2),
   speech(800),
-  hiss(900, 0.002, 3),
+  hiss(2000, 0.002, 3),
   speech(800),
   hiss(1200, 0.002, 4),
 );
