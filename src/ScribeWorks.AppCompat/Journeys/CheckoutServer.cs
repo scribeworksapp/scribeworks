@@ -33,12 +33,15 @@ public sealed class CheckoutServer : JourneyServer
         Directory.CreateDirectory(folder);
         var address = new Uri($"http://127.0.0.1:{FreePort.Find()}");
         var account = TestAccount.Random();
-        var start = new ProcessStartInfo(Environment.ProcessPath ?? throw new JourneyServerException("The dotnet host is unknown."))
+        // Environment.ProcessPath is AppCompat's own launcher under `dotnet run`, not dotnet. dotnet sets DOTNET_HOST_PATH for its children.
+#pragma warning disable S4036 // dotnet is looked up on PATH like git and node
+        var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } host ? host : "dotnet")
         {
             WorkingDirectory = AppContext.BaseDirectory,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
+#pragma warning restore S4036
         start.ArgumentList.Add(dll);
         start.Environment["ASPNETCORE_URLS"] = address.ToString();
         start.Environment["SCRIBEWORKS_PUBLIC_URL"] = address.ToString().TrimEnd('/');

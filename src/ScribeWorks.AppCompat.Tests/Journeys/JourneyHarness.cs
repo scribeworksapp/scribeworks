@@ -1,0 +1,56 @@
+using ScribeWorks.AppCompat.Checks;
+using ScribeWorks.AppCompat.Journeys;
+
+namespace ScribeWorks.AppCompat.Tests.Journeys;
+
+// One check wired to stubs for the releases, the download and the servers, with real Node running small scripts.
+public sealed class JourneyHarness : IDisposable
+{
+    private readonly StringWriter _output = new();
+
+    public JourneyHarness(FakeJourneyServers servers, string[] versions, TimeSpan? timeout = null)
+    {
+        Root = Path.Combine(Path.GetTempPath(), "appcompat-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Root);
+        Servers = servers;
+        Handler = new StubHandler();
+        Settings = new JourneySettings(timeout ?? TimeSpan.FromSeconds(30), Path.Combine(Root, "cache"), "node", false, null, null);
+        Check = new JourneysCheck(
+            new FakeReleases(versions.Select(FakeReleases.Release).ToArray()),
+            new FakeOrigin(),
+            new JourneyFiles(new StubHttpClientFactory(Handler), Settings),
+            servers,
+            new NodeJourneyRunner(Settings, TimeProvider.System),
+            new JourneyOutput(_output, Settings));
+    }
+
+    public string Root { get; }
+
+    public FakeJourneyServers Servers { get; }
+
+    public StubHandler Handler { get; }
+
+    public JourneySettings Settings { get; }
+
+    public JourneysCheck Check { get; }
+
+    public string Output => _output.ToString();
+
+    // How many times a journey file ran: each one appends a line next to itself.
+    public int Runs => Directory.Exists(Settings.CacheFolder)
+        ? Directory.GetFiles(Settings.CacheFolder, "*.ran", SearchOption.AllDirectories).Sum(f => File.ReadAllLines(f).Length)
+        : 0;
+
+    public void BuildCheckoutFile(string script)
+    {
+        var folder = Path.Combine(Root, "src", "ScribeWorks.Mobile", "dist-journey");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, JourneyFiles.ASSET), script);
+    }
+
+    public string CheckoutFile => Path.Combine(Root, "src", "ScribeWorks.Mobile", "dist-journey", JourneyFiles.ASSET);
+
+    public Task<CheckResult> RunAsync(bool oldServers = false) => Check.RunAsync(new CheckOptions(Root, OldServers: oldServers), CancellationToken.None);
+
+    public void Dispose() => Directory.Delete(Root, recursive: true);
+}
