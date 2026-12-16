@@ -75,6 +75,16 @@ runs:
         restore-keys: |
           mobile-android-ccache-${{ hashFiles('src/pnpm-lock.yaml', 'src/ScribeWorks.Mobile/app.json') }}-ndk${{ steps.ndk.outputs.version }}-
           mobile-android-ccache-
+    # Robolectric downloads its android-all jar from Maven Central into ~/.m2 the first time a test needs it. That is
+    # outside ~/.gradle, so it was never cached and every run depended on Maven Central answering (SCR-1442).
+    - id: robolectric-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: mobile-android-robolectric-${{ hashFiles('src/ScribeWorks.Mobile/targets/wear/build.gradle') }}-${{ github.run_id }}
+        restore-keys: |
+          mobile-android-robolectric-${{ hashFiles('src/ScribeWorks.Mobile/targets/wear/build.gradle') }}-
+          mobile-android-robolectric-
     - name: Cache restore result
       shell: bash
       env:
@@ -197,7 +207,16 @@ runs:
         if [ -n "$NDK_VERSION" ]; then args+=("-PndkVersion=$NDK_VERSION"); fi
         ./gradlew projects --console=plain | tee wear-projects.txt
         grep -q "':wear'" wear-projects.txt
-        ./gradlew :wear:testDebugUnitTest "${args[@]}"
+        # Robolectric fetches its android-all jar from Maven Central when ~/.m2 has none, and that download can fail
+        # for a moment. Retry the whole task once after a pause, and print the real reason if it still fails: Gradle
+        # shows only "IOException at HttpURLConnection". The tests are not skipped, and a real failure fails twice.
+        if ! ./gradlew :wear:testDebugUnitTest "${args[@]}"; then
+          grep -rhoE 'Server returned HTTP response code[^&<]*|Unable to download[^&<]*|robolectric[^ ]*android-all[^&<]*' \
+            ../targets/wear/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | sort -u | head -10 || true
+          echo "Retrying :wear:testDebugUnitTest once in 30 s."
+          sleep 30
+          ./gradlew :wear:cleanTestDebugUnitTest :wear:testDebugUnitTest "${args[@]}"
+        fi
         # A result file proves nothing (skipped tests pass), so count tests minus skipped and fail on 0.
         ran=0
         for f in ../targets/wear/build/test-results/testDebugUnitTest/*.xml; do
@@ -229,6 +248,12 @@ runs:
           ~/.gradle/caches
           ~/.gradle/wrapper
         key: mobile-android-gradle-${{ hashFiles('src/pnpm-lock.yaml', 'src/ScribeWorks.Mobile/app.json') }}-ndk${{ steps.ndk.outputs.version }}-${{ github.run_id }}
+    - name: Save the Robolectric jars
+      if: inputs.save-caches == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: mobile-android-robolectric-${{ hashFiles('src/ScribeWorks.Mobile/targets/wear/build.gradle') }}-${{ github.run_id }}
     - name: Save the ccache cache
       if: inputs.save-caches == 'true'
       uses: actions/cache/save@v4
