@@ -293,7 +293,9 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
   const naming = speakersRecording?.speakers.rows.find((r) => r.id === namingId) ?? null;
 
   // P5 also shows for a phone fallback before the server has a view: with Upload audio on the audio is on its way.
-  const phoneFallback = isPhoneFallback(rec.speakers) && speakersState !== 'done';
+  // A state this build doesn't know offers no phone-fallback actions either.
+  const phoneFallback =
+    isPhoneFallback(rec.speakers) && speakersState !== 'done' && speakersState !== 'unknown';
   const noticeUploading =
     rec.uploadAudioOnce === true && !rec.audioUploaded && !rec.error
       ? true

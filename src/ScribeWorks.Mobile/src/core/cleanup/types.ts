@@ -130,6 +130,9 @@ export interface CleanupModeInfo {
   label: string;
   description: string;
   example: string;
+  // Set by readCleanupSettings: this is the mode the reply names as the default, whatever its id became. Lets a mode
+  // this build doesn't know be picked out by its label.
+  isDefault?: boolean;
 }
 
 // C-S1: GET and PUT /api/settings/cleanup.

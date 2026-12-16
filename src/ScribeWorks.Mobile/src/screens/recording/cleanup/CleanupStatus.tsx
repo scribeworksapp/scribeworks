@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { modeLabelFor } from '../../../core/cleanup/modeLabel';
 import type { CleanupView } from '../../../core/cleanup/types';
 import { chromeText, Icon, space, Tappable, type, useTheme } from '../../../theme';
 import { cleanupQuietLabel } from '../recordingNotices';
@@ -28,8 +29,8 @@ export function CleanupStatus({ view, onPickMode, onExplain, error = null }: Cle
   const shown = view.mode ?? view.defaultMode;
   const modeLabel =
     shown === 'unknown'
-      ? (view.card?.modeLabel ?? '')
-      : (view.modes.find((m) => m.id === shown)?.label ?? '');
+      ? (view.card?.modeLabel ?? modeLabelFor(view.modes, shown) ?? '')
+      : (modeLabelFor(view.modes, shown) ?? '');
   const pick = canPickMode(view);
   const reason = label?.reason;
   const actionable = pick || reason !== undefined;

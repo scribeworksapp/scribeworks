@@ -12,7 +12,11 @@ export function readCleanupSettings(reply: CleanupSettingsView): CleanupSettings
     ...reply,
     openIn: known(cleanupOpenIns, reply.openIn),
     defaultMode: known(cleanupModes, reply.defaultMode),
-    modes: reply.modes.map((mode) => ({ ...mode, id: known(cleanupModes, mode.id) })),
+    modes: reply.modes.map((mode) => ({
+      ...mode,
+      id: known(cleanupModes, mode.id),
+      isDefault: mode.id === reply.defaultMode,
+    })),
     model: { ...reply.model, state: known(cleanupModelStates, reply.model.state) },
   };
 }

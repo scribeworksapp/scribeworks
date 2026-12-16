@@ -59,7 +59,10 @@ describe('cleanSegments', () => {
 describe('cleanSegments with a state this build does not know', () => {
   it('shows the raw text, whatever the view carries', () => {
     const unknown = { ...view('clean', true), state: 'unknown' } as CleanupView;
-    expect(transcriptRows([], unknown, 'clean')).toEqual([]);
+    const raw = [{ startMs: 0, endMs: 1, text: 'raw' }];
+    const rows = transcriptRows(raw, unknown, 'clean');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].text).toBe('raw');
     expect(hasCleanText(unknown)).toBe(false);
   });
 });

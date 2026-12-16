@@ -235,6 +235,19 @@ describe('shared recording', () => {
     expect(screen.queryByLabelText(`Name ${first.label}`)).not.toBeOnTheScreen();
   });
 
+  it('an unknown speaker state shows the speakers the server sent, with no finding line', async () => {
+    const view = await createFakeSpeakersApi().get('server-1');
+    await withPage((page) => ({
+      ...page,
+      speakers: { ...view.speakers, state: 'unknown' as const },
+      segments: view.segments,
+    }));
+    const first = view.speakers.rows[0];
+    expect((await screen.findAllByText(first.label)).length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId(`speaker-name-${first.id}`).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Finding speakers/)).not.toBeOnTheScreen();
+  });
+
   it('SharedRecordingScreen: the menu opens in the shared sheet', async () => {
     await setup();
     await screen.findByText('Okay, let us start.');

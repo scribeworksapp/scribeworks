@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { serverSpeakersShown } from '../../../core/speakers/serverSpeakersShown';
 import { FlatList, StyleSheet, Text, View, type ListRenderItem } from 'react-native';
 import type { LocalRecording, Segment, SpeakerTurn } from '../../../core/recordings/types';
 import { chromeText, fonts, Icon, space, Tappable, type, useTheme } from '../../../theme';
@@ -35,7 +36,7 @@ export function PhoneSpeakersPanel({
   const found = rec.speakers?.state === 'done' && rec.speakers.where === 'phone';
   // The server's view only matters once the audio is up; until then there is nothing to read.
   const server = useSpeakers(rec.audioUploaded ? rec.serverId : undefined, rec.audioUploaded);
-  const open = found && server.state !== 'done';
+  const open = found && !serverSpeakersShown(server.state, server.view?.speakers.rows.length ?? 0);
   useEffect(() => {
     if (!open) onShowing?.(false);
   }, [open, onShowing]);

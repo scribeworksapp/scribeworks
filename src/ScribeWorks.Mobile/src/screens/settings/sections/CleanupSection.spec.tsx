@@ -67,9 +67,20 @@ describe('clean-up settings with a value this build does not know', () => {
     await waitFor(() => expect(put).toHaveBeenCalledWith({ autoCleanUp: false }));
   });
 
-  it('an unknown default mode shows no value and ticks nothing', async () => {
+  it("an unknown default mode shows the server's label and ticks nothing", async () => {
     const api = createFakeRecordingsApi();
-    api.cleanupSettings = { ...api.cleanupSettings, defaultMode: 'unknown' };
+    const brisk = {
+      id: 'unknown' as const,
+      label: 'Brisk',
+      description: 'New.',
+      example: '',
+      isDefault: true,
+    };
+    api.cleanupSettings = {
+      ...api.cleanupSettings,
+      defaultMode: 'unknown',
+      modes: [...api.cleanupSettings.modes.map((m) => ({ ...m, isDefault: false })), brisk],
+    };
     await render(
       <ToastProvider>
         <ServicesProvider overrides={{ api }}>
@@ -77,6 +88,7 @@ describe('clean-up settings with a value this build does not know', () => {
         </ServicesProvider>
       </ToastProvider>,
     );
+    expect(await screen.findByText('Brisk')).toBeOnTheScreen();
     await fireEvent.press(await screen.findByText('Default mode'));
     for (const name of ['Verbatim', 'Light', 'Polished']) {
       expect(screen.getByRole('radio', { name }).props.accessibilityState.selected).toBe(false);

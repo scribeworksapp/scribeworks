@@ -98,6 +98,13 @@ export const recordingsOpenValues: OpenValueRow[] = [
     read: (reply) => client(reply).getCleanup('r1'),
   },
   {
+    // The same schema in the settings reply, which has its own reader.
+    field: 'CleanupModeView.id',
+    golden: settings,
+    path: ['modes', 0, 'id'],
+    read: (reply) => client(reply).getCleanupSettings(),
+  },
+  {
     field: 'CleanupBannerView.kind',
     golden: cleanupBanner,
     path: ['banner', 'kind'],
