@@ -97,7 +97,8 @@ public class ApiCheckTests
         (await RunAsync()).ShouldBe(CheckResult.Failed);
         var text = _output.ToString();
         text.ShouldContain("Breaks app 0.0.52 and 0.0.53.");
-        text.Split("Breaks app").Length.ShouldBe(2, text);
+        var plainLines = text.Split('\n').Where(line => !line.StartsWith("::error::", StringComparison.Ordinal));
+        string.Join('\n', plainLines).Split("Breaks app").Length.ShouldBe(2, text);
     }
 
     [Test]
