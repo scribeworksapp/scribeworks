@@ -184,5 +184,5 @@ public sealed class ApiCheck(ISupportedReleases releases, TextWriter output) : I
     }
 
     private static string Describe(DocumentGroup group)
-        => group.IsBaseline ? BASELINE_NAME : $"app {Builds.Describe(group.Versions)}";
+        => group.IsBaseline ? BASELINE_NAME : Builds.Describe(group.Versions);
 }
