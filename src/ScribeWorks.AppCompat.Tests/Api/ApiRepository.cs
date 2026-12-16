@@ -34,6 +34,8 @@ public sealed class ApiRepository : IDisposable
         File.WriteAllText(Path.Combine(Root, SpecCheck.PATH), document);
     }
 
+    public void WriteSupport(int days) => File.WriteAllText(Path.Combine(Root, AppSupport.PATH), $$"""{ "days": {{days}}, "also": [] }""");
+
     public void WriteBaseline(string document) => File.WriteAllText(Path.Combine(Root, ApiCheck.BASELINE_PATH), document);
 
     // The checkout's own list, not a release's.
@@ -42,15 +44,20 @@ public sealed class ApiRepository : IDisposable
     public void WriteAccepted(string text) => File.WriteAllText(Path.Combine(Root, ApiCheck.ACCEPTED_PATH), text);
 
     // Commits the release's own document (and open-values list, when there is one) and records it as a supported release.
-    public void Release(string version, string? document, string? openValues = null)
+    public void Release(string version, string? document, string? openValues = null, DateTimeOffset? when = null)
     {
         WriteFile(SpecCheck.PATH, document);
         WriteFile(OpenValues.PATH, openValues);
         File.WriteAllText(Path.Combine(Root, "release.txt"), version);
         Run("add", "-A");
-        Run("commit", "--quiet", "--allow-empty", "-m", version);
+        Run(when ?? DateTimeOffset.UnixEpoch, "commit", "--quiet", "--allow-empty", "-m", version);
         var commit = Run("rev-parse", "HEAD").Trim();
-        _releases.Add(new AppRelease(version, "app-v" + version, commit, DateTimeOffset.UnixEpoch));
+        if (when != null)
+        {
+            Run("tag", "app-v" + version);
+        }
+
+        _releases.Add(new AppRelease(version, "app-v" + version, commit, when ?? DateTimeOffset.UnixEpoch));
         WriteFile(OpenValues.PATH, null);
         WriteFile(SpecCheck.PATH, _newDocument);
     }
@@ -83,7 +90,9 @@ public sealed class ApiRepository : IDisposable
         throw new FileNotFoundException("dotnet-tools.json was not found above the test folder.");
     }
 
-    private string Run(params string[] arguments)
+    private string Run(params string[] arguments) => Run(DateTimeOffset.UnixEpoch, arguments);
+
+    private string Run(DateTimeOffset when, params string[] arguments)
     {
         var start = new ProcessStartInfo("git") { WorkingDirectory = Root, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in new[] { "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false" }.Concat(arguments))
@@ -91,6 +100,8 @@ public sealed class ApiRepository : IDisposable
             start.ArgumentList.Add(argument);
         }
 
+        start.Environment["GIT_COMMITTER_DATE"] = when.ToString("o");
+        start.Environment["GIT_AUTHOR_DATE"] = when.ToString("o");
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEnd();
         var error = process.StandardError.ReadToEnd();

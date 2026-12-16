@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Time.Testing;
 using ScribeWorks.AppCompat.Api;
+using ScribeWorks.AppCompat.AppReleases;
 using ScribeWorks.AppCompat.Checks;
 
 namespace ScribeWorks.AppCompat.Tests.Api;
@@ -285,6 +287,60 @@ public class ApiCheckTests
         (await RunAsync()).ShouldBe(CheckResult.Passed);
         _output.ToString().ShouldContain("no app-v tags found");
     }
+
+    [Test]
+    public async Task Api_WhenFirstTagIsPastTheWindow_ShouldSkipTheBaselineAndSaySoAndPassWithoutIt()
+    {
+        _repository.WriteNew(PhoneDocuments.Make());
+        _repository.WriteBaseline(PhoneDocuments.WithState("a", "b"));
+        _repository.WriteSupport(60);
+        _repository.Release("0.0.52", PhoneDocuments.Make(), when: NOW.AddDays(-100));
+        _repository.Release("0.0.53", PhoneDocuments.Make(), when: NOW.AddDays(-10));
+
+        (await RunWithTagsAsync()).ShouldBe(CheckResult.Passed);
+        var text = _output.ToString();
+        text.ShouldContain("out of support");
+        text.ShouldContain("src/contracts/app-baseline/ can be deleted");
+    }
+
+    [Test]
+    public async Task Api_WhenBaselineIsRetiredAndNoReleaseIsSupported_ShouldReturn2()
+    {
+        _repository.WriteNew(PhoneDocuments.Make());
+        _repository.WriteSupport(60);
+        _repository.Release("0.0.52", PhoneDocuments.Make(), when: NOW.AddDays(-100));
+
+        (await RunWithTagsAsync()).ShouldBe(CheckResult.CouldNotRun);
+        _output.ToString().ShouldContain("git fetch --tags");
+    }
+
+    [Test]
+    public async Task Api_WhenFirstTagIsWithinTheWindow_ShouldStillRequireTheBaseline()
+    {
+        _repository.WriteNew(PhoneDocuments.Make());
+        _repository.WriteSupport(60);
+        _repository.Release("0.0.52", PhoneDocuments.Make(), when: NOW.AddDays(-30));
+
+        (await RunWithTagsAsync()).ShouldBe(CheckResult.CouldNotRun);
+        _output.ToString().ShouldContain(ApiCheck.BASELINE_PATH);
+    }
+
+    [Test]
+    public async Task Api_WhenFirstTagIsPastTheWindowAndAValueIsAddedToAnOpenSetListedByEverySupportedRelease_ShouldPass()
+    {
+        _repository.WriteNew(PhoneDocuments.WithState("a", "b", "c"));
+        _repository.WriteSupport(60);
+        _repository.Release("0.0.52", PhoneDocuments.WithState("a", "b"), when: NOW.AddDays(-100));
+        _repository.Release("0.0.53", PhoneDocuments.WithState("a", "b"), PhoneDocuments.OpenValues("Rec.state"), NOW.AddDays(-20));
+        _repository.Release("0.0.58", PhoneDocuments.WithState("a", "b"), PhoneDocuments.OpenValues("Rec.state"), NOW.AddDays(-5));
+
+        (await RunWithTagsAsync()).ShouldBe(CheckResult.Passed);
+    }
+
+    private static readonly DateTimeOffset NOW = new(2026, 12, 14, 12, 0, 0, TimeSpan.Zero);
+
+    private Task<CheckResult> RunWithTagsAsync()
+        => new ApiCheck(new GitSupportedReleases(_repository.Root, new FakeTimeProvider(NOW)), _output).RunAsync(new CheckOptions(_repository.Root), CancellationToken.None);
 
     private void Prepare(string current, string baseline)
     {

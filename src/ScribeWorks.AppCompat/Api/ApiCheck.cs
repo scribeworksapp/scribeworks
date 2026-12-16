@@ -12,6 +12,8 @@ public sealed class ApiCheck(ISupportedReleases releases, TextWriter output) : I
 
     public const string ACCEPTED_PATH = "src/contracts/app-accepted-breaks.txt";
 
+    private const string BASELINE_FOLDER = "src/contracts/app-baseline/";
+
     public const string BASELINE_NAME = "the builds before the first tag (14 to 51)";
 
     public string Verb => "api";
@@ -40,7 +42,12 @@ public sealed class ApiCheck(ISupportedReleases releases, TextWriter output) : I
         var newPath = Path.Combine(root, SpecCheck.PATH);
         var baselinePath = Path.Combine(root, BASELINE_PATH);
         var newDocument = ReadDocument(newPath, $"Run `{SpecCheck.COMMAND}` to write it.");
-        if (!File.Exists(baselinePath))
+        var retired = await releases.IsFirstReleaseOutOfSupportAsync(ct) == true;
+        if (retired)
+        {
+            await output.WriteLineAsync($"api: the builds before the first app-v tag are out of support, so the baseline is not compared. {BASELINE_FOLDER} can be deleted.");
+        }
+        else if (!File.Exists(baselinePath))
         {
             throw new ApiCheckCannotRunException($"{BASELINE_PATH} is missing. Restore it from main.");
         }
@@ -56,12 +63,17 @@ public sealed class ApiCheck(ISupportedReleases releases, TextWriter output) : I
         }
 
         var supported = await releases.ListAsync(ct);
-        if (supported.Count == 0)
+        if (supported.Count == 0 && !retired)
         {
             await output.WriteLineAsync("api: no app-v tags found in this clone, so only the baseline is compared. Fetch the tags with `git fetch --tags` to compare the releases.");
         }
 
-        var groups = await GroupAsync(root, supported, ct);
+        if (retired && supported.Count == 0)
+        {
+            throw new ApiCheckCannotRunException("no supported release was found in this clone, so there is nothing to compare. Fetch the tags with `git fetch --tags`.");
+        }
+
+        var groups = await GroupAsync(root, supported, retired, ct);
         var workFolder = Path.Combine(Path.GetTempPath(), "appcompat-api-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(workFolder);
         try
@@ -100,15 +112,24 @@ public sealed class ApiCheck(ISupportedReleases releases, TextWriter output) : I
         }
     }
 
-    private static async Task<List<(DocumentGroup Group, IReadOnlyList<OpenValueEntry> Entries)>> GroupAsync(string root, IReadOnlyList<AppRelease> supported, CancellationToken ct)
+    private static async Task<List<(DocumentGroup Group, IReadOnlyList<OpenValueEntry> Entries)>> GroupAsync(string root, IReadOnlyList<AppRelease> supported, bool retired, CancellationToken ct)
     {
         var groups = new Dictionary<(string?, string?), DocumentGroup>();
-        var baseline = new DocumentGroup(null, null);
-        groups[baseline.Key] = baseline;
+        if (!retired)
+        {
+            var baseline = new DocumentGroup(null, null);
+            groups[baseline.Key] = baseline;
+        }
+
         foreach (var release in supported)
         {
             var document = await BlobAsync(root, release.Commit, SpecCheck.PATH, ct);
             var open = document == null ? null : await BlobAsync(root, release.Commit, OpenValues.PATH, ct);
+            if (retired && document == null)
+            {
+                throw new ApiCheckCannotRunException($"App {release.Version} has no {SpecCheck.PATH} at its commit, and the baseline is retired.");
+            }
+
             var group = new DocumentGroup(document, open);
             if (!groups.TryGetValue(group.Key, out var existing))
             {
