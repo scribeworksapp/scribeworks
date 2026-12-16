@@ -1,23 +1,27 @@
+import type { OrUnknown } from '../compat/known';
 // L8: the server's AI settings and a recording's AI card, as the phone reads them. Labels are pre-formatted by the server.
 export interface ModelRefView {
   providerId: string;
   modelId: string;
 }
 
-export type AiWhere = 'local' | 'cloud';
+export const aiWheres = ['local', 'cloud'] as const;
+export type AiWhere = (typeof aiWheres)[number];
+export const aiTasks = ['default', 'summary', 'cleanup'] as const;
+export const recordingAiTasks = ['summary', 'cleanup'] as const;
 
 export interface AiTaskView {
-  task: 'default' | 'summary' | 'cleanup';
+  task: OrUnknown<(typeof aiTasks)[number]>;
   taskLabel: string;
   usesDefault: boolean;
   model: ModelRefView | null;
   modelLabel: string | null;
   providerName: string | null;
-  where: AiWhere | null;
+  where: OrUnknown<AiWhere> | null;
   fallback: ModelRefView | null;
   fallbackLabel: string | null;
   fallbackProviderName: string | null;
-  fallbackWhere: AiWhere | null;
+  fallbackWhere: OrUnknown<AiWhere> | null;
   perHourLabel: string | null;
   note: string | null;
   locked: boolean;
@@ -38,9 +42,9 @@ export interface AiSettingsView {
 }
 
 export interface RecordingAiTask {
-  task: 'summary' | 'cleanup';
+  task: OrUnknown<(typeof recordingAiTasks)[number]>;
   label: string;
-  where: AiWhere;
+  where: OrUnknown<AiWhere>;
   modelLabel: string;
   providerName: string;
   tokensLabel: string | null;
@@ -56,7 +60,7 @@ export interface RegenerateOption {
   label: string;
   subLabel: string;
   costLabel: string;
-  where: AiWhere;
+  where: OrUnknown<AiWhere>;
 }
 
 export interface RecordingAiView {

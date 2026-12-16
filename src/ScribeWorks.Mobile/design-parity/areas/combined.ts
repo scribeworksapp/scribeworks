@@ -43,12 +43,14 @@ const seedAs = (isAdmin: boolean) => async () => {
     s,
     { createFakeSessionStore },
     { createFakeAuthHeaderSource },
+    { createFakeAccountApi },
     { createFakeAdminSetupApi },
     { ApiFailure },
   ] = await Promise.all([
     import('../seeds'),
     import('../../src/core/session/fakeSessionStore'),
     import('../../src/auth/fakeAuthHeaderSource'),
+    import('../../src/core/account/fakeAccountApi'),
     import('../../src/core/admin/fakeAdminSetupApi'),
     import('../../src/core/upload/RecordingsApi'),
   ]);
@@ -78,7 +80,9 @@ const seedAs = (isAdmin: boolean) => async () => {
   });
   // The server refuses a member the admin routes, so no section offers a member the setup forms.
   if (!isAdmin) adminSetup.failWith('setup', new ApiFailure('client', 403));
-  return { session, authHeaders: createFakeAuthHeaderSource(session), adminSetup };
+  // The account client reads the session it is given, so it is built over this one, not the base set's signed-out one.
+  const authHeaders = createFakeAuthHeaderSource(session);
+  return { session, authHeaders, account: createFakeAccountApi(session, authHeaders), adminSetup };
 };
 
 const group = (id: string, title: string, admin: boolean): Scenario =>
