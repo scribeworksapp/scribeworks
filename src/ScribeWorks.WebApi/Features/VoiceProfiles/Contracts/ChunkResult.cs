@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Infrastructure;
+
 namespace ScribeWorks.WebApi.Features.VoiceProfiles.Contracts;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace ScribeWorks.WebApi.Features.VoiceProfiles.Contracts;
 public record ChunkResult(
     int Step,
     bool Accepted,
-    string? Reason,
+    [param: PhoneValues("too_quiet", "too_loud", "too_noisy", "clipped", "another_voice", "too_short", "not_alike")] string? Reason,
     string? ReasonLabel,
     int SpeechMs,
     int TotalSpeechMs,

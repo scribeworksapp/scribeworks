@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Infrastructure;
+
 namespace ScribeWorks.WebApi.Features.Cleanup.Contracts;
 
 /// <summary>
@@ -6,10 +8,10 @@ namespace ScribeWorks.WebApi.Features.Cleanup.Contracts;
 /// filled only for ready and partial; every other state shows the raw text. Progress, Banner and Card are null when the state has none.
 /// </summary>
 public record CleanupView(
-    string State,
-    string? Mode,
-    string DefaultMode,
-    string OpenIn,
+    [param: PhoneValues("none", "off", "notSetUp", "queued", "running", "waiting", "ready", "partial", "failed")] string State,
+    [param: PhoneValues("verbatim", "light", "polished")] string? Mode,
+    [param: PhoneValues("verbatim", "light", "polished")] string DefaultMode,
+    [param: PhoneValues("clean", "raw")] string OpenIn,
     string PillLabel,
     CleanupProgressView? Progress,
     CleanupBannerView? Banner,

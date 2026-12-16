@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Infrastructure;
+
 namespace ScribeWorks.WebApi.Features.Summaries.Contracts;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace ScribeWorks.WebApi.Features.Summaries.Contracts;
 /// show the current version if there is one, and Regenerating says what is being made. PollAfterMs is null when nothing is running: readers poll only while it is set.
 /// </summary>
 public record SummaryCardView(
-    string State,
+    [param: PhoneValues("none", "notSetUp", "tooShort", "queued", "detecting", "summarising", "combining", "waiting", "failed", "ready")] string State,
     string StateLabel,
     string? StateDetail,
     int? PartsDone,

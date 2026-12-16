@@ -2,6 +2,7 @@ using ScribeWorks.WebApi.Features.Cleanup.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Features.Summaries.Contracts;
 using ScribeWorks.WebApi.Features.Webhooks.Contracts;
+using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
@@ -14,7 +15,7 @@ namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 public record RecordingPageView(
     Guid Id,
     string Title,
-    string SourceKind,
+    [param: PhoneValues("mic", "file", "plaud")] string SourceKind,
     string SourceLabel,
     string RecordedLabel,
     string? UploadedLabel,
@@ -32,7 +33,7 @@ public record RecordingPageView(
     string? AudioLabel,
     IReadOnlyList<SegmentView> Segments,
     SpeakersView Speakers,
-    string Access,
+    [param: PhoneValues("owner", "viewer")] string Access,
     string OwnerName,
     string? SharingLabel,
     string? SharedLabel,

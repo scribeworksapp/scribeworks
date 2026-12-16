@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Infrastructure;
+
 namespace ScribeWorks.WebApi.Features.Speakers.Contracts;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace ScribeWorks.WebApi.Features.Speakers.Contracts;
 /// null when nothing has written speakers. The labels are pre-formatted words and are null when they don't apply.
 /// </summary>
 public record SpeakersView(
-    string State,
+    [param: PhoneValues("none", "needs_audio", "queued", "running", "done", "failed")] string State,
     int? ProgressPct,
     string? StatusLabel,
     string? ErrorLabel,
@@ -16,7 +18,7 @@ public record SpeakersView(
     string? ShortLabel,
     IReadOnlyList<SpeakerRow> Rows,
     IReadOnlyList<TimelineBlock> Timeline,
-    string? Source = null,
+    [param: PhoneValues("phone", "server")] string? Source = null,
     string? SourceTag = null,
     string? FooterLabel = null,
     string? PeopleLabel = null,

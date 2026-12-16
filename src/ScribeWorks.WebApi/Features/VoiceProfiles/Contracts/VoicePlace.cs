@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Infrastructure;
+
 namespace ScribeWorks.WebApi.Features.VoiceProfiles.Contracts;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace ScribeWorks.WebApi.Features.VoiceProfiles.Contracts;
 /// for the server row and for a phone that reports holding any version; it is what the delete count reads, never StateLabel.
 /// </summary>
 public record VoicePlace(
-    string Kind,
+    [param: PhoneValues("server", "phone")] string Kind,
     string Name,
     bool Current,
     string StateLabel,
