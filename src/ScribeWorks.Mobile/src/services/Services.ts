@@ -32,6 +32,7 @@ import type { VocabularyStore } from '../core/vocabulary/VocabularyStore';
 import type { ImproveTranscriptionApi } from '../core/account/ImproveTranscriptionApi';
 import type { AdminSetupApi } from '../core/admin/AdminSetupApi';
 import type { AiApi } from '../core/ai/AiApi';
+import type { AccountApi } from '../account/httpAccountApi';
 import type { AgentsApi } from '../agents/agentsApi';
 import type { VoicePrintStore } from '../core/voice/VoicePrintStore';
 import type { VoiceProfileApi } from '../core/voice/VoiceProfileApi';
@@ -50,6 +51,8 @@ export interface Services {
   // The account's Help improve transcription switch (SCR-1425 C2).
   improveTranscription: ImproveTranscriptionApi;
   agents: AgentsApi;
+  // The Settings account section's calls: how this phone signed in, its own row, and ending its session.
+  account: AccountApi;
   // The server's AI settings and a recording's AI card, read-only (SCR-6).
   ai: AiApi;
   // The admin-only setup calls: what the first admin still has to set up, sign-up settings and quick AI setup (SCR-1132).
