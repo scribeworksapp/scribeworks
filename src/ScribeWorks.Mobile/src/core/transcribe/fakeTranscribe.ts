@@ -9,7 +9,7 @@ export function createFakeTranscriber(): Transcriber {
     transcribe: async (_rec, { onSegment, onProgress }) => {
       onSegment({ startMs: 0, endMs: 1000, text: 'Fake transcript' });
       onProgress(1);
-      return { language: 'en', engine: 'fake', words: 2 };
+      return { language: 'en', engine: 'fake', words: 2, decodeMs: 0, vocabularyHints: false };
     },
   };
 }
@@ -43,6 +43,7 @@ export function createFakePowerPolicy(initial = { level: 1, charging: true }): F
 const fakeCatalog: ModelInfo[] = [
   {
     id: 'whisper-small',
+    fileVersion: 'whisper-small@8f3c18b',
     name: 'Whisper small',
     shortName: 'Whisper small',
     sizeLabel: '375 MB',
@@ -114,6 +115,7 @@ export function createFakeModelStore(): ModelStore {
   return {
     catalog: () => fakeCatalog,
     selectedId: () => selected,
+    whenLoaded: async () => undefined,
     select: async (id) => {
       selected = id;
       notify();

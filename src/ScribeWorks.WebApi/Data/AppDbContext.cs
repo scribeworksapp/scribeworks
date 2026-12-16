@@ -7,6 +7,7 @@ using ScribeWorks.WebApi.Features.Agents.Activity;
 using ScribeWorks.WebApi.Features.Agents.Connections;
 using ScribeWorks.WebApi.Features.Agents.OAuth.Data;
 using ScribeWorks.WebApi.Features.Agents.Settings;
+using ScribeWorks.WebApi.Features.Corrections.Data;
 using ScribeWorks.WebApi.Features.DeviceSessions.Data;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
@@ -96,6 +97,10 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
     public DbSet<VoiceEvent> VoiceEvents => Set<VoiceEvent>();
 
     public DbSet<PhoneVoiceCopy> PhoneVoiceCopies => Set<PhoneVoiceCopy>();
+
+    public DbSet<TranscriptionRun> TranscriptionRuns => Set<TranscriptionRun>();
+
+    public DbSet<TranscriptCorrection> TranscriptCorrections => Set<TranscriptCorrection>();
 
     // SQLite can't compare or order its default DateTimeOffset text, so every instant is stored as UTC ticks (INTEGER),
     // which it can: expiry filters and sorts then run in SQL.

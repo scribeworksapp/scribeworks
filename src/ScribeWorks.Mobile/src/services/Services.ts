@@ -29,6 +29,7 @@ import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
 import type { MobileDataOnce } from '../core/upload/MobileDataOnce';
 import type { LockedSyncNative } from '../../modules/lock-card';
 import type { VocabularyStore } from '../core/vocabulary/VocabularyStore';
+import type { ImproveTranscriptionApi } from '../core/account/ImproveTranscriptionApi';
 import type { AdminSetupApi } from '../core/admin/AdminSetupApi';
 import type { AiApi } from '../core/ai/AiApi';
 import type { AgentsApi } from '../agents/agentsApi';
@@ -46,6 +47,8 @@ export interface Services {
   speakers: SpeakersApi;
   pendingNames: PendingNames;
   webhooks: WebhooksApi;
+  // The account's Help improve transcription switch (SCR-1425 C2).
+  improveTranscription: ImproveTranscriptionApi;
   agents: AgentsApi;
   // The server's AI settings and a recording's AI card, read-only (SCR-6).
   ai: AiApi;

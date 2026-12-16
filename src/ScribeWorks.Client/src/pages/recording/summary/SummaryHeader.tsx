@@ -63,6 +63,22 @@ export function SummaryHeader({
           )}
         </span>
       </div>
+      {card.state === 'ready' && card.transcriptChanged && !readOnly && (
+        <div
+          data-testid={summaryTestIds.transcriptChanged}
+          className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-panel bg-info-soft p-3 text-meta text-info"
+        >
+          <span>You corrected the transcript after this summary was made.</span>
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={regenerate.busy || card.regenerating !== null}
+            onClick={() => regenerate.request(null, null)}
+          >
+            Regenerate
+          </button>
+        </div>
+      )}
       {regenerate.pending !== null && (
         <RegenerateConfirm
           card={card}

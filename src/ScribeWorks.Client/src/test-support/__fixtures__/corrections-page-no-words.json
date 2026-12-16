@@ -1,0 +1,23 @@
+{
+  "enabled": true,
+  "offSinceLabel": null,
+  "joinedCount": 4,
+  "peopleCount": 11,
+  "totals": {
+    "total": 318,
+    "misheard": 0,
+    "cleanup": 0,
+    "formatting": 318,
+    "rewrite": 0,
+    "misheardLabel": "0% of 318 corrections",
+    "cleanupLabel": "0%",
+    "formattingLabel": "100%, not counted as mistakes",
+    "rewriteLabel": "0%"
+  },
+  "words": [],
+  "wordsTotal": 0,
+  "byModel": [],
+  "byLanguage": [],
+  "recordings": [],
+  "export": { "lines": 0, "summaryLabel": "0 corrected lines · 0 min of audio · 0 people" }
+}

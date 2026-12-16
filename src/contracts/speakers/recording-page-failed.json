@@ -173,7 +173,8 @@
     "markdown": null,
     "copyText": null,
     "details": null,
-    "suggestedTitle": null
+    "suggestedTitle": null,
+    "transcriptChanged": false
   },
   "cleanup": {
     "state": "none",
@@ -206,5 +207,7 @@
       }
     ],
     "segments": null
-  }
+  },
+  "canCorrect": false,
+  "correctWaitLabel": null
 }
