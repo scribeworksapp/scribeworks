@@ -17,8 +17,18 @@ def ts(what, module, source):
     return json.loads(done.stdout)
 
 
+# The app's own cutter before SCR-1513 D12 replaced it on the phone: the last shared-branch commit that still has it.
+# `cutter.cut(..., rolling=False)` is its twin, and this keeps checking that port bit for bit.
+APP_CUTTER_REF = "33759a20"
+
+
+def app_cutter_source() -> str:
+    return subprocess.run(["git", "-C", str(APP), "show", f"{APP_CUTTER_REF}:src/ScribeWorks.Mobile/src/speech/phraseSegmenter.ts"],
+                          capture_output=True, text=True, check=True).stdout
+
+
 def patched_segmenter(tmp: Path, cap_s, pause_ms) -> Path:
-    source = (APP / "speech/phraseSegmenter.ts").read_text()
+    source = app_cutter_source()
     for name, value in (("MAX_PHRASE_SAMPLES", f"{cap_s} * TARGET_RATE"), ("TRAILING_SILENCE_FRAMES", str(pause_ms // 20))):
         source, n = re.subn(rf"(export const {name} = )[^;]+;", rf"\g<1>{value};", source)
         assert n == 1, name
@@ -27,11 +37,22 @@ def patched_segmenter(tmp: Path, cap_s, pause_ms) -> Path:
     return path
 
 
+def close(ours, theirs, tolerance_ms=20) -> bool:
+    """Same phrases, every cut within `tolerance_ms`, and each one's samples exactly the length of its span."""
+    return len(ours) == len(theirs) and all(
+        abs(a[0] - b[0]) <= tolerance_ms and abs(a[1] - b[1]) <= tolerance_ms and b[2] == (b[1] - b[0]) * 16
+        for a, b in zip(ours, theirs))
+
+
 def check_cutter(meetings, seconds=None):
+    """Two ports. The `app` cutter, as it was before SCR-1513 D12, against the old TypeScript: exact. The phone's cutter now
+    (the `floor` cutter with merge, SCR-1513 D12 and D13) against `cutter.cut(rolling=True)` and `merge`: within 20 ms."""
     ok = True
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
-        cases = [(15, 300, APP / "speech/phraseSegmenter.ts")]
+        old = tmp / "phraseSegmenter-app.ts"
+        old.write_text(app_cutter_source())
+        cases = [(15, 300, old)]
         cases += [(c, p, patched_segmenter(tmp, c, p)) for c, p in ((28, 300), (15, 600), (28, 600), (60, 1000))]
         signals = {}
         for m in meetings:
@@ -42,6 +63,8 @@ def check_cutter(meetings, seconds=None):
         some = next(iter(signals.values()))[: 60 * 16000]
         noise = np.random.default_rng(1).normal(0, 0.05, 20 * 16000).astype(np.float32)
         signals["made: speech + steady noise"] = np.concatenate([some, noise, some])
+        raws = {m["id"]: load_audio(m["audio"])[: seconds * 16000 if seconds else None] for m in meetings}
+        raws["made: speech + steady noise"] = np.concatenate([raws[next(iter(raws))][: 60 * 16000], noise, raws[next(iter(raws))][: 60 * 16000]])
         for name, x in signals.items():
             raw = tmp / "x.f32"
             x.tofile(raw)
@@ -54,6 +77,25 @@ def check_cutter(meetings, seconds=None):
                 why = {w: sum(p.why == w for p in phrases) for w in ("pause", "cap", "recovery", "flush")}
                 print(f"{'same' if same else 'DIFFERENT'}  {name}  cap {cap_s} s, pause {pause_ms} ms: "
                       f"{len(ours)} phrases {why}, floor {floor:.6f}")
+        # The phone now: raw audio, the floor cutter, then merge (K6: cutter floor, merge_gap_ms 1000).
+        # 50 s of speech-like level with no pause, so the cap (and a merge around it) is cut: only the phone's check needs it.
+        rng = np.random.default_rng(2)
+        t = np.arange(50 * 16000) / 16000
+        loud = (rng.normal(0, 0.1, len(t)) * (0.3 + 0.7 * np.abs(np.sin(np.pi * 2.5 * t)))).astype(np.float32)
+        raws["made: 50 s without a pause"] = np.concatenate([rng.normal(0, 0.002, 2 * 16000).astype(np.float32), loud, rng.normal(0, 0.002, 3 * 16000).astype(np.float32)])
+        for name, x in raws.items():
+            raw = tmp / "x.f32"
+            x.tofile(raw)
+            theirs = ts("cutter", APP / "speech/phraseSegmenter.ts", raw)
+            found = cutter.merge(cutter.cut(x, 15, 300, rolling=True)[0], 15, 1000)
+            ours = [[p.start_ms, p.end_ms, (p.end - p.start) * 320] for p in found]
+            floor = cutter.cut(x, 15, 300, rolling=True)[1]
+            same = close(ours, theirs["phrases"]) and abs(floor - theirs["floor"]) <= 1e-9
+            ok &= same
+            worst = max((max(abs(a[0] - b[0]), abs(a[1] - b[1])) for a, b in zip(ours, theirs["phrases"])), default=0)
+            why = {w: sum(p.why == w for p in cutter.cut(x, 15, 300, rolling=True)[0]) for w in ("pause", "cap", "flush")}
+            print(f"{'within 20 ms' if same else 'DIFFERENT'}  phone: {name}, floor cutter + merge 1000: {len(ours)} phrases {why} "
+                  f"(the phone's {len(theirs['phrases'])}), worst cut off by {worst} ms, floor {floor:.6f} vs {theirs['floor']:.6f}")
     return ok
 
 
