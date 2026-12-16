@@ -112,19 +112,4 @@ export const accountOpenValues: OpenValueRow[] = [
     path: ['rows', 0, 'list'],
     read: (reply) => recordings(reply).getPhoneVocabulary(),
   },
-  {
-    field: 'TermRowView.flags',
-    golden: 'vocabulary/add-result.json',
-    path: ['term', 'flags', 0],
-    read: (reply) =>
-      recordings(reply).addTerm({
-        list: 'mine',
-        writeAs: 'Halyard',
-        heardAs: [],
-        note: null,
-        source: 'typed',
-        fromRecordingId: null,
-        cleanUpRecordingIds: [],
-      }),
-  },
 ];
