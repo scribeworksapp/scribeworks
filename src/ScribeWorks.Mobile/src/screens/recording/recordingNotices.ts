@@ -152,7 +152,7 @@ function followUpStatus(input: NoticeInput): StatusLineModel | undefined {
     };
   }
   const view = input.cleanup;
-  if (view && (view.state === 'queued' || view.state === 'running')) {
+  if (view && (view.state === 'queued' || view.state === 'running' || view.state === 'waiting')) {
     return {
       text: `${view.pillLabel} · showing raw until it's done`,
       progress: view.progress ? view.progress.percent / 100 : undefined,
@@ -319,8 +319,9 @@ export function cleanupQuietLabel(view: CleanupView | null): QuietLabel | undefi
   if (view.state === 'notSetUp') {
     return { text: 'Not set up', reason: view.banner?.text };
   }
-  // Running is the status line; none, off and failed have a button, so they are the banner.
-  if (['queued', 'running', 'none', 'off', 'failed'].includes(view.state)) return undefined;
+  // Running and waiting for the model are the status line; none, off and failed have a button, so they are the banner.
+  if (['queued', 'running', 'waiting', 'none', 'off', 'failed'].includes(view.state))
+    return undefined;
   return { text: view.banner?.kind === 'keptRaw' ? view.banner.title : view.pillLabel };
 }
 

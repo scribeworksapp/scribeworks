@@ -50,6 +50,23 @@ describe('exchange', () => {
     });
   });
 
+  it('an account state it has never seen signs in as unknown, without admin rights', () => {
+    const body = golden as { me: Record<string, unknown> };
+    const session = parseExchangeResponse('https://s', {
+      ...body,
+      me: { ...body.me, state: 'suspended', isAdmin: true },
+    });
+
+    expect(session.me).toMatchObject({ state: 'unknown', isAdmin: false });
+  });
+
+  it('an account with no state is still refused', () => {
+    const body = golden as { me: Record<string, unknown> };
+    expect(() =>
+      parseExchangeResponse('https://s', { ...body, me: { ...body.me, state: null } }),
+    ).toThrow(ExchangeError);
+  });
+
   it('a body off the contract is an error, not a session', () => {
     expect(() => parseExchangeResponse('https://s', { secret: 'x' })).toThrow(ExchangeError);
   });

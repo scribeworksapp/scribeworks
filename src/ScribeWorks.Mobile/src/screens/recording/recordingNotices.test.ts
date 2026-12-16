@@ -80,6 +80,17 @@ describe('recordingNotices', () => {
     expect(model.quietLabel).toBeUndefined();
   });
 
+  it('a clean-up waiting for the AI model is the status line, with no label and no mode menu', () => {
+    const waiting: CleanupView = {
+      ...golden('cleanup-running'),
+      state: 'waiting',
+      pillLabel: 'Waiting for the AI model',
+    };
+    const model = recordingNotices({ ...base, cleanup: waiting });
+    expect(model.statusLine?.text).toBe("Waiting for the AI model · showing raw until it's done");
+    expect(model.quietLabel).toBeUndefined();
+  });
+
   it('speaker and clean-up notices wait for the transcript tab', () => {
     const model = recordingNotices({
       ...base,

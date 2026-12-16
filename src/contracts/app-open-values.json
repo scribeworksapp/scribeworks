@@ -45,5 +45,8 @@
       "TermRowView.flags"
     ]
   },
-  "closed": {}
+  "closed": {
+    "AgentRow.status": "The phone never reads it: it reads only the count and summaryLabel of the agents page, so a new value cannot change anything on screen.",
+    "RecordingsPageView.owner": "The phone never reads it: the list only echoes the owner filter the phone sent in the request (mine, others or all), and no screen uses the echo."
+  }
 }

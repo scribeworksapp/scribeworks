@@ -11,7 +11,11 @@ import { useServices } from './ServicesProvider';
 // C7: where a phone the server signed out lands, and the notice SignInScreen turns into words (S13).
 export const signedOutHref = '/sign-in?notice=signed_out';
 
-export const gateTestIds = { waiting: 'gate-waiting-for-approval' } as const;
+export const gateTestIds = {
+  waiting: 'gate-waiting-for-approval',
+  unknownState: 'gate-unknown-account-state',
+  rejected: 'gate-account-rejected',
+} as const;
 
 // With no session, sign-in; with one, the app, and a banner over it while the admin hasn't approved the person (S8). While
 // signed in, `me` is refreshed on launch and each foreground, so an approval arrives and a session the server ended signs out.
@@ -58,14 +62,30 @@ export function SessionGate({ children }: { children: ReactNode }) {
   // Signed out: sign-in. At /sign-in itself the navigator stays mounted, so a server sign-out that navigated there (S13) keeps
   // its route and its notice param.
   if (!current) return pathname === '/sign-in' ? <>{children}</> : <SignInScreen />;
-  if (current.me.state !== 'pending') return <>{children}</>;
+  const { state } = current.me;
+  if (state !== 'pending' && state !== 'unknown' && state !== 'rejected') return <>{children}</>;
+  // An account state this build doesn't know is not treated as approved: the app says so and offers nothing more.
   return (
     <View style={styles.fill}>
-      <Banner
-        testID={gateTestIds.waiting}
-        tone="needs"
-        text="Waiting for an admin · nothing uploads yet"
-      />
+      {state === 'pending' ? (
+        <Banner
+          testID={gateTestIds.waiting}
+          tone="needs"
+          text="Waiting for an admin · nothing uploads yet"
+        />
+      ) : state === 'rejected' ? (
+        <Banner
+          testID={gateTestIds.rejected}
+          tone="needs"
+          text="This account was not approved · nothing uploads"
+        />
+      ) : (
+        <Banner
+          testID={gateTestIds.unknownState}
+          tone="needs"
+          text="Account status not recognised · update the app"
+        />
+      )}
       <View style={styles.fill}>{children}</View>
     </View>
   );

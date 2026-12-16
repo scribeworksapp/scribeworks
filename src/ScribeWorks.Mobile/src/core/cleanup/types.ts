@@ -10,6 +10,7 @@ export const cleanupStates = [
   'notSetUp',
   'queued',
   'running',
+  'waiting',
   'ready',
   'partial',
   'failed',

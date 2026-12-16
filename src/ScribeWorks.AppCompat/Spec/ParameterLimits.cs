@@ -54,7 +54,9 @@ public static class ParameterLimits
                     schema.Enum = allowed.Values.Select(Value).ToList();
                     break;
                 case PhoneValuesAttribute phone:
-                    schema.Enum = phone.Values.Select(v => (JsonNode)JsonValue.Create(v)).Concat(IsNullable(parameter) ? [JsonNullSentinel.JsonNull] : []).ToList();
+                    // On a list the values are the list's items; the list itself isn't a string.
+                    var target = schema.Items as OpenApiSchema ?? schema;
+                    target.Enum = phone.Values.Select(v => (JsonNode)JsonValue.Create(v)).Concat(schema.Items == null && IsNullable(parameter) ? [JsonNullSentinel.JsonNull] : []).ToList();
                     break;
             }
         }

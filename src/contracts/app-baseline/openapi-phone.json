@@ -5332,6 +5332,11 @@
           "flags": {
             "type": "array",
             "items": {
+              "enum": [
+                "commonWord",
+                "overridesServer",
+                "spellingOnly"
+              ],
               "type": "string"
             }
           },

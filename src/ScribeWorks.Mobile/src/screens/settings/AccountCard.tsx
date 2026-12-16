@@ -27,7 +27,7 @@ export function AccountCard() {
   const name = me.name ?? me.email ?? 'Signed in';
   // A state this build doesn't know has no role word.
   const state =
-    me.state === 'unknown'
+    me.state === 'unknown' || me.state === 'rejected'
       ? null
       : me.state === 'pending'
         ? 'Waiting for approval'

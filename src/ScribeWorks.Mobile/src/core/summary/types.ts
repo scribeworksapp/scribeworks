@@ -6,6 +6,7 @@ export const summaryStates = [
   'notSetUp',
   'tooShort',
   'queued',
+  'waiting',
   'detecting',
   'summarising',
   'combining',

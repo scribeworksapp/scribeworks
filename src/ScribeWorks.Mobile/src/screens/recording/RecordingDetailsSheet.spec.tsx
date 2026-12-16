@@ -106,6 +106,25 @@ describe('RecordingDetailsSheet', () => {
     expect(screen.getByTestId('recording-details')).toBeOnTheScreen();
   });
 
+  it('two tasks this build does not know are two rows, with no duplicate key', async () => {
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    await setup('srv-1', (fake) => {
+      const base = fake.recordingAi!.tasks[0];
+      fake.recordingAi = {
+        ...fake.recordingAi!,
+        tasks: [
+          { ...base, task: 'unknown', label: 'Tagging' },
+          { ...base, task: 'unknown', label: 'Translating' },
+        ],
+      };
+    });
+    expect(await screen.findByText('Tagging')).toBeOnTheScreen();
+    expect(screen.getByText('Translating')).toBeOnTheScreen();
+    const keyWarnings = errors.mock.calls.filter((c) => String(c[0]).includes('same key'));
+    errors.mockRestore();
+    expect(keyWarnings).toEqual([]);
+  });
+
   describe('languages', () => {
     const line = (text: string, language: string): Segment => ({
       startMs: 0,

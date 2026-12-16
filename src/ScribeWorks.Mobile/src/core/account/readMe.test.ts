@@ -19,4 +19,11 @@ describe('readMe', () => {
       isAdmin: false,
     });
   });
+
+  it('a rejected account is read as itself and is never an admin', () => {
+    expect(readMe({ ...me, state: 'rejected', isAdmin: true })).toMatchObject({
+      state: 'rejected',
+      isAdmin: false,
+    });
+  });
 });

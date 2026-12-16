@@ -143,6 +143,8 @@ export function AccountSection() {
 
   const { me } = current;
   const pending = me.state === 'pending';
+  // A state this build can't read, or a rejected account, gets neither Connected, Waiting nor a role.
+  const unreadable = me.state === 'unknown' || me.state === 'rejected';
   const via = methodLine(method, me.email);
   const hairline = { borderTopColor: colors.edge, borderTopWidth: 1 };
   const card = { backgroundColor: colors.panel, borderColor: colors.edge };
@@ -156,7 +158,7 @@ export function AccountSection() {
             description={via ?? `${me.name ?? 'Signed in'} · ${me.email}`}
             right={
               // A state this build doesn't know says neither Connected nor Waiting.
-              me.state === 'unknown' ? undefined : (
+              unreadable ? undefined : (
                 <View
                   style={[
                     styles.pill,
@@ -214,7 +216,7 @@ export function AccountSection() {
       </View>
       <SectionHeader label="Your account" />
       <View style={[styles.card, card]}>
-        {me.state === 'unknown' ? null : (
+        {unreadable ? null : (
           <SettingsAnchor rowId="account.role">
             <View
               testID={accountTestIds.role}
@@ -232,7 +234,7 @@ export function AccountSection() {
             accessibilityRole="button"
             accessibilityLabel={sharedLabel}
             onPress={() => router.push('/?shared=1')}
-            style={me.state === 'unknown' ? undefined : hairline}
+            style={unreadable ? undefined : hairline}
             pressedStyle={{ backgroundColor: colors.edge }}
           >
             <ListRow
