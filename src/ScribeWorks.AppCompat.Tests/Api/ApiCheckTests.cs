@@ -292,6 +292,7 @@ public class ApiCheckTests
     public async Task Api_WhenFirstTagIsPastTheWindow_ShouldSkipTheBaselineAndSaySoAndPassWithoutIt()
     {
         _repository.WriteNew(PhoneDocuments.Make());
+        _repository.WriteBaseline(PhoneDocuments.WithState("a", "b"));
         _repository.WriteSupport(60);
         _repository.Release("0.0.52", PhoneDocuments.Make(), when: NOW.AddDays(-100));
         _repository.Release("0.0.53", PhoneDocuments.Make(), when: NOW.AddDays(-10));
@@ -300,6 +301,17 @@ public class ApiCheckTests
         var text = _output.ToString();
         text.ShouldContain("out of support");
         text.ShouldContain("src/contracts/app-baseline/ can be deleted");
+    }
+
+    [Test]
+    public async Task Api_WhenBaselineIsRetiredAndNoReleaseIsSupported_ShouldReturn2()
+    {
+        _repository.WriteNew(PhoneDocuments.Make());
+        _repository.WriteSupport(60);
+        _repository.Release("0.0.52", PhoneDocuments.Make(), when: NOW.AddDays(-100));
+
+        (await RunWithTagsAsync()).ShouldBe(CheckResult.CouldNotRun);
+        _output.ToString().ShouldContain("git fetch --tags");
     }
 
     [Test]

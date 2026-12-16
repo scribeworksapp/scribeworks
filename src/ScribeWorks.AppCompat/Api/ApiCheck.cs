@@ -68,6 +68,11 @@ public sealed class ApiCheck(ISupportedReleases releases, TextWriter output) : I
             await output.WriteLineAsync("api: no app-v tags found in this clone, so only the baseline is compared. Fetch the tags with `git fetch --tags` to compare the releases.");
         }
 
+        if (retired && supported.Count == 0)
+        {
+            throw new ApiCheckCannotRunException("no supported release was found in this clone, so there is nothing to compare. Fetch the tags with `git fetch --tags`.");
+        }
+
         var groups = await GroupAsync(root, supported, retired, ct);
         var workFolder = Path.Combine(Path.GetTempPath(), "appcompat-api-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(workFolder);
