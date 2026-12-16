@@ -13,14 +13,32 @@ public sealed partial class GitSupportedReleases(string repositoryRoot, TimeProv
     {
         var support = await AppSupport.ReadAsync(repositoryRoot, ct);
         var limit = clock.GetUtcNow() - TimeSpan.FromDays(support.Days);
+        return (await ReadTagsAsync(ct))
+            .Where(r => r.ReleasedAt >= limit || support.Also.Contains(r.Version))
+            .OrderByDescending(r => r.ReleasedAt)
+            .ThenByDescending(r => r.Version, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    public async Task<bool?> IsFirstReleaseOutOfSupportAsync(CancellationToken ct)
+    {
+        var tags = await ReadTagsAsync(ct);
+        if (tags.Count == 0)
+        {
+            return null;
+        }
+
+        var support = await AppSupport.ReadAsync(repositoryRoot, ct);
+        return tags.Min(r => r.ReleasedAt) < clock.GetUtcNow() - TimeSpan.FromDays(support.Days);
+    }
+
+    private async Task<List<AppRelease>> ReadTagsAsync(CancellationToken ct)
+    {
         var lines = await Git.RunAsync(repositoryRoot, ct, "for-each-ref", $"--format={FORMAT}", "refs/tags/app-v*");
         return lines
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(ParseTag)
             .OfType<AppRelease>()
-            .Where(r => r.ReleasedAt >= limit || support.Also.Contains(r.Version))
-            .OrderByDescending(r => r.ReleasedAt)
-            .ThenByDescending(r => r.Version, StringComparer.Ordinal)
             .ToList();
     }
 
