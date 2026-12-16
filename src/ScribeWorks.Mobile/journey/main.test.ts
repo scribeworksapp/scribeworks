@@ -9,7 +9,7 @@ function options(overrides: Partial<JourneyOptions> = {}): JourneyOptions {
   return {
     env: settings,
     app: '0.0.52',
-    steps,
+    steps: steps.slice(0, 2), // the fake server only answers sign in and me
     fetch: fakeServer(),
     log: () => undefined,
     ...overrides,
