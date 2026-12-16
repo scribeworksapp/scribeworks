@@ -1873,6 +1873,11 @@
         "type": "object",
         "properties": {
           "list": {
+            "enum": [
+              "mine",
+              "server",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -1900,6 +1905,12 @@
             ]
           },
           "source": {
+            "enum": [
+              "typed",
+              "transcript",
+              "csv",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -2070,6 +2081,11 @@
             "type": "boolean"
           },
           "reason": {
+            "enum": [
+              "configured",
+              "environment",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -2150,6 +2166,10 @@
             "type": "boolean"
           },
           "signupMode": {
+            "enum": [
+              "approval",
+              "invite_only"
+            ],
             "type": "string"
           },
           "allowedDomains": {
@@ -2159,6 +2179,11 @@
             }
           },
           "mode": {
+            "enum": [
+              "google",
+              "proxy",
+              "off"
+            ],
             "type": "string"
           },
           "proxy": {
@@ -2198,6 +2223,16 @@
             "type": "boolean"
           },
           "reason": {
+            "enum": [
+              "too_quiet",
+              "too_loud",
+              "too_noisy",
+              "clipped",
+              "another_voice",
+              "too_short",
+              "not_alike",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -2308,6 +2343,13 @@
         "type": "object",
         "properties": {
           "kind": {
+            "enum": [
+              "retry",
+              "retryPart",
+              "cleanUpAgain",
+              "cleanUp",
+              "setUp"
+            ],
             "type": "string"
           },
           "label": {
@@ -2332,6 +2374,15 @@
         "type": "object",
         "properties": {
           "kind": {
+            "enum": [
+              "running",
+              "failed",
+              "partFailed",
+              "vocabularyChanged",
+              "keptRaw",
+              "off",
+              "notSetUp"
+            ],
             "type": "string"
           },
           "title": {
@@ -2393,6 +2444,10 @@
         "type": "object",
         "properties": {
           "state": {
+            "enum": [
+              "working",
+              "notSetUp"
+            ],
             "type": "string"
           },
           "label": {
@@ -2419,6 +2474,11 @@
         "type": "object",
         "properties": {
           "id": {
+            "enum": [
+              "verbatim",
+              "light",
+              "polished"
+            ],
             "type": "string"
           },
           "label": {
@@ -2462,6 +2522,12 @@
         "type": "object",
         "properties": {
           "mode": {
+            "enum": [
+              "verbatim",
+              "light",
+              "polished",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -2492,9 +2558,18 @@
             "type": "boolean"
           },
           "openIn": {
+            "enum": [
+              "clean",
+              "raw"
+            ],
             "type": "string"
           },
           "defaultMode": {
+            "enum": [
+              "verbatim",
+              "light",
+              "polished"
+            ],
             "type": "string"
           },
           "modes": {
@@ -2531,18 +2606,44 @@
         "type": "object",
         "properties": {
           "state": {
+            "enum": [
+              "none",
+              "off",
+              "notSetUp",
+              "queued",
+              "running",
+              "waiting",
+              "ready",
+              "partial",
+              "failed"
+            ],
             "type": "string"
           },
           "mode": {
+            "enum": [
+              "verbatim",
+              "light",
+              "polished",
+              null
+            ],
             "type": [
               "null",
               "string"
             ]
           },
           "defaultMode": {
+            "enum": [
+              "verbatim",
+              "light",
+              "polished"
+            ],
             "type": "string"
           },
           "openIn": {
+            "enum": [
+              "clean",
+              "raw"
+            ],
             "type": "string"
           },
           "pillLabel": {
@@ -2781,6 +2882,16 @@
             "items": {
               "$ref": "#/components/schemas/LanguageSpanInput"
             }
+          },
+          "transcription": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TranscriptionDetailsInput"
+              }
+            ]
           }
         }
       },
@@ -3009,6 +3120,12 @@
             ]
           },
           "state": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -3116,8 +3233,7 @@
       "PhoneOwnerHint": {
         "required": [
           "number",
-          "score",
-          "modelSha"
+          "score"
         ],
         "type": "object",
         "properties": {
@@ -3196,7 +3312,6 @@
       "PhoneSpeakersInput": {
         "required": [
           "engine",
-          "expected",
           "count",
           "names",
           "turns"
@@ -3309,6 +3424,10 @@
             ]
           },
           "list": {
+            "enum": [
+              "mine",
+              "server"
+            ],
             "type": "string"
           },
           "locked": {
@@ -3389,6 +3508,11 @@
         "type": "object",
         "properties": {
           "state": {
+            "enum": [
+              "ready",
+              "none",
+              "off"
+            ],
             "type": "string"
           },
           "version": {
@@ -3626,6 +3750,11 @@
         "type": "object",
         "properties": {
           "kind": {
+            "enum": [
+              "openrouter",
+              "local",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -3684,12 +3813,20 @@
         "type": "object",
         "properties": {
           "task": {
+            "enum": [
+              "summary",
+              "cleanup"
+            ],
             "type": "string"
           },
           "label": {
             "type": "string"
           },
           "where": {
+            "enum": [
+              "local",
+              "cloud"
+            ],
             "type": "string"
           },
           "modelLabel": {
@@ -3818,7 +3955,9 @@
           "canDownloadAudio",
           "webhooks",
           "summary",
-          "cleanup"
+          "cleanup",
+          "canCorrect",
+          "correctWaitLabel"
         ],
         "type": "object",
         "properties": {
@@ -3830,6 +3969,11 @@
             "type": "string"
           },
           "sourceKind": {
+            "enum": [
+              "mic",
+              "file",
+              "plaud"
+            ],
             "type": "string"
           },
           "sourceLabel": {
@@ -3920,6 +4064,10 @@
             "$ref": "#/components/schemas/SpeakersView"
           },
           "access": {
+            "enum": [
+              "owner",
+              "viewer"
+            ],
             "type": "string"
           },
           "ownerName": {
@@ -3955,6 +4103,15 @@
           },
           "cleanup": {
             "$ref": "#/components/schemas/CleanupView"
+          },
+          "canCorrect": {
+            "type": "boolean"
+          },
+          "correctWaitLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3987,6 +4144,11 @@
             "type": "string"
           },
           "sourceKind": {
+            "enum": [
+              "mic",
+              "file",
+              "plaud"
+            ],
             "type": "string"
           },
           "sourceLabel": {
@@ -4024,6 +4186,11 @@
             ]
           },
           "access": {
+            "enum": [
+              "owner",
+              "view",
+              "link"
+            ],
             "type": "string"
           },
           "sharingLabel": {
@@ -4079,6 +4246,11 @@
             "type": "boolean"
           },
           "owner": {
+            "enum": [
+              "mine",
+              "others",
+              "all"
+            ],
             "type": "string"
           },
           "counts": {
@@ -4157,6 +4329,10 @@
             "type": "string"
           },
           "where": {
+            "enum": [
+              "local",
+              "cloud"
+            ],
             "type": "string"
           }
         }
@@ -4244,6 +4420,16 @@
               },
               {
                 "$ref": "#/components/schemas/PhoneSpeakersInput"
+              }
+            ]
+          },
+          "transcription": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TranscriptionDetailsInput"
               }
             ]
           }
@@ -4345,6 +4531,11 @@
         "type": "object",
         "properties": {
           "mode": {
+            "enum": [
+              "approval",
+              "invite_only",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -4371,6 +4562,10 @@
         "type": "object",
         "properties": {
           "mode": {
+            "enum": [
+              "approval",
+              "invite_only"
+            ],
             "type": "string"
           },
           "allowedDomains": {
@@ -4396,6 +4591,11 @@
         "type": "object",
         "properties": {
           "kind": {
+            "enum": [
+              "mic",
+              "file",
+              "plaud"
+            ],
             "type": "string"
           },
           "label": {
@@ -4501,6 +4701,11 @@
             }
           },
           "match": {
+            "enum": [
+              "matched",
+              "suggested",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -4545,6 +4750,14 @@
         "type": "object",
         "properties": {
           "state": {
+            "enum": [
+              "none",
+              "needs_audio",
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
             "type": "string"
           },
           "progressPct": {
@@ -4603,6 +4816,11 @@
             }
           },
           "source": {
+            "enum": [
+              "phone",
+              "server",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -4656,11 +4874,24 @@
           "markdown",
           "copyText",
           "details",
-          "suggestedTitle"
+          "suggestedTitle",
+          "transcriptChanged"
         ],
         "type": "object",
         "properties": {
           "state": {
+            "enum": [
+              "none",
+              "notSetUp",
+              "tooShort",
+              "queued",
+              "detecting",
+              "summarising",
+              "combining",
+              "waiting",
+              "failed",
+              "ready"
+            ],
             "type": "string"
           },
           "stateLabel": {
@@ -4782,6 +5013,9 @@
               "null",
               "string"
             ]
+          },
+          "transcriptChanged": {
+            "type": "boolean"
           }
         }
       },
@@ -4955,6 +5189,11 @@
         "type": "object",
         "properties": {
           "task": {
+            "enum": [
+              "default",
+              "summary",
+              "cleanup"
+            ],
             "type": "string"
           },
           "taskLabel": {
@@ -4986,6 +5225,11 @@
             ]
           },
           "where": {
+            "enum": [
+              "local",
+              "cloud",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -5014,6 +5258,11 @@
             ]
           },
           "fallbackWhere": {
+            "enum": [
+              "local",
+              "cloud",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -5099,6 +5348,11 @@
         "type": "object",
         "properties": {
           "strength": {
+            "enum": [
+              "strong",
+              "ok",
+              "weak"
+            ],
             "type": "string"
           },
           "label": {
@@ -5132,6 +5386,72 @@
           }
         }
       },
+      "TranscriptionDetailsInput": {
+        "type": "object",
+        "properties": {
+          "modelFileVersion": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appVersion": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "osVersion": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "transcribingMs": {
+            "maximum": 9.223372036854776E+18,
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "heatPauses": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "batteryPauses": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "vocabularyHints": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "UpdateCleanupSettingsRequest": {
         "type": "object",
         "properties": {
@@ -5142,12 +5462,23 @@
             ]
           },
           "openIn": {
+            "enum": [
+              "clean",
+              "raw",
+              null
+            ],
             "type": [
               "null",
               "string"
             ]
           },
           "defaultMode": {
+            "enum": [
+              "verbatim",
+              "light",
+              "polished",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -5238,6 +5569,10 @@
         "type": "object",
         "properties": {
           "kind": {
+            "enum": [
+              "server",
+              "phone"
+            ],
             "type": "string"
           },
           "name": {
@@ -5283,6 +5618,13 @@
         "type": "object",
         "properties": {
           "state": {
+            "enum": [
+              "off",
+              "none",
+              "ready",
+              "needs_remake",
+              "needs_consent"
+            ],
             "type": "string"
           },
           "offLabel": {
@@ -5402,6 +5744,12 @@
             "type": "boolean"
           },
           "reason": {
+            "enum": [
+              "not_google",
+              "environment",
+              "configured",
+              null
+            ],
             "type": [
               "null",
               "string"
