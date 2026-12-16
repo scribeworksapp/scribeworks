@@ -17,6 +17,14 @@ public class SampleController : ControllerBase
     public Task<NoContentResult> Nullable(NullableRequest request) => throw new NotSupportedException();
 
     [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
+    [HttpPost("marked")]
+    public Task<NoContentResult> Marked(MarkedRequest request) => throw new NotSupportedException();
+
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
+    [HttpPost("nested")]
+    public Task<NoContentResult> Nested(NestedHolder request) => throw new NotSupportedException();
+
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [StreamedBody("audio/wav", "audio/ogg")]
     [HttpPut("audio")]
     public Task<NoContentResult> Audio() => throw new NotSupportedException();

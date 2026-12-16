@@ -13,7 +13,7 @@ public sealed class PhoneSchemaTransformer : IOpenApiSchemaTransformer
 
     public Task TransformAsync(OpenApiSchema schema, OpenApiSchemaTransformerContext context, CancellationToken cancellationToken)
     {
-        if (context.JsonPropertyInfo != null || schema.Properties is not { Count: > 0 })
+        if (schema.Properties is not { Count: > 0 })
         {
             return Task.CompletedTask;
         }

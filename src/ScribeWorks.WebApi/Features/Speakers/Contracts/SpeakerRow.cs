@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Infrastructure;
+
 namespace ScribeWorks.WebApi.Features.Speakers.Contracts;
 
 /// <summary>
@@ -18,4 +20,4 @@ public record SpeakerRow(
     int Lines,
     bool IsShort,
     IReadOnlyList<SpeakerSample> Samples,
-    string? Match = null);
+    [param: PhoneValues("matched", "suggested")] string? Match = null);

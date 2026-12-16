@@ -87,6 +87,22 @@ public class PhoneSpecTests
     }
 
     [Test]
+    public void Spec_WhenNullableParameterIsMarkedPhoneRequired_ShouldBeRequired()
+    {
+        var required = Schema("MarkedRequest")["required"]!.AsArray().Select(v => (string)v!).ToList();
+
+        required.ShouldBe(["name", "sha"]);
+    }
+
+    [Test]
+    public void Spec_WhenRecordIsOnlyAPropertyOfAnother_ShouldKeepItsPhoneValues()
+    {
+        var direction = Schema("NestedInner")["properties"]!["direction"]!["enum"]!.AsArray();
+
+        direction.Select(v => (string?)v).ShouldBe(["up", "down"]);
+    }
+
+    [Test]
     public async Task Spec_WhenGeneratedFromTheServer_ShouldHaveThe40PhoneOperations()
     {
         var server = JsonNode.Parse(await new PhoneSpec().GenerateAsync(CancellationToken.None))!;

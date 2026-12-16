@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Infrastructure;
+
 namespace ScribeWorks.WebApi.Features.VoiceProfiles.Contracts;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace ScribeWorks.WebApi.Features.VoiceProfiles.Contracts;
 /// has none. RemakeLabel and ReconsentLabel are set only in their own state.
 /// </summary>
 public record VoiceProfilePage(
-    string State,
+    [param: PhoneValues("off", "none", "ready", "needs_remake", "needs_consent")] string State,
     string? OffLabel,
     string ServerName,
     string RetentionLabel,
