@@ -58,7 +58,13 @@ export function createServices(): Services {
   const session = createSession();
   const entraTokens = createSecureEntraTokenStore(SecureStore, sessionSecureOptions);
   const entraSignIn = createEntraSignIn(Date.now);
-  const authHeaders = createAuthHeaderSource(session, entraTokens, entraSignIn, Date.now);
+  const authHeaders = createAuthHeaderSource(
+    session,
+    entraTokens,
+    entraSignIn,
+    Date.now,
+    appVersion().version,
+  );
   const api = createApi(session, authHeaders);
   const uploadSettings = createUploadSettings();
   const vocabularyStore = createVocabularyStore();

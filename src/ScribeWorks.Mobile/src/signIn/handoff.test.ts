@@ -179,6 +179,14 @@ describe('handoff', () => {
     expect(fetcher.mock.calls[0][0]).toBe('https://scribe.example/api/app/auth/options');
   });
 
+  it('probeServer sends it', async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response('{"google":true}', { status: 200 }));
+    await probeServer(fetcher as unknown as typeof fetch, 'https://scribe.example', {
+      'X-App-Version': '0.0.52',
+    });
+    expect(fetcher.mock.calls[0][1]).toMatchObject({ headers: { 'X-App-Version': '0.0.52' } });
+  });
+
   it('classifies a server by its auth options', async () => {
     const answer = (body: string, status = 200) =>
       vi.fn().mockResolvedValue(new Response(body, { status })) as unknown as typeof fetch;
