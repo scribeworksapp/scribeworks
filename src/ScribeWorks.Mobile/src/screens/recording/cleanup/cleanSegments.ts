@@ -33,9 +33,9 @@ export function cleanRows(segments: CleanSegment[]): TranscriptRow[] {
   }));
 }
 
-// Only a ready or partial run carries segments (C-CL2). A state this build doesn't know shows the raw text.
+// Only a ready or partial run carries segments (C-CL2). A state this build doesn't know shows the raw text, whatever segments came with it.
 function cleanSegmentsOf(view: CleanupView | null): CleanSegment[] | null {
-  return view && (view.state === 'ready' || view.state === 'partial') ? view.segments : null;
+  return view && view.state !== 'unknown' ? view.segments : null;
 }
 
 export function hasCleanText(view: CleanupView | null): boolean {

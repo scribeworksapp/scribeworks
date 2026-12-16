@@ -7,7 +7,27 @@
       "TestResult.strength",
       "PhoneVoiceProfile.state"
     ],
-    "recordings": [],
+    "recordings": [
+      "RecordingPageView.sourceKind",
+      "RecordingPageView.access",
+      "RecordingRow.sourceKind",
+      "RecordingRow.access",
+      "SourceCount.kind",
+      "SummaryCardView.state",
+      "CleanupView.state",
+      "CleanupView.mode",
+      "CleanupView.defaultMode",
+      "CleanupView.openIn",
+      "CleanupModeView.id",
+      "CleanupBannerView.kind",
+      "CleanupActionView.kind",
+      "CleanupSettingsView.openIn",
+      "CleanupSettingsView.defaultMode",
+      "CleanupModelView.state",
+      "SpeakersView.state",
+      "SpeakersView.source",
+      "SpeakerRow.match"
+    ],
     "account": []
   },
   "closed": {}

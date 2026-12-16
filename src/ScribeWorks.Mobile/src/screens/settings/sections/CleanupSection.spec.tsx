@@ -50,3 +50,36 @@ describe('clean-up settings', () => {
     await waitFor(() => expect(put).toHaveBeenCalledWith({ defaultMode: 'polished' }));
   });
 });
+
+describe('clean-up settings with a value this build does not know', () => {
+  it("saving one clean-up setting doesn't send an unknown mode", async () => {
+    const api = createFakeRecordingsApi();
+    api.cleanupSettings = { ...api.cleanupSettings, defaultMode: 'unknown', openIn: 'unknown' };
+    await render(
+      <ToastProvider>
+        <ServicesProvider overrides={{ api }}>
+          <CleanupSection />
+        </ServicesProvider>
+      </ToastProvider>,
+    );
+    const put = jest.spyOn(api, 'putCleanupSettings');
+    await fireEvent.press(await screen.findByRole('switch', { name: 'Clean up new recordings' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith({ autoCleanUp: false }));
+  });
+
+  it('an unknown default mode shows no value and ticks nothing', async () => {
+    const api = createFakeRecordingsApi();
+    api.cleanupSettings = { ...api.cleanupSettings, defaultMode: 'unknown' };
+    await render(
+      <ToastProvider>
+        <ServicesProvider overrides={{ api }}>
+          <CleanupSection />
+        </ServicesProvider>
+      </ToastProvider>,
+    );
+    await fireEvent.press(await screen.findByText('Default mode'));
+    for (const name of ['Verbatim', 'Light', 'Polished']) {
+      expect(screen.getByRole('radio', { name }).props.accessibilityState.selected).toBe(false);
+    }
+  });
+});

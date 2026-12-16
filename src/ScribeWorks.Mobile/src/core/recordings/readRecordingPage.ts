@@ -1,6 +1,11 @@
 import { known } from '../compat/known';
 import { readCleanup } from '../cleanup/readCleanup';
-import { speakerMatches, speakersSources, speakersStates, type SpeakersView } from '../speakers/SpeakersApi';
+import {
+  speakerMatches,
+  speakersSources,
+  speakersStates,
+  type SpeakersView,
+} from '../speakers/SpeakersApi';
 import { readSummary } from '../summary/readSummary';
 import {
   serverPageAccesses,

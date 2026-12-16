@@ -14,6 +14,7 @@ export function cleanupSummaryText(
     settings.defaultMode === 'unknown'
       ? null
       : (settings.modes.find((m) => m.id === settings.defaultMode)?.label ?? 'Light');
-  const opens = settings.openIn === 'unknown' ? null : `opens ${settings.openIn === 'clean' ? 'Clean' : 'Raw'}`;
+  const opens =
+    settings.openIn === 'unknown' ? null : `opens ${settings.openIn === 'clean' ? 'Clean' : 'Raw'}`;
   return [mode, opens].filter(Boolean).join(' · ') || 'On';
 }

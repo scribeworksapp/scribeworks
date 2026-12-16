@@ -13,6 +13,8 @@ describe('CleanupSummaryWhenServerHasNoAi', () => {
     [on, false, 'Light · opens Clean'],
     [{ ...on, defaultMode: 'polished', openIn: 'raw' }, false, 'Polished · opens Raw'],
     [{ ...on, autoCleanUp: false }, false, 'Off'],
+    [{ ...on, defaultMode: 'unknown' }, false, 'opens Clean'],
+    [{ ...on, openIn: 'unknown' }, false, 'Light'],
     [on, true, 'Not set up on your server'],
     [null, true, 'Not set up on your server'],
     [null, false, 'Clean-up'],

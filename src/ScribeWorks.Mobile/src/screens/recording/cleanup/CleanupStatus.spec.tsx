@@ -82,3 +82,17 @@ describe('CleanupStatus', () => {
     expect(screen.getByTestId('cleanup-error')).toHaveTextContent('Nope');
   });
 });
+
+describe('CleanupStatus with a state this build does not know', () => {
+  it("shows the server's pill label and offers no mode menu", async () => {
+    const view = {
+      ...golden('cleanup-ready'),
+      state: 'unknown' as const,
+      pillLabel: 'Cleaned · v2',
+    };
+    const { onPickMode } = await show(view);
+    expect(screen.getByText('Cleaned · v2')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/Clean-up mode/)).toBeNull();
+    expect(onPickMode).not.toHaveBeenCalled();
+  });
+});

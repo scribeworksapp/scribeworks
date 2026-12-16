@@ -25,7 +25,10 @@ export function readCleanup(reply: CleanupView): CleanupView {
             action:
               reply.banner.action === null
                 ? null
-                : { ...reply.banner.action, kind: known(cleanupActionKinds, reply.banner.action.kind) },
+                : {
+                    ...reply.banner.action,
+                    kind: known(cleanupActionKinds, reply.banner.action.kind),
+                  },
           },
     modes: reply.modes.map((option) => ({ ...option, id: known(cleanupModes, option.id) })),
   };

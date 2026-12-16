@@ -2,7 +2,14 @@ import type { OrUnknown } from '../compat/known';
 
 // K2: the speakers part of the server's recording view, as the phone reads it. Labels are pre-formatted by the server.
 // A value this build doesn't know arrives as 'unknown' (see readRecordingPage).
-export const speakersStates = ['none', 'needs_audio', 'queued', 'running', 'done', 'failed'] as const;
+export const speakersStates = [
+  'none',
+  'needs_audio',
+  'queued',
+  'running',
+  'done',
+  'failed',
+] as const;
 export type SpeakersState = OrUnknown<(typeof speakersStates)[number]>;
 
 export const speakerMatches = ['matched', 'suggested'] as const;

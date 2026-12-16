@@ -385,7 +385,8 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
     void Share.share({ message: transcriptText(rec.title, segments) });
   };
 
-  const summaryText = summary.card?.copyText ?? null;
+  // Only a finished summary has text to copy; a state this build doesn't know offers nothing.
+  const summaryText = summary.card?.state === 'ready' ? (summary.card.copyText ?? null) : null;
 
   const copySummary = async () => {
     closeMenu();

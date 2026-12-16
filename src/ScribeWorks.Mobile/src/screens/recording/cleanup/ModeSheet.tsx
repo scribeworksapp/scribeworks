@@ -23,7 +23,9 @@ export function ModeSheet({ open, view, onPick, onClose }: ModeSheetProps) {
 
   const shown = view ? (view.mode ?? view.defaultMode) : null;
   // A mode this build doesn't know can't be sent, so it isn't offered, and when it is the current one nothing is ticked.
-  const options = (view?.modes ?? []).flatMap((m) => (m.id === 'unknown' ? [] : [{ ...m, id: m.id }]));
+  const options = (view?.modes ?? []).flatMap((m) =>
+    m.id === 'unknown' ? [] : [{ ...m, id: m.id }],
+  );
 
   // A second pick while the first runs is ignored.
   const pick = async (mode: CleanupMode) => {

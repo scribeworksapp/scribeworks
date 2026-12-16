@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CleanupFix, CleanupView } from '../../../core/cleanup/types';
-import { textParts, transcriptRows } from './cleanSegments';
+import { hasCleanText, textParts, transcriptRows } from './cleanSegments';
 
 const fix = (start: number, end: number): CleanupFix => ({
   start,
@@ -53,5 +53,13 @@ describe('cleanSegments', () => {
       { text: 'kubectl', fix: true },
       { text: ' now', fix: false },
     ]);
+  });
+});
+
+describe('cleanSegments with a state this build does not know', () => {
+  it('shows the raw text, whatever the view carries', () => {
+    const unknown = { ...view('clean', true), state: 'unknown' } as CleanupView;
+    expect(transcriptRows([], unknown, 'clean')).toEqual([]);
+    expect(hasCleanText(unknown)).toBe(false);
   });
 });
