@@ -198,6 +198,7 @@ const sharedRecordingPage: ServerRecordingPage = {
     copyText: null,
     details: null,
     suggestedTitle: null,
+    transcriptChanged: false,
   },
   webhooks: null,
   cleanup: {
@@ -217,6 +218,8 @@ const sharedRecordingPage: ServerRecordingPage = {
     ],
     segments: null,
   },
+  canCorrect: false,
+  correctWaitLabel: null,
 };
 
 export function createFakeRecordingsApi(): FakeRecordingsApi {

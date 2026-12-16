@@ -13,13 +13,13 @@ import { concat, hiss, speech } from '../speech/test-support/synthetic';
 import { createSherpaTranscriber } from './sherpaTranscriber';
 import { createTranscribeStage } from './transcribeStage';
 
-// Three phrases: speech at about 0.5 s, 2.5 s and 4.5 s, with a pause between each.
+// Three phrases: speech at about 0.5 s, 3.6 s and 6.7 s, with pauses longer than the 1 s merge between them.
 const audio = concat(
   hiss(500, 0.002),
   speech(800),
-  hiss(900, 0.002, 2),
+  hiss(2000, 0.002, 2),
   speech(800),
-  hiss(900, 0.002, 3),
+  hiss(2000, 0.002, 3),
   speech(800),
   hiss(1200, 0.002, 4),
 );
@@ -45,7 +45,7 @@ function fakeEngine(onDecode: (n: number) => void = () => {}, failAt = 0) {
       n++;
       if (n === failAt) throw new Error('The model failed.');
       onDecode(n);
-      return { text: `phrase ${n}`, language: 'en', ms: 1 };
+      return { text: `phrase ${n}.`, language: 'en', ms: 1 };
     },
     release: async () => undefined,
   };
@@ -62,6 +62,7 @@ async function setup(options: {
   languages?: LanguageSpan[];
   power?: ReturnType<typeof createFakePowerPolicy>;
   thermal?: ReturnType<typeof createFakeThermal>;
+  device?: { appVersion: string; osVersion: string };
 }) {
   const repo = createMemoryRepo({ now: () => '2026-12-05T00:00:00Z' });
   const power = options.power ?? createFakePowerPolicy();
@@ -73,6 +74,8 @@ async function setup(options: {
     models: options.models ?? createFakeModelStore(),
     power,
     thermal: options.thermal,
+    device: options.device,
+    now: () => '2026-12-05T08:29:00+07:00',
   });
   const { recording } = await repo.add({
     sourceKind: 'mic',
@@ -102,7 +105,7 @@ async function setup(options: {
     await pipeline.idle();
     return (await repo.get(recording.id))!;
   };
-  return { repo, power, recording, run, stage };
+  return { repo, power, recording, run, stage, pipeline };
 }
 
 describe('transcribeStage', () => {
@@ -110,7 +113,7 @@ describe('transcribeStage', () => {
     const { repo, recording, run } = await setup({});
     const done = await run();
     const segments = await repo.segments(recording.id);
-    expect(segments.map((s) => s.text)).toEqual(['phrase 1', 'phrase 2', 'phrase 3']);
+    expect(segments.map((s) => s.text)).toEqual(['phrase 1.', 'phrase 2.', 'phrase 3.']);
     segments.forEach((s, i) => {
       expect(s.endMs).toBeGreaterThan(s.startMs);
       if (i > 0) expect(s.startMs).toBeGreaterThanOrEqual(segments[i - 1]!.endMs);
@@ -161,7 +164,7 @@ describe('transcribeStage', () => {
     });
     const paused = await mid.run();
     expect(paused.stage).toBe('paused_battery');
-    expect((await mid.repo.segments(mid.recording.id)).map((s) => s.text)).toEqual(['phrase 1']);
+    expect((await mid.repo.segments(mid.recording.id)).map((s) => s.text)).toEqual(['phrase 1.']);
   });
 
   it('picks up paused_battery when charging', async () => {
@@ -223,7 +226,7 @@ describe('transcribeStage', () => {
       }),
     });
     expect((await run()).stage).toBe('paused_hot');
-    expect((await repo.segments(recording.id)).map((s) => s.text)).toEqual(['phrase 1']);
+    expect((await repo.segments(recording.id)).map((s) => s.text)).toEqual(['phrase 1.']);
   });
 
   it('transcribeStage_CoolResumesFromLastSegment', async () => {
@@ -238,7 +241,7 @@ describe('transcribeStage', () => {
     });
     expect((await run()).stage).toBe('paused_hot');
     const kept = await repo.segments(recording.id);
-    expect(kept.map((s) => s.text)).toEqual(['phrase 1']);
+    expect(kept.map((s) => s.text)).toEqual(['phrase 1.']);
 
     thermal.set(false);
     const done = await run();
@@ -308,7 +311,7 @@ describe('transcribeStage speaker per segment', () => {
       modelId: 'whisper-small',
       decode: async (samples) => {
         decoded.push(samples.length);
-        return { text: `piece ${decoded.length}`, language: 'en', ms: 1 };
+        return { text: `piece ${decoded.length}.`, language: 'en', ms: 1 };
       },
       release: async () => undefined,
     };
@@ -353,7 +356,7 @@ describe('transcribeStage languages', () => {
       modelId: 'whisper-small',
       decode: async (_samples, codes) => {
         seen.push(codes);
-        return { text: 'x', language: 'en', ms: 1 };
+        return { text: 'x.', language: 'en', ms: 1 };
       },
       release: async () => undefined,
     };
@@ -408,8 +411,8 @@ describe('transcribeStage language on every line', () => {
     };
   }
 
-  const english = 'The release is on track for next week and the store copy is ready';
-  const thai = 'สวัสดีทุกคนเรามาเริ่มประชุมกันเลย';
+  const english = 'The release is on track for next week and the store copy is ready.';
+  const thai = 'สวัสดีทุกคนเรามาเริ่มประชุมกันเลย.';
   const mixed: [string, string][] = [
     [english, 'en'],
     [thai, 'th'],
@@ -499,5 +502,229 @@ describe('transcribeStage language on every line', () => {
     ]);
     const { run } = await setup({ models });
     expect((await run()).languages).toEqual([{ fromMs: 0, codes: ['th', 'en'] }]);
+  });
+});
+
+// D32, D33: the model a transcription started with, and what was measured while it ran.
+describe('transcribeStage transcription details', () => {
+  const engineMs = (ms: number, onDecode: (n: number) => void = () => {}): Decoder => {
+    let n = 0;
+    return {
+      modelId: 'whisper-small',
+      hotwords: true,
+      decode: async () => {
+        n++;
+        onDecode(n);
+        return { text: `phrase ${n}.`, language: 'en', ms };
+      },
+      release: async () => undefined,
+    };
+  };
+
+  // Records which model each ensure() call asked for.
+  function spyOnModels(models = createFakeModelStore()) {
+    const asked: string[] = [];
+    const spy: ReturnType<typeof createFakeModelStore> = {
+      ...models,
+      ensure: async (id, onProgress, signal) => {
+        asked.push(id);
+        return models.ensure(id, onProgress, signal);
+      },
+    };
+    return { models, spy, asked };
+  }
+
+  it('TranscribeStage_WhenModelChangedMidway_FinishesWithStartingModel', async () => {
+    const power = createFakePowerPolicy();
+    const { models, spy, asked } = spyOnModels();
+    const { repo, recording, run } = await setup({
+      power,
+      models: spy,
+      engine: engineMs(1, (n) => {
+        if (n === 1) power.set({ level: 0.1, charging: false });
+      }),
+    });
+    expect((await run()).stage).toBe('paused_battery');
+    expect((await repo.get(recording.id))?.transcription?.modelId).toBe('whisper-small');
+
+    await models.select('parakeet-tdt-0.6b-int8');
+    power.set({ level: 1, charging: true });
+    const done = await run();
+
+    expect(asked).toEqual(['whisper-small', 'whisper-small']);
+    expect(done).toMatchObject({ stage: 'transcribed', engine: 'sherpa-onnx:whisper-small' });
+    expect(done.transcription?.modelId).toBe('whisper-small');
+  });
+
+  it('TranscribeStage_WhenStartingModelRemoved_StartsAgainWithSelected', async () => {
+    const power = createFakePowerPolicy();
+    const { spy, asked } = spyOnModels();
+    const { repo, recording, run } = await setup({
+      power,
+      models: spy,
+      engine: engineMs(1, (n) => {
+        if (n === 1) power.set({ level: 0.1, charging: false });
+      }),
+    });
+    expect((await run()).stage).toBe('paused_battery');
+    expect(await repo.segments(recording.id)).toHaveLength(1);
+
+    // The starting model is deleted from the phone and another one is selected.
+    spy.state = (id) =>
+      id === 'whisper-small'
+        ? { status: 'missing', progress: 0 }
+        : { status: 'ready', progress: 1 };
+    spy.selectedId = () => 'parakeet-tdt-0.6b-int8';
+    power.set({ level: 1, charging: true });
+    const done = await run();
+
+    expect(asked.at(-1)).toBe('parakeet-tdt-0.6b-int8');
+    expect(done.transcription?.modelId).toBe('parakeet-tdt-0.6b-int8');
+    // The first line was thrown away and the transcript starts from the beginning: three lines, none of the old one.
+    expect((await repo.segments(recording.id)).map((l) => l.text)).toEqual([
+      'phrase 2.',
+      'phrase 3.',
+      'phrase 4.',
+    ]);
+  });
+
+  it('TranscribeStage_SumsDecodeTimeAcrossResume', async () => {
+    const power = createFakePowerPolicy();
+    const { run } = await setup({
+      power,
+      engine: engineMs(40, (n) => {
+        if (n === 1) power.set({ level: 0.1, charging: false });
+      }),
+      device: { appVersion: '1.14.0 (212)', osVersion: 'Android 16' },
+    });
+    const paused = await run();
+    expect(paused.transcription?.transcribingMs).toBe(40);
+    expect(paused.transcription?.finishedAt).toBeUndefined();
+    power.set({ level: 1, charging: true });
+    const done = await run();
+    // One phrase before the pause, two after: three decodes of 40 ms.
+    expect(done.transcription).toMatchObject({
+      transcribingMs: 120,
+      vocabularyHints: true,
+      appVersion: '1.14.0 (212)',
+      osVersion: 'Android 16',
+      finishedAt: '2026-12-05T08:29:00+07:00',
+      modelFileVersion: 'whisper-small@8f3c18b',
+    });
+  });
+
+  it('TranscribeStage_CountsHeatAndBatteryPauses', async () => {
+    const power = createFakePowerPolicy();
+    const thermal = createFakeThermal();
+    const { run } = await setup({
+      power,
+      thermal,
+      engine: engineMs(1, (n) => {
+        if (n === 1) thermal.set(true);
+      }),
+    });
+    expect((await run()).transcription).toMatchObject({ heatPauses: 1, batteryPauses: 0 });
+    thermal.set(false);
+    power.set({ level: 0.1, charging: false });
+    // Low at the start of the run: the start-of-run pause counts too.
+    expect((await run()).transcription).toMatchObject({ heatPauses: 1, batteryPauses: 1 });
+    power.set({ level: 1, charging: true });
+    expect((await run()).transcription).toMatchObject({ heatPauses: 1, batteryPauses: 1 });
+  });
+
+  it('keeps a pause counted at the start of a run on a row with no lines (B1)', async () => {
+    const power = createFakePowerPolicy({ level: 0.15, charging: false });
+    const { run } = await setup({ power });
+    expect((await run()).transcription?.batteryPauses).toBe(1);
+    power.set({ level: 1, charging: true });
+    expect((await run()).transcription).toMatchObject({ batteryPauses: 1, heatPauses: 0 });
+  });
+
+  it('counts one pause however often a paused row is kicked (B2)', async () => {
+    const power = createFakePowerPolicy();
+    const { run } = await setup({
+      power,
+      engine: engineMs(1, (n) => {
+        if (n === 1) power.set({ level: 0.1, charging: false });
+      }),
+    });
+    expect((await run()).transcription?.batteryPauses).toBe(1);
+    for (let kick = 0; kick < 3; kick++) expect((await run()).transcription?.batteryPauses).toBe(1);
+    power.set({ level: 1, charging: true });
+    expect((await run()).transcription?.batteryPauses).toBe(1);
+  });
+
+  it('keeps the decode time of a run that was stopped from outside (B4)', async () => {
+    const holder: { pipeline?: { stop(): Promise<void> } } = {};
+    const { pipeline, repo, recording, run } = await setup({
+      engine: engineMs(40, (n) => {
+        if (n === 1) void holder.pipeline?.stop();
+      }),
+    });
+    holder.pipeline = pipeline;
+    pipeline.kick();
+    await pipeline.idle();
+    expect((await repo.get(recording.id))?.transcription?.transcribingMs).toBe(40);
+
+    await pipeline.resume();
+    await pipeline.idle();
+    const done = await run();
+    expect(done.stage).toBe('transcribed');
+    expect(done.transcription?.transcribingMs).toBe(120);
+  });
+
+  it('says hints were used when any run used them (N1)', async () => {
+    const power = createFakePowerPolicy();
+    let hints = true;
+    const { run } = await setup({
+      power,
+      engine: {
+        ...engineMs(1, (n) => {
+          if (n === 1) power.set({ level: 0.1, charging: false });
+        }),
+        get hotwords() {
+          return hints;
+        },
+      },
+    });
+    await run();
+    hints = false;
+    power.set({ level: 1, charging: true });
+    expect((await run()).transcription?.vocabularyHints).toBe(true);
+  });
+
+  it('waits for the model store to load before it decides about the model (B3)', async () => {
+    const power = createFakePowerPolicy();
+    const { spy, asked } = spyOnModels();
+    const { repo, recording, run } = await setup({
+      power,
+      models: spy,
+      engine: engineMs(1, (n) => {
+        if (n === 1) power.set({ level: 0.1, charging: false });
+      }),
+    });
+    expect((await run()).stage).toBe('paused_battery');
+    expect(await repo.segments(recording.id)).toHaveLength(1);
+
+    // As after an app restart: until the scan ends every model is missing and the first one is selected.
+    let loaded = false;
+    const ready = spy.state;
+    const chosen = spy.selectedId;
+    spy.state = (id) => (loaded ? ready(id) : { status: 'missing', progress: 0 });
+    spy.selectedId = () => (loaded ? chosen() : 'gigaspeech2-thai');
+    spy.whenLoaded = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      loaded = true;
+    };
+    power.set({ level: 1, charging: true });
+    const done = await run();
+
+    expect(asked.at(-1)).toBe('whisper-small');
+    expect(done.transcription?.modelId).toBe('whisper-small');
+    expect((await repo.segments(recording.id)).map((l) => l.text)).toEqual([
+      'phrase 1.',
+      'phrase 2.',
+      'phrase 3.',
+    ]);
   });
 });

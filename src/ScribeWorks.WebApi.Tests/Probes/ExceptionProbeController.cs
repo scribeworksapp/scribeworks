@@ -16,6 +16,9 @@ public class ExceptionProbeController : ApiControllerBase
     [HttpGet("bad-request-field")]
     public OkResult BadRequestWithField() => throw new BadRequestException("A template needs a name.", "name");
 
+    [HttpGet("conflict-body")]
+    public OkResult ConflictWithBody() => throw new ConflictException("line_changed", new { error = "line_changed", currentText = "It now says this." });
+
     [HttpGet("bad-request-no-field")]
     public OkResult BadRequestWithoutField() => throw new BadRequestException("Not a thing.");
 

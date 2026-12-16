@@ -5,6 +5,7 @@ using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
+using ScribeWorks.WebApi.Features.Corrections;
 using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
@@ -33,6 +34,7 @@ public sealed class CleanupJobRunner(
     ILiveEvents live,
     IRecordingEvents events,
     CleanupWork work,
+    ICorrectionsAfterCleanup corrections,
     TimeProvider clock,
     ILogger<CleanupJobRunner> logger) : ICleanupJobRunner
 {
@@ -154,6 +156,7 @@ public sealed class CleanupJobRunner(
                 Fixes = r.Fixes,
             }));
             await db.SaveChangesAsync(cancellationToken);
+            await corrections.ApplyAsync(recordingId, part?.FromIndex, part?.ToIndex);
             await ReplaceApplicationsAsync(recordingId, cancellationToken);
 
             var failed = part == null

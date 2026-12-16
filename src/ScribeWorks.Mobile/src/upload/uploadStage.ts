@@ -6,7 +6,7 @@ import type { SpeakerWindowStore } from '../core/speakers/SpeakerWindowStore';
 import type { UploadSettings } from '../core/upload/UploadSettings';
 import type { MobileDataOnce } from '../core/upload/MobileDataOnce';
 import { cleanUpAudio, hasLocalAudioOnServer } from './audioHousekeeping';
-import { buildCreateRequest, buildReplaceRequest } from './createRequest';
+import { buildCreateRequest, buildReplaceRequest, transcriptionDetails } from './createRequest';
 
 export const maxTries = 8;
 const FIRST_DELAY_MS = 5_000;
@@ -116,7 +116,9 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           const turns = rec.speakers?.state === 'done' ? await repo.turns(rec.id) : undefined;
           if (await requeued()) return;
           const created = await abortable(
-            api.createRecording(buildCreateRequest(rec, segments, deps.phoneName, turns)),
+            api.createRecording(
+              buildCreateRequest(rec, segments, deps.phoneName, turns, transcriptionDetails(rec)),
+            ),
             signal,
           );
           // The server has the old transcript if the row was queued meanwhile, so the new one still has to go.
@@ -135,7 +137,14 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           await abortable(
             api.replaceTranscript(
               rec.serverId as string,
-              buildReplaceRequest(rec, segments, deps.phoneName, deps.now(), turns),
+              buildReplaceRequest(
+                rec,
+                segments,
+                deps.phoneName,
+                deps.now(),
+                turns,
+                transcriptionDetails(rec),
+              ),
             ),
             signal,
           );

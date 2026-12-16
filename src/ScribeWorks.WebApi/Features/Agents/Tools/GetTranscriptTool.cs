@@ -29,13 +29,13 @@ public sealed class GetTranscriptTool
         [Description("The recording's id.")] string recording,
         [Description("Where to start, in seconds or as m:ss or h:mm:ss. The start of the recording by default.")] string? from = null,
         [Description("Where to stop, in seconds or as m:ss or h:mm:ss. At most 15 minutes after from.")] string? to = null,
-        [Description("raw (the default) or clean. There is no cleaned-up version yet, so clean returns the raw transcript and says so in note.")] string? version = null,
+        [Description("clean (the default) or raw. Clean is the cleaned-up text, with the person's corrections. A recording that has no cleaned-up text yet comes back raw, and note says so.")] string? version = null,
         [Description("The nextCursor of the previous page.")] string? cursor = null)
         => McpToolErrors.Run(async () =>
         {
             var r = await recordings.OwnAsync(recording);
             activity.Target(r.Id, r.Title);
-            var note = VersionNote(version);
+            var wantsClean = WantsClean(version);
             var startMs = StartOf(from, cursor);
             long? stopMs = string.IsNullOrWhiteSpace(to) ? null : TranscriptPaging.ParseTime("to", to);
             var window = TranscriptPaging.WindowOf(startMs, stopMs);
@@ -47,30 +47,35 @@ public sealed class GetTranscriptTool
 
             var segments = await recordings.SegmentsAsync(r.Id, window.StartMs, window.EndMs);
             var anythingAfter = window.ReachesPageEnd && await recordings.AnySegmentAsync(r.Id, window.EndMs, stopMs);
+            var clean = wantsClean ? await recordings.CleanTextAsync(r.Id, segments.Select(s => s.Index).ToList()) : null;
             var who = await speakers.LookupAsync(r.Id);
             return new GetTranscriptResult(
                 new ToolRecording(r.Id, r.Title, links.For(r.Id)),
-                RAW,
-                note,
+                clean == null ? RAW : CLEAN,
+                wantsClean && clean == null ? NO_CLEAN_VERSION : null,
                 fromLabel,
                 toLabel,
-                segments.Select(s => Line(s, who.Of(s), links.At(r.Id, s.StartMs))).ToList(),
+                segments.Select(s => Line(s, TextOf(s, clean), who.Of(s), links.At(r.Id, s.StartMs))).ToList(),
                 TranscriptPaging.NextCursor(window, anythingAfter));
         });
 
-    private static TranscriptLine Line(RecordingSegment s, ToolSpeaker? speaker, string url)
-        => new(s.StartMs, TranscriptPaging.Label(s.StartMs), s.Text, url, speaker?.Label, speaker?.Id);
+    // A line with no clean row keeps its raw text.
+    private static string TextOf(RecordingSegment s, IReadOnlyDictionary<int, string>? clean)
+        => clean != null && clean.TryGetValue(s.Index, out var text) ? text : s.Text;
 
-    // clean has no data yet (D8), so it falls back to raw and says so; anything but raw or clean is an argument error.
-    private static string? VersionNote(string? version)
+    private static TranscriptLine Line(RecordingSegment s, string text, ToolSpeaker? speaker, string url)
+        => new(s.StartMs, TranscriptPaging.Label(s.StartMs), text, url, speaker?.Label, speaker?.Id);
+
+    // No version counts as clean (D5); anything but raw or clean is an argument error.
+    private static bool WantsClean(string? version)
     {
-        if (string.IsNullOrWhiteSpace(version) || version.Trim().Equals(RAW, StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(version) || version.Trim().Equals(CLEAN, StringComparison.OrdinalIgnoreCase))
         {
-            return null;
+            return true;
         }
 
-        return version.Trim().Equals(CLEAN, StringComparison.OrdinalIgnoreCase)
-            ? NO_CLEAN_VERSION
+        return version.Trim().Equals(RAW, StringComparison.OrdinalIgnoreCase)
+            ? false
             : throw new BadRequestException("version must be raw or clean.");
     }
 

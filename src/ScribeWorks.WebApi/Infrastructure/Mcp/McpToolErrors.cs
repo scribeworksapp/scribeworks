@@ -14,6 +14,9 @@ public static class McpToolErrors
     // S15: the one answer for an unknown, deleted or someone else's recording.
     public const string NO_RECORDING = "No recording with that id.";
 
+    // A recording whose audio never arrived, so there is nothing to link to.
+    public const string NO_AUDIO = "This recording has no audio stored, so there is no link to give.";
+
     // Without the rename scope.
     public const string NOT_ALLOWED_TO_RENAME = "This agent can read but not rename. Reconnect it with Rename ticked to allow it.";
 
