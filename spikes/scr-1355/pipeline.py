@@ -46,7 +46,10 @@ def expand(items, meetings) -> list[dict]:
                 raise ValueError("phrase_level and decode_level don't go together, and gain_limit needs phrase_level")
             if s.get("retry"):
                 again.parse(s["retry"])
-                if s["model"] not in HAS_TIMES or s.get("pad_s"):
+                if again.is_whisper(s["retry"]):
+                    if s["model"] != "whisper-small" or s.get("pad_s") or again.parse(s["retry"])[0] == "pad":
+                        raise ValueError("the whisper retry is thirds or halves, for whisper-small, and doesn't go with pad_s")
+                elif s["model"] not in HAS_TIMES or s.get("pad_s"):
                     raise ValueError("retry needs token times, and doesn't go with pad_s")
             s = {k: v for k, v in s.items() if k not in EXTRA or v != EXTRA[k]}
             out += [{**s, "meeting": m["id"]} for m in chosen if m["language"] in LANGUAGES[s["model"]]]
@@ -204,7 +207,7 @@ class Runner:
         turns = speakers.join_windows(windows, s["join_threshold"])["turns"]
         missed = self.decoder.misses
         louder = cutter.cutting_gain(samples(), s["decode_level"]) if s["decode_level"] else None
-        voice = again.Voice(samples()) if "retry" in s else None
+        voice = again.Voice(samples()) if "retry" in s and not again.is_whisper(s["retry"]) else None
 
         def decode(a, b):
             gain = cutter.phrase_gain(samples()[a:b], s["phrase_level"], s.get("gain_limit")) if "phrase_level" in s else louder
@@ -212,6 +215,8 @@ class Runner:
             once = lambda p, q, pad_s=s.get("pad_s"): self.decoder.decode(
                 s["model"], meeting, samples, p, q, None if gain == 1 and "phrase_level" in s else gain,
                 s.get("engine", engine.TODAY), s.get("dither"), pad_s, s.get("weights", "int8"))
+            if "retry" in s and again.is_whisper(s["retry"]):
+                return again.decode_whisper(once, samples(), a, b, s["retry"])
             return again.decode(once, samples(), a, b, s["retry"], voice) if voice else once(a, b)
 
         level = (lambda a, b: phrase_level_db(samples()[a:b])) if meeting["set"] == "paired" else None

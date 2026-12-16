@@ -86,7 +86,7 @@ def lines_of(setting, meeting):
 
 
 def report(names, meetings, app=None, out=None):
-    runs = json.loads((HERE / "paired-runs.json").read_text())
+    runs = {k: v for f in sorted(HERE.glob("paired-runs*.json")) for k, v in json.loads(f.read_text()).items()}
     checks = json.loads((PAIRED / "checks.json").read_text())
     head = ("| run | meeting | agreement with the reference | agreement of the run | lines | lines of 3 words or fewer | noise-label lines | speakers | "
             + " | ".join(c["name"] for c in checks) + " |")
