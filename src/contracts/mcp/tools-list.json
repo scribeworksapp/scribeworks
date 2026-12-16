@@ -1,5 +1,22 @@
 [
   {
+    "name": "get_audio_link",
+    "description": "Get a link to the audio of one of the person\u0027s own recordings, for example to save it with curl -o so the bytes never pass through you. The link needs no sign-in and stops working at expiresAt, one hour after it is issued; ask again for a new one. The result also has the contentType, a suggested fileName and the recording\u0027s duration. A recording with no audio stored gives an error.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "recording": {
+          "description": "The recording\u0027s id.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "recording"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "get_recording",
     "description": "Get one of the person\u0027s own recordings: when it was made, how long it is, where it came from, its language and how many 15-minute pages of transcript get_transcript returns, and who spoke (its speakers, with the ids rename_speaker takes).",
     "inputSchema": {
