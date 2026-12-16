@@ -102,7 +102,7 @@ class WorkflowAndGemfileTests(unittest.TestCase):
         self.assertIn("fetch-depth: 0", job)
         self.assertIn("filter: blob:none", job)
         self.assertIn("needs.changes.outputs.appcompat == 'true'", job)
-        self.assertIn("run: dotnet run --project src/ScribeWorks.AppCompat\n", job)
+        self.assertIn("run: dotnet run --configuration Release --project src/ScribeWorks.AppCompat\n", job)
         self.assertIn("-- journeys --old-servers", job)
         self.assertIn("!cancelled()", job[job.index("older servers"):])
         self.assertNotIn("continue-on-error", job)
