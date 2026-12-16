@@ -104,6 +104,8 @@ const term = { writeAs: 'Word', heardAs: ['word'], note: null };
 
 // Sample arguments for every method, by "client.method". A method added to a client needs a line here.
 const samples: Record<string, unknown[]> = {
+  'improveTranscription.get': [],
+  'improveTranscription.set': [true],
   'recordings.createRecording': [
     {
       sourceKind: 'phone',
