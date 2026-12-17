@@ -89,6 +89,44 @@ describe('createLineJoiner', () => {
     }
   });
 
+  it('BareStopBeforeALowercasePieceJoinsWithoutTheStop (9)', () => {
+    expect(
+      run([
+        seg(0, 14000, 1, 'en', 'we can just have a conversation and then copy, paste.'),
+        seg(14000, 16000, 1, 'en', 'from the transcription into the agent.'),
+      ]),
+    ).toEqual([
+      seg(
+        0,
+        16000,
+        1,
+        'en',
+        'we can just have a conversation and then copy, paste from the transcription into the agent.',
+      ),
+    ]);
+  });
+
+  it('OnlyABareStopGivesWayToALowercasePiece (10)', () => {
+    for (const text of [
+      'And then?',
+      'Done!',
+      'Well…',
+      'It will be one...',
+      'He said "stop."',
+      'We shipped it.',
+    ]) {
+      const next = text === 'We shipped it.' ? 'Then we' : 'one pull from all supply';
+      const lines = [seg(0, 1000, 1, 'en', text), seg(1100, 2000, 1, 'en', next)];
+      expect(run(lines)).toEqual(lines);
+    }
+    const otherSpeaker = [
+      seg(0, 1000, 1, 'en', 'What are you going to'),
+      seg(1100, 2000, 2, 'en', 'I think that is fine.'),
+      seg(2100, 3000, 1, 'en', 'work on.'),
+    ];
+    expect(run(otherSpeaker)).toEqual(otherSpeaker);
+  });
+
   it('FlushEmitsTheHeldLineOnce', () => {
     const out: Segment[] = [];
     const joiner = createLineJoiner((s) => out.push(s));
