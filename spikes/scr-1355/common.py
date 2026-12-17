@@ -50,9 +50,9 @@ def write_json(path: Path, value) -> None:
 
 
 def paired_set() -> dict[str, dict]:
-    """The three paired meetings in the shape of the other sets' rows: audio, reference, rttm."""
+    """The paired meetings (A, B, C, plus the held-out H1602 and H1701 when their wavs exist) in the shape of the other sets' rows: audio, reference, rttm."""
     out = {}
-    for name in "ABC":
+    for name in ("A", "B", "C", "H1602", "H1701"):
         audio = PAIRED / "audio" / f"{name}.wav"
         if not audio.exists():
             continue
@@ -61,6 +61,8 @@ def paired_set() -> dict[str, dict]:
         out[name] = {"id": name, "set": "paired", "language": "en", "audio": str(audio), "duration_s": info.frames / info.samplerate,
                      "reference": str(PAIRED / "reference" / f"{name}.json"), "rttm": str(rttm),
                      "speakers": len({t[2] for t in load_rttm(rttm)})}
+        if name.startswith("H"):
+            out[name]["heldout"] = True
     return out
 
 
