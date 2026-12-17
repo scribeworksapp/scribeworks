@@ -6,6 +6,7 @@ const voiceParts: Record<VoiceProfileState, string | null> = {
   off: null,
   needs_consent: 'your voice needs signing again',
   needs_remake: 'your voice needs making again',
+  unknown: null,
 };
 
 // "On this phone · no voice yet". `voice` is null until the voice page has loaded, or when it failed to load.

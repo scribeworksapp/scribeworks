@@ -14,6 +14,12 @@ describe('YouMark', () => {
     expect(screen.queryByTestId('you-mark')).toBeNull();
   });
 
+  it('renders as no match for a match value this build does not know', async () => {
+    await render(<YouMark row={rowWith('unknown')} />);
+
+    expect(screen.queryByTestId('you-mark')).toBeNull();
+  });
+
   it('shows You, the phone icon and the label when suggested', async () => {
     await render(<YouMark row={rowWith('suggested')} />);
 

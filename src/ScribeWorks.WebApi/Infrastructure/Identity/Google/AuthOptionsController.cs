@@ -12,6 +12,7 @@ public class AuthOptionsController(GoogleSignInSettings google, SignUpSettings s
     : ApiControllerBase
 {
     [AllowAnonymous]
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet]
     [ProducesResponseType<AuthOptionsView>(StatusCodes.Status200OK)]
     public async Task<AuthOptionsView> Get() => OptionsOf(await signUp.GetAsync());

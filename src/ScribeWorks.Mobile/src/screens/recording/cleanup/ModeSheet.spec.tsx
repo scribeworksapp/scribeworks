@@ -78,3 +78,18 @@ describe('ModeSheet', () => {
     expect(screen.queryByTestId('cleanup-mode-sheet')).toBeNull();
   });
 });
+
+describe('ModeSheet with a mode this build does not know', () => {
+  it('ticks nothing and offers only the modes it can send', async () => {
+    const view = {
+      ...ready,
+      mode: 'unknown' as const,
+      modes: [...ready.modes, { ...ready.modes[0], id: 'unknown' as const, label: 'Formal' }],
+    };
+    await render(<ModeSheet open view={view} onPick={jest.fn()} onClose={jest.fn()} />);
+    expect(screen.queryByRole('radio', { name: 'Formal' })).toBeNull();
+    for (const name of ['Verbatim', 'Light · your default', 'Polished']) {
+      expect(screen.getByRole('radio', { name }).props.accessibilityState.selected).toBe(false);
+    }
+  });
+});

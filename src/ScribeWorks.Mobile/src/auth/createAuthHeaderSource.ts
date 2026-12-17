@@ -3,6 +3,7 @@ import { ApiFailure } from '../core/upload/RecordingsApi';
 import { EntraSignInError, type EntraSignIn } from '../signIn/entra/EntraSignIn';
 import type { EntraTokenStore } from '../signIn/entra/EntraTokenStore';
 import type { AuthHeaderSource } from './AuthHeaderSource';
+import { appVersionHeader } from './appVersionHeader';
 import { requestHeaders } from './requestHeaders';
 
 const REFRESH_BUFFER_MS = 5 * 60 * 1000;
@@ -32,7 +33,9 @@ export function createAuthHeaderSource(
   tokens: EntraTokenStore,
   entraSignIn: EntraSignIn,
   now: () => number,
+  version?: string,
 ): AuthHeaderSource {
+  const versionHeader = appVersionHeader(version);
   let refreshInFlight: Promise<void> | null = null;
 
   session.subscribe(() => {
@@ -82,14 +85,14 @@ export function createAuthHeaderSource(
       const s = session.get();
       if (!s) signedOut();
       if (s.entra) await refreshIfNeeded();
-      if (!s.entra) return requestHeaders(s, null);
-      return requestHeaders(s, entraBearer(tokens, now));
+      if (!s.entra) return { ...requestHeaders(s, null), ...versionHeader };
+      return { ...requestHeaders(s, entraBearer(tokens, now)), ...versionHeader };
     },
     cachedHeaders() {
       const s = session.get();
       if (!s) signedOut();
-      if (!s.entra) return requestHeaders(s, null);
-      return requestHeaders(s, entraBearer(tokens, now));
+      if (!s.entra) return { ...requestHeaders(s, null), ...versionHeader };
+      return { ...requestHeaders(s, entraBearer(tokens, now)), ...versionHeader };
     },
   };
 }

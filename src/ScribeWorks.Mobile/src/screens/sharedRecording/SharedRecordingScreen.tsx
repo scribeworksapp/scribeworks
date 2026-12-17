@@ -1,4 +1,5 @@
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { serverSpeakersShown } from '../../core/speakers/serverSpeakersShown';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Clipboard from 'expo-clipboard';
@@ -237,7 +238,8 @@ export function SharedRecordingScreen() {
   const tab: RecordingTab = hasSummary ? (pickedTab ?? 'summary') : 'transcript';
   const summaryText = rec.summary.state === 'ready' ? rec.summary.copyText : null;
   const speakerView: RecordingSpeakers | null =
-    rec.speakers.state === 'done' && rec.speakers.rows.length > 0
+    rec.speakers.rows.length > 0 &&
+    serverSpeakersShown(rec.speakers.state, rec.speakers.rows.length)
       ? { speakers: rec.speakers, segments: rec.segments, audioUrl: rec.audioUrl }
       : null;
   const seekMs = (atMs: number) => void player.seekTo(atMs / 1000);

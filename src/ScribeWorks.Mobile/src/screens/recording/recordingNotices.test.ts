@@ -80,6 +80,17 @@ describe('recordingNotices', () => {
     expect(model.quietLabel).toBeUndefined();
   });
 
+  it('a clean-up waiting for the AI model is the status line, with no label and no mode menu', () => {
+    const waiting: CleanupView = {
+      ...golden('cleanup-running'),
+      state: 'waiting',
+      pillLabel: 'Waiting for the AI model',
+    };
+    const model = recordingNotices({ ...base, cleanup: waiting });
+    expect(model.statusLine?.text).toBe("Waiting for the AI model · showing raw until it's done");
+    expect(model.quietLabel).toBeUndefined();
+  });
+
   it('speaker and clean-up notices wait for the transcript tab', () => {
     const model = recordingNotices({
       ...base,
@@ -123,4 +134,48 @@ describe('recordingNotices', () => {
       expect(model.quietLabel).toBeUndefined();
     },
   );
+});
+
+describe('recordingNotices with a value this build does not know', () => {
+  it('a speaker state it does not know shows no finding-speakers line', () => {
+    const model = recordingNotices({ ...base, speakersState: 'unknown' });
+    expect(model.statusLine).toBeUndefined();
+    expect(model.notices).toEqual([]);
+  });
+
+  it('a clean-up state it does not know shows the server pill label and no banner', () => {
+    const view = {
+      ...golden('cleanup-ready'),
+      state: 'unknown' as const,
+      pillLabel: 'Cleaned · v2',
+    };
+    const model = recordingNotices({ ...base, cleanup: view });
+    expect(model.quietLabel).toEqual({ text: 'Cleaned · v2' });
+    expect(model.notices).toEqual([]);
+    expect(model.statusLine).toBeUndefined();
+  });
+
+  it('a banner it does not know shows its words and no button', () => {
+    const failed = golden('cleanup-failed');
+    const model = recordingNotices({
+      ...base,
+      cleanup: { ...failed, banner: { ...failed.banner!, kind: 'unknown' } },
+    });
+    expect(model.notices).toHaveLength(1);
+    expect(model.notices[0].text).toContain(failed.banner!.title);
+    expect(model.notices[0].action).toBeUndefined();
+  });
+
+  it('an action it does not know has no button, on a banner it does', () => {
+    const failed = golden('cleanup-failed');
+    const model = recordingNotices({
+      ...base,
+      cleanup: {
+        ...failed,
+        banner: { ...failed.banner!, action: { ...failed.banner!.action!, kind: 'unknown' } },
+      },
+    });
+    expect(model.notices).toHaveLength(1);
+    expect(model.notices[0].action).toBeUndefined();
+  });
 });

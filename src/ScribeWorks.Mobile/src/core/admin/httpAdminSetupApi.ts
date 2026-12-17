@@ -3,7 +3,13 @@ import { appUrl } from '../../upload/appUrl';
 import { failureFor, type HttpPorts } from '../../upload/httpRecordingsApi';
 import type { SessionStore } from '../session/SessionStore';
 import { ApiFailure } from '../upload/RecordingsApi';
-import { AdminSetupError, type AdminSetupApi } from './AdminSetupApi';
+import {
+  AdminSetupError,
+  type AdminSetupApi,
+  type AdminSetupView,
+  type SignUpSettings,
+} from './AdminSetupApi';
+import { readAdminSetup, readSignUp } from './readAdmin';
 
 function adminError(status: number, body: string): AdminSetupError | null {
   if (status !== 400 && status !== 409) return null;
@@ -49,9 +55,10 @@ export function createHttpAdminSetupApi(
   }
 
   return {
-    setup: () => call('GET', '/api/admin/setup'),
-    signUp: () => call('GET', '/api/admin/sign-up'),
-    setSignUp: (request) => call('PUT', '/api/admin/sign-up', request),
+    setup: async () => readAdminSetup(await call<AdminSetupView>('GET', '/api/admin/setup')),
+    signUp: async () => readSignUp(await call<SignUpSettings>('GET', '/api/admin/sign-up')),
+    setSignUp: async (request) =>
+      readSignUp(await call<SignUpSettings>('PUT', '/api/admin/sign-up', request)),
     quickAiSetup: (request) => call('POST', '/api/settings/ai/quick-setup', request),
   };
 }

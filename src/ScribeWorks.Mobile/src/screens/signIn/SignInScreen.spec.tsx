@@ -96,6 +96,9 @@ describe('sign-in', () => {
     expect(session.get()?.serverUrl).toBe('https://scribe.example');
     expect(fetchSpy.mock.calls[0][0]).toBe('https://scribe.example/api/app/auth/options');
     expect(fetchSpy.mock.calls[1][0]).toBe(exchangeUrl);
+    // K7: both anonymous calls name the app's version.
+    expect(fetchSpy.mock.calls[0][1]?.headers).toMatchObject({ 'X-App-Version': '0.0.0' });
+    expect(fetchSpy.mock.calls[1][1]?.headers).toMatchObject({ 'X-App-Version': '0.0.0' });
     expect(jest.mocked(WebBrowser.openAuthSessionAsync).mock.calls[0][0]).toMatch(
       /^https:\/\/scribe\.example\/device-sign-in\?/,
     );

@@ -125,6 +125,8 @@ export function useCleanup(serverId: string | undefined, focused: boolean): Clea
   );
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  const version: TranscriptVersion = picked ?? view?.openIn ?? 'raw';
+  // An open-in setting this build doesn't know shows the raw text.
+  const opensIn = view?.openIn === 'clean' ? 'clean' : 'raw';
+  const version: TranscriptVersion = picked ?? opensIn;
   return { view, loading, failure, version, setVersion: setPicked, start, startError, retry };
 }

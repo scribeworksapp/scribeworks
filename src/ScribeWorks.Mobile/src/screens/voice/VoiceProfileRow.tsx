@@ -9,6 +9,7 @@ const values: Record<VoiceProfileState, string> = {
   off: 'Off on this server',
   needs_consent: 'Sign again',
   needs_remake: 'Make it again',
+  unknown: '',
 };
 
 // The Settings › Transcription row that opens the voice profile page. The value is empty until the page has loaded, and

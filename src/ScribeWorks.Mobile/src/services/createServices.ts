@@ -48,6 +48,7 @@ import { appVersion, versionWithBuild } from '../settings/summaries/about';
 import { createVoicePrintSync } from './voicePrintSync';
 import { createVoiceProfileApi } from './voiceProfileApi';
 import { createImproveTranscription } from './improveTranscription';
+import { createAccount } from './account';
 import { createWebhooks } from './webhooks';
 import { createFileWindowStore } from '../speakers/fileWindowStore';
 import { createExpoWindowFiles } from '../speakers/expoWindowFiles';
@@ -57,7 +58,13 @@ export function createServices(): Services {
   const session = createSession();
   const entraTokens = createSecureEntraTokenStore(SecureStore, sessionSecureOptions);
   const entraSignIn = createEntraSignIn(Date.now);
-  const authHeaders = createAuthHeaderSource(session, entraTokens, entraSignIn, Date.now);
+  const authHeaders = createAuthHeaderSource(
+    session,
+    entraTokens,
+    entraSignIn,
+    Date.now,
+    appVersion().version,
+  );
   const api = createApi(session, authHeaders);
   const uploadSettings = createUploadSettings();
   const vocabularyStore = createVocabularyStore();
@@ -112,6 +119,7 @@ export function createServices(): Services {
     webhooks: createWebhooks(session, authHeaders),
     improveTranscription: createImproveTranscription(session, authHeaders),
     agents: createAgents(session, authHeaders),
+    account: createAccount(session, authHeaders),
     ai: createAi(session, authHeaders),
     adminSetup: createAdminSetup(session, authHeaders),
     session,

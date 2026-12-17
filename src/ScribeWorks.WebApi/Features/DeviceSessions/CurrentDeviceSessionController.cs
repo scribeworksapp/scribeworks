@@ -11,6 +11,7 @@ namespace ScribeWorks.WebApi.Features.DeviceSessions;
 [Route("api/auth/device-sessions/current")]
 public class CurrentDeviceSessionController(DeviceSignIn signIn) : ApiControllerBase
 {
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpDelete]
     [Authorize(Policy = SignedInPolicy.NAME)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

@@ -12,6 +12,7 @@ public class VocabularyController(IVocabularyService vocabulary, VocabularyGuard
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     public Task<VocabularyPageView> Get(string? list, string? q, int skip) => vocabulary.GetPageAsync(VocabularyGuards.CheckList(list ?? "mine"), q, skip);
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpPost]
     [ProducesResponseType<AddTermResult>(StatusCodes.Status201Created)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
@@ -23,6 +24,7 @@ public class VocabularyController(IVocabularyService vocabulary, VocabularyGuard
         return StatusCode(StatusCodes.Status201Created, await vocabulary.AddAsync(request));
     }
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpPut("{id:guid}")]
     [ProducesResponseType<TermRowView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
@@ -44,6 +46,7 @@ public class VocabularyController(IVocabularyService vocabulary, VocabularyGuard
         return await NoContentAfter(vocabulary.DeleteAsync(id));
     }
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet("affected")]
     [ProducesResponseType<AffectedView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
@@ -55,6 +58,7 @@ public class VocabularyController(IVocabularyService vocabulary, VocabularyGuard
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     public async Task<AcceptedResult> Reclean(RecleanRequest request) => Accepted(await vocabulary.RecleanAsync(await guards.CheckRecleanAsync(request)));
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet("phone")]
     [ProducesResponseType<PhoneVocabularyView>(StatusCodes.Status200OK)]
     public Task<PhoneVocabularyView> GetPhone() => vocabulary.PhoneAsync();

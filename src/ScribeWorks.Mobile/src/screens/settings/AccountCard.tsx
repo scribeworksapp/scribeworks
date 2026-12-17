@@ -25,8 +25,16 @@ export function AccountCard() {
   if (!current) return null;
   const { me, serverUrl } = current;
   const name = me.name ?? me.email ?? 'Signed in';
-  const state = me.state === 'pending' ? 'Waiting for approval' : me.isAdmin ? 'Admin' : 'Member';
-  const line = `${serverHost(serverUrl)} · ${state}`;
+  // A state this build doesn't know has no role word.
+  const state =
+    me.state === 'unknown' || me.state === 'rejected'
+      ? null
+      : me.state === 'pending'
+        ? 'Waiting for approval'
+        : me.isAdmin
+          ? 'Admin'
+          : 'Member';
+  const line = state ? `${serverHost(serverUrl)} · ${state}` : serverHost(serverUrl);
   return (
     <Tappable
       shape="row"

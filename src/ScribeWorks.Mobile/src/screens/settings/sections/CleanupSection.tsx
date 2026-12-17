@@ -1,3 +1,4 @@
+import { modeLabelFor } from '../../../core/cleanup/modeLabel';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type {
@@ -107,7 +108,9 @@ export function CleanupSection() {
   if (!settings && !failed) return <View testID={settingsSectionTestIds.cleanup} />;
 
   const divider = [styles.divider, { borderColor: colors.edge }];
-  const modeLabel = settings?.modes.find((m) => m.id === settings.defaultMode)?.label;
+  // A default mode this build doesn't know shows the server's label and ticks nothing; the modes it can send are the
+  // known ones.
+  const modeLabel = settings ? modeLabelFor(settings.modes, settings.defaultMode) : undefined;
   const modeList = settings?.modes.map((m) => m.label).join(' · ');
   // The longest label, laid out unseen: the description beside it keeps its width and wraps the same whichever mode is set.
   const widestLabel = (settings?.modes ?? []).reduce(
@@ -115,6 +118,7 @@ export function CleanupSection() {
     '',
   );
   const openInLabel = openInOptions.find((o) => o.key === settings?.openIn)?.label;
+  const pickableModes = (settings?.modes ?? []).filter((m) => m.id !== 'unknown');
 
   return (
     <View style={styles.group} testID={settingsSectionTestIds.cleanup}>
@@ -167,7 +171,7 @@ export function CleanupSection() {
           open={picking === 'mode'}
           title="Default mode"
           selectedKey={settings.defaultMode}
-          options={settings.modes.map((m) => ({
+          options={pickableModes.map((m) => ({
             key: m.id,
             label: m.label,
             detail: m.description,

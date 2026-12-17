@@ -50,6 +50,23 @@ describe('exchange', () => {
     });
   });
 
+  it('an account state it has never seen signs in as unknown, without admin rights', () => {
+    const body = golden as { me: Record<string, unknown> };
+    const session = parseExchangeResponse('https://s', {
+      ...body,
+      me: { ...body.me, state: 'suspended', isAdmin: true },
+    });
+
+    expect(session.me).toMatchObject({ state: 'unknown', isAdmin: false });
+  });
+
+  it('an account with no state is still refused', () => {
+    const body = golden as { me: Record<string, unknown> };
+    expect(() =>
+      parseExchangeResponse('https://s', { ...body, me: { ...body.me, state: null } }),
+    ).toThrow(ExchangeError);
+  });
+
   it('a body off the contract is an error, not a session', () => {
     expect(() => parseExchangeResponse('https://s', { secret: 'x' })).toThrow(ExchangeError);
   });
@@ -87,5 +104,19 @@ describe('exchange', () => {
       'Content-Type': 'application/json',
       Authorization: 'Bearer entra',
     });
+  });
+
+  it('exchangeCode sends it', async () => {
+    const calls: { headers: HeadersInit }[] = [];
+    const fake = (async (_url: string, init: RequestInit) => {
+      calls.push({ headers: init.headers ?? {} });
+      return new Response(JSON.stringify(golden), { status: 201 });
+    }) as unknown as typeof fetch;
+
+    await exchangeCode(fake, 'https://scribe.example', 'c0de', 'v3rifier', {
+      'X-App-Version': '0.0.52',
+    });
+
+    expect(calls[0]?.headers).toMatchObject({ 'X-App-Version': '0.0.52' });
   });
 });

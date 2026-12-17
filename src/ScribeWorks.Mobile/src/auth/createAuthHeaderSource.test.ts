@@ -33,6 +33,7 @@ const entraSession: Session = { ...plainSession, entra };
 function makeSource(options: {
   session: Session | null;
   now?: () => number;
+  version?: string;
   entraSignIn?: EntraSignIn;
   tokenBacking?: {
     refreshToken: string | null;
@@ -56,7 +57,13 @@ function makeSource(options: {
         expiresAt: 9_000,
       }),
     } satisfies EntraSignIn);
-  const source = createAuthHeaderSource(session, tokens, entraSignIn, options.now ?? (() => 1_000));
+  const source = createAuthHeaderSource(
+    session,
+    tokens,
+    entraSignIn,
+    options.now ?? (() => 1_000),
+    options.version,
+  );
   return { session, tokens, source, entraSignIn };
 }
 
@@ -276,5 +283,47 @@ describe('createAuthHeaderSource', () => {
       now: () => 1_000,
     });
     await expect(source.headers()).rejects.toThrow('storage blew up');
+  });
+});
+
+describe('AppVersion_WhenKnown_ShouldRideOnEveryCall', () => {
+  it('headers carry the version for a plain session', async () => {
+    const { source } = makeSource({ session: plainSession, version: '0.0.52' });
+    await expect(source.headers()).resolves.toEqual({
+      Authorization: 'Bearer swd_secret',
+      'X-App-Version': '0.0.52',
+    });
+  });
+
+  it('headers carry the version for an Entra session', async () => {
+    const { source } = makeSource({
+      session: entraSession,
+      version: '0.0.52',
+      tokenBacking: {
+        refreshToken: 'refresh',
+        access: { accessToken: 'live-access', expiresAt: 1_000_000 },
+      },
+    });
+    await expect(source.headers()).resolves.toEqual({
+      Authorization: 'Bearer live-access',
+      [SCRIBEWORKS_KEY_HEADER]: 'swd_secret',
+      'X-App-Version': '0.0.52',
+    });
+  });
+
+  it('cachedHeaders carry the version', () => {
+    const { source } = makeSource({ session: plainSession, version: '0.0.52' });
+    expect(source.cachedHeaders()).toEqual({
+      Authorization: 'Bearer swd_secret',
+      'X-App-Version': '0.0.52',
+    });
+  });
+
+  it('an unknown version sends no header', async () => {
+    for (const version of [undefined, 'unknown', '']) {
+      const { source } = makeSource({ session: plainSession, version });
+      await expect(source.headers()).resolves.toEqual({ Authorization: 'Bearer swd_secret' });
+      expect(source.cachedHeaders()).toEqual({ Authorization: 'Bearer swd_secret' });
+    }
   });
 });

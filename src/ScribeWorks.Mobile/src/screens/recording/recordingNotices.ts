@@ -1,4 +1,4 @@
-import type { CleanupView } from '../../core/cleanup/types';
+import type { CleanupBannerKind, CleanupView } from '../../core/cleanup/types';
 import type { PhoneSpeakers, PipelineStage } from '../../core/recordings/types';
 import type { SpeakersState } from '../../core/speakers/SpeakersApi';
 import { pickBanner, type BannerTone } from '../../theme/pickBanner';
@@ -152,7 +152,7 @@ function followUpStatus(input: NoticeInput): StatusLineModel | undefined {
     };
   }
   const view = input.cleanup;
-  if (view && (view.state === 'queued' || view.state === 'running')) {
+  if (view && (view.state === 'queued' || view.state === 'running' || view.state === 'waiting')) {
     return {
       text: `${view.pillLabel} · showing raw until it's done`,
       progress: view.progress ? view.progress.percent / 100 : undefined,
@@ -286,12 +286,17 @@ function cleanupNotices(input: NoticeInput): RecordingNotice[] {
   if (!input.onTranscript || !banner) return [];
   const text = `${banner.title} · ${banner.text}`;
   const action = banner.action;
-  const kinds: Partial<Record<string, { tone: BannerTone; kind: NoticeActionKind }>> = {
+  // The kinds with no entry (running, keptRaw, notSetUp) are shown elsewhere, not as a notice.
+  const kinds: Partial<Record<CleanupBannerKind, { tone: BannerTone; kind: NoticeActionKind }>> = {
     failed: { tone: 'failed', kind: 'cleanupRetry' },
     off: { tone: 'suggestion', kind: 'cleanupAgain' },
     partFailed: { tone: 'needs', kind: 'cleanupRetryPart' },
     vocabularyChanged: { tone: 'suggestion', kind: 'cleanupAgain' },
   };
+  // A banner this build doesn't know shows its title and text and no button; so does an action it doesn't know.
+  if (banner.kind === 'unknown') {
+    return [{ id: 'cleanup-unknown', tone: 'suggestion', text, detail: banner.text }];
+  }
   const found = kinds[banner.kind];
   if (!found) return [];
   return [
@@ -300,9 +305,10 @@ function cleanupNotices(input: NoticeInput): RecordingNotice[] {
       tone: found.tone,
       text,
       detail: banner.text,
-      action: action
-        ? { kind: found.kind, label: action.label, partIndex: action.partIndex }
-        : undefined,
+      action:
+        action && action.kind !== 'unknown'
+          ? { kind: found.kind, label: action.label, partIndex: action.partIndex }
+          : undefined,
     },
   ];
 }
@@ -313,8 +319,9 @@ export function cleanupQuietLabel(view: CleanupView | null): QuietLabel | undefi
   if (view.state === 'notSetUp') {
     return { text: 'Not set up', reason: view.banner?.text };
   }
-  // Running is the status line; none, off and failed have a button, so they are the banner.
-  if (['queued', 'running', 'none', 'off', 'failed'].includes(view.state)) return undefined;
+  // Running and waiting for the model are the status line; none, off and failed have a button, so they are the banner.
+  if (['queued', 'running', 'waiting', 'none', 'off', 'failed'].includes(view.state))
+    return undefined;
   return { text: view.banner?.kind === 'keptRaw' ? view.banner.title : view.pillLabel };
 }
 

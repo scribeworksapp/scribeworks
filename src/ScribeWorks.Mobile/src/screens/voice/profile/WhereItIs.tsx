@@ -16,7 +16,7 @@ function lines(places: VoiceProfilePlace[], serverName: string): Line[] {
     if (place.kind === 'server') {
       return { key, title: 'Server', detail: serverName, stateLabel: place.stateLabel };
     }
-    if (place.current) {
+    if (place.kind === 'phone' && place.current) {
       const detail = [place.name, place.syncedLabel].filter(Boolean).join(' · ');
       return { key, title: 'This phone', detail, stateLabel: place.stateLabel };
     }

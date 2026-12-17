@@ -1,4 +1,5 @@
 using ScribeWorks.WebApi.Features.Summaries.Contracts;
+using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
@@ -9,7 +10,7 @@ namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 public record RecordingRow(
     Guid Id,
     string Title,
-    string SourceKind,
+    [param: PhoneValues("mic", "file", "plaud")] string SourceKind,
     string SourceLabel,
     string RecordedLabel,
     string LengthLabel,
@@ -19,7 +20,7 @@ public record RecordingRow(
     bool HasAudio,
     string OwnerName,
     string? OwnerPhotoUrl,
-    string Access,
+    [param: PhoneValues("owner", "view", "link")] string Access,
     string? SharingLabel,
     string? SharedLabel,
     SummaryRowView Summary);

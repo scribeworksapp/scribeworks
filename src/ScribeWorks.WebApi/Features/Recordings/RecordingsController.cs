@@ -9,12 +9,14 @@ public class RecordingsController(IRecordingService recordings, IRecordingList l
 {
     private const long MAX_AUDIO_BYTES = 500L * 1024 * 1024;
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpPost]
     [ProducesResponseType<CreateRecordingResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<CreateRecordingResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     public async Task<ObjectResult> Create(CreateRecordingRequest request) => Reply(await recordings.CreateAsync(request));
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpPut("{id:guid}/transcript")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
@@ -22,6 +24,8 @@ public class RecordingsController(IRecordingService recordings, IRecordingList l
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     public Task<NoContentResult> ReplaceTranscript(Guid id, ReplaceTranscriptRequest request) => NoContentAfter(replace.ReplaceAsync(id, request));
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
+    [StreamedBody("audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav")]
     [HttpPut("{id:guid}/audio")]
     [RequestSizeLimit(MAX_AUDIO_BYTES)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -30,11 +34,13 @@ public class RecordingsController(IRecordingService recordings, IRecordingList l
     public Task<NoContentResult> PutAudio(Guid id, CancellationToken cancellationToken)
         => NoContentAfter(recordings.PutAudioAsync(id, Request.ContentType, Request.Body, cancellationToken));
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet]
     [ProducesResponseType<RecordingsPageView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
     public Task<RecordingsPageView> List(string? q, string? source, string? owner, string? summary) => list.ListAsync(q, source, owner, summary);
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet("{id:guid}")]
     [ProducesResponseType<RecordingPageView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
@@ -51,6 +57,7 @@ public class RecordingsController(IRecordingService recordings, IRecordingList l
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     public Task<NoContentResult> Hide(Guid id) => NoContentAfter(recordings.HideAsync(id));
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet("{id:guid}/audio")]
     [Produces("audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav")]
     [ProducesResponseType<FileResult>(StatusCodes.Status200OK)]
