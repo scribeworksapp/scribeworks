@@ -29,9 +29,9 @@ Agents sign in with OAuth. The person doesn't paste a key anywhere.
 2. The agent opens `/oauth/authorize` in the person's browser. ScribeWorks shows a consent page with the agent's name,
    its address and where the person goes afterwards. If they aren't signed in, it asks them to sign in first. A person
    still waiting for approval sees a waiting notice instead.
-3. The consent page always grants reading: recordings, transcripts and summaries. When the agent also asks to rename, a
-   box for "Rename recordings and speakers" is ticked, and the person can untick it to keep the agent read-only. Deny
-   sends the agent back with an access-denied error and saves nothing.
+3. The consent page always grants reading: recordings, transcripts, summaries and vocabulary. When the agent also asks to
+   rename, a box for "Rename recordings and speakers, and edit your vocabulary" is ticked, and the person can untick it
+   to keep the agent read-only. Deny sends the agent back with an access-denied error and saves nothing.
 4. On Allow, the agent swaps the code for tokens at `/oauth/token`. An access token lasts one hour and the agent renews it
    with a refresh token that lasts 30 days. After 30 days without a renewal the connection shows "Sign-in expired" and the
    person connects again.
@@ -55,9 +55,13 @@ delete anything or change settings.
 | `list_action_items` | Action items from summaries, for one recording or a date range, with owner and link | Read |
 | `rename_recording` | Changes a recording's title | Rename |
 | `rename_speaker` | Names a speaker, or puts "Speaker N" back | Rename |
+| `list_vocabulary` | The words in the person's own vocabulary, each with how to write it and the forms clean-up hears instead. Optional search. Paged | Read |
+| `add_vocabulary_word` | Adds a word to the person's own vocabulary. With `cleanUpAgain`, it also cleans up again their recordings whose raw text has a heard-as form | Rename |
+| `update_vocabulary_word` | Changes a word in the person's own vocabulary. Fields left out stay as they are. Takes `cleanUpAgain` too | Rename |
 
-An agent with read access only gets a "not allowed" answer from the two rename tools. `get_transcript` takes a `version` of
-`clean` (the default) or `raw`; see the note in [Known limits](#known-limits).
+An agent with read access only gets a "not allowed" answer from the two rename tools and the two vocabulary write tools.
+Agents change only the person's own vocabulary, never the server's list. `get_transcript` takes a `version` of `clean`
+(the default) or `raw`; see the note in [Known limits](#known-limits).
 
 ## Seeing and revoking
 
