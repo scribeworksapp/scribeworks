@@ -81,6 +81,30 @@ public class McpResultShapeTests
         actual.ToJsonString().ShouldBe(Golden.Load("mcp/rename-speaker.json").ToJsonString(), "a round trip changes no value");
     }
 
+    [Test]
+    public void ListVocabularyResult_ShouldSerialiseToGoldenShape()
+    {
+        var actual = Serialised<ListVocabularyResult>("mcp/list-vocabulary.json");
+
+        actual.ToJsonString().ShouldBe(Golden.Load("mcp/list-vocabulary.json").ToJsonString(), "a round trip changes no value");
+    }
+
+    [Test]
+    public void AddVocabularyWordResult_ShouldSerialiseToGoldenShape()
+    {
+        var actual = Serialised<AddVocabularyWordResult>("mcp/add-vocabulary-word.json");
+
+        actual.ToJsonString().ShouldBe(Golden.Load("mcp/add-vocabulary-word.json").ToJsonString(), "a round trip changes no value");
+    }
+
+    [Test]
+    public void UpdateVocabularyWordResult_ShouldSerialiseToGoldenShape()
+    {
+        var actual = Serialised<UpdateVocabularyWordResult>("mcp/update-vocabulary-word.json");
+
+        actual.ToJsonString().ShouldBe(Golden.Load("mcp/update-vocabulary-word.json").ToJsonString(), "a round trip changes no value");
+    }
+
     private static JsonNode Serialised<TResult>(string goldenPath)
         where TResult : class
     {

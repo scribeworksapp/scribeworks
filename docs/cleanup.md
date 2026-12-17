@@ -67,8 +67,8 @@ server puts it back. While clean-up is queued or running on a recording, its lin
 ## Vocabulary
 
 Your vocabulary is a list of words with what to write and, optionally, what clean-up often hears instead. Add one from a
-transcript line, or on the Vocabulary page. The server has its own list too, which only admins edit. Both apply. When both
-list the same word, yours wins.
+transcript line, on the Vocabulary page, or through an agent connected over MCP. The server has its own list too, which only
+admins edit. Both apply. When both list the same word, yours wins.
 
 After you add a word, ScribeWorks offers to clean up again the recordings whose raw text has the heard-as form. It never
 does so for recordings that don't.

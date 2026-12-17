@@ -1,12 +1,56 @@
 [
   {
+    "name": "add_vocabulary_word",
+    "description": "Add a word to the person's own vocabulary. Clean-up then writes the word this way on their recordings. When cleanUpAgain is true, their recordings whose raw text has a heard-as form are cleaned up again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "writeAs": {
+          "description": "The spelling clean-up should use.",
+          "type": "string"
+        },
+        "heardAs": {
+          "description": "Forms clean-up often hears instead.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default": null
+        },
+        "note": {
+          "description": "A short note for the person only.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "cleanUpAgain": {
+          "description": "When true, clean up again the person's recordings whose raw text has a heard-as form.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "writeAs"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "get_audio_link",
-    "description": "Get a link to the audio of one of the person\u0027s own recordings, for example to save it with curl -o so the bytes never pass through you. The link needs no sign-in and stops working at expiresAt, one hour after it is issued; ask again for a new one. The result also has the contentType, a suggested fileName and the recording\u0027s duration. A recording with no audio stored gives an error.",
+    "description": "Get a link to the audio of one of the person's own recordings, for example to save it with curl -o so the bytes never pass through you. The link needs no sign-in and stops working at expiresAt, one hour after it is issued; ask again for a new one. The result also has the contentType, a suggested fileName and the recording's duration. A recording with no audio stored gives an error.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "recording": {
-          "description": "The recording\u0027s id.",
+          "description": "The recording's id.",
           "type": "string"
         }
       },
@@ -18,12 +62,12 @@
   },
   {
     "name": "get_recording",
-    "description": "Get one of the person\u0027s own recordings: when it was made, how long it is, where it came from, its language and how many 15-minute pages of transcript get_transcript returns, and who spoke (its speakers, with the ids rename_speaker takes).",
+    "description": "Get one of the person's own recordings: when it was made, how long it is, where it came from, its language and how many 15-minute pages of transcript get_transcript returns, and who spoke (its speakers, with the ids rename_speaker takes).",
     "inputSchema": {
       "type": "object",
       "properties": {
         "recording": {
-          "description": "The recording\u0027s id.",
+          "description": "The recording's id.",
           "type": "string"
         }
       },
@@ -35,12 +79,12 @@
   },
   {
     "name": "get_summary",
-    "description": "Get the summary of one of the person\u0027s own recordings: an overview, then sections such as key points, decisions and action items. Each item has its text, owner (null when nobody was named) and, when it has a time, atMs, atLabel and a url that opens the recording at that moment. markdown is the stored text. When the recording has no summary yet, the fields are empty and note says to use get_transcript.",
+    "description": "Get the summary of one of the person's own recordings: an overview, then sections such as key points, decisions and action items. Each item has its text, owner (null when nobody was named) and, when it has a time, atMs, atLabel and a url that opens the recording at that moment. markdown is the stored text. When the recording has no summary yet, the fields are empty and note says to use get_transcript.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "recording": {
-          "description": "The recording\u0027s id.",
+          "description": "The recording's id.",
           "type": "string"
         }
       },
@@ -52,12 +96,12 @@
   },
   {
     "name": "get_transcript",
-    "description": "Get the transcript of one of the person\u0027s own recordings, at most 15 minutes of audio from from (the start by default), stopping early at to. Each line has its start time, who said it (speaker and speakerId, null when unknown) and a url that opens the recording at that moment. When there is more, nextCursor starts the next page.",
+    "description": "Get the transcript of one of the person's own recordings, at most 15 minutes of audio from from (the start by default), stopping early at to. Each line has its start time, who said it (speaker and speakerId, null when unknown) and a url that opens the recording at that moment. When there is more, nextCursor starts the next page.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "recording": {
-          "description": "The recording\u0027s id.",
+          "description": "The recording's id.",
           "type": "string"
         },
         "from": {
@@ -101,12 +145,12 @@
   },
   {
     "name": "list_action_items",
-    "description": "List action items from the person\u0027s own recordings\u0027 summaries. Give recording for one recording, or from and to (ISO dates) for the recordings made in that range, newest first. Each item has its owner (null when nobody was named), its text, its recording and, when it has a time, atMs, atLabel and a url that opens the recording at that moment. When there is a next page, nextCursor starts it.",
+    "description": "List action items from the person's own recordings' summaries. Give recording for one recording, or from and to (ISO dates) for the recordings made in that range, newest first. Each item has its owner (null when nobody was named), its text, its recording and, when it has a time, atMs, atLabel and a url that opens the recording at that moment. When there is a next page, nextCursor starts it.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "recording": {
-          "description": "The recording\u0027s id. Give this, or from and to.",
+          "description": "The recording's id. Give this, or from and to.",
           "type": [
             "string",
             "null"
@@ -153,7 +197,7 @@
   },
   {
     "name": "list_recordings",
-    "description": "List the person\u0027s own recordings, newest first. Give from and to (ISO dates) to limit the recording date, and source to limit where it came from. Each recording has a url that opens it. When there is a next page, nextCursor starts it.",
+    "description": "List the person's own recordings, newest first. Give from and to (ISO dates) to limit the recording date, and source to limit where it came from. Each recording has a url that opens it. When there is a next page, nextCursor starts it.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -204,13 +248,39 @@
     }
   },
   {
+    "name": "list_vocabulary",
+    "description": "List the words on the person's own vocabulary — what clean-up should write and the heard-as forms it often mishears. Optional query filters by write-as or heard-as text. When there is a next page, nextCursor starts it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "Only words whose write-as or heard-as contains this text.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "cursor": {
+          "description": "The nextCursor of the previous page.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "rename_recording",
-    "description": "Rename one of the person\u0027s own recordings. This changes the title they see.",
+    "description": "Rename one of the person's own recordings. This changes the title they see.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "recording": {
-          "description": "The recording\u0027s id.",
+          "description": "The recording's id.",
           "type": "string"
         },
         "title": {
@@ -229,20 +299,20 @@
   },
   {
     "name": "rename_speaker",
-    "description": "Name a speaker in one of the person\u0027s own recordings, or give name as null to go back to \"Speaker N\". Use the speaker ids from get_recording or from the lines of get_transcript. This changes the name they see.",
+    "description": "Name a speaker in one of the person's own recordings, or give name as null to go back to \"Speaker N\". Use the speaker ids from get_recording or from the lines of get_transcript. This changes the name they see.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "recording": {
-          "description": "The recording\u0027s id.",
+          "description": "The recording's id.",
           "type": "string"
         },
         "speaker": {
-          "description": "The speaker\u0027s id.",
+          "description": "The speaker's id.",
           "type": "string"
         },
         "name": {
-          "description": "The speaker\u0027s name, 1 to 100 characters. Null or empty goes back to \"Speaker N\".",
+          "description": "The speaker's name, 1 to 100 characters. Null or empty goes back to \"Speaker N\".",
           "type": [
             "string",
             "null"
@@ -259,7 +329,7 @@
   },
   {
     "name": "search_recordings",
-    "description": "Search the person\u0027s own recordings by title and by what was said. Each hit names the recording and, for a match in the transcript, the line with its time, who said it and a url that opens the recording at that moment.",
+    "description": "Search the person's own recordings by title and by what was said. Each hit names the recording and, for a match in the transcript, the line with its time, who said it and a url that opens the recording at that moment.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -306,6 +376,58 @@
       },
       "required": [
         "query"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "update_vocabulary_word",
+    "description": "Change a word on the person's own vocabulary. Clean-up then writes the word this way on their recordings. When cleanUpAgain is true, their recordings whose raw text has a heard-as form are cleaned up again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "word": {
+          "description": "The word's id.",
+          "type": "string"
+        },
+        "writeAs": {
+          "description": "The spelling clean-up should use.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "heardAs": {
+          "description": "Forms clean-up often hears instead.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default": null
+        },
+        "note": {
+          "description": "A short note for the person only.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "cleanUpAgain": {
+          "description": "When true, clean up again the person's recordings whose raw text has a heard-as form.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "word"
       ],
       "additionalProperties": false
     }
