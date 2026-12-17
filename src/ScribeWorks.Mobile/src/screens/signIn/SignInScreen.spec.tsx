@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useLocalSearchParams } from 'expo-router';
+import { Keyboard, ScrollView } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { SCRIBEWORKS_KEY_HEADER } from '../../auth/requestHeaders';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
@@ -486,5 +487,38 @@ describe('sign-in', () => {
       "An admin hasn't approved this account yet. Nothing uploads until they do.",
     );
     expect(session.get()?.me.state).toBe('pending');
+  });
+  // SCR-1362: on a short phone the keyboard covered the field and the button.
+  it('SignIn_WhenKeyboardCoversTheForm_ShouldScrollItAboveTheKeyboard', async () => {
+    const listeners: Record<string, () => void> = {};
+    jest.spyOn(Keyboard, 'addListener').mockImplementation((event, listener) => {
+      listeners[event] = listener as () => void;
+      return { remove: jest.fn() } as unknown as ReturnType<typeof Keyboard.addListener>;
+    });
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    await render(<SignInScreen />);
+    const form = screen.getByTestId(signInTestIds.server).parent!;
+    const block = form.parent!;
+    // The block sits in the scroll content, which sits in the ScrollView.
+    const scrollView = block.parent!.parent!;
+    const layout = (y: number, height: number) => ({
+      nativeEvent: { layout: { x: 0, y, width: 360, height } },
+    });
+
+    await fireEvent(block, 'layout', layout(150, 380));
+    await fireEvent(form, 'layout', layout(190, 140));
+    await fireEvent(scrollView, 'layout', layout(0, 680));
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    // The keyboard takes the bottom 370 dp: the form ends at 150 + 330 = 480, so it scrolls 480 + 16 - 310.
+    await act(async () => listeners.keyboardDidShow());
+    await fireEvent(scrollView, 'layout', layout(0, 310));
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 186, animated: false });
+
+    // Once it is down, a layout change leaves the scroll alone.
+    scrollTo.mockClear();
+    await act(async () => listeners.keyboardDidHide());
+    await fireEvent(scrollView, 'layout', layout(0, 680));
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 });
