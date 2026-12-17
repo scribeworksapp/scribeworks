@@ -288,3 +288,139 @@ def detector_score(events, sites, minutes, tol=0.3):
 
 def baseline_lines(meeting_id, model):
     return after(lines_of(capture(meeting_id, model)["pieces"]))
+
+
+# ---------------------------------------------------------------- confidence and word times
+
+def add_parakeet_logprobs(meeting_id):
+    """Decodes every Parakeet piece again with sherpa 1.12.35 (same samples, same gain) and keeps ys_log_probs when the
+    text is the cached decode's. Parakeet is about 0.05 s per audio second here."""
+    import models
+    c = capture(meeting_id, "parakeet")
+    if all("log_probs" in p for p in c["pieces"]):
+        return c
+    rec = models.load_speech("parakeet", "en")
+    x = common.load_audio(meetings()[meeting_id]["audio"])
+    same = 0
+    for p in c["pieces"]:
+        y = x[p["a"]:p["b"]] if p["gain"] is None else x[p["a"]:p["b"]] * np.float32(p["gain"])
+        st = rec.create_stream()
+        st.accept_waveform(common.RATE, np.ascontiguousarray(y))
+        rec.decode_stream(st)
+        r = st.result
+        ok = r.text.strip() == p["text"] and len(r.ys_log_probs) == len(p["tokens"])
+        same += ok
+        p["log_probs"] = [round(float(v), 4) for v in r.ys_log_probs] if ok else None
+    c["log_probs_same_text"] = f"{same}/{len(c['pieces'])}"
+    common.write_json(PIECES / f"{meeting_id}__parakeet.json", c)
+    return c
+
+
+def parakeet_words(p):
+    """[(token, t0, t1, min log prob of its model tokens or None)] for a Parakeet piece, absolute seconds."""
+    words = []
+    lp = p.get("log_probs")
+    for k, t in enumerate(p["tokens"]):
+        t0 = p["times"][k]
+        t1 = t0 + (p["durations"][k] if p["durations"] else 0.08)
+        v = lp[k] if lp else None
+        if words and not (t.startswith(" ") or t.startswith("▁")):
+            w = words[-1]
+            w[0] += t
+            w[2] = max(w[2], t1)
+            w[3] = None if v is None or w[3] is None else min(w[3], v)
+        else:
+            words.append([t, t0, t1, v])
+    out = []
+    for w, t0, t1, v in words:
+        for tok in WORDS.findall(w.lower()):
+            out.append((tok, p["start"] + t0, p["start"] + max(t1, t0 + 0.08), v))
+    return out
+
+
+def whisper_words(pw, pp):
+    """Whisper gives no times (int8 files lack cross-attention). Each Whisper word gets the time of the Parakeet word it
+    aligns with in the same piece; the rest are spread evenly between the aligned words either side."""
+    toks = WORDS.findall(MARKER.sub(" ", pw["text"]).lower())
+    if not toks:
+        return []
+    par = parakeet_words(pp)
+    t = [None] * len(toks)
+    for m in difflib.SequenceMatcher(None, toks, [w[0] for w in par], autojunk=False).get_matching_blocks():
+        for k in range(m.size):
+            t[m.a + k] = (par[m.b + k][1], par[m.b + k][2])
+    out, k = [], 0
+    while k < len(toks):
+        if t[k] is not None:
+            out.append((toks[k], *t[k], None))
+            k += 1
+            continue
+        j = k
+        while j < len(toks) and t[j] is None:
+            j += 1
+        lo = t[k - 1][1] if k > 0 else pw["start"]
+        hi = t[j][0] if j < len(toks) else pw["end"]
+        hi = max(hi, lo)
+        span = (hi - lo) / (j - k)
+        for i in range(k, j):
+            out.append((toks[i], lo + (i - k) * span, lo + (i - k + 1) * span, None))
+        k = j
+    return out
+
+
+def timed_words(meeting_id, model):
+    """Per piece, the scorer's tokens with times (and Parakeet's confidence). Whisper's times are borrowed from Parakeet."""
+    pp = capture(meeting_id, "parakeet")["pieces"]
+    if model == "parakeet":
+        return [parakeet_words(p) for p in pp]
+    pw = capture(meeting_id, "whisper-small")["pieces"]
+    return [whisper_words(a, b) for a, b in zip(pw, pp)]
+
+
+def error_events_timed(meeting_id, model):
+    """error_events with the timed words above (Whisper's borrowed from Parakeet)."""
+    ref, _ = ref_tokens(reference(meeting_id, "plaud"))
+    hw = [w for ws in timed_words(meeting_id, model) for w in ws]
+    hyp = [w[0] for w in hw]
+    ev = []
+    for op, a1, a2, b1, b2 in difflib.SequenceMatcher(None, ref, hyp, autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        if op == "delete":
+            t0 = hw[b1 - 1][2] if b1 > 0 else 0.0
+            t1 = hw[b1][1] if b1 < len(hw) else t0 + 1.0
+            ev.append({"kind": "del", "t0": min(t0, t1), "t1": max(t0, t1), "ref_words": a2 - a1, "hyp_words": 0})
+        else:
+            ev.append({"kind": "sub" if op == "replace" else "ins", "t0": hw[b1][1], "t1": hw[b2 - 1][2],
+                       "ref_words": a2 - a1, "hyp_words": b2 - b1})
+    return ev
+
+
+# ---------------------------------------------------------------- arms: one place to save and read results
+
+RESULTS = RUN / "results"
+
+
+def sites_path(detector, variant, meeting_id, model):
+    """Detector output: a JSON list of sites, each {piece, t0, t1, kind, after, word, score}. kind "gap": a place where
+    words may be missing, between word `after` and after+1 of timed_words()[piece] (after = -1: before the first word).
+    kind "word": word index `word` of that piece is suspect. t0/t1 are absolute seconds. score: higher = more suspect."""
+    return RUN / "sites" / detector / variant / f"{meeting_id}__{model}.json"
+
+
+def save_arm(arm, model, meeting_id, texts, extra=None):
+    """texts: {piece index: new raw text} (markers such as [unclear] allowed). Scores it through afterDecode against
+    the baseline and saves results/<arm>/<model>/<meeting>.json with the texts, so tables can be rebuilt."""
+    pieces = capture(meeting_id, model)["pieces"]
+    lines = after(lines_of(pieces, {int(k): v for k, v in texts.items()}))
+    row = score(meeting_id, lines, base=baseline_lines(meeting_id, model))
+    out = {"arm": arm, "model": model, "meeting": meeting_id, "score": row, "texts": {str(k): v for k, v in texts.items()},
+           **(extra or {})}
+    common.write_json(RESULTS / arm / model / f"{meeting_id}.json", out)
+    return row
+
+
+def load_arm(arm, model, meetings_=None):
+    folder = RESULTS / arm / model
+    return {p.stem: json.loads(p.read_text())["score"] for p in sorted(folder.glob("*.json"))
+            if meetings_ is None or p.stem in meetings_}
