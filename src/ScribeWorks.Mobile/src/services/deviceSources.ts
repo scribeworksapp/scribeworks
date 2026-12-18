@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import type { Pipeline } from '../core/pipeline/Pipeline';
+import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import type { DeviceSourcesRegistry } from '../core/sources/DeviceSource';
 import { getBleManager } from '../plaud/ble/bleManager';
 import { openPlxBleLink } from '../plaud/ble/plxBleLink';
@@ -13,6 +14,8 @@ import { createRepo } from './repo';
 
 let store: PlaudDeviceStore | null = null;
 let pipelineRef: Pick<Pipeline, 'kick'> | undefined;
+// The services' repo, whose add stamps a recording the server transcribes; the app's own repo until createServices hands it over.
+let repoRef: RecordingsRepo | undefined;
 
 // The one store behind both the registry of recorders and the nearby list.
 export function getPlaudDeviceStore(): PlaudDeviceStore {
@@ -27,7 +30,7 @@ export function getPlaudDeviceStore(): PlaudDeviceStore {
         discovered,
         hooks,
         keyStore: secureStorePlaudKeyStore,
-        repo: createRepo(),
+        repo: repoRef ?? createRepo(),
         // createServices hands its pipeline to createDeviceSources.
         pipeline: { kick: () => pipelineRef?.kick() },
         files: createExpoCopyFiles(),
@@ -45,7 +48,11 @@ export function getPlaudDeviceStore(): PlaudDeviceStore {
 }
 
 // The registry of paired Plaud recorders.
-export function createDeviceSources(pipeline?: Pick<Pipeline, 'kick'>): DeviceSourcesRegistry {
+export function createDeviceSources(
+  pipeline?: Pick<Pipeline, 'kick'>,
+  repo?: RecordingsRepo,
+): DeviceSourcesRegistry {
   if (pipeline) pipelineRef = pipeline;
+  if (repo) repoRef = repo;
   return getPlaudDeviceStore().sources;
 }

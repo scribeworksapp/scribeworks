@@ -156,6 +156,25 @@ describe('sqlite repo', () => {
     expect(await db.all('PRAGMA user_version')).toEqual([{ user_version: migrations.length }]);
   });
 
+  it('server transcription: a database made before the migration opens with the phone transcribing', async () => {
+    const db = createBetterSqliteDb(join(dir, 'old-server.db'));
+    const before = migrations.slice(0, -1);
+    for (const sql of before) await db.exec(sql);
+    await db.exec(`PRAGMA user_version = ${before.length}`);
+    await db.run(
+      `INSERT INTO recordings (id, source_kind, source_name, external_id, title, recorded_at, duration_ms,
+         mime_type, stage, created_at)
+       VALUES ('old-6', 'mic', 'Phone mic', 'old', 'Old', '2026-12-01T08:00:00+07:00', 1000, 'audio/mp4', 'uploaded', '2026-12-01T00:00:00Z')`,
+    );
+
+    const repo = createSqliteRepo(db, options());
+    const row = await repo.get('old-6');
+
+    expect(row?.transcribeOn).toBeUndefined();
+    expect(row?.server).toBeUndefined();
+    expect(await db.all('PRAGMA user_version')).toEqual([{ user_version: migrations.length }]);
+  });
+
   it('keeps the transcription details of a row', async () => {
     const repo = createSqliteRepo(createBetterSqliteDb(), options());
     const { recording } = await repo.add(newRecording);

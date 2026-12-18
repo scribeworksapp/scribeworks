@@ -22,6 +22,7 @@ export const stageLabels: Record<PipelineStage, string> = {
   waiting_network: 'Waiting for Wi-Fi',
   waiting_approval: 'Waiting for approval',
   uploaded: 'Synced',
+  on_server: 'On server',
   failed: 'Failed',
 };
 
@@ -37,6 +38,7 @@ const stageTones: Record<PipelineStage, Tone> = {
   waiting_network: 'wait',
   waiting_approval: 'wait',
   uploaded: 'ok',
+  on_server: 'info',
   failed: 'danger',
 };
 

@@ -290,6 +290,33 @@ export function describeRecordingsRepoContract(
       expect((await repo.get(recording.id))?.title).toHaveLength(200);
     });
 
+    it('server transcription: transcribeOn is kept from add, the server run is patched and cleared', async () => {
+      const plain = await repo.add(input({ externalId: 'plain' }));
+      expect(plain.recording.transcribeOn).toBeUndefined();
+      expect(plain.recording.server).toBeUndefined();
+
+      const transcribeOn = {
+        where: 'server' as const,
+        model: 'local/whisper-large-v3-turbo-int8',
+        modelLabel: 'Whisper large-v3-turbo · int8',
+      };
+      const { recording } = await repo.add(input({ externalId: 'on-server', transcribeOn }));
+      expect(recording.transcribeOn).toEqual(transcribeOn);
+
+      const server = {
+        state: 'running' as const,
+        progressPct: 40,
+        modelLabel: 'Whisper',
+        checkAfter: 123,
+      };
+      expect((await repo.update(recording.id, { server })).server).toEqual(server);
+      expect((await repo.get(recording.id))?.server).toEqual(server);
+      expect((await repo.get(recording.id))?.transcribeOn).toEqual(transcribeOn);
+      expect((await repo.update(recording.id, { stage: 'on_server' })).stage).toBe('on_server');
+      await repo.update(recording.id, { server: undefined });
+      expect((await repo.get(recording.id))?.server).toBeUndefined();
+    });
+
     it('subscribe notifies on every change until unsubscribed', async () => {
       let calls = 0;
       const unsubscribe = repo.subscribe(() => calls++);

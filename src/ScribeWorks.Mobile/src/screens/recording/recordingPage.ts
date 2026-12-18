@@ -43,6 +43,7 @@ export interface RecordingPage {
   segments: Segment[];
   hasAudio: boolean;
   durationMs: number;
+  // The phone's speech model isn't ready. False for a row the server transcribes: the phone needs no model for it (D14).
   waitingForModel: boolean;
 
   // Playback.
@@ -95,6 +96,13 @@ export interface RecordingPage {
   startRetry: () => Promise<void>;
   uploadAudioOnce: () => Promise<void>;
   retry: () => Promise<void>;
+  // Asks the server to transcribe this recording again (P7 Try again).
+  tryAgainOnServer: () => Promise<void>;
+  // Moves a recording the server could not transcribe to this phone (P7 Transcribe on this phone).
+  transcribeOnPhone: () => Promise<void>;
+  // The "download the model first" dialog (D14) is open.
+  downloadFirst: boolean;
+  setDownloadFirst: (open: boolean) => void;
   copied: boolean;
 
   // Speakers.
@@ -162,7 +170,9 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
   const [, rerender] = useState(0);
   useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
   useEffect(() => uploadSettings.subscribe(() => rerender((n) => n + 1)), [uploadSettings]);
-  const waitingForModel = models.state(models.selectedId()).status !== 'ready';
+  const [downloadFirst, setDownloadFirst] = useState(false);
+  const waitingForModel =
+    !rec?.transcribeOn && models.state(models.selectedId()).status !== 'ready';
   const [dragFraction, setDragFraction] = useState<number | null>(null);
   const trackWidth = useRef(0);
   const dragStart = useRef(0);
@@ -485,6 +495,12 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
     startRetry,
     uploadAudioOnce,
     retry,
+    // TODO: ask the server through transcriptionApi.transcribeOnServer and show what it answers.
+    tryAgainOnServer: async () => undefined,
+    // TODO: clear transcribeOn and queue the row for the phone, asking to download the model first when it is missing.
+    transcribeOnPhone: async () => undefined,
+    downloadFirst,
+    setDownloadFirst,
     copied,
     namingId,
     setNamingId,

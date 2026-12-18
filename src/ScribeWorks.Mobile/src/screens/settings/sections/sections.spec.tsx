@@ -16,6 +16,7 @@ import { section as languages } from './LanguagesSection';
 import { section as permissions } from './PermissionsSection';
 import { section as recordingStart } from './RecordingStartSection';
 import { section as setup } from './SetupSection';
+import { section as serverTranscription } from './ServerTranscriptionSection';
 import { section as speakers } from './SpeakersSection';
 import { section as speechModel } from './SpeechModelSection';
 import { section as uploadStorage } from './UploadStorageSection';
@@ -33,6 +34,7 @@ jest.mock('expo-router', () => ({
 
 const all: Record<SettingsSectionId, SectionModule> = {
   languages,
+  'server-transcription': serverTranscription,
   'speech-model': speechModel,
   vocabulary,
   speakers,

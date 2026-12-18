@@ -1,6 +1,8 @@
 import { createHttpAccountApi, type AccountApi } from '../account/httpAccountApi';
 import { createAgentsApi, type AgentsApi } from '../agents/agentsApi';
 import type { AuthHeaderSource } from '../auth/AuthHeaderSource';
+import { createHttpTranscriptionApi } from '../transcription/httpTranscriptionApi';
+import type { TranscriptionApi } from '../core/transcription/TranscriptionApi';
 import { createHttpImproveTranscriptionApi } from '../account/httpImproveTranscriptionApi';
 import type { AdminSetupApi } from '../core/admin/AdminSetupApi';
 import { createHttpAdminSetupApi } from '../core/admin/httpAdminSetupApi';
@@ -27,6 +29,7 @@ export interface PhoneClients {
   webhooks: WebhooksApi;
   account: AccountApi;
   improveTranscription: ImproveTranscriptionApi;
+  transcription: TranscriptionApi;
 }
 
 // K6: the one place that builds every HTTP client the phone has, from the same factories the app uses. The journey
@@ -46,5 +49,6 @@ export function createPhoneClients(
     webhooks: createHttpWebhooksApi(session, ports, authHeaders),
     account: createHttpAccountApi(session, ports, authHeaders),
     improveTranscription: createHttpImproveTranscriptionApi(session, ports, authHeaders),
+    transcription: createHttpTranscriptionApi(session, ports, authHeaders),
   };
 }

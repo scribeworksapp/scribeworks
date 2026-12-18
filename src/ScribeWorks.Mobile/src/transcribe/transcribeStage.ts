@@ -42,7 +42,7 @@ export function createTranscribeStage({
   const tooHot = () => thermal?.hot === true;
   return {
     name: 'transcribe',
-    accepts: (rec) => transcribeAccepts.includes(rec.stage) && transcriptionMayStart(rec),
+    accepts: (rec) => transcribeAccepts(rec) && transcriptionMayStart(rec),
     async run(rec, { repo, signal, onProgress }) {
       if (rec.audioUri === null) throw new Error('The recording has no audio file.');
       // The store answers 'missing' for every model until its start-up scan has run, so nothing is decided before.

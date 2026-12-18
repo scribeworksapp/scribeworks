@@ -7,7 +7,7 @@ export const MAX_TRIES = 2;
 // Rows the diarize stage picks up: queued like transcription, speakers not yet settled.
 export function diarizeAccepts(rec: LocalRecording): boolean {
   return (
-    transcribeAccepts.includes(rec.stage) &&
+    transcribeAccepts(rec) &&
     (rec.speakers?.state === 'pending' || rec.speakers?.state === 'running')
   );
 }

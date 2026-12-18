@@ -78,8 +78,9 @@ export interface CreateRecordingRequest {
   recordedAt: string;
   durationMs: number;
   phoneName: string;
-  language: string;
-  engine: string;
+  // Absent when the server transcribes (transcribeOn); the server then fills them in.
+  language?: string;
+  engine?: string;
   segments: Segment[];
   // The recording's webhook opt-out: false keeps its events away from webhooks.
   sendToWebhooks: boolean;
@@ -93,6 +94,8 @@ export interface CreateRecordingRequest {
   languages?: LanguageSpan[];
   // D32: sent when the phone has details of the transcription.
   transcription?: TranscriptionDetails;
+  // SCR-1557 K3: the server transcribes this one. Segments are then empty and there are no speakers.
+  transcribeOn?: { where: 'server'; model: string };
 }
 
 // K7 request body: PUT /api/recordings/{id}/transcript. Replaces the uploaded transcript of a recording.
@@ -116,6 +119,29 @@ export interface Me {
   photoUrl: string | null;
   state: OrUnknown<'approved' | 'pending' | 'rejected'> | null;
   isAdmin: boolean;
+}
+
+// SCR-1557 K5: where the server's own transcription of a recording stands. 'none' for a recording the phone transcribed.
+export const serverTranscriptionStates = [
+  'none',
+  'waiting_audio',
+  'queued',
+  'running',
+  'done',
+  'failed',
+] as const;
+
+export interface ServerTranscriptionStatus {
+  state: OrUnknown<(typeof serverTranscriptionStates)[number]>;
+  progressPct: number | null;
+  queuePosition: number | null;
+  statusLabel: string | null;
+  errorLabel: string | null;
+  modelLabel: string | null;
+  whereLabel: string | null;
+  // Says why a model other than the asked one ran (S2, S3).
+  modelNote: string | null;
+  canRetry: boolean;
 }
 
 // C4 as the phone reads it. The nullable fields are typed by hand: the golden's first row holds a null in every
@@ -207,6 +233,8 @@ export interface ServerRecordingPage {
   // SCR-1425: the web's Correct. The phone never edits a transcript (D1), so it reads neither.
   canCorrect: boolean;
   correctWaitLabel: string | null;
+  // SCR-1557 K5. An older server sends none; readRecordingPage then fills in 'none'.
+  transcription: ServerTranscriptionStatus;
 }
 
 export type ApiFailureKind =

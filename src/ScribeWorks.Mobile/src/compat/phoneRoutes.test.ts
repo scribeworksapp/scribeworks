@@ -104,6 +104,9 @@ const term = { writeAs: 'Word', heardAs: ['word'], note: null };
 
 // Sample arguments for every method, by "client.method". A method added to a client needs a line here.
 const samples: Record<string, unknown[]> = {
+  'transcription.getOptions': [],
+  'transcription.giveConsent': ['6f1d3c52-a8e4-4b0f-9a7d-2b6c1e5f4a30'],
+  'transcription.transcribeOnServer': ['rec-1', 'local/whisper-large-v3-turbo-int8'],
   'improveTranscription.get': [],
   'improveTranscription.set': [true],
   'recordings.createRecording': [
