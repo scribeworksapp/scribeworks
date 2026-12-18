@@ -1,0 +1,122 @@
+using ScribeWorks.WebApi.Features.Transcription.Engine;
+using ScribeWorks.WebApi.Features.Transcription.Models;
+
+namespace ScribeWorks.WebApi.Features.Transcription.Files;
+
+// One pass over the files of a model that are not on this instance yet: each comes from the bucket when it is there, otherwise from
+// Hugging Face (and then goes up to the bucket). A file is written under a temporary name next to its final one, checked for size
+// and sha256, and only then renamed, so the final name never holds a file that was not checked, whatever stops the run.
+internal sealed class ModelDownloadRun(
+    LocalSpeechModel model,
+    IModelBucket? bucket,
+    HttpClient http,
+    Func<int, Task> onPercent)
+{
+    private const int BUFFER_BYTES = 1 << 20;
+    public const string PART_SUFFIX = ".part";
+
+    private long _finishedBytes;
+    private int _lastPercent = -1;
+
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        var folder = SpeechModelFolder.Of(model);
+        Directory.CreateDirectory(folder);
+        await ReportAsync(0);
+        foreach (var file in model.Files)
+        {
+            if (!SpeechModelFolder.HasFile(model, file))
+            {
+                await FetchAsync(folder, file, cancellationToken);
+            }
+
+            _finishedBytes += file.Bytes;
+            await ReportAsync(_finishedBytes);
+        }
+    }
+
+    private async Task FetchAsync(string folder, ModelFile file, CancellationToken cancellationToken)
+    {
+        var temp = Path.Combine(folder, $"{file.Name}.{Guid.NewGuid():N}{PART_SUFFIX}");
+        try
+        {
+            var fromBucket = bucket is not null
+                && await bucket.ExistsAsync(model.Id, file.Name, cancellationToken)
+                && await TryFromBucketAsync(temp, file, cancellationToken);
+            if (!fromBucket)
+            {
+                await FromHuggingFaceAsync(temp, file, cancellationToken);
+                if (bucket is not null)
+                {
+                    await using var content = new FileStream(temp, FileMode.Open, FileAccess.Read, FileShare.Read, BUFFER_BYTES, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                    await bucket.UploadAsync(model.Id, file.Name, content, cancellationToken);
+                }
+            }
+
+            File.Move(temp, Path.Combine(folder, file.Name), overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+    }
+
+    // False when the bucket's file is not the file the catalog names (cut short, or damaged): the run then goes to Hugging Face and
+    // puts a good copy in its place.
+    private async Task<bool> TryFromBucketAsync(string temp, ModelFile file, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await WriteAndCheckAsync(temp, file, (destination, token) => bucket!.DownloadAsync(model.Id, file.Name, destination, token), cancellationToken);
+            return true;
+        }
+        catch (SpeechModelUnavailableException)
+        {
+            File.Delete(temp);
+            return false;
+        }
+        catch (FileNotFoundException)
+        {
+            File.Delete(temp);
+            return false;
+        }
+    }
+
+    private async Task FromHuggingFaceAsync(string temp, ModelFile file, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, file.Url);
+        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await WriteAndCheckAsync(temp, file, (destination, token) => body.CopyToAsync(destination, BUFFER_BYTES, token), cancellationToken);
+    }
+
+    private async Task WriteAndCheckAsync(string temp, ModelFile file, Func<Stream, CancellationToken, Task> copy, CancellationToken cancellationToken)
+    {
+        string sha256;
+        long written;
+        await using (var disk = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, BUFFER_BYTES, FileOptions.Asynchronous))
+        {
+            await using var hashing = new HashingWriteStream(disk, total => ReportAsync(_finishedBytes + total));
+            await copy(hashing, cancellationToken);
+            disk.Flush(flushToDisk: true);
+            sha256 = hashing.Sha256Hex();
+            written = hashing.BytesWritten;
+        }
+
+        if (written != file.Bytes || !string.Equals(sha256, file.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new SpeechModelUnavailableException($"The file {file.Name} of the speech model {model.Id} is not the pinned file: {written} bytes, sha256 {sha256}.");
+        }
+    }
+
+    private async ValueTask ReportAsync(long bytes)
+    {
+        var percent = (int)Math.Min(100, bytes * 100 / Math.Max(1, model.SizeBytes));
+        if (percent > _lastPercent)
+        {
+            _lastPercent = percent;
+            await onPercent(percent);
+        }
+    }
+}

@@ -15,5 +15,13 @@ public static class SpeechModelFolder
     // The folder of one model: one folder per model id.
     public static string Of(LocalSpeechModel model) => Path.Combine(Root, model.Id);
 
-    public static bool HasAllFiles(LocalSpeechModel model) => model.Files.All(f => File.Exists(Path.Combine(Of(model), f.Name)));
+    // Every file is there with the size the catalog says. A file only gets its final name after its sha256 was checked, so the size
+    // is enough to tell a finished file from a missing one.
+    public static bool HasAllFiles(LocalSpeechModel model) => model.Files.All(f => HasFile(model, f));
+
+    public static bool HasFile(LocalSpeechModel model, ModelFile file)
+    {
+        var info = new FileInfo(Path.Combine(Of(model), file.Name));
+        return info.Exists && info.Length == file.Bytes;
+    }
 }
