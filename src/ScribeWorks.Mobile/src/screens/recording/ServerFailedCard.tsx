@@ -6,8 +6,8 @@ export interface ServerFailedCardProps {
   failure: ServerFailureModel;
   // The kind of the action that is running, or null.
   busyKind: string | null;
-  // The last tap's call failed before the server could answer.
-  callFailed: boolean;
+  // Why the last tap did not start anything, in words to show, or null.
+  callFailed: string | null;
   onAction(action: NoticeAction): void;
 }
 
@@ -33,7 +33,7 @@ export function ServerFailedCard({
           accessibilityLiveRegion="polite"
           style={[styles.detail, { color: colors.danger }]}
         >
-          That didn't start. Check your connection and try again.
+          {callFailed}
         </Text>
       ) : null}
       <View style={styles.actions}>

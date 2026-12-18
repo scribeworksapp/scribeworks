@@ -136,7 +136,7 @@ describe('the failed server card', () => {
   it('a call that fails says so, and the next tap clears it', async () => {
     const tryAgainOnServer = jest
       .fn<Promise<void>, []>()
-      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('Your server is busy.'))
       .mockResolvedValue(undefined);
     await render(
       <ServicesProvider>
@@ -144,7 +144,7 @@ describe('the failed server card', () => {
       </ServicesProvider>,
     );
     await fireEvent.press(screen.getByText('Try again'));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/That didn't start/);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your server is busy.');
     await fireEvent.press(screen.getByText('Try again'));
     await waitFor(() => expect(screen.queryByTestId('server-failed-call')).not.toBeOnTheScreen());
     expect(tryAgainOnServer).toHaveBeenCalledTimes(2);
