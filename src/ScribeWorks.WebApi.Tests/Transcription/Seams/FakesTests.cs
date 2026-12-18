@@ -67,7 +67,7 @@ public class FakesTests
     [Test]
     public async Task SpeechTranscribers_ShouldSendALocalRefToTheLocalHalfAndACloudRefToTheCloudHalf()
     {
-        var real = new SpeechTranscribers(new LocalSpeechSessions(new FakeModelCache()), new CloudSpeechSessions());
+        var real = new SpeechTranscribers(new LocalSpeechSessions(new FakeModelCache()), new CloudHalfStub());
 
         (await Should.ThrowAsync<SpeechModelUnavailableException>(async () => await real.OpenAsync(Local, CancellationToken.None))).Message.ShouldContain("local speech model");
         (await Should.ThrowAsync<SpeechModelUnavailableException>(async () => await real.OpenAsync(SpeechModelRef.Cloud(Guid.NewGuid(), "openai/whisper-1"), CancellationToken.None)))
@@ -110,5 +110,11 @@ public class FakesTests
 
         fake.ScriptFailure(new TranscriptionFailedException("bad audio", retryable: true));
         (await Should.ThrowAsync<TranscriptionFailedException>(fake.RunAsync("a.m4a", Local, null, new Progress<int>(), CancellationToken.None))).Retryable.ShouldBeTrue();
+    }
+
+    private sealed class CloudHalfStub : ICloudSpeechSessions
+    {
+        public Task<ISpeechSession> OpenAsync(SpeechModelRef model, CancellationToken cancellationToken)
+            => throw new SpeechModelUnavailableException($"The cloud speech model {model} is not here.");
     }
 }

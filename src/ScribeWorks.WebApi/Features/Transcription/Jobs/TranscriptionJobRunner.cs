@@ -10,6 +10,7 @@ using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers;
+using ScribeWorks.WebApi.Features.Transcription.Engine;
 using ScribeWorks.WebApi.Features.Transcription.Models;
 using ScribeWorks.WebApi.Features.Transcription.Run;
 using ScribeWorks.WebApi.Features.Transcription.Usage;
@@ -39,6 +40,8 @@ public sealed partial class TranscriptionJobRunner(
     public const string FAILURE_PREFIX = "The server couldn't transcribe this: ";
 
     public const string GENERIC_REASON = "something went wrong. Try again.";
+
+    public const string UNAVAILABLE_REASON = "its speech model isn't available right now. Try again later, or ask your admin.";
 
     private const int NOTIFY_EVERY_PCT = 10;
 
@@ -323,7 +326,8 @@ public sealed partial class TranscriptionJobRunner(
         LogJobFailed(e, job.Id);
         var failed = e as TranscriptionFailedException;
         var retryable = failed?.Retryable ?? true;
-        var reason = FAILURE_PREFIX + (failed?.Reason ?? GENERIC_REASON);
+        // An unavailable model's own message can name folders and settings, so it goes to the log only.
+        var reason = FAILURE_PREFIX + (failed?.Reason ?? (e is SpeechModelUnavailableException ? UNAVAILABLE_REASON : GENERIC_REASON));
         var applied = retryable && job.Attempts == 0
             ? await store.RequeueAsync(job.Id, _instance, clock.GetUtcNow() + RETRY_AFTER, ct)
             : await store.FailAsync(job.Id, _instance, job.Attempts + 1, reason, ct);
