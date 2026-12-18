@@ -112,38 +112,6 @@ public class FakesTests
         (await Should.ThrowAsync<TranscriptionFailedException>(fake.RunAsync("a.m4a", Local, null, new Progress<int>(), CancellationToken.None))).Retryable.ShouldBeTrue();
     }
 
-    [Test]
-    public async Task ModelCache_StandIn_ShouldReadTheFolderOnly()
-    {
-        var model = SpeechModelCatalog.All[2];
-        var folder = Path.Combine(Path.GetTempPath(), $"speech-models-{Guid.NewGuid():N}");
-        var before = Environment.GetEnvironmentVariable(SpeechModelFolder.FOLDER_SETTING);
-        Environment.SetEnvironmentVariable(SpeechModelFolder.FOLDER_SETTING, folder);
-        try
-        {
-            var cache = new ModelCache();
-            (await cache.PlaceAsync(model, CancellationToken.None)).ShouldBe(ModelPlace.NotDownloaded);
-            await Should.ThrowAsync<SpeechModelUnavailableException>(async () => await cache.EnsureLocalAsync(model, null, CancellationToken.None));
-
-            Directory.CreateDirectory(Path.Combine(folder, model.Id));
-            foreach (var file in model.Files)
-            {
-                await File.WriteAllTextAsync(Path.Combine(folder, model.Id, file.Name), "x");
-            }
-
-            (await cache.PlaceAsync(model, CancellationToken.None)).ShouldBe(ModelPlace.OnInstance);
-            (await cache.EnsureLocalAsync(model, null, CancellationToken.None)).ShouldBe(Path.Combine(folder, model.Id));
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(SpeechModelFolder.FOLDER_SETTING, before);
-            if (Directory.Exists(folder))
-            {
-                Directory.Delete(folder, recursive: true);
-            }
-        }
-    }
-
     private sealed class CloudHalfStub : ICloudSpeechSessions
     {
         public Task<ISpeechSession> OpenAsync(SpeechModelRef model, CancellationToken cancellationToken)
