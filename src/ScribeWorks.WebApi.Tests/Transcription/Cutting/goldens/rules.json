@@ -36,14 +36,14 @@
     {
      "kind": "hiss",
      "ms": 1500,
-     "amp": 0.18,
+     "amp": 0.08,
      "seed": 1025
     }
    ],
-   "raised": false,
-   "raisedSum": 16.140614060477674,
-   "raisedFirst": 0.0479913167655468,
-   "levelDb": -19.287545055238976
+   "raised": true,
+   "raisedSum": 8.923966280533023,
+   "raisedFirst": 0.026533864438533783,
+   "levelDb": -26.33119541043479
   },
   {
    "name": "very quiet speech is capped by the peak",
@@ -442,7 +442,7 @@
    "modelId": "whisper-small",
    "longWords": 1,
    "partWords": 0,
-   "partText": "[static]",
+   "partText": "[music playing]",
    "language": "en",
    "gainRaised": false,
    "calls": [
@@ -467,7 +467,7 @@
      "sum": 3.1151372299435423
     }
    ],
-   "text": "[static] [static] [static]"
+   "text": "w"
   },
   {
    "name": "thin whisper phrase, the thirds are a silence phrase",
@@ -488,7 +488,7 @@
    "modelId": "whisper-small",
    "longWords": 1,
    "partWords": 0,
-   "partText": "Thank you.",
+   "partText": "Thank you very much.",
    "language": "en",
    "gainRaised": false,
    "calls": [
@@ -513,10 +513,10 @@
      "sum": 0.5523787466793237
     }
    ],
-   "text": "Thank you. Thank you. Thank you."
+   "text": "w"
   },
   {
-   "name": "thin phrase on a model that is not whisper",
+   "name": "thin whisper phrase in a script without spaces",
    "parts": [
     {
      "kind": "hiss",
@@ -531,22 +531,38 @@
      "seed": 1043
     }
    ],
-   "modelId": "parakeet-v3",
+   "modelId": "whisper-small",
    "longWords": 1,
-   "partWords": 4,
-   "language": "en",
+   "partWords": 0,
+   "partText": "วันนี้อากาศดีมากเราไปเดินเล่นกัน",
+   "language": "th",
    "gainRaised": false,
    "calls": [
     {
      "length": 80000,
      "first": 0.05595904216170311,
      "sum": -0.12427316146767486
+    },
+    {
+     "length": 24640,
+     "first": 0.05595904216170311,
+     "sum": -8.643045943970264
+    },
+    {
+     "length": 21760,
+     "first": 0.010551227256655693,
+     "sum": 10.995953459981138
+    },
+    {
+     "length": 33600,
+     "first": -0.0007800212479196489,
+     "sum": -2.477180677478548
     }
    ],
-   "text": "w"
+   "text": "วันนี้อากาศดีมากเราไปเดินเล่นกัน"
   },
   {
-   "name": "phrase with enough words is not retried",
+   "name": "thin phrase on a model that is not whisper",
    "parts": [
     {
      "kind": "hiss",
@@ -561,6 +577,36 @@
      "seed": 1045
     }
    ],
+   "modelId": "parakeet-v3",
+   "longWords": 1,
+   "partWords": 4,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 80000,
+     "first": 0.0562690831720829,
+     "sum": 33.44609695771442
+    }
+   ],
+   "text": "w"
+  },
+  {
+   "name": "phrase with enough words is not retried",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 4000,
+     "amp": 0.2,
+     "seed": 1046
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1047
+    }
+   ],
    "modelId": "whisper-small",
    "longWords": 6,
    "partWords": 9,
@@ -569,8 +615,8 @@
    "calls": [
     {
      "length": 80000,
-     "first": 0.0562690831720829,
-     "sum": 33.44609695771442
+     "first": 0.05657912418246269,
+     "sum": 2.9764720025110947
     }
    ],
    "text": "w w w w w w"
@@ -582,13 +628,13 @@
      "kind": "hiss",
      "ms": 1500,
      "amp": 0.2,
-     "seed": 1046
+     "seed": 1048
     },
     {
      "kind": "hiss",
      "ms": 3000,
      "amp": 0.002,
-     "seed": 1047
+     "seed": 1049
     }
    ],
    "modelId": "whisper-small",
@@ -599,8 +645,8 @@
    "calls": [
     {
      "length": 72000,
-     "first": 0.05657912418246269,
-     "sum": 10.22536912649867
+     "first": 0.056889165192842484,
+     "sum": -30.610485624836148
     }
    ],
    "text": ""
@@ -612,13 +658,13 @@
      "kind": "hiss",
      "ms": 3000,
      "amp": 0.01,
-     "seed": 1048
+     "seed": 1050
     },
     {
      "kind": "hiss",
      "ms": 500,
      "amp": 0.0001,
-     "seed": 1049
+     "seed": 1051
     }
    ],
    "modelId": "whisper-large-v3",
@@ -629,23 +675,23 @@
    "calls": [
     {
      "length": 56000,
-     "first": 0.028408175334334373,
-     "sum": -21.589985343176323
+     "first": 0.02872086875140667,
+     "sum": 26.518544656872415
     },
     {
-     "length": 16960,
-     "first": 0.028408175334334373,
-     "sum": -5.509031085462993
+     "length": 13760,
+     "first": 0.02872086875140667,
+     "sum": 11.520791511871721
+    },
+    {
+     "length": 24960,
+     "first": 0.09482020884752274,
+     "sum": 7.662107601954631
     },
     {
      "length": 17280,
-     "first": -0.0021185087971389294,
-     "sum": -12.888330278339879
-    },
-    {
-     "length": 21760,
-     "first": -0.0064506069757044315,
-     "sum": -3.192623979373451
+     "first": -0.05587366968393326,
+     "sum": 7.335645543046063
     }
    ],
    "text": "w w w w w w"
@@ -657,13 +703,13 @@
      "kind": "hiss",
      "ms": 4000,
      "amp": 0.2,
-     "seed": 1050
+     "seed": 1052
     },
     {
      "kind": "hiss",
      "ms": 1000,
      "amp": 0.002,
-     "seed": 1051
+     "seed": 1053
     }
    ],
    "modelId": "whisper-small",
@@ -674,23 +720,23 @@
    "calls": [
     {
      "length": 80000,
-     "first": 0.05719920992851257,
-     "sum": 59.89721488803691
+     "first": 0.057509250938892365,
+     "sum": 27.739586995790944
     },
     {
-     "length": 27840,
-     "first": 0.05719920992851257,
-     "sum": 36.702649378830756
+     "length": 19840,
+     "first": 0.057509250938892365,
+     "sum": -7.090361148193551
     },
     {
-     "length": 21120,
-     "first": -0.013816465623676777,
-     "sum": 11.861364169530134
+     "length": 27520,
+     "first": -0.010879747569561005,
+     "sum": -0.9936784993333276
     },
     {
-     "length": 31040,
-     "first": 0.07724013179540634,
-     "sum": 11.333201339676023
+     "length": 32640,
+     "first": 0.1423681676387787,
+     "sum": 35.82362664331782
     }
    ],
    "text": "w"

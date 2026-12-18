@@ -1,8 +1,5 @@
 namespace ScribeWorks.WebApi.Tests.Transcription.Cutting;
 
-// One part of a recipe: seeded hiss or digital silence.
-public sealed record PartGolden(string Kind, int Ms, double Amp, long Seed);
-
 // Rebuilds the synthetic audio of a golden. Hiss is the phone's test-support hiss(): a 32-bit linear congruential generator scaled in
 // double, so the samples are bit-identical to the TypeScript's (only Math.sin is not, which is why one scenario stores its samples).
 internal static class GoldenAudio

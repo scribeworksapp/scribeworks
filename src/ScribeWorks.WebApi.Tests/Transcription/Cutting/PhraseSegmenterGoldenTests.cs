@@ -2,15 +2,6 @@ using ScribeWorks.WebApi.Features.Transcription.Cutting;
 
 namespace ScribeWorks.WebApi.Tests.Transcription.Cutting;
 
-public sealed record PhraseGolden(int StartMs, int EndMs, int Length, double Sum);
-
-public sealed record SegmenterGolden(string Name, int FromMs, IReadOnlyList<PartGolden>? Parts, string? Samples, IReadOnlyList<PhraseGolden> Phrases)
-{
-    public IReadOnlyList<float> Audio() => Samples is null ? GoldenAudio.Build(Parts!) : GoldenAudio.FromBase64(Samples);
-
-    public override string ToString() => Name;
-}
-
 // D5, D25: the server cuts exactly as the phone does. Every case here is the TypeScript's own output for the same audio.
 // The cut points are compared to the millisecond and the samples by length and sum: C# and TypeScript agree to the sample, so the
 // 1 frame (20 ms) allowance for cut points is not needed.

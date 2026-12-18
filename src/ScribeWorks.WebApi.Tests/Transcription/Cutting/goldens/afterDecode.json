@@ -46,7 +46,7 @@
     "op": "push",
     "startMs": 3200,
     "endMs": 5000,
-    "text": "next one",
+    "text": "Next one",
     "language": "en",
     "levelDb": -20
    },
@@ -57,9 +57,45 @@
   "lines": [
    {
     "startMs": 0,
-    "endMs": 5000,
-    "text": "It is done next one",
+    "endMs": 3000,
+    "text": "It is done.",
     "language": "en"
+   },
+   {
+    "startMs": 3200,
+    "endMs": 5000,
+    "text": "Next one",
+    "language": "en"
+   }
+  ]
+ },
+ {
+  "name": "pieces with no language are joined",
+  "ops": [
+   {
+    "op": "push",
+    "startMs": 0,
+    "endMs": 3000,
+    "text": "and then we",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 3200,
+    "endMs": 5000,
+    "text": "carried on",
+    "levelDb": -20
+   },
+   {
+    "op": "flush"
+   }
+  ],
+  "lines": [
+   {
+    "startMs": 0,
+    "endMs": 5000,
+    "text": "and then we carried on",
+    "language": null
    }
   ]
  },

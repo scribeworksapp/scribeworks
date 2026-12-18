@@ -237,7 +237,7 @@ const segmenterGoldens: SegmentScenario[] = segmenterScenarios.map((s) => {
 const levelInputs: { name: string; parts: Part[] }[] = [
   { name: 'quiet speech is raised', parts: [loud(2000, 0.01)] },
   { name: 'loud speech is left alone', parts: [loud(2000, 0.9)] },
-  { name: 'moderate speech under the target is raised a little', parts: [loud(1500, 0.18)] },
+  { name: 'moderate speech under the target is raised a little', parts: [loud(1500, 0.08)] },
   { name: 'very quiet speech is capped by the peak', parts: [loud(1000, 0.0005), loud(20, 0.9)] },
   { name: 'silence', parts: [zeros(1000)] },
   { name: 'less than a frame', parts: [loud(10, 0.01)] },
@@ -309,7 +309,7 @@ const noiseGoldens = noiseTexts.map(([text, levelDb]) => ({
 // ---- the thin-result retry
 
 // A scripted engine: the first call (the whole phrase) returns longWords words; later calls (the thirds) return
-// partWords words each, or partText when it is set. The calls are recorded so the C# side checks what it was asked to decode.
+// partWords words each; when partText is set, the first third returns it and the others nothing. The calls are recorded so the C# side checks what it was asked to decode.
 interface RetryScenario {
   name: string;
   parts: Part[];
@@ -342,7 +342,7 @@ const retryScenarios: RetryScenario[] = [
     modelId: 'whisper-small',
     longWords: 1,
     partWords: 0,
-    partText: '[static]',
+    partText: '[music playing]',
     language: 'en',
   },
   {
@@ -351,8 +351,17 @@ const retryScenarios: RetryScenario[] = [
     modelId: 'whisper-small',
     longWords: 1,
     partWords: 0,
-    partText: 'Thank you.',
+    partText: 'Thank you very much.',
     language: 'en',
+  },
+  {
+    name: 'thin whisper phrase in a script without spaces',
+    parts: [loud(4000, 0.2), room(1000)],
+    modelId: 'whisper-small',
+    longWords: 1,
+    partWords: 0,
+    partText: 'วันนี้อากาศดีมากเราไปเดินเล่นกัน',
+    language: 'th',
   },
   {
     name: 'thin phrase on a model that is not whisper',
@@ -410,7 +419,8 @@ for (const s of retryScenarios) {
       first: samples.length ? samples[0]! : 0,
       sum: sum(samples),
     });
-    const text = n === 0 ? wordsOf(s.longWords) : (s.partText ?? wordsOf(s.partWords));
+    const partText = n === 1 ? s.partText : s.partText && '';
+    const text = n === 0 ? wordsOf(s.longWords) : (partText ?? wordsOf(s.partWords));
     return { text, language: s.language, ms: 10 };
   };
   const result = await decodeWithRetry(decode, raw, gained, s.modelId);
@@ -454,7 +464,11 @@ const afterScenarios: { name: string; ops: Op[] }[] = [
   },
   {
     name: 'a finished sentence is not joined',
-    ops: [L(0, 3000, 'It is done.', 'en'), L(3200, 5000, 'next one', 'en'), { op: 'flush' }],
+    ops: [L(0, 3000, 'It is done.', 'en'), L(3200, 5000, 'Next one', 'en'), { op: 'flush' }],
+  },
+  {
+    name: 'pieces with no language are joined',
+    ops: [L(0, 3000, 'and then we'), L(3200, 5000, 'carried on'), { op: 'flush' }],
   },
   {
     name: 'a sentence that stops mid-way is joined',

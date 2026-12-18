@@ -3,32 +3,6 @@ using ScribeWorks.WebApi.Features.Transcription.Engine;
 
 namespace ScribeWorks.WebApi.Tests.Transcription.Cutting;
 
-public sealed record LevelGolden(string Name, IReadOnlyList<PartGolden> Parts, bool Raised, double RaisedSum, double RaisedFirst, double? LevelDb)
-{
-    public override string ToString() => Name;
-}
-
-public sealed record NoiseGolden(string Text, double? LevelDb, bool Noise);
-
-public sealed record CallGolden(int Length, double First, double Sum);
-
-public sealed record RetryGolden(
-    string Name,
-    IReadOnlyList<PartGolden> Parts,
-    string ModelId,
-    int LongWords,
-    int PartWords,
-    string? PartText,
-    string Language,
-    bool GainRaised,
-    IReadOnlyList<CallGolden> Calls,
-    string Text)
-{
-    public override string ToString() => Name;
-}
-
-public sealed record RulesGoldens(IReadOnlyList<LevelGolden> Levels, IReadOnlyList<NoiseGolden> Noise, IReadOnlyList<RetryGolden> Retries);
-
 // Gain, level, noise lines and the thin-result retry, each against what the phone's TypeScript gave for the same input.
 [TestFixture]
 public class PhraseRulesGoldenTests
@@ -92,7 +66,9 @@ public class PhraseRulesGoldenTests
         {
             var n = calls.Count;
             calls.Add(new CallGolden(samples.Length, samples.Length > 0 ? samples[0] : 0, GoldenAudio.Sum(samples)));
-            var text = n == 0 ? Words(golden.LongWords) : golden.PartText ?? Words(golden.PartWords);
+            // As the script did: the first third says PartText, the others nothing.
+            var partText = n == 1 || golden.PartText is null ? golden.PartText : string.Empty;
+            var text = n == 0 ? Words(golden.LongWords) : partText ?? Words(golden.PartWords);
             return Task.FromResult(new PhraseText(text, golden.Language));
         }
 
