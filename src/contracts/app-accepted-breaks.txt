@@ -1,2 +1,4 @@
 # Breaks the maintainers accepted on purpose, in the format of OasDelta's --err-ignore file.
 # Put a "# reason" line above each entry. A failing `api` run prints the exact line to add.
+# Settings > AI lists a fourth task, Transcription, so an admin can set the speech model that phones use on the server. Builds from app-v0.0.55 on read the task as an open value. The baseline builds (14 to 51) predate the open list, and how they draw an unknown task was not checked.
+GET /api/settings/ai added the new `transcription` enum value to the `tasks/items/task` response property for the response status `200`
