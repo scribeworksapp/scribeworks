@@ -21,7 +21,6 @@ import UIKit
 enum ContinuedTask {
   /// Matches app.json's `app.scribeworks.mobile.sync.*` wildcard.
   private static let prefix = "app.scribeworks.mobile.sync."
-  private static let wildcard = prefix + "*"
   /// How long a submitted task may take to launch before `begin` gives up. A one-shot timer, not a poll.
   private static let launchTimeout: TimeInterval = 20
 
@@ -39,8 +38,6 @@ enum ContinuedTask {
   private static var highestUnits: Int64 = 0
   /// The card title the floor belongs to. A different title is a new stage, which starts its own floor (guarded by `lock`).
   private static var floorTitle: String?
-  private static var registered = false
-  private static var observing = false
   private static var armed: CardPayload?
   private static var latest: CardPayload?
   private static var pending: Pending?
@@ -53,29 +50,14 @@ enum ContinuedTask {
 
   // MARK: - Launch
 
-  /// Called from the app delegate subscriber (before launch ends) and again, harmlessly, from the module.
-  static func registerAtLaunch() {
+  static func observeAtLaunch() {
     guard #available(iOS 26.0, *) else { return }
-    lock.lock()
-    let first = !registered
-    registered = true
-    let installObservers = !observing
-    observing = true
-    lock.unlock()
-    if first {
-      BGTaskScheduler.shared.register(forTaskWithIdentifier: wildcard, using: nil) { task in
-        guard let task = task as? BGContinuedProcessingTask else { task.setTaskCompleted(success: false); return }
-        launched(task)
-      }
+    let center = NotificationCenter.default
+    center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: nil) { _ in
+      resignedActive()
     }
-    if installObservers {
-      let center = NotificationCenter.default
-      center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: nil) { _ in
-        resignedActive()
-      }
-      center.addObserver(forName: .scribeWorksRecordingStopped, object: nil, queue: nil) { _ in
-        recordingStopped()
-      }
+    center.addObserver(forName: .scribeWorksRecordingStopped, object: nil, queue: nil) { _ in
+      recordingStopped()
     }
   }
 
@@ -83,7 +65,6 @@ enum ContinuedTask {
 
   static func begin(_ card: CardPayload) async -> Bool {
     guard #available(iOS 26.0, *) else { return false }
-    registerAtLaunch()
     return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
       // `submit` owns the continuation from here: it resumes it itself on every path.
       submit(card, waiter: continuation)
@@ -151,17 +132,20 @@ enum ContinuedTask {
     latest = card
     lock.unlock()
 
+    let scheduler = BGTaskScheduler.shared
+    let registered = scheduler.register(forTaskWithIdentifier: identifier, using: nil) { task in
+      guard let task = task as? BGContinuedProcessingTask else { task.setTaskCompleted(success: false); return }
+      launched(task)
+    }
     let request = BGContinuedProcessingTaskRequest(
       identifier: identifier, title: card.title, subtitle: card.text)
     request.strategy = .fail
-    do {
-      try BGTaskScheduler.shared.submit(request)
-    } catch {
+    guard registered, (try? scheduler.submit(request)) != nil else {
       lock.lock()
       if pending === entry { pending = nil }
       let taken = takeWaiterLocked(entry)  // nil if end() already took it
       lock.unlock()
-      taken?.resume(returning: false)  // resume site: submit refusal
+      taken?.resume(returning: false)
       return nil
     }
     DispatchQueue.global().asyncAfter(deadline: .now() + launchTimeout) { launchTimedOut(entry) }
