@@ -26,18 +26,24 @@ export const routeFor = (page: RecordingPage) => ({
   hooksConfig: { route: `/recordings/${page.id}` },
 });
 
-// Answers the page's GETs with the current answer, which a test can change with answer(), and counts them.
+// Answers the page's GETs with the current answer, which a test can change with answer(), and counts them. After hold() a
+// GET is counted and never answered.
 export async function serveRecording(page: Page, id: string, first: RecordingPage) {
   let current = first;
+  let held = false;
   const served = {
     count: 0,
     answer: (next: RecordingPage) => {
       current = next;
     },
+    hold: () => {
+      held = true;
+    },
   };
   await page.route(`**/api/recordings/${id}`, (r) => {
     if (r.request().method() !== 'GET') return r.fallback();
     served.count += 1;
+    if (held) return undefined;
     return r.fulfill({ json: current });
   });
   return served;

@@ -17,7 +17,15 @@ const SKELETON_WIDTHS = [92, 68, 86, 42, 94, 78, 70, 88];
 // Stands in for the transcript while the server has not produced the lines: waiting for the audio, queued, running or
 // failed. Every label and percent is the server's; a state this page does not know reads as waiting.
 export function ServerTranscriptionStatus({ recordingId, transcription, onChanged }: Props) {
-  const [answer, setAnswer] = useState<TranscriptionStatus | null>(null);
+  // What the retry answered, and the page's reading it stands in for.
+  const [answer, setAnswer] = useState<{
+    status: TranscriptionStatus;
+    over: TranscriptionStatus;
+  } | null>(null);
+  const reading = useRef(transcription);
+  useEffect(() => {
+    reading.current = transcription;
+  }, [transcription]);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const root = useRef<HTMLElement>(null);
@@ -27,10 +35,10 @@ export function ServerTranscriptionStatus({ recordingId, transcription, onChange
     if (e.type === 'transcriptionChanged') onChanged();
   });
 
-  // The retry's answer stands until the page reads something other than the failure it started from. A read that was
-  // already on its way when the button was pressed brings that failure back, and must not undo the answer.
-  if (answer !== null && transcription.state !== 'failed') setAnswer(null);
-  const shown = answer ?? transcription;
+  // The answer stands until the page has read again. onChanged starts that read after the answer and drops any older one,
+  // so whatever it brings is newer, also when that is the next failure.
+  if (answer !== null && answer.over !== transcription) setAnswer(null);
+  const shown = answer?.over === transcription ? answer.status : transcription;
 
   // The button that was pressed is gone once the answer arrives: focus goes to the status instead of the page's top.
   useEffect(() => {
@@ -45,7 +53,7 @@ export function ServerTranscriptionStatus({ recordingId, transcription, onChange
     transcriptionApi.transcribeOnServer(recordingId, { model: null }).then(
       (next) => {
         setRetrying(false);
-        setAnswer(next);
+        setAnswer({ status: next, over: reading.current });
         onChanged();
       },
       (e: unknown) => {

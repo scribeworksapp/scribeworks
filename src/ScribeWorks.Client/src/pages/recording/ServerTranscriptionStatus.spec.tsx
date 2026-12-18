@@ -84,13 +84,21 @@ test('Status_None_LooksAsItDidAndHasNoServerParts', async ({ mount, page }) => {
 });
 
 test('Retry_Click_PostsTheRecordingsOwnModelAndShowsQueued', async ({ mount, page }) => {
-  await serveRecording(page, failed.id, failed);
-  const retry = await serveRetry(page, failed.id, { status: 202, json: queued.transcription });
+  const served = await serveRecording(page, failed.id, failed);
+  const retry = await serveRetry(
+    page,
+    failed.id,
+    { status: 202, json: queued.transcription },
+    true,
+  );
   const component = await mount(<RecordingPageStory />, routeFor(failed));
   const status = component.getByTestId('server-transcription-status');
   await expect(status).toContainText(failed.transcription.errorLabel!);
 
   await status.getByRole('button', { name: 'Try again' }).click();
+  await expect(status.getByRole('button', { name: 'Trying again…' })).toBeVisible();
+  served.answer(queued);
+  retry.release();
 
   await expect(status).toContainText('Waiting for the server · 2nd in line');
   await expect(status.getByRole('button')).toHaveCount(0);
@@ -99,7 +107,7 @@ test('Retry_Click_PostsTheRecordingsOwnModelAndShowsQueued', async ({ mount, pag
 });
 
 test('Retry_WhileItRuns_DisablesTheButtonAndSendsOneRequest', async ({ mount, page }) => {
-  await serveRecording(page, failed.id, failed);
+  const served = await serveRecording(page, failed.id, failed);
   const retry = await serveRetry(
     page,
     failed.id,
@@ -112,13 +120,14 @@ test('Retry_WhileItRuns_DisablesTheButtonAndSendsOneRequest', async ({ mount, pa
   await status.getByRole('button', { name: 'Try again' }).click();
   await expect(status.getByRole('button', { name: 'Trying again…' })).toBeDisabled();
   await status.getByRole('button').click({ force: true });
+  served.answer(queued);
   retry.release();
 
   await expect(status).toContainText('2nd in line');
   expect(retry.sent).toHaveLength(1);
 });
 
-test('Retry_AReadStartedBeforeTheAnswer_DoesNotBringBackTheFailure', async ({ mount, page }) => {
+test('Retry_AReadBeforeTheAnswerBringsTheFailure_TheAnswerStillShows', async ({ mount, page }) => {
   const served = await serveRecording(page, failed.id, failed);
   const retry = await serveRetry(
     page,
@@ -134,18 +143,17 @@ test('Retry_AReadStartedBeforeTheAnswer_DoesNotBringBackTheFailure', async ({ mo
   await pushLive(page, { type: 'recordingChanged', recordingId: failed.id });
   await expect.poll(() => served.count).toBeGreaterThan(before);
 
+  // The read after the answer never comes back, so only the answer can put the new state on the page.
+  const afterAnswer = served.count;
+  served.hold();
   retry.release();
 
-  await expect(status).toContainText('2nd in line');
-  // The read that the answer itself asks for brings the failure too: the server had not moved yet.
-  const afterAnswer = served.count;
-  await pushLive(page, { type: 'recordingChanged', recordingId: failed.id });
   await expect.poll(() => served.count).toBeGreaterThan(afterAnswer);
   await expect(status).toContainText('2nd in line');
   await expect(status).not.toContainText(failed.transcription.errorLabel!);
 });
 
-test('Retry_AfterTheAnswerThePageReadsAFreshFailure_ShowsTheNewFailure', async ({
+test('Retry_FailsAgainBeforeThePageSawItRun_ShowsTheNewFailureAndTryAgain', async ({
   mount,
   page,
 }) => {
@@ -157,16 +165,13 @@ test('Retry_AfterTheAnswerThePageReadsAFreshFailure_ShowsTheNewFailure', async (
   await serveRetry(page, failed.id, { status: 202, json: queued.transcription });
   const component = await mount(<RecordingPageStory />, routeFor(failed));
   const status = component.getByTestId('server-transcription-status');
-  await status.getByRole('button', { name: 'Try again' }).click();
-  await expect(status).toContainText('2nd in line');
-
-  served.answer(running);
-  await pushLive(page, { type: 'recordingChanged', recordingId: failed.id });
-  await expect(status).toContainText('Transcribing on the server');
+  await expect(status).toContainText(failed.transcription.errorLabel!);
   served.answer(again);
-  await pushLive(page, { type: 'recordingChanged', recordingId: failed.id });
+
+  await status.getByRole('button', { name: 'Try again' }).click();
 
   await expect(status).toContainText('The model ran out of memory.');
+  await expect(status.getByRole('button', { name: 'Try again' })).toBeEnabled();
 });
 
 for (const [code, words] of [
@@ -214,19 +219,16 @@ test('Retry_AViewer_SeesNoTryAgain', async ({ mount, page }) => {
   await expect(status.getByRole('button')).toHaveCount(0);
 });
 
-test('Live_TranscriptionChanged_ReadsThePageAgain', async ({ mount, page }) => {
-  const served = await serveRecording(page, running.id, running);
-  const component = await mount(<RecordingPageStory />, routeFor(running));
-  await expect(component.getByTestId('server-transcription-status')).toBeVisible();
-  // The page may read once more as the live connection settles; let that finish before the event under test.
-  await page.waitForTimeout(500);
-  const before = served.count;
-  served.answer(serverGolden('done'));
+test('Live_TranscriptionChanged_AsksForOneRead', async ({ mount, page }) => {
+  const component = await mount(
+    <ServerTranscriptionStatusStory transcription={running.transcription} />,
+  );
+  const reads = component.getByLabel('Reads asked for');
+  await expect(reads).toHaveText('0');
 
   await pushLive(page, { type: 'transcriptionChanged' });
 
-  await expect(component.getByRole('region', { name: 'Transcript' })).toBeVisible();
-  expect(served.count).toBe(before + 1);
+  await expect(reads).toHaveText('1');
 });
 
 test('Status_StateChange_IsAnnouncedPolitelyAndNotOnEveryPercent', async ({ mount, page }) => {
