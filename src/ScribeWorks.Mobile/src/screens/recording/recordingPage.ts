@@ -409,7 +409,9 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
   // The phone's model is downloaded only now (D14): with none, the dialog asks first and runs this again afterwards.
   const transcribeOnPhone = async () => {
     if (!rec.audioUri) {
-      toast.show('This phone no longer has the audio, so it can only be transcribed on your server.');
+      toast.show(
+        'This phone no longer has the audio, so it can only be transcribed on your server.',
+      );
       return;
     }
     if (models.state(models.selectedId()).status !== 'ready') {

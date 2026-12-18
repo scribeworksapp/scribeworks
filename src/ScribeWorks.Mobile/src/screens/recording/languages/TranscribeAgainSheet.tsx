@@ -183,36 +183,36 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
         </Tappable>
 
         {onServer ? null : (
-        <View style={[...card(choice === 'same'), styles.column]}>
-          <Tappable
-            accessibilityRole="radio"
-            accessibilityLabel="The same for the whole recording"
-            accessibilityState={{ selected: choice === 'same' }}
-            haptic="selection"
-            onPress={() => setChoice('same')}
-            style={styles.header}
-          >
-            {radio(choice === 'same')}
-            <View style={styles.text}>
-              <Text {...chromeText} style={[type.body, styles.bold, { color: colors.ink }]}>
-                The same for the whole recording
-              </Text>
-              <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
-                Pick them here
-              </Text>
+          <View style={[...card(choice === 'same'), styles.column]}>
+            <Tappable
+              accessibilityRole="radio"
+              accessibilityLabel="The same for the whole recording"
+              accessibilityState={{ selected: choice === 'same' }}
+              haptic="selection"
+              onPress={() => setChoice('same')}
+              style={styles.header}
+            >
+              {radio(choice === 'same')}
+              <View style={styles.text}>
+                <Text {...chromeText} style={[type.body, styles.bold, { color: colors.ink }]}>
+                  The same for the whole recording
+                </Text>
+                <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
+                  Pick them here
+                </Text>
+              </View>
+            </Tappable>
+            <View style={styles.chips}>
+              <LanguageChips
+                testID="transcribe-again-chips"
+                codes={codes}
+                on={on}
+                model={selected}
+                onToggle={toggle}
+                align="start"
+              />
             </View>
-          </Tappable>
-          <View style={styles.chips}>
-            <LanguageChips
-              testID="transcribe-again-chips"
-              codes={codes}
-              on={on}
-              model={selected}
-              onToggle={toggle}
-              align="start"
-            />
           </View>
-        </View>
         )}
         {onServer ? (
           <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>

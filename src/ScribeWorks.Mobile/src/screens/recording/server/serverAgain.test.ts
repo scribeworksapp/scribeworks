@@ -17,7 +17,11 @@ import { askServer, languagesToSend, requeueOnPhone, serverRefusal } from './ser
 
 const serverModel = fakeOptions.models[0];
 const cloudModel = fakeOptions.models[1];
-const serverRun = { where: 'server' as const, model: serverModel.ref, modelLabel: serverModel.name };
+const serverRun = {
+  where: 'server' as const,
+  model: serverModel.ref,
+  modelLabel: serverModel.name,
+};
 
 async function setup(patch: Partial<LocalRecording> = {}) {
   const repo: RecordingsRepo = createMemoryRepo();
@@ -162,9 +166,7 @@ describe('with the real upload stage', () => {
     await phoneFinishes(t);
     await uploadStage(api).run(await t.row(), ctx(t.repo));
     expect(api.replacedTranscripts).toHaveLength(1);
-    expect(api.replacedTranscripts[0].body.segments.map((s) => s.text)).toEqual([
-      'from the phone',
-    ]);
+    expect(api.replacedTranscripts[0].body.segments.map((s) => s.text)).toEqual(['from the phone']);
     expect((await t.row()).stage).toBe('uploaded');
   });
 
