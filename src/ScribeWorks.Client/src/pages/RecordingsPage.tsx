@@ -71,8 +71,16 @@ export function RecordingsPage() {
   // An old link with a tag that is gone: once the tag list is read, the id leaves the address and the list is read again.
   const tagGone = tagsPage !== null && tag !== '' && !tagRows.some((t) => t.id === tag);
   useEffect(() => {
-    if (tagGone) update({ tag: '' });
-  }, [tagGone, update]);
+    if (!tagGone) return;
+    setParams(
+      (current) => {
+        const merged = new URLSearchParams(current);
+        merged.delete('tag');
+        return merged;
+      },
+      { replace: true },
+    );
+  }, [tagGone, setParams]);
 
   // Shared with me has no tags: no tag is sent, and the address keeps it for going back to Mine.
   const tagSent = owner === 'others' ? '' : tag;
