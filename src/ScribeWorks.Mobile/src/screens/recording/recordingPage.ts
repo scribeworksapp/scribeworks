@@ -101,8 +101,11 @@ export interface RecordingPage {
   retry: () => Promise<void>;
   // Asks the server to transcribe this recording again (P7 Try again).
   tryAgainOnServer: () => Promise<void>;
-  // Moves a recording the server could not transcribe to this phone (P7 Transcribe on this phone).
-  transcribeOnPhone: () => Promise<void>;
+  // Moves a recording from the server to this phone, with the languages picked for it or else its own. Without the phone's
+  // model it opens the download dialog and changes nothing.
+  transcribeOnPhone: (spans?: LanguageSpan[] | null) => Promise<void>;
+  // What the dialog runs once the model is here: the same move, with the languages picked before it opened.
+  transcribeDownloaded: () => Promise<void>;
   // Transcribe again with Where = the server: asks it for `model` and waits for its lines. Rejects with the words to show.
   transcribeAgainOnServer: (model: SpeechModelOption) => Promise<void>;
   // The "download the model first" dialog (D14) is open.
@@ -177,6 +180,7 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
   useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
   useEffect(() => uploadSettings.subscribe(() => rerender((n) => n + 1)), [uploadSettings]);
   const [downloadFirst, setDownloadFirst] = useState(false);
+  const spansForPhone = useRef<LanguageSpan[] | null>(null);
   // One request per tap: set before the first await, so a second tap in the same tick sends nothing.
   const askingServer = useRef(false);
   const waitingForModel =
@@ -408,8 +412,8 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
       closeSheet();
     });
 
-  // The phone's model is downloaded only now (D14): with none, the dialog asks first and runs this again afterwards.
-  const transcribeOnPhone = async () => {
+  // The phone's model is downloaded only now (D14): with none, the dialog asks first.
+  const transcribeOnPhone = async (spans: LanguageSpan[] | null = null) => {
     if (!rec.audioUri) {
       toast.show(
         'This phone no longer has the audio, so it can only be transcribed on your server.',
@@ -417,12 +421,15 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
       return;
     }
     if (models.state(models.selectedId()).status !== 'ready') {
+      spansForPhone.current = spans;
       setDownloadFirst(true);
       return;
     }
-    await requeueOnPhone(repo, rec, onCodes(models.languages()));
+    await requeueOnPhone(repo, rec, onCodes(models.languages()), spans);
     pipeline.kick();
   };
+
+  const transcribeDownloaded = () => transcribeOnPhone(spansForPhone.current);
 
   const remove = async () => {
     try {
@@ -557,6 +564,7 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
     retry,
     tryAgainOnServer,
     transcribeOnPhone,
+    transcribeDownloaded,
     transcribeAgainOnServer,
     downloadFirst,
     setDownloadFirst,

@@ -190,6 +190,47 @@ describe('Transcribe again, Where', () => {
   });
 });
 
+describe('Transcribe again without the phone’s part', () => {
+  it('Where = phone with no model asks first, keeps the transcript, and then uses the languages picked', async () => {
+    const { repo, pipeline, downloaded } = await setup({ modelMissing: true });
+    const before = await repo.get('rec-1');
+    await openMenu('Transcribe again');
+    await fireEvent.press(await screen.findByLabelText('On this phone'));
+    await fireEvent.press(screen.getByLabelText('The same for the whole recording'));
+    await fireEvent.press(screen.getByTestId('transcribe-again-go'));
+    await screen.findByText('Download Whisper small first?');
+    expect(await repo.get('rec-1')).toEqual(before);
+    expect((await repo.segments('rec-1')).map((s) => s.text)).toEqual(['Hello there']);
+    expect(pipeline.kicks).toBe(0);
+
+    await fireEvent.press(screen.getByTestId('download-first-go'));
+    await waitFor(() => expect(pipeline.kicks).toBe(1));
+    expect(downloaded.ensured).toHaveLength(1);
+    expect(await repo.get('rec-1')).toMatchObject({
+      stage: 'queued',
+      transcriptPending: true,
+      // None picked, which means any language: the row's own would be English.
+      languages: [{ fromMs: 0, codes: [] }],
+    });
+  });
+
+  it('with the audio only on the server, offers the server and not the phone', async () => {
+    const { api } = await setup({ patch: { audioUri: null } });
+    await openMenu('Transcribe again');
+    expect(await screen.findByLabelText('On this phone')).toBeDisabled();
+    expect(screen.getByText('This phone no longer has the audio')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('transcribe-again-go'));
+    await waitFor(() => expect(api.transcribed).toHaveLength(1));
+  });
+
+  it('with the audio nowhere the menu has no Transcribe again', async () => {
+    await setup({ patch: { audioUri: null, audioUploaded: false } });
+    await fireEvent.press(screen.getByLabelText('More'));
+    await screen.findByText('Rename');
+    expect(screen.queryByText('Transcribe again')).toBeNull();
+  });
+});
+
 describe('the page actions', () => {
   const failedOnServer = {
     stage: 'failed' as const,
