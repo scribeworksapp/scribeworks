@@ -30,7 +30,7 @@ public static class SpeechModelCatalog
                     "turbo-tokens.txt",
                     "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/2ca6ff69fc878651b770880507669577ac41c2ff/turbo-tokens.txt",
                     816730,
-                    "None"),
+                    "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
             ],
             // TODO: the measured peak memory plus headroom from the spike replaces this guess from the mock-ups (2.5 GB).
             MinMemoryBytes: 2_500_000_000L),
@@ -62,7 +62,7 @@ public static class SpeechModelCatalog
                     "tokens.txt",
                     "https://huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/resolve/156a470cf08eefe706a0004f3c52d9ee567ca7a0/tokens.txt",
                     207437,
-                    "None"),
+                    "013ede043ae2480e3a9205cc34550d9686100cc682bacc90f702facdfbb93035"),
             ],
             // TODO: the measured peak memory plus headroom from the spike replaces this guess from the mock-ups (4 GB).
             MinMemoryBytes: 4_000_000_000L),
@@ -94,7 +94,7 @@ public static class SpeechModelCatalog
                     "tokens.txt",
                     "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8/tokens.txt",
                     93939,
-                    "None"),
+                    "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
             ],
             // TODO: the measured peak memory plus headroom from the spike replaces this guess from the mock-ups (1.2 GB).
             MinMemoryBytes: 1_200_000_000L),
