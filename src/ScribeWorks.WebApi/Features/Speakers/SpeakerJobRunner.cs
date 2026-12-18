@@ -7,6 +7,7 @@ using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Speakers.Engine;
+using ScribeWorks.WebApi.Features.Transcription;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Matching;
 
 namespace ScribeWorks.WebApi.Features.Speakers;
@@ -14,12 +15,13 @@ namespace ScribeWorks.WebApi.Features.Speakers;
 // Takes queued recordings one at a time, newest first, and runs the diarizer on each one's audio. Each job gets its own scope
 // and has no signed-in person: rows are read by recording id. On start-up a run left running goes back in the queue, and every
 // recording that has audio but was never looked at is queued once. A job that fails is logged and marked failed, so the loop
-// never stops. Progress is written at most once per percent, and the owner's screens are told on each state change and every
+// never stops. Each run holds HeavyJobGate. Progress is written at most once per percent, and the owner's screens are told on each state change and every
 // ten percent.
 [RegisterSingleton(For = typeof(IHostedService))]
 public sealed partial class SpeakerJobRunner(
     IServiceScopeFactory scopes,
     SpeakerJobSignal signal,
+    HeavyJobGate heavyJobs,
     TimeProvider clock,
     ILogger<SpeakerJobRunner> logger) : BackgroundService
 {
@@ -89,6 +91,8 @@ public sealed partial class SpeakerJobRunner(
 
             try
             {
+                // One heavy job at a time on an instance: a transcription run holds the same gate.
+                using var turn = await heavyJobs.EnterAsync(ct);
                 await RunAsync(id, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
