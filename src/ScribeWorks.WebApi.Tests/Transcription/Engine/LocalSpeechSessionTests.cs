@@ -62,15 +62,22 @@ public class LocalSpeechSessionTests
     }
 
     [Test, CancelAfter(120000)]
-    public async Task Transcribe_AfterTheLanguageChanges_ShouldStillDecode()
+    public async Task Transcribe_AfterTheLanguageChanges_ShouldDecodeAsASessionOpenedInThatLanguage()
     {
         var (folder, clip, _) = Requirements();
+        await using var german = LocalSpeechSession.Open(TinyModel, folder);
         await using var session = LocalSpeechSession.Open(TinyModel, folder);
+        var fresh = await german.TranscribeAsync(clip, ["de"], CancellationToken.None);
 
-        await session.TranscribeAsync(clip, ["en"], CancellationToken.None);
-        var phrase = await session.TranscribeAsync(clip, ["de"], CancellationToken.None);
+        var before = await session.TranscribeAsync(clip, ["en"], CancellationToken.None);
+        var changed = await session.TranscribeAsync(clip, ["de"], CancellationToken.None);
+        var back = await session.TranscribeAsync(clip, ["en"], CancellationToken.None);
 
-        phrase.Language.ShouldBe("de");
+        changed.ShouldBe(fresh);
+        changed.Language.ShouldBe("de");
+        // The clip is English, so telling the model German changes what it writes: the change reached the engine.
+        changed.Text.ShouldNotBe(before.Text);
+        back.ShouldBe(before);
     }
 
     [Test, CancelAfter(120000)]

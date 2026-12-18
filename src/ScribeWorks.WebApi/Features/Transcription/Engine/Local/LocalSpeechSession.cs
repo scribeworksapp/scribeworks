@@ -5,14 +5,14 @@ using SherpaOnnx;
 namespace ScribeWorks.WebApi.Features.Transcription.Engine.Local;
 
 // One sherpa-onnx recognizer for one file. It is the only owner of the native objects: a decode and a dispose never overlap,
-// the recognizer is freed on dispose, and when the language has to change the old recognizer is freed before the new one loads,
-// so two large models are never in memory at once.
+// the recognizer is loaded once and freed on dispose. A phrase in another language tells the loaded model so: loading again would
+// take seconds and gigabytes at every change in a meeting held in two languages.
 public sealed class LocalSpeechSession : ISpeechSession
 {
     private readonly LocalSpeechModel model;
     private readonly string folder;
     private readonly SemaphoreSlim gate = new(1, 1);
-    private OfflineRecognizer? recognizer;
+    private readonly OfflineRecognizer recognizer;
     private string language;
     private long audioMs;
     private bool disposed;
@@ -22,6 +22,7 @@ public sealed class LocalSpeechSession : ISpeechSession
         this.model = model;
         this.folder = folder;
         language = LocalRecognizerConfig.LanguageFor(model, []);
+        recognizer = new OfflineRecognizer(LocalRecognizerConfig.Build(model, folder, language));
     }
 
     public string EngineLabel => $"sherpa-onnx:{model.Id}";
@@ -37,17 +38,13 @@ public sealed class LocalSpeechSession : ISpeechSession
             throw new SpeechModelUnavailableException($"The local speech model {model.Id} is missing {string.Join(", ", missing)} in {folder}.");
         }
 
-        var session = new LocalSpeechSession(model, folder);
         try
         {
-            session.Load();
-            return session;
+            return new LocalSpeechSession(model, folder);
         }
-        catch
+        catch (Exception e)
         {
-            session.recognizer?.Dispose();
-            session.gate.Dispose();
-            throw;
+            throw new SpeechModelUnavailableException($"The engine couldn't load the speech model {model.Id}: {e.Message}");
         }
     }
 
@@ -80,8 +77,7 @@ public sealed class LocalSpeechSession : ISpeechSession
             }
 
             disposed = true;
-            recognizer?.Dispose();
-            recognizer = null;
+            recognizer.Dispose();
         }
         finally
         {
@@ -96,30 +92,21 @@ public sealed class LocalSpeechSession : ISpeechSession
             return "";
         }
 
-        if (recognizer == null || wanted != language)
+        if (model.Engine == SpeechEngineKind.Whisper && wanted != language)
         {
-            // Free first, then load: the old model's memory is gone before the new one's is taken.
-            recognizer?.Dispose();
-            recognizer = null;
+            recognizer.SetConfig(LocalRecognizerConfig.Build(model, folder, wanted));
             language = wanted;
-            Load();
         }
 
-        using var stream = recognizer!.CreateStream();
+        using var stream = recognizer.CreateStream();
+        if (model.Engine == SpeechEngineKind.CohereTranscribe)
+        {
+            // Cohere takes its language per phrase. Its recognizer has no SetConfig.
+            stream.SetOption("language", wanted);
+        }
+
         stream.AcceptWaveform(LocalRecognizerConfig.SAMPLE_RATE, samples);
         recognizer.Decode(stream);
         return stream.Result.Text.Trim();
-    }
-
-    private void Load()
-    {
-        try
-        {
-            recognizer = new OfflineRecognizer(LocalRecognizerConfig.Build(model, folder, language));
-        }
-        catch (Exception e) when (e is not SpeechModelUnavailableException)
-        {
-            throw new SpeechModelUnavailableException($"The engine couldn't load the speech model {model.Id}: {e.Message}");
-        }
     }
 }
