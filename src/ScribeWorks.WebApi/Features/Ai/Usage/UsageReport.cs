@@ -191,11 +191,14 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
         ];
     }
 
+#pragma warning disable S1135 // The brief asks for plain TODO comments on temporary behaviour.
+    // TODO: the call count and the audio time of the transcription runs replace the null labels here and in ByPerson.
+#pragma warning restore S1135
     private static UsageTaskRowView TaskRow(string label, List<UsageCall> calls, bool anyModel)
     {
         var detail = anyModel ? "Any model" : ModelDetail(calls);
         var where = calls.Count > 0 && calls.All(c => c.Where == ModelWhere.Local) ? "local" : "cloud";
-        return new UsageTaskRowView(label, detail, where, TokenLabels.Count(calls.Sum(c => c.Tokens)), CostLabel(calls));
+        return new UsageTaskRowView(label, detail, where, TokenLabels.Count(calls.Sum(c => c.Tokens)), CostLabel(calls), null, null);
     }
 
     // The model that did most of the work, and how many others shared it.
@@ -222,7 +225,9 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
                 p.Name,
                 p.Calls.Where(c => c.RecordingId != null && c.Kind != LlmCallKind.Test).Select(c => c.RecordingId).Distinct().Count(),
                 TokenLabels.Count(p.Calls.Sum(c => c.Tokens)),
-                CostLabel(p.Calls)))
+                CostLabel(p.Calls),
+                null,
+                null))
             .ToList();
 
     private static decimal Sum(List<UsageCall> calls) => calls.Sum(c => c.CostUsd ?? 0m);

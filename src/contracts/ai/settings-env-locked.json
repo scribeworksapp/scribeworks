@@ -32,7 +32,8 @@
           "enabled": true,
           "splits": false
         }
-      ]
+      ],
+      "speechLabel": null
     }
   ],
   "tasks": [

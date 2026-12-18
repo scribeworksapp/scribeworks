@@ -32,7 +32,8 @@
           "enabled": true,
           "splits": false
         }
-      ]
+      ],
+      "speechLabel": null
     },
     {
       "id": "6b1d2e0a-4c5f-4a7e-9d21-0f3a8c5b7e11",
@@ -67,7 +68,8 @@
           "enabled": true,
           "splits": false
         }
-      ]
+      ],
+      "speechLabel": null
     },
     {
       "id": "7c2e3f1b-5d6a-4b8f-8e32-1a4b9d6c8f22",
@@ -110,7 +112,8 @@
           "enabled": true,
           "splits": true
         }
-      ]
+      ],
+      "speechLabel": null
     },
     {
       "id": "9e4a5b3d-7f8c-4dab-a054-3c6d1f8e0b44",
@@ -137,7 +140,8 @@
           "enabled": true,
           "splits": false
         }
-      ]
+      ],
+      "speechLabel": null
     }
   ],
   "tasks": [

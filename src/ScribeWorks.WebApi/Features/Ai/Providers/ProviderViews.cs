@@ -32,7 +32,11 @@ public static class ProviderViews
             provider.ServerLabel,
             provider.KeyLast4,
             provider.LockedByEnvironment,
-            [.. live.Select(ModelView)]);
+            [.. live.Select(ModelView)],
+#pragma warning disable S1135 // The brief asks for plain TODO comments on temporary behaviour.
+            // TODO: the count of speech models the provider offers ("2 speech models", "None") replaces null.
+#pragma warning restore S1135
+            null);
     }
 
     public static string KindText(ProviderKind kind) => kind switch

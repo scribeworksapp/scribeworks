@@ -21,6 +21,7 @@ public class LiveEventContractTests
         yield return new TestCaseData(new DevicesChanged(), "devicesChanged").SetArgDisplayNames("devicesChanged");
         yield return new TestCaseData(new AccountChanged(), "accountChanged").SetArgDisplayNames("accountChanged");
         yield return new TestCaseData(new PeopleChanged(), "peopleChanged").SetArgDisplayNames("peopleChanged");
+        yield return new TestCaseData(new TranscriptionChanged(), "transcriptionChanged").SetArgDisplayNames("transcriptionChanged");
     }
 
     [TestCaseSource(nameof(Events))]
