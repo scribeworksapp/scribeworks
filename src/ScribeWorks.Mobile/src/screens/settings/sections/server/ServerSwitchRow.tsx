@@ -2,10 +2,9 @@ import { StyleSheet, View } from 'react-native';
 import { SettingsAnchor } from '../../../../settings/SettingsAnchor';
 import { SettingsRow, Toggle, useToast } from '../../../../theme';
 import { useServices } from '../../../../services/ServicesProvider';
-import { offFallback, switchDescription, switchHint, switchTitle } from './serverModelText';
+import { offText, saveFailed, switchDescription, switchHint, switchTitle } from './serverModelText';
 
 export const serverSwitchTestId = 'server-transcription-switch';
-export const serverSaveFailed = "Couldn't save that. Try again.";
 
 interface Props {
   // The setting, as the person left it.
@@ -23,17 +22,17 @@ export function ServerSwitchRow({ on, offered, offLabel }: Props) {
       <View style={offered ? undefined : styles.greyed}>
         <SettingsRow
           title={switchTitle}
-          description={offered ? switchDescription : (offLabel ?? offFallback)}
+          description={offered ? switchDescription : offText(offLabel)}
           wrapDescription
           right={
             <Toggle
               testID={serverSwitchTestId}
               accessibilityLabel={switchTitle}
-              accessibilityHint={offered ? switchHint : (offLabel ?? offFallback)}
+              accessibilityHint={offered ? switchHint : offText(offLabel)}
               value={offered && on}
               disabled={!offered}
               onChange={(next) => serverTranscriptionSettings.set({ on: next })}
-              onError={() => toast.show(serverSaveFailed, { tone: 'error' })}
+              onError={() => toast.show(saveFailed, { tone: 'error' })}
             />
           }
         />

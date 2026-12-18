@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { languageName } from '../../../core/languages/languages';
 import type { ModelInfo } from '../../../core/transcribe/ModelStore';
+import { useServerTranscription } from '../../../serverTranscription/useServerTranscription';
 import { useServices } from '../../../services/ServicesProvider';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import type { SearchEntry, SectionModule, SectionProps } from '../../../settings/types';
@@ -15,7 +16,6 @@ import { ModelRadioList } from './models/ModelRadioList';
 import { ModelSheet } from './models/ModelSheet';
 import { SuggestionRow } from './models/SuggestionRow';
 import { useModelChoices } from './models/useModelChoices';
-import { useServerTranscription } from './server/useServerTranscription';
 
 // Starts a model download; the speaker models come with the transcription model (D17).
 export function useModelDownload() {
@@ -123,7 +123,8 @@ function ModelRow() {
             </View>
           ) : (
             <Button
-              variant="primary"
+              // Nobody needs it while the server transcribes, so it isn't pushed.
+              variant={phoneOnly ? 'quiet' : 'primary'}
               size="small"
               label="Download model"
               busyLabel="Downloading…"
@@ -149,7 +150,7 @@ function ModelRow() {
         ) : null}
       </View>
 
-      {missing ? (
+      {missing && !phoneOnly ? (
         <MissingDefaultNotice
           model={selected}
           missing={missing}

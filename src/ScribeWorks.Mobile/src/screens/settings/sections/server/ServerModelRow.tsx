@@ -4,11 +4,11 @@ import type {
   TranscriptionOptions,
 } from '../../../../core/transcription/TranscriptionApi';
 import { SettingsAnchor } from '../../../../settings/SettingsAnchor';
-import { SettingsRow } from '../../../../theme';
+import { SettingsRow, useToast } from '../../../../theme';
 import { useServices } from '../../../../services/ServicesProvider';
 import { Pill } from '../models/ModelPill';
 import { ServerModelSheet } from './ServerModelSheet';
-import { modelDescription, pickDescription, pickTitle } from './serverModelText';
+import { modelDescription, pickDescription, pickTitle, saveFailed } from './serverModelText';
 
 export const serverModelRowTestId = 'server-model-row';
 
@@ -21,6 +21,7 @@ interface Props {
 // The model a recording gets, and the way to the sheet that changes it. When no model can be used yet it asks for one.
 export function ServerModelRow({ options, picked, chosen }: Props) {
   const { serverTranscriptionSettings } = useServices();
+  const toast = useToast();
   const [picking, setPicking] = useState(false);
   const title = chosen?.name ?? pickTitle;
   const description = chosen ? modelDescription(options, picked, chosen) : pickDescription;
@@ -47,10 +48,12 @@ export function ServerModelRow({ options, picked, chosen }: Props) {
         open={picking}
         onClose={() => setPicking(false)}
         options={options}
-        selected={picked}
+        selected={chosen?.ref ?? null}
         onPick={(model) => {
           setPicking(false);
-          void serverTranscriptionSettings.set({ model: model.ref }).catch(() => undefined);
+          serverTranscriptionSettings
+            .set({ model: model.ref })
+            .catch(() => toast.show(saveFailed, { tone: 'error' }));
         }}
       />
     </>

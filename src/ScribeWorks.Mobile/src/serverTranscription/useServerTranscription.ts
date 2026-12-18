@@ -2,11 +2,11 @@ import { useSyncExternalStore } from 'react';
 import type {
   SpeechModelOption,
   TranscriptionOptions,
-} from '../../../../core/transcription/TranscriptionApi';
-import type { ServerTranscriptionSettingsValue } from '../../../../core/transcription/ServerTranscriptionSettings';
-import { chosenModel } from '../../../../serverTranscription/chosenModel';
-import { useTranscriptionOptions } from '../../../../serverTranscription/useTranscriptionOptions';
-import { useServices } from '../../../../services/ServicesProvider';
+} from '../core/transcription/TranscriptionApi';
+import type { ServerTranscriptionSettingsValue } from '../core/transcription/ServerTranscriptionSettings';
+import { chosenModel } from './chosenModel';
+import { useTranscriptionOptions } from './useTranscriptionOptions';
+import { useServices } from '../services/ServicesProvider';
 
 export interface ServerTranscriptionState {
   // What the server offers; null until it has answered this sign-in once.

@@ -9,6 +9,7 @@ import type {
 } from '../../../core/transcription/TranscriptionApi';
 import type { TranscriptionOptionsStore } from '../../../core/transcription/TranscriptionOptionsStore';
 import { ServicesProvider } from '../../../services/ServicesProvider';
+import { useLanguagesSummary } from '../../../settings/summaries/languages';
 import { ToastProvider } from '../../../theme';
 import { SpeechModelSection } from './SpeechModelSection';
 import {
@@ -19,7 +20,21 @@ import {
 jest.mock('./server/ServerModelSheet', () => {
   const { Text } = jest.requireActual('react-native');
   return {
-    ServerModelSheet: ({ open }: { open: boolean }) => (open ? <Text>model sheet</Text> : null),
+    ServerModelSheet: ({
+      open,
+      options,
+      selected,
+      onPick,
+    }: import('./server/ServerModelSheet').ServerModelSheetProps) =>
+      open ? (
+        <>
+          <Text>model sheet</Text>
+          <Text>{`selected ${selected}`}</Text>
+          {options.models.map((m) => (
+            <Text key={m.ref} onPress={() => onPick(m)}>{`pick ${m.ref}`}</Text>
+          ))}
+        </>
+      ) : null,
   };
 });
 
@@ -70,11 +85,12 @@ function setup(
   const realSet = settings.set.bind(settings);
   const set = jest.spyOn(settings, 'set');
   const driven = optionsStore(options);
+  const models = createFakeModelStore();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <ToastProvider>
       <ServicesProvider
         overrides={{
-          models: createFakeModelStore(),
+          models,
           serverTranscriptionSettings: settings,
           transcriptionOptions: driven.store,
         }}
@@ -83,7 +99,7 @@ function setup(
       </ServicesProvider>
     </ToastProvider>
   );
-  return { settings, set, realSet, wrapper, ...driven };
+  return { settings, set, realSet, models, wrapper, ...driven };
 }
 
 const withModels = (models: SpeechModelOption[], defaultRef: string | null) => ({
@@ -136,12 +152,13 @@ describe('Transcribe on your server', () => {
   it('greys the row with the admin text when the server stops offering it, and keeps the choice', async () => {
     const { settings, set, wrapper } = setup(fakeOptionsOff, { on: true, model: local.ref });
     await render(<ServerTranscriptionSection />, { wrapper });
-    expect(screen.getByText(fakeOptionsOff.offLabel!)).toBeOnTheScreen();
+    const words = `${fakeOptionsOff.offLabel} Recordings are transcribed on this phone.`;
+    expect(screen.getByText(words)).toBeOnTheScreen();
     expect(switchRow()).toHaveProp(
       'accessibilityState',
       expect.objectContaining({ disabled: true, checked: false }),
     );
-    expect(switchRow()).toHaveProp('accessibilityHint', fakeOptionsOff.offLabel);
+    expect(switchRow()).toHaveProp('accessibilityHint', words);
     expect(screen.queryByTestId('server-model-row')).not.toBeOnTheScreen();
     await fireEvent.press(switchRow());
     expect(set).not.toHaveBeenCalled();
@@ -267,6 +284,31 @@ describe('Transcribe on your server', () => {
   });
 });
 
+describe('Picking a model', () => {
+  it('marks the model a recording gets, saves the pick and shows it', async () => {
+    const options = withModels([local, otherLocal], local.ref);
+    const { settings, wrapper } = setup(options, { on: true, model: 'local/gone' });
+    await render(<ServerTranscriptionSection />, { wrapper });
+    await fireEvent.press(screen.getByTestId('server-model-row'));
+    expect(screen.getByText(`selected ${local.ref}`)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('pick local/other'));
+    expect(settings.get().model).toBe('local/other');
+    expect(screen.getByText('Other model')).toBeOnTheScreen();
+    expect(screen.queryByText('model sheet')).not.toBeOnTheScreen();
+  });
+
+  it('says so when the pick could not be saved', async () => {
+    const options = withModels([local, otherLocal], local.ref);
+    const { set, wrapper } = setup(options, { on: true });
+    set.mockRejectedValueOnce(new Error('disk full'));
+    await render(<ServerTranscriptionSection />, { wrapper });
+    await fireEvent.press(screen.getByTestId('server-model-row'));
+    await fireEvent.press(screen.getByText('pick local/other'));
+    expect(screen.getByText("Couldn't save that. Try again.")).toBeOnTheScreen();
+    expect(screen.getByText(local.name)).toBeOnTheScreen();
+  });
+});
+
 describe('Speech model row beside it', () => {
   const renderSpeech = (setup_: ReturnType<typeof setup>) =>
     render(<SpeechModelSection />, { wrapper: setup_.wrapper });
@@ -288,5 +330,32 @@ describe('Speech model row beside it', () => {
     await renderSpeech(setup(options, setting));
     expect(screen.getByText('Whisper small')).toBeOnTheScreen();
     expect(screen.queryByText(/On this phone:/)).not.toBeOnTheScreen();
+  });
+
+  it('does not ask for a phone model while the server is in use', async () => {
+    const thaiOnly = async (store: ReturnType<typeof setup>['models']) => {
+      await store.setLanguages([{ code: 'en', on: true }]);
+      await store.select('gigaspeech2-thai');
+    };
+    const phone = setup(fakeOptions);
+    await thaiOnly(phone.models);
+    const view = await renderSpeech(phone);
+    expect(screen.getByTestId('model-missing-default')).toBeOnTheScreen();
+    await view.unmount();
+
+    const server = setup(fakeOptions, { on: true });
+    await thaiOnly(server.models);
+    await renderSpeech(server);
+    expect(screen.queryByTestId('model-missing-default')).not.toBeOnTheScreen();
+  });
+
+  it.each([
+    ['names the server when it is in use', { on: true }, 'Any language · On your server', false],
+    ['asks for a phone model when it is not', {}, 'No speech model yet', true],
+  ])('the Settings list %s', async (_name, setting, text, needsAction) => {
+    const world = setup(fakeOptions, setting);
+    world.models.state = () => ({ status: 'missing', progress: 0 });
+    const { result } = await renderHook(useLanguagesSummary, { wrapper: world.wrapper });
+    expect(result.current).toEqual({ text, needsAction });
   });
 });

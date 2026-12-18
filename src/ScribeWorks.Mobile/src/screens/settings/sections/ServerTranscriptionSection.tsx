@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useServerTranscription } from '../../../serverTranscription/useServerTranscription';
 import { useTranscriptionOptions } from '../../../serverTranscription/useTranscriptionOptions';
 import { useServices } from '../../../services/ServicesProvider';
 import type { SearchEntry, SectionModule } from '../../../settings/types';
@@ -8,7 +9,6 @@ import { settingsSectionTestIds } from '../../screenTestIds';
 import { ServerModelRow } from './server/ServerModelRow';
 import { ServerSwitchRow } from './server/ServerSwitchRow';
 import { audioNote, switchDescription, switchTitle } from './server/serverModelText';
-import { useServerTranscription } from './server/useServerTranscription';
 
 // Settings › Languages & transcription: the "Transcribe on your server" switch, and with it on the model a recording gets and
 // where its audio goes. The switch greys out when the server stops offering it, and the person's choice is kept.

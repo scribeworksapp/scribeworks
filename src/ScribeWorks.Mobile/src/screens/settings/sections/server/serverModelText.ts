@@ -7,10 +7,14 @@ export const switchTitle = 'Transcribe on your server';
 export const switchDescription = 'Bigger models, and no battery used for transcribing';
 export const switchHint =
   'Your server transcribes new recordings instead of this phone. Every recording is sent to your server.';
-export const offFallback =
-  "Your server's admin turned this off. Recordings are transcribed on this phone.";
+export const saveFailed = "Couldn't save that. Try again.";
 export const pickTitle = 'Pick a model';
 export const pickDescription = 'Until you do, recordings are transcribed on this phone.';
+
+// Why the switch is greyed, in the server's words when it gave some, and what happens to recordings meanwhile.
+export function offText(offLabel: string | null | undefined): string {
+  return `${offLabel ?? "Your server's admin turned this off."} Recordings are transcribed on this phone.`;
+}
 
 // Why the model in use isn't the one the person picked, or null when it is, or they never picked one. Said in the server's
 // own words: its model names, and whether it offers cloud models at all.
