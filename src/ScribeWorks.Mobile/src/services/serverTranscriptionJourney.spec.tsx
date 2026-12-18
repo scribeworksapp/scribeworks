@@ -120,6 +120,8 @@ async function setup() {
     options: transcriptionOptions,
   });
   const clock = { now: T0 };
+  // The app's foreground beat reads Date.now(), so it follows the journey's clock and wakes nothing on a slow machine.
+  jest.spyOn(Date, 'now').mockImplementation(() => clock.now);
   const transcriber = phoneTranscriber();
   const power = createFakePowerPolicy();
   const thermal = createFakeThermal();
@@ -181,6 +183,9 @@ async function setup() {
   const services = withSessionAuth(session, {
     repo,
     pipeline,
+    mic,
+    power,
+    thermal,
     models,
     api,
     transcriptionApi,
@@ -262,10 +267,6 @@ const posts = (j: Journey, path: string) =>
 
 // What the phone sent to create, against the goldens: a recording the server transcribes has no lines, no speakers, no
 // language and no engine, and every key it sends is one a golden has.
-const createServerGolden = golden('recordings/create-request-server.json') as {
-  transcribeOn: unknown;
-};
-
 function expectServerCreate(body: unknown, model: string) {
   const sent = body as Record<string, unknown>;
   expect(sent.segments).toEqual([]);
@@ -273,15 +274,14 @@ function expectServerCreate(body: unknown, model: string) {
   expect(sent).not.toHaveProperty('language');
   expect(sent).not.toHaveProperty('engine');
   expect(sent.transcribeOn).toEqual({ where: 'server', model });
-  expect(shapeDiff(sent.transcribeOn, createServerGolden.transcribeOn)).toEqual([]);
-  const known = new Set([
-    ...Object.keys(golden('recordings/create-request-server.json') as object),
-    ...Object.keys(golden('recordings/create-request-languages.json') as object),
-  ]);
-  expect(Object.keys(sent).filter((key) => !known.has(key))).toEqual([]);
+  const optional = /^\$\.(language|languages|engine|startedFrom|bookmarksMs)\b/;
+  const wrong = shapeDiff(sent, golden('recordings/create-request-server.json'));
+  expect(wrong.filter((difference) => !optional.test(difference))).toEqual([]);
 }
 
 describe('server transcription journey', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   it('turned on, a model picked, recorded and uploaded with no lines: the server finishes and its lines show', async () => {
     const j = await setup();
     const unmount = await turnOnAndPick(j, localName);
@@ -308,7 +308,7 @@ describe('server transcription journey', () => {
     expect(j.transcriber.runs).toBe(0);
 
     currentPage.id = row.id;
-    await view(j, <RecordingScreen />);
+    await view(j, <RecordingScreen now={() => new Date(j.clock.now)} />);
     await waitFor(() =>
       expect(screen.getByTestId('status-line')).toHaveTextContent(
         text(`Queued · on your server · ${localName}`),
@@ -362,7 +362,7 @@ describe('server transcription journey', () => {
     });
 
     currentPage.id = row.id;
-    await view(j, <RecordingScreen />);
+    await view(j, <RecordingScreen now={() => new Date(j.clock.now)} />);
     const card = await screen.findByTestId('server-failed');
     expect(card).toHaveTextContent(text('It tried twice.'));
     expect(card).toHaveTextContent(text('The audio is still on this phone.'));
@@ -399,11 +399,12 @@ describe('server transcription journey', () => {
     const row = await record(j);
     await settle(j);
     const id = (await j.repo.get(row.id))!.serverId!;
-    j.server.fail(id, 'The server could not transcribe this recording.');
+    // An earlier run left lines on the server; the one after it failed.
+    j.server.fail(id, 'The server could not transcribe this recording.', serverLines);
     await phoneChecks(j);
 
     currentPage.id = row.id;
-    await view(j, <RecordingScreen />);
+    await view(j, <RecordingScreen now={() => new Date(j.clock.now)} />);
     await fireEvent.press(await screen.findByTestId('server-failed-transcribeOnPhone'));
     await waitFor(() => expect(j.transcriber.runs).toBe(1));
     await settle(j);
@@ -426,10 +427,23 @@ describe('server transcription journey', () => {
       engine: 'whisper-small',
     });
     expect(posts(j, '/api/app/recordings')).toHaveLength(1);
-    expect(await j.repo.get(row.id)).toMatchObject({ stage: 'uploaded', transcriptPending: false });
-    expect((await j.repo.get(row.id))?.transcribeOn).toBeUndefined();
+    const handedBack = await j.repo.get(row.id);
+    expect(handedBack).toMatchObject({ stage: 'uploaded', transcriptPending: false });
+    expect(handedBack?.transcribeOn).toBeUndefined();
+    expect(handedBack?.server).toBeUndefined();
     await waitFor(() => expect(screen.getByTestId('segment-0')).toHaveTextContent(text(phoneLine)));
     expect(screen.queryByTestId('server-failed')).toBeNull();
+
+    // The phone is done with the server: later beats ask it nothing.
+    const before = j.server.requests.length;
+    await phoneChecks(j);
+    await phoneChecks(j);
+    expect(j.server.requests.slice(before)).toEqual([]);
+    expect(posts(j, `/api/app/recordings/${id}/transcription`)).toEqual([]);
+    await expect(j.services.api.getRecording(id)).resolves.toMatchObject({
+      transcription: { state: 'none' },
+      segments: [{ text: phoneLine }],
+    });
   });
 
   it('a cloud model asks first: declining sends nothing to the provider, agreeing sends the recording with that model', async () => {
@@ -451,11 +465,16 @@ describe('server transcription journey', () => {
     // Agree: the server saves it for that provider, and only then does the setting change.
     await fireEvent.press(await screen.findByTestId('server-model-row'));
     await fireEvent.press(await screen.findByRole('radio', { name: 'Whisper' }));
+    let answer = () => {};
+    j.server.consentHeld = new Promise<void>((resolve) => (answer = resolve));
     await fireEvent.press(await screen.findByTestId('cloud-consent-send'));
+    const agreements = () =>
+      j.server.requests.filter((r) => r.method === 'PUT' && r.path.endsWith('/consent'));
+    await waitFor(() => expect(agreements()).toHaveLength(1));
+    expect(j.settings.get().model).toBeNull();
+    await act(async () => answer());
     await waitFor(() => expect(j.settings.get().model).toBe(cloudRef));
-    const agreeRequests = j.server.requests.filter(
-      (r) => r.method === 'PUT' && r.path.endsWith('/consent'),
-    );
+    const agreeRequests = agreements();
     expect(agreeRequests).toHaveLength(1);
     expect(agreeRequests[0]?.body).toEqual({ providerId });
     expect([...j.server.consents]).toEqual([providerId]);

@@ -72,11 +72,14 @@ export interface FakeTranscriptionServer {
   // The audio bytes of each recording, by server id.
   audio: Map<string, Uint8Array>;
   consents: Set<string>;
+  // While set, the answer to the person's consent waits for it.
+  consentHeld: Promise<void> | null;
   stored(id: string): Readonly<StoredRecording>;
   // The server's runner: takes the job, works on it, ends it with lines or an error.
   run(id: string, progressPct: number): void;
   finish(id: string, lines: ServerLine[]): void;
-  fail(id: string, error: string): void;
+  // `lines` are what an earlier run left: a run that fails keeps them.
+  fail(id: string, error: string, lines?: ServerLine[]): void;
 }
 
 const dashed = (id: string) =>
@@ -99,6 +102,12 @@ function offersOf(): Offer[] {
   });
 }
 
+// What the server writes as the engine of its own transcript.
+const engineLabel = ({ cloud, ref, view }: Offer) =>
+  cloud
+    ? `${String(view.providerName)} · ${ref.split('/').slice(2).join('/')}`
+    : `sherpa-onnx:${ref.slice('local/'.length)}`;
+
 const NOT_OFFERED_NOTE =
   "Your server's default model is used because the one you picked is no longer offered.";
 const CLOUD_OFF_NOTE =
@@ -106,7 +115,13 @@ const CLOUD_OFF_NOTE =
 const NO_CONSENT_NOTE =
   "Your server's default model is used because you haven't agreed to send audio to the provider of the one you picked.";
 
-const refShape = /^(local\/[^/]+|cloud\/[0-9a-f]{32}\/.+)$/i;
+const refShape = /^(local\/[^/]+|cloud\/[0-9a-fA-F]{32}\/.+)$/;
+
+// The media types PUT audio takes.
+const audioTypes = ['audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/wav'];
+
+// A journey sends far fewer. Past this the pipeline is going round in circles, which would never let the test time out.
+const MOST_REQUESTS = 60;
 
 export function fakeTranscriptionServer(): FakeTranscriptionServer {
   const offers = offersOf();
@@ -117,6 +132,7 @@ export function fakeTranscriptionServer(): FakeTranscriptionServer {
     requests: [],
     audio: new Map(),
     consents: new Set(),
+    consentHeld: null,
     stored(id) {
       const found = recordings.get(id);
       if (!found) throw new Error(`The fake server has no recording ${id}`);
@@ -134,20 +150,32 @@ export function fakeTranscriptionServer(): FakeTranscriptionServer {
         error: null,
         lines,
         language: 'en',
-        engine: offer?.ref.split('/').pop() ?? 'unknown',
+        engine: offer ? engineLabel(offer) : 'unknown',
       });
     },
-    fail(id, error) {
-      Object.assign(find(id), { run: 'failed', progressPct: null, error });
+    fail(id, error, lines = []) {
+      Object.assign(find(id), { run: 'failed', progressPct: null, error, lines });
     },
     fetch: async (input, init) => {
       const url = new URL(String(input));
       const method = (init?.method ?? 'GET').toUpperCase();
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : null;
       server.requests.push({ method, path: url.pathname, body });
+      if (server.requests.length > MOST_REQUESTS) {
+        throw new Error(
+          `The phone sent more than ${MOST_REQUESTS} requests: it is asking in a loop`,
+        );
+      }
       const headers = new Headers(init?.headers);
       if (!headers.get('Authorization'))
         return Response.json({ error: 'unauthorized' }, { status: 401 });
+      if (url.pathname.endsWith('/consent')) await server.consentHeld;
+      if (
+        url.pathname.endsWith('/audio') &&
+        !audioTypes.includes(headers.get('Content-Type') ?? '')
+      ) {
+        return Response.json({ error: 'unsupported_media_type' }, { status: 415 });
+      }
       return route(method, url.pathname, body, init?.body) ?? new Response(null, { status: 404 });
     },
   };
@@ -355,9 +383,11 @@ export function fakeTranscriptionServer(): FakeTranscriptionServer {
     if (shapeDiff(body, golden('recordings/transcribe-on-server-request.json')).length > 0) {
       return bad();
     }
+    const asked = (body as { model: string | null }).model;
+    if (asked !== null && !refShape.test(asked)) return bad();
     if (!rec.hasAudio) return conflict('no_audio_on_server');
     if (busy(rec)) return conflict('transcript_busy');
-    const pick = choose((body as { model: string | null }).model ?? rec.model);
+    const pick = choose(asked ?? rec.model);
     if (pick instanceof Response) return pick;
     Object.assign(rec, {
       run: 'queued',
@@ -372,10 +402,15 @@ export function fakeTranscriptionServer(): FakeTranscriptionServer {
   // PUT /api/recordings/{id}/transcript (K7): the phone's lines win, and a server job of the recording is over.
   function replace(rec: StoredRecording, body: unknown): Response {
     const request = body as {
-      language: string;
-      engine: string;
+      language: string | null;
+      engine: string | null;
       segments: ServerLine[];
     };
+    // Optional fields may be left out; nothing else may differ from the golden.
+    const wrong = shapeDiff(body, golden('recordings/replace-transcript-request.json')).filter(
+      (difference) => !difference.endsWith('missing, golden has it'),
+    );
+    if (wrong.length > 0) return bad();
     rec.lines = request.segments.map(({ startMs, endMs, text }) => ({ startMs, endMs, text }));
     rec.language = request.language;
     rec.engine = request.engine;
