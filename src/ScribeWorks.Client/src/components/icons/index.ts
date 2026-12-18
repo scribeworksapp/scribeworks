@@ -34,3 +34,5 @@ export { UsersIcon } from './UsersIcon';
 export { BookIcon } from './BookIcon';
 export { AlertIcon } from './AlertIcon';
 export { WaveformIcon } from './WaveformIcon';
+export { TagIcon } from './TagIcon';
+export { XIcon } from './XIcon';
