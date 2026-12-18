@@ -45,6 +45,20 @@ public abstract class JobsFixture : TranscriptionFixture
         Diarizer.Release();
     }
 
+    // The host and its clock are shared by every test of a class, so nothing may be left waiting for the next test to find: every job
+    // still in the queue is dropped, and the clock moves past the longest wait a run can be sitting in, so a run stuck in one sees the
+    // job is gone and ends.
+    [TearDown]
+    public async Task SettleTheRunner()
+    {
+        FileRuns.Release();
+        Apply.RefuseAsBusy(0);
+        await QueryAsync(async db => await db.Recordings
+            .Where(r => r.TranscribeState == TranscribeState.Queued || r.TranscribeState == TranscribeState.Running)
+            .ExecuteUpdateAsync(set => set.SetProperty(r => r.TranscribeState, TranscribeState.None).SetProperty(r => r.TranscribeClaimedBy, (string?)null)));
+        Clock.Advance(TimeSpan.FromSeconds(15));
+    }
+
     // Seeds a recording that has audio, lines from an upload (unless noLines), no speakers run and a transcription waiting.
     protected async Task<Guid> SeedAsync(
         TranscribeState state = TranscribeState.Queued,

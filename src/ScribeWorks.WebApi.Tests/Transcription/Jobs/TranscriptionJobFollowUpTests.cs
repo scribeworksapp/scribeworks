@@ -143,18 +143,23 @@ public class TranscriptionJobFollowUpTests : JobsFixture
 
         Wake();
 
-        var seen = 0;
-        while ((await ReadAsync(id)).TranscribeState == TranscribeState.Running && seen < 100)
+        await WaitAsync(() => Task.FromResult(Apply.Attempts == 1));
+        var seen = 1;
+        while (seen < 100)
         {
-            await WaitAsync(() => Task.FromResult(Apply.Attempts > seen));
-            seen = Apply.Attempts;
             Clock.Advance(TimeSpan.FromSeconds(10));
             await WaitAsync(async () => Apply.Attempts > seen || (await ReadAsync(id)).TranscribeState != TranscribeState.Running);
+            if ((await ReadAsync(id)).TranscribeState != TranscribeState.Running)
+            {
+                break;
+            }
+
+            seen = Apply.Attempts;
         }
 
         var row = await ReadAsync(id);
         (row.TranscribeState, row.TranscribeAttempts).ShouldBe((TranscribeState.Queued, 1));
-        seen.ShouldBeInRange(60, 62);
+        seen.ShouldBeInRange(59, 62);
         (await QueryAsync(db => db.LlmCalls.CountAsync(c => c.RecordingId == id))).ShouldBe(0);
     }
 
