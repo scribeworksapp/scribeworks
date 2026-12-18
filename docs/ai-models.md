@@ -130,7 +130,7 @@ the model the Clean-up task uses.
 
 Settings › AI shows how many cloud speech models each provider has on offer, such as "2 speech models". They are added, offered and allowed
 in Settings › Transcription, not here, and an admin must switch on Allow cloud speech models there before any audio goes to a provider.
-The OpenRouter switch below also applies to them. A provider marked Local has no speech models to add. A recording queued for a
+The OpenRouter switch below also applies to them. A Local server provider has no speech models to add. A recording queued for a
 model on the server never falls back to a cloud model. See [server-transcription.md](server-transcription.md).
 
 ## Cost and Usage

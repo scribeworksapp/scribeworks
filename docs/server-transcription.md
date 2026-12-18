@@ -1,6 +1,6 @@
 # Transcribing on the server
 
-By default the phone transcribes a recording itself, and only the finished transcript goes to your server. Server transcription is the other choice: a person sends the audio to your server, and the server transcribes it with a bigger model than a phone can run. The models can run on your server, or an admin can let people use a cloud speech model through a provider.
+By default the phone transcribes a recording itself and sends the finished transcript to your server, with the audio for playback while Upload audio is on. Server transcription is the other choice: the phone sends the audio without a transcript, and the server transcribes it with a bigger model than a phone can run. The models can run on your server, or an admin can let people use a cloud speech model through a provider.
 
 This page is for whoever runs the server. It covers turning the feature on, the models and the memory each one needs, where the model files live, cloud models and consent, and the settings the server reads.
 
@@ -61,7 +61,7 @@ With Docker Compose:
 
 ```yaml
 services:
-  scribeworks:
+  scribe-works:
     deploy:
       resources:
         limits:
@@ -83,7 +83,7 @@ The files in the bucket are a cache. Removing a model in Settings › Transcript
 Cloud speech models are separate from the chat models used for summaries and clean-up. An admin sets them up in Settings › Transcription:
 
 1. Switch on Allow cloud speech models. It is off by default, and the dialog says that people who pick a cloud model send their meeting audio to that provider, which may keep it.
-2. Choose Add a cloud speech model and pick one from a provider's list. Providers are the ones in Settings › AI; a provider marked Local runs on a server of its own, has no speech models to add, and isn't listed.
+2. Choose Add a cloud speech model and pick one from a provider's list. Providers are the ones in Settings › AI; a Local server provider has no speech models to add, so it isn't listed.
 3. Offer it and, if you want, make it the default.
 
 What happens to the audio:

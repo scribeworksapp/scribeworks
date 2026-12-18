@@ -57,7 +57,7 @@ something needs you, such as "Microphone not allowed" or "No speech model yet".
 
 | Group | What is in it |
 |---|---|
-| Languages & transcription | Languages you record in, Speech model, Vocabulary |
+| Languages & transcription | Languages you record in, Speech model, Transcribe on your server (when your server offers it), Vocabulary |
 | Speakers & voice | Find speakers on this phone, Voice profile, Speaker models |
 | Clean-up & summaries | Clean up new recordings, Default mode, Show first, AI on your server |
 | Recording | Permissions, Start from the lock screen, Buttons and shortcuts, Lock-screen card, Haptics |
