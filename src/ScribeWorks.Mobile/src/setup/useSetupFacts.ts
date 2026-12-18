@@ -3,6 +3,7 @@ import { AppState, Platform } from 'react-native';
 import type { AdminSetupView } from '../core/admin/AdminSetupApi';
 import { onCodes } from '../core/languages/list';
 import type { SetupFacts } from '../core/setup/types';
+import { useServerTranscription } from '../serverTranscription/useServerTranscription';
 import { useServices } from '../services/ServicesProvider';
 
 // What the setup flow and the card rule need to know about this phone and server (K4). Same object until a fact changes.
@@ -48,6 +49,7 @@ export function useSetupFactsState(): { facts: SetupFacts; ready: boolean } {
     };
   }, [isAdmin, adminSetup]);
 
+  const { inEffect: serverTranscribes } = useServerTranscription();
   const modelStatus = models.state(models.selectedId()).status;
   const languageSet = onCodes(models.languages()).length > 0;
   const platform: SetupFacts['platform'] = Platform.OS === 'ios' ? 'ios' : 'android';
@@ -64,6 +66,7 @@ export function useSetupFactsState(): { facts: SetupFacts; ready: boolean } {
       modelMissing: modelStatus === 'missing',
       micAllowed,
       languageSet,
+      serverTranscribes,
       adminSteps: hasAdminSteps ? { aiProvider, whoCanJoin } : null,
     }),
     [
@@ -72,6 +75,7 @@ export function useSetupFactsState(): { facts: SetupFacts; ready: boolean } {
       modelStatus,
       micAllowed,
       languageSet,
+      serverTranscribes,
       hasAdminSteps,
       aiProvider,
       whoCanJoin,

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import type { SearchEntry, SectionModule, SectionProps } from '../../../settings/types';
+import { useSendsAudio } from '../../../serverTranscription/useSendsAudio';
+import { useServerTranscription } from '../../../serverTranscription/useServerTranscription';
 import { useServices } from '../../../services/ServicesProvider';
 import { radius, SettingsRow, space, Toggle, useTheme, useToast } from '../../../theme';
 import { settingsSectionTestIds } from '../../screenTestIds';
@@ -32,20 +34,31 @@ function useSaveFailed() {
 }
 
 const uploadAudioDescription = 'Off keeps audio on this phone; only text is sent';
+const uploadAudioServerNote = 'On for every recording while server transcription is on';
 
-// P5 words the same switch for someone setting up: what it buys them.
+// P5 words the same switch for someone setting up: what it buys them. While the server transcribes, every recording's audio
+// goes to it, so the switch shows on and locked, and the person's own setting is kept for when that ends.
 function UploadAudioRow({ inStep }: { inStep?: boolean }) {
-  const uploadSettings = useUploadSettings();
+  const sendsAudio = useSendsAudio();
   const turnOff = useUploadAudioSwitch();
+  const { inEffect } = useServerTranscription();
+  const description = inEffect
+    ? uploadAudioServerNote
+    : inStep
+      ? 'So you can play it on the web'
+      : uploadAudioDescription;
   return (
     <>
       <SettingsRow
         title="Upload audio"
-        description={inStep ? 'So you can play it on the web' : uploadAudioDescription}
+        description={description}
+        wrapDescription={inEffect}
         right={
           <Toggle
             accessibilityLabel="Upload audio"
-            value={uploadSettings.get().uploadAudio}
+            accessibilityHint={inEffect ? uploadAudioServerNote : undefined}
+            value={sendsAudio}
+            disabled={inEffect}
             onChange={turnOff.onChange}
             onError={turnOff.onError}
           />
