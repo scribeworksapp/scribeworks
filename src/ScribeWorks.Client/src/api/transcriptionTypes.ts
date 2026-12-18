@@ -12,6 +12,7 @@ export type SpeechModelOptionView = {
   isDefault: boolean;
   needsConsent: boolean;
   policyUrl: string | null;
+  passesOn: boolean;
 };
 export type TranscriptionOptionsView = {
   shown: boolean;

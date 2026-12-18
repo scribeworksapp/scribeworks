@@ -434,7 +434,9 @@ function RecordingBody({
                     onShowChanges={() => setView('changes')}
                   />
                   {serverStatusShown ? (
+                    // Keyed, so a retry that is still out when the page moves to another recording can't answer there.
                     <ServerTranscriptionStatus
+                      key={recording.id}
                       recordingId={recording.id}
                       transcription={recording.transcription}
                       onChanged={onProbe}

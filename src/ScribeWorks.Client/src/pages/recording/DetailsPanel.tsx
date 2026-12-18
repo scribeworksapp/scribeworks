@@ -38,7 +38,12 @@ export function DetailsPanel({
     ...(owner && recording.phoneName
       ? [['Phone', recording.phoneName] as [string, ReactNode]]
       : []),
-    ['Model', recording.engine],
+    [
+      'Model',
+      recording.transcription.whereLabel
+        ? (recording.transcription.modelLabel ?? recording.engine)
+        : recording.engine,
+    ],
     ...(recording.speakers.foundLabel
       ? [['Speakers', recording.speakers.foundLabel] as [string, ReactNode]]
       : []),
