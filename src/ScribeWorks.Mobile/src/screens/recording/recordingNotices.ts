@@ -48,9 +48,9 @@ export interface QuietLabel {
   reason?: string;
 }
 
-// A row the server transcribes, as the page shows it: while it works, or after it failed.
+// A row the server transcribes, as the page shows it: on its way there, while the server works, or after it failed.
 export interface ServerRunInput {
-  phase: 'working' | 'failed';
+  phase: 'sending' | 'working' | 'failed';
   // The server's own word for how far it is; one this app does not know yet counts as waiting.
   state?: string;
   progressPct?: number | null;
@@ -60,13 +60,23 @@ export interface ServerRunInput {
   message?: string;
 }
 
+// The stages of a row that still has to reach the server. A restart puts an upload back to 'transcribed'.
+const sendingStages = new Set<PipelineStage>([
+  'queued',
+  'transcribed',
+  'uploading',
+  'waiting_network',
+  'waiting_approval',
+]);
+
 // What the page shows for a row the server transcribes, from the row alone. A row handed back to the phone has no
 // `transcribeOn`, so it gets none of this.
 export function serverRunInput(
   rec: Pick<LocalRecording, 'transcribeOn' | 'stage' | 'server' | 'error'>,
 ): ServerRunInput | undefined {
   if (!rec.transcribeOn) return undefined;
-  const modelLabel = rec.server?.modelLabel ?? rec.transcribeOn.modelLabel;
+  const modelLabel = rec.server?.modelLabel || rec.transcribeOn.modelLabel;
+  if (sendingStages.has(rec.stage)) return { phase: 'sending', modelLabel };
   if (rec.stage === 'on_server') {
     return {
       phase: 'working',
@@ -86,7 +96,7 @@ export function serverRunInput(
 }
 
 export interface NoticeInput {
-  // The recording is on the server: its own work is the server's, so the local pipeline has no status line.
+  // The recording is on the server, transcript and all: the local pipeline has no status line.
   onServer: boolean;
   stage: PipelineStage;
   // 0 to 1, the stage's own progress.
@@ -126,8 +136,17 @@ export interface RecordingNoticeModel {
   quietLabel?: QuietLabel;
 }
 
+const waitingForWifi: StatusLineModel = {
+  text: 'Waiting for Wi-Fi · or allow mobile data once',
+  tone: 'wait',
+};
+const waitingForApproval: StatusLineModel = {
+  text: 'Waiting for approval · nothing uploads yet',
+  tone: 'wait',
+};
+
 function pipelineStatus(input: NoticeInput): StatusLineModel | undefined {
-  if (input.onServer) return undefined;
+  if (input.serverRun || input.onServer) return undefined;
   const shown = Math.min(1, Math.max(0, input.progress));
   const pct = Math.round(shown * 100);
   // Transcribing and finding speakers show the bar from 0 to 100 so the line does not grow when the stage starts.
@@ -174,21 +193,31 @@ function pipelineStatus(input: NoticeInput): StatusLineModel | undefined {
         tone: 'info',
       };
     case 'waiting_network':
-      return { text: 'Waiting for Wi-Fi · or allow mobile data once', tone: 'wait' };
+      return waitingForWifi;
     case 'waiting_approval':
-      return { text: 'Waiting for approval · nothing uploads yet', tone: 'wait' };
+      return waitingForApproval;
     default:
       return undefined;
   }
 }
 
+function sendingStatus(stage: PipelineStage): StatusLineModel {
+  if (stage === 'waiting_network') return waitingForWifi;
+  if (stage === 'waiting_approval') return waitingForApproval;
+  return stage === 'uploading'
+    ? { text: 'Uploading the audio · your server transcribes next', tone: 'info' }
+    : { text: 'Waiting to upload · your server transcribes next', tone: 'wait' };
+}
+
 function serverStatus(input: NoticeInput): StatusLineModel | undefined {
   const run = input.serverRun;
+  if (run?.phase === 'sending') return sendingStatus(input.stage);
   if (run?.phase !== 'working') return undefined;
   const where = `on your server · ${run.modelLabel}`;
   switch (run.state) {
     case 'running': {
-      if (run.progressPct == null) return { text: `Transcribing · ${where}`, tone: 'info' };
+      if (run.progressPct == null || !Number.isFinite(run.progressPct))
+        return { text: `Transcribing · ${where}`, tone: 'info' };
       const pct = Math.round(Math.min(100, Math.max(0, run.progressPct)));
       return { text: `Transcribing ${pct}% · ${where}`, progress: pct / 100, tone: 'info' };
     }
@@ -204,7 +233,8 @@ function serverStatus(input: NoticeInput): StatusLineModel | undefined {
 function serverFailure(input: NoticeInput): ServerFailureModel | undefined {
   const run = input.serverRun;
   if (run?.phase !== 'failed') return undefined;
-  const reason = run.message ? `${run.message}${/[.!?”"]$/.test(run.message) ? '' : '.'} ` : '';
+  const said = run.message?.trim();
+  const reason = said ? `${said}${/[.!?”"]$/.test(said) ? '' : '.'} ` : '';
   const actions: NoticeAction[] = [{ kind: 'tryAgainOnServer', label: 'Try again' }];
   // The phone can only transcribe audio it still has.
   if (input.hasAudio)

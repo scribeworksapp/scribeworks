@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { CleanupView } from '../../core/cleanup/types';
+import type { PipelineStage } from '../../core/recordings/types';
 import { recordingNotices, serverRunInput, type NoticeInput } from './recordingNotices';
 
 const golden = (name: string): CleanupView =>
@@ -207,7 +208,7 @@ describe('a recording the server transcribes', () => {
   });
 
   it('running with no percent says so without a number or a bar', () => {
-    for (const progressPct of [null, undefined]) {
+    for (const progressPct of [null, undefined, NaN]) {
       const line = recordingNotices(working({ progressPct })).statusLine;
       expect(line?.text).toBe('Transcribing · on your server · Whisper large-v3-turbo');
       expect(line?.progress).toBeUndefined();
@@ -235,6 +236,32 @@ describe('a recording the server transcribes', () => {
       text: 'Waiting for your server · Whisper large-v3-turbo',
       tone: 'wait',
     });
+  });
+
+  it('done says the transcript is on its way', () => {
+    expect(recordingNotices(working({ state: 'done' })).statusLine?.text).toBe(
+      'Getting the transcript · from your server',
+    );
+  });
+
+  it.each<[PipelineStage, RegExp]>([
+    ['queued', /^Waiting to upload · your server transcribes next$/],
+    ['transcribed', /^Waiting to upload/],
+    ['uploading', /^Uploading the audio · your server transcribes next$/],
+    ['waiting_network', /^Waiting for Wi-Fi/],
+    ['waiting_approval', /^Waiting for approval/],
+  ])('on its way there at %s it has a line with no phone steps', (stage, text) => {
+    for (const onServer of [false, true]) {
+      const model = recordingNotices({
+        ...base,
+        onServer,
+        stage,
+        waitingForModel: true,
+        serverRun: { phase: 'sending', modelLabel: 'm' },
+      });
+      expect(model.statusLine?.text).toMatch(text);
+      expect(model.statusLine?.steps).toBeUndefined();
+    }
   });
 
   it('the status line has no steps sheet to open', () => {
@@ -283,6 +310,17 @@ describe('a recording the server transcribes', () => {
     expect(model.serverFailure?.detail).toMatch(/^Out of memory\. /);
   });
 
+  it.each([
+    ['Out of memory. ', /^Out of memory\. The audio/],
+    ['  ', /^The audio/],
+    [undefined, /^The audio/],
+  ])('the message %j leaves no stray full stop', (message, detail) => {
+    const model = recordingNotices(
+      failed({ serverRun: { phase: 'failed', modelLabel: 'm', message } }),
+    );
+    expect(model.serverFailure?.detail).toMatch(detail);
+  });
+
   it('a failed phone row is unchanged', () => {
     const model = recordingNotices({
       ...base,
@@ -320,6 +358,20 @@ describe('serverRunInput', () => {
     expect(
       serverRunInput({ stage: 'failed', error: { stage: 'server', message: 'x' } }),
     ).toBeUndefined();
+  });
+
+  it.each<PipelineStage>([
+    'queued',
+    'transcribed',
+    'uploading',
+    'waiting_network',
+    'waiting_approval',
+  ])('a row for the server at %s is on its way there', (stage) => {
+    expect(serverRunInput({ transcribeOn, stage })).toEqual({
+      phase: 'sending',
+      modelLabel: 'Picked model',
+    });
+    expect(serverRunInput({ stage })).toBeUndefined();
   });
 
   it('names the model the server says ran, over the one picked', () => {

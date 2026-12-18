@@ -55,6 +55,8 @@ export function TranscriptPane({ page }: { page: RecordingPage }) {
     ),
     [playingIndex, longestMs, seek, openActions, tags],
   );
+  // The server's lines are not here yet: the placeholders or the failure card stand in for the list.
+  if (page.rows.length === 0 && serverRunInput(page.rec)) return null;
   if (
     speakersRecording &&
     serverSpeakersShown(page.speakersState, speakersRecording.speakers.rows.length)
@@ -72,8 +74,6 @@ export function TranscriptPane({ page }: { page: RecordingPage }) {
     );
   }
   if (page.phonePanelShowing) return null;
-  // The server's lines are not here yet: the placeholders or the failure card stand in for the list.
-  if (page.rows.length === 0 && serverRunInput(page.rec)) return null;
   return (
     <FlatList
       ref={page.list}

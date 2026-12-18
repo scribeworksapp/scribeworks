@@ -19,7 +19,7 @@ export function transcribedOn(
   if (rec.transcribeOn) {
     return {
       deviceLabel: '',
-      modelLabel: rec.server?.modelLabel ?? rec.transcribeOn.modelLabel,
+      modelLabel: rec.server?.modelLabel || rec.transcribeOn.modelLabel,
       whenLabel,
       onServer: true,
     };

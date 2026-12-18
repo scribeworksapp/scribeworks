@@ -23,7 +23,8 @@ import {
 function inputFrom(page: RecordingPage): NoticeInput {
   const { rec, speakerView } = page;
   return {
-    onServer: Boolean(rec.serverId),
+    // While the phone owes the server a new transcript, the work is the phone's again.
+    onServer: Boolean(rec.serverId) && !rec.transcriptPending,
     stage: rec.stage,
     progress: rec.progress,
     error: rec.error,
@@ -192,9 +193,12 @@ export function TabNotices({ page }: { page: RecordingPage }) {
 // On the Transcript tab, above the lines: the phone's own speakers panel. Its notices are the banner's.
 export function TranscriptNotices({ page }: { page: RecordingPage }) {
   // A recording transcribed again keeps the lines it has until the new ones are here.
-  if (page.rows.length === 0 && serverRunInput(page.rec)?.phase === 'working') {
+  const phase = page.rows.length === 0 ? serverRunInput(page.rec)?.phase : undefined;
+  if (phase === 'sending' || phase === 'working') {
     return (
-      <TranscriptPlaceholders note="You can close the app. The transcript shows here when your server is done." />
+      <TranscriptPlaceholders
+        note={`${phase === 'working' ? 'You can close the app. ' : ''}The transcript shows here when your server is done.`}
+      />
     );
   }
   return (
