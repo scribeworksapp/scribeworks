@@ -61,7 +61,8 @@ public sealed class AgentRecordings(AppDbContext db, ICurrentUser currentUser) :
     {
         var rows = Scoped();
         rows = source == null ? rows : rows.Where(r => r.SourceKind == source);
-        rows = tagId is not { } wanted ? rows : rows.Where(r => db.RecordingTags.Any(t => t.RecordingId == r.Id && t.TagId == wanted && t.RemovedAt == null));
+        rows = tagId is not { } wanted ? rows : rows.Where(r => db.RecordingTags.Any(t => t.RecordingId == r.Id && t.TagId == wanted && t.RemovedAt == null
+            && db.Tags.Any(g => g.Id == t.TagId && g.DeletedAt == null)));
         // A recording's day is the one it was made in, which depends on the offset it was recorded in (at most 14 hours
         // either way). The query narrows by that widest window and the exact day check runs on the few rows it leaves, so
         // only ids and dates are loaded and then only the page's rows in full.

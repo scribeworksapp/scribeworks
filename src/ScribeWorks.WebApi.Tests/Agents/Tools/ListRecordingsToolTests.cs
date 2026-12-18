@@ -140,6 +140,15 @@ public class ListRecordingsToolTests : ToolsFixture
         Titles(byName).ShouldBe(["A"]);
         Titles(other).ShouldBe(["B"]);
         Titles(blank).Count.ShouldBe(3);
+
+        var (_, inRange) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = "hiring", from = "2026-12-01", to = "2026-12-01" });
+        var (_, outOfRange) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = "hiring", from = "2026-12-02" });
+        Titles(inRange).ShouldBe(["A"]);
+        Titles(outOfRange).ShouldBeEmpty();
+
+        (await person.DeleteAsync($"/api/recordings/{a}/tags/{hiring}")).EnsureSuccessStatusCode();
+        var (_, afterRemoval) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = "hiring" });
+        Titles(afterRemoval).ShouldBeEmpty();
     }
 
     [Test]
