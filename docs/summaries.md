@@ -125,7 +125,7 @@ default it was goes back to the server's default.
 Each person keeps their own list of tags in Settings › Tags: up to 50, each with a name, a colour and a description of up to 200 characters. When a recording is summarised, the names and descriptions of your tags go to the model in the same call, and it picks the ones that fit, at most five. There is no second call.
 
 - A tag with no description is never sent to the model. It is only for adding by hand.
-- A regenerate replaces every tag on the recording with the model's new choice, including the ones you added by hand.
+- A regenerate replaces every tag on the recording with the model's new choice, including the ones you added by hand. If none of your tags has a description, the model is offered nothing and the recording keeps its tags.
 - Adding a tag or changing its description doesn't touch recordings that already have a summary. They pick it up the next time they are summarised, or you add it by hand.
 - A long list leaves less room for the transcript. On a small model that means more recordings are summarised in parts.
 - Only the owner sees a recording's tags. The exception is webhooks: the `summary.ready` body carries the tag names, for personal and server webhooks alike. See [webhooks.md](webhooks.md).

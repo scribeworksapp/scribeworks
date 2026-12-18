@@ -115,7 +115,7 @@ public sealed class SummarySettingsService(
             .OrderBy(u => u.CreatedAt)
             .Select(u => u.Name)
             .FirstOrDefaultAsync();
-        var note = (await recordingTags.OfferedAsync(userId)).Count > 0 ? $"{ai.PrivacyNote} {TAGS_NOTE}" : ai.PrivacyNote;
+        var note = (await recordingTags.OfferedAsync(userId)).Count > 0 ? $"{ai.PrivacyNote} {TAGS_NOTE}".Trim() : ai.PrivacyNote;
         return new PrivacyView(isSetUp, note, adminName);
     }
 
