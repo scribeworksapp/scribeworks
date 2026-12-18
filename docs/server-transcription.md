@@ -9,7 +9,7 @@ This page is for whoever runs the server. It covers turning the feature on, the 
 - Server transcription is off by default. Until an admin turns it on and offers at least one model, phones show no server option and everything works as before. A person who never turns it on never sends audio for transcribing.
 - Each person chooses for themselves. They turn on Transcribe on your server in the phone's Settings and pick one of the models the admin offers. A person who does so sends every recording's audio to the server to be transcribed, even with Upload audio off.
 - Meeting audio goes to a cloud provider only when the admin has allowed cloud speech models, the admin has offered a cloud model, and the person has agreed to send audio to that provider. See [Cloud models and consent](#cloud-models-and-consent).
-- A local model never falls back to a cloud one. A recording that was queued for a model that runs on your server is never sent to a provider, whatever goes wrong. Each time a cloud model is opened the server checks again that cloud models are allowed, that the provider still exists and that the model is still offered. If not, the recording fails. It is never switched to another model.
+- A local model never falls back to a cloud one, also when the local model is withdrawn and the default is a cloud model. A recording that was queued for a model that runs on your server is never sent to a provider, whatever goes wrong. Each time a cloud model is opened the server checks again that cloud models are allowed, that the provider still exists and that the model is still offered. If not, the recording fails. It is never switched to another model.
 
 ## Turn it on
 
@@ -18,7 +18,7 @@ Admins find the page under Settings › Transcription, in the group for this ser
 1. Switch on Server transcription.
 2. Under the local models, choose Download on each model you want. The server fetches the files from Hugging Face from a fixed revision, checks every file against its published checksum, and only then uses it. A download runs in the background; the page shows its progress.
 3. Switch Offer on for a downloaded model. A model can't be offered until it is downloaded on this server, and a model that needs more memory than the server has is greyed out and can't be offered (see [Memory](#memory)).
-4. Pick a Default. It is the model people get when they have not picked one, or when the one they picked is no longer offered.
+4. Pick a Default. It is the model people get when they have not picked one, or when the one they picked is no longer offered. Someone who picked a local model only ever gets another local one: if none is offered, the phone transcribes.
 
 Taking a model off the offer, or removing it, doesn't touch recordings that already have a transcript. Remove deletes the model's files, and the server refuses while a recording is being transcribed with that model.
 

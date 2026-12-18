@@ -379,7 +379,10 @@ const EVENTS: [string, string][] = [
     'recording.uploaded',
     'A recording reached the server. Its audio follows if the phone uploads it.',
   ],
-  ['transcript.ready', 'A transcript is ready to read, straight after the recording is uploaded, or when the server has transcribed it.'],
+  [
+    'transcript.ready',
+    'A transcript is ready to read, straight after the recording is uploaded, or when the server has transcribed it.',
+  ],
   ['cleanup.ready', 'The cleaned-up transcript is ready.'],
   ['summary.ready', 'A summary was written, or written again.'],
   ['speakers.named', 'Someone named or renamed a speaker.'],
