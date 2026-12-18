@@ -17,6 +17,8 @@ export interface SpeechModelOption {
   isDefault: boolean;
   needsConsent: boolean;
   policyUrl: string | null;
+  // The provider sends the audio on to the company that runs the model.
+  passesOn: boolean;
 }
 
 export interface TranscriptionOptions {

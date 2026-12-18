@@ -31,6 +31,7 @@ export const fakeOptions: TranscriptionOptions = {
       isDefault: true,
       needsConsent: false,
       policyUrl: null,
+      passesOn: false,
     },
     {
       ref: 'cloud/6f1d3c52a8e44b0f9a7d2b6c1e5f4a30/openai/whisper-1',
@@ -43,6 +44,7 @@ export const fakeOptions: TranscriptionOptions = {
       isDefault: false,
       needsConsent: true,
       policyUrl: 'https://openrouter.ai/privacy',
+      passesOn: true,
     },
   ],
 };

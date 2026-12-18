@@ -30,6 +30,7 @@ const server = (
   isDefault,
   needsConsent: false,
   policyUrl: null,
+  passesOn: false,
 });
 
 const cloud = (
@@ -52,6 +53,7 @@ const cloud = (
   isDefault: false,
   needsConsent: true,
   policyUrl,
+  passesOn: providerId === openRouterId,
 });
 
 const offered: TranscriptionOptions = {

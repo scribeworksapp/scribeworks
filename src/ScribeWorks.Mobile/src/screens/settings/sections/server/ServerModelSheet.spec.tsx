@@ -130,6 +130,14 @@ describe('ServerModelSheet', () => {
     expect(screen.queryByText(/doesn't know/)).toBeNull();
   });
 
+  it('leaves the choice open when no model on the server knows every language', async () => {
+    const { onPick } = await renderSheet([cohere, { ...consented, languages: [] }]);
+    expect(screen.getByText("14 languages · doesn't know Thai")).toBeOnTheScreen();
+    expect(screen.queryByText('Best fit')).toBeNull();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Cohere Transcribe' }));
+    expect(onPick).toHaveBeenCalledWith(cohere);
+  });
+
   it('picks a server model at once', async () => {
     const { onPick, api } = await renderSheet();
     await fireEvent.press(screen.getByRole('radio', { name: local.name }));
@@ -151,12 +159,24 @@ describe('ServerModelSheet', () => {
     expect(screen.getByText('Send meeting audio to OpenRouter?')).toBeOnTheScreen();
     expect(
       screen.getByText(
-        /Your meeting audio will be sent to OpenRouter \(openrouter\.ai\) to be transcribed/,
+        /Your meeting audio will be sent to OpenRouter \(openrouter\.ai\).* to be transcribed/,
       ),
     ).toBeOnTheScreen();
     expect(screen.getByRole('link', { name: "OpenRouter's data policy" })).toBeOnTheScreen();
     expect(onPick).not.toHaveBeenCalled();
     expect(api.consents).toEqual([]);
+  });
+
+  it.each([
+    [
+      true,
+      /sent to OpenRouter \(openrouter\.ai\), which passes it to the company that runs the model, to be transcribed/,
+    ],
+    [false, /sent to OpenRouter \(openrouter\.ai\) to be transcribed/],
+  ])('says whether the provider passes the audio on (%s)', async (passesOn, text) => {
+    await renderSheet([local, { ...cloud, passesOn }]);
+    await fireEvent.press(screen.getByRole('radio', { name: cloud.name }));
+    expect(screen.getByText(text)).toBeOnTheScreen();
   });
 
   it('saves the OK, then the pick, once, and the options show it', async () => {

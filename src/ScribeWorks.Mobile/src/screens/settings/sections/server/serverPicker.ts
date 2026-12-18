@@ -23,7 +23,7 @@ export interface PickerRow {
   badges: PickerBadge[];
   // What the server says about the model, then the languages that are on and it doesn't know.
   detail: string;
-  // A model that misses a language the person records in can't be picked.
+  // A model that misses a language the person records in can't be picked while another in its group knows them all.
   disabled: boolean;
 }
 
@@ -45,12 +45,13 @@ export function subtitle(on: readonly string[]): string | null {
 }
 
 // The two groups of the sheet, in the server's order. A model with no list of languages (a cloud model whose languages
-// aren't known) is never greyed and never said to miss one. "Best fit" goes to the first server model that knows every
-// language that is on.
+// aren't known) is never greyed and never said to miss one. When no model of a group knows every language, none of that
+// group is greyed: the person still chooses between them, and nobody is left with only a cloud model to pick.
+// "Best fit" goes to the first server model that knows every language that is on.
 export function pickerGroups(options: TranscriptionOptions, on: readonly string[]): PickerGroups {
   const missingOf = (model: SpeechModelOption) =>
     model.languages.length === 0 ? [] : on.filter((code) => !model.languages.includes(code));
-  const rowOf = (model: SpeechModelOption): PickerRow => {
+  const rowOf = (model: SpeechModelOption, _: number, group: SpeechModelOption[]): PickerRow => {
     const missing = missingOf(model);
     const badges: PickerBadge[] = [];
     if (model.where === 'cloud') badges.push({ text: 'Cloud', tone: 'wait' });
@@ -62,13 +63,13 @@ export function pickerGroups(options: TranscriptionOptions, on: readonly string[
         missing.length > 0
           ? `${model.detailLabel} · doesn't know ${joinNames(missing)}`
           : model.detailLabel,
-      disabled: missing.length > 0,
+      disabled: missing.length > 0 && group.some((m) => missingOf(m).length === 0),
     };
   };
   const server = options.models.filter((m) => m.where === 'server').map(rowOf);
   const cloud = options.models.filter((m) => m.where === 'cloud').map(rowOf);
   const best = server.find(
-    (row) => on.length > 0 && row.model.languages.length > 0 && !row.disabled,
+    ({ model }) => on.length > 0 && model.languages.length > 0 && missingOf(model).length === 0,
   );
   best?.badges.unshift({ text: 'Best fit', tone: 'ok' });
   return { server, cloud };
@@ -103,7 +104,8 @@ export function consentTitle(model: SpeechModelOption): string {
 
 export function consentBody(model: SpeechModelOption): string {
   const host = model.providerHost && model.providerName ? ` (${model.providerHost})` : '';
-  return `Your meeting audio will be sent to ${providerLabel(model)}${host} to be transcribed. It leaves your ScribeWorks server. Your admin allows this.`;
+  const onward = model.passesOn ? ', which passes it to the company that runs the model,' : '';
+  return `Your meeting audio will be sent to ${providerLabel(model)}${host}${onward} to be transcribed. It leaves your ScribeWorks server. Your admin allows this.`;
 }
 
 export const consentSend = (model: SpeechModelOption) => `Send to ${providerLabel(model)}`;
