@@ -72,9 +72,17 @@ public sealed class ModelCacheRemoveTests : ModelFilesFixture
             await SetStateAsync(id, TranscribeState.Running, SpeechModelRef.Local(fake.Model.Id).ToString());
         }
 
-        Clock.Advance(TimeSpan.FromSeconds(2));
-
+        // The lock file is polled on the fake clock, and how soon the removal gets to its first wait depends on the database.
+        var moving = Task.Run(async () =>
+        {
+            while (!removing.IsCompleted)
+            {
+                Clock.Advance(TimeSpan.FromSeconds(2));
+                await Task.Yield();
+            }
+        });
         await Should.ThrowAsync<ModelInUseException>(async () => await Within.SecondsAsync(removing));
+        await moving;
         (await Cache.PlaceAsync(fake.Model, CancellationToken.None)).ShouldBe(ModelPlace.OnInstance);
     }
 

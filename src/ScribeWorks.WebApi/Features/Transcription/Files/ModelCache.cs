@@ -60,12 +60,8 @@ public sealed partial class ModelCache(
     public async Task<string> EnsureLocalAsync(LocalSpeechModel model, IProgress<int>? progress, CancellationToken cancellationToken)
     {
         var folder = SpeechModelFolder.Of(model);
-        if (SpeechModelFolder.HasAllFiles(model))
-        {
-            progress?.Report(100);
-            return folder;
-        }
 
+        // Also when the files are there: a removal that is under way would delete them after this had looked.
         var gate = Gate(model);
         await gate.WaitAsync(cancellationToken);
         try
@@ -140,7 +136,9 @@ public sealed partial class ModelCache(
         var run = new ModelDownloadRun(model, buckets.Bucket, OpenHuggingFace, async percent =>
         {
             progress?.Report(percent);
-            if (percent / LIVE_STEP_PERCENT > lastStep)
+
+            // Not at 100: the place still reads as downloading then, and the end is told below.
+            if (percent < 100 && percent / LIVE_STEP_PERCENT > lastStep)
             {
                 lastStep = percent / LIVE_STEP_PERCENT;
                 await NotifyAsync();

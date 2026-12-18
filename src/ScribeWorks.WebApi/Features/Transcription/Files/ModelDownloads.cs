@@ -29,9 +29,9 @@ public sealed partial class ModelDownloads(IModelCache cache, ILiveEvents live, 
     // Only a download that still runs has a percent, and it never goes back (progress reports can arrive out of order).
     private void Advance(string modelId, int percent)
     {
-        if (_running.TryGetValue(modelId, out var current) && percent > current)
+        while (_running.TryGetValue(modelId, out var current) && percent > current && !_running.TryUpdate(modelId, percent, current))
         {
-            _running.TryUpdate(modelId, percent, current);
+            // Another report got in between: look again.
         }
     }
 
