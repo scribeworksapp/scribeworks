@@ -39,9 +39,9 @@ public class SpeechModelCatalogTests
     }
 
     [Test]
-    public void MinMemoryBytes_ShouldStartAtTheMockUpsNeedsColumn()
+    public void MinMemoryBytes_ShouldBeTheMeasuredPeakPlusHeadroom()
     {
-        SpeechModelCatalog.All.Select(m => m.MinMemoryBytes).ShouldBe([2_500_000_000L, 4_000_000_000L, 1_200_000_000L, 3_500_000_000L]);
+        SpeechModelCatalog.All.Select(m => m.MinMemoryBytes).ShouldBe([3_500_000_000L, 5_000_000_000L, 2_500_000_000L, 7_000_000_000L]);
     }
 
     [Test]

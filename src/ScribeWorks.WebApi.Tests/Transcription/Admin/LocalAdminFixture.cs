@@ -28,7 +28,7 @@ public abstract class LocalAdminFixture : TranscriptionFixture
 
     protected const string PARAKEET = "parakeet-tdt-0.6b-v3-int8";
 
-    protected const long GB_1_5 = 1_500_000_000;
+    protected const long GB_3 = 3_000_000_000;
 
     protected static readonly Guid ProviderId = new("6f1d3c52-a8e4-4b0f-9a7d-2b6c1e5f4a30");
 
