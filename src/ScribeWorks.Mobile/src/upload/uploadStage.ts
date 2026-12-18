@@ -69,6 +69,16 @@ function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
+// The server's answer to a create when it won't transcribe (the admin switched it off, or nothing is on offer).
+function isServerTranscriptionOff(error: unknown): boolean {
+  return (
+    error instanceof ApiFailure &&
+    error.kind === 'client' &&
+    error.status === 409 &&
+    error.message.startsWith('server_transcription_off')
+  );
+}
+
 export function createUploadStage(deps: UploadStageDeps): Stage {
   const { api, settings } = deps;
   return {
@@ -112,15 +122,31 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
         step = 'create';
         if (rec.stage === 'queued') return;
         if (!rec.serverId) {
-          const segments = await repo.segments(rec.id);
+          // A row the server transcribes goes without lines: the server fills them in.
+          const forServer = !!rec.transcribeOn;
+          const segments = forServer ? [] : await repo.segments(rec.id);
           const turns = rec.speakers?.state === 'done' ? await repo.turns(rec.id) : undefined;
           if (await requeued()) return;
-          const created = await abortable(
-            api.createRecording(
-              buildCreateRequest(rec, segments, deps.phoneName, turns, transcriptionDetails(rec)),
-            ),
-            signal,
-          );
+          let created: { id: string };
+          try {
+            created = await abortable(
+              api.createRecording(
+                buildCreateRequest(rec, segments, deps.phoneName, turns, transcriptionDetails(rec)),
+              ),
+              signal,
+            );
+          } catch (error) {
+            if (!forServer || signal.aborted || !isServerTranscriptionOff(error)) throw error;
+            // The server won't transcribe: nothing was created there, so the phone does it.
+            await repo.update(rec.id, {
+              transcribeOn: undefined,
+              server: undefined,
+              stage: 'queued',
+              progress: 0,
+              error: undefined,
+            });
+            return;
+          }
           // The server has the old transcript if the row was queued meanwhile, so the new one still has to go.
           const queued = await requeued();
           rec = await repo.update(rec.id, {
@@ -152,12 +178,34 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
           rec = await repo.update(rec.id, { transcriptPending: false });
         }
         step = 'audio';
-        if ((uploadAudio || rec.uploadAudioOnce) && rec.audioUri && !rec.audioUploaded) {
+        // A row the server transcribes always sends its audio: the server has nothing else to work from.
+        if (rec.transcribeOn && !rec.audioUri && !rec.audioUploaded) {
+          throw new ApiFailure('client', undefined, 'There is no audio on this phone to send');
+        }
+        if (
+          (uploadAudio || rec.uploadAudioOnce || rec.transcribeOn) &&
+          rec.audioUri &&
+          !rec.audioUploaded
+        ) {
           await abortable(api.putAudio(rec.serverId as string, rec.audioUri, rec.mimeType), signal);
           await repo.update(rec.id, { audioUploaded: true, uploadAudioOnce: false });
         }
         if (await requeued()) return;
-        await repo.update(rec.id, { stage: 'uploaded', progress: 1, uploadedAt: deps.now() });
+        if (rec.transcribeOn) {
+          // The audio stays on the phone until the lines arrive (the person may transcribe it on the phone instead).
+          // Speakers wait for the server's lines.
+          await repo.update(rec.id, {
+            stage: 'on_server',
+            progress: 1,
+            uploadedAt: deps.now(),
+            server: { state: 'queued', progressPct: null },
+            ...(rec.speakers
+              ? { speakers: { ...rec.speakers, state: 'skipped', where: 'server' } }
+              : {}),
+          });
+        } else {
+          await repo.update(rec.id, { stage: 'uploaded', progress: 1, uploadedAt: deps.now() });
+        }
         deps.mobileDataOnce?.consume(rec.id);
       };
 
