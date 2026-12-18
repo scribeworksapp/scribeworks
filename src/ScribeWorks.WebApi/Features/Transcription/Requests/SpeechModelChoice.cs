@@ -35,14 +35,18 @@ public class SpeechModelChoice(AppDbContext db, ICurrentUser currentUser, IProvi
         // A cloud model can't be reached while the admin's cloud switch is off, whatever its row says, and a person's audio never
         // goes to a provider they haven't agreed to. The phone asks first; this is the check that holds when it didn't.
         var usable = offers.Where(o => !o.IsCloud || (settings.CloudSpeechAllowed && agreed.Contains(o.ProviderId))).OrderBy(o => o.AddedAt).ThenBy(o => o.Ref, StringComparer.Ordinal).ToList();
-        var fallback = usable.FirstOrDefault(o => o.IsDefault) ?? usable.FirstOrDefault() ?? throw new ConflictException(OFF);
         if (requested == null)
         {
-            return new SpeechModelPick(fallback.Ref, null);
+            return new SpeechModelPick((usable.FirstOrDefault(o => o.IsDefault) ?? usable.FirstOrDefault() ?? throw new ConflictException(OFF)).Ref, null);
         }
 
         // The ref is parsed and written again, so two spellings of one model are the same model.
         var wanted = SpeechModelRef.TryParse(requested, out var parsed) ? parsed.ToString() : requested;
+        // A local model never falls back to a cloud one: audio that was meant to stay on this server doesn't leave it because the
+        // model went away. A ref that can't be read counts as local.
+        var wantedIsLocal = !(parsed?.IsCloud ?? false);
+        var pool = wantedIsLocal ? usable.Where(o => !o.IsCloud).ToList() : usable;
+        var fallback = pool.FirstOrDefault(o => o.IsDefault) ?? pool.FirstOrDefault() ?? throw new ConflictException(OFF);
         if (usable.Any(o => o.Ref == wanted))
         {
             return new SpeechModelPick(wanted, null);
