@@ -214,6 +214,34 @@ public class TranscriptionTests : AiApiFixture
     }
 
     [Test]
+    public async Task Post_WhenTheClipComesAsBase64Json_ShouldAnswerTheTextAndPassTheLanguage()
+    {
+        await UseModelAsync("whisper-1", ProviderKind.Custom);
+        using var member = ClientFor(MEMBER);
+
+        var response = await member.PostAsync("/api/transcriptions", JsonBody(new { input_audio = new { data = Convert.ToBase64String(Wav()), format = "wav" }, language = "th" }));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await AiApiTestData.JsonOf(response))!["text"]!.GetValue<string>().ShouldBe("Hello there.");
+        _lastBody.ShouldContain("name=language");
+    }
+
+    [TestCase("not base64 at all!")]
+    [TestCase("")]
+    [TestCase("c29tZSBieXRlcyB0aGF0IGFyZSBub3QgYSB3YXY=")]
+    public async Task Post_WhenTheJsonClipIsNotAWav_Should400(string data)
+    {
+        await UseModelAsync("whisper-1", ProviderKind.Custom);
+        using var member = ClientFor(MEMBER);
+
+        var response = await member.PostAsync("/api/transcriptions", JsonBody(new { input_audio = new { data, format = "wav" } }));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        AiApiTestData.ErrorOf(await AiApiTestData.JsonOf(response)).ShouldBe("invalid_audio");
+        Llm.Requests.ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task Post_WhenSignedOut_Should401()
     {
         var response = await AnonymousClient.PostAsync("/api/transcriptions", Form(Wav()));
