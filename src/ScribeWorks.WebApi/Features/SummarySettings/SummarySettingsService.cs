@@ -8,6 +8,7 @@ using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.SummarySettings.Contracts;
+using ScribeWorks.WebApi.Features.Tags;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -22,8 +23,11 @@ public sealed class SummarySettingsService(
     ILlmRouter router,
     IAiSettingsService aiSettings,
     ITemplateCatalog templates,
-    IBackfillService backfill) : ISummarySettingsService
+    IBackfillService backfill,
+    IRecordingTags recordingTags) : ISummarySettingsService
 {
+    private const string TAGS_NOTE = "The summary model also gets the names and descriptions of your tags, except tags with no description.";
+
     public async Task<SummarySettingsView> GetAsync()
     {
         var user = await CurrentUserAsync();
@@ -31,7 +35,7 @@ public sealed class SummarySettingsService(
         var choices = await ChoicesAsync(user.Id);
 
         var admin = user.IsAdmin ? await AdminPartAsync(setup, choices) : null;
-        return new SummarySettingsView(user.IsAdmin, YourDefaultOf(user, setup, choices), await PrivacyAsync(), admin);
+        return new SummarySettingsView(user.IsAdmin, YourDefaultOf(user, setup, choices), await PrivacyAsync(user.Id), admin);
     }
 
     public async Task<SummarySettingsView> UpdateAsync(UpdateSummarySettingsRequest request)
@@ -102,7 +106,7 @@ public sealed class SummarySettingsService(
     }
 
     // The note is the one Settings › AI shows; summaries are set up when the Summary task has a model.
-    private async Task<PrivacyView> PrivacyAsync()
+    private async Task<PrivacyView> PrivacyAsync(Guid userId)
     {
         var ai = await aiSettings.GetAsync();
         var isSetUp = await router.RouteAsync(LlmTask.Summary, null, CancellationToken.None) != null;
@@ -111,7 +115,8 @@ public sealed class SummarySettingsService(
             .OrderBy(u => u.CreatedAt)
             .Select(u => u.Name)
             .FirstOrDefaultAsync();
-        return new PrivacyView(isSetUp, ai.PrivacyNote, adminName);
+        var note = (await recordingTags.OfferedAsync(userId)).Count > 0 ? $"{ai.PrivacyNote} {TAGS_NOTE}" : ai.PrivacyNote;
+        return new PrivacyView(isSetUp, note, adminName);
     }
 
     private async Task<AdminSettingsView> AdminPartAsync(LlmSetup setup, IReadOnlyList<DefaultChoiceView> choices)
