@@ -154,6 +154,7 @@ public sealed class CloudSpeechSession(CloudSpeechEndpoint endpoint, IHttpClient
         HttpStatusCode.PaymentRequired => Fail("NoCredit", "The cloud provider says the account has no credit left.", false),
         HttpStatusCode.NotFound => Fail("ModelNotFound", "The cloud provider has no speech model with this name.", false),
         HttpStatusCode.TooManyRequests => Fail("RateLimited", "The cloud provider says there are too many requests.", false),
+        >= HttpStatusCode.MultipleChoices and < HttpStatusCode.BadRequest => Fail("Redirected", "The cloud provider's address points somewhere else. An admin has to correct it.", false),
         >= HttpStatusCode.InternalServerError => Fail("ServerError", "The cloud provider had an error of its own.", true),
         _ => Fail("Rejected", "The cloud provider turned the audio down.", false),
     };
