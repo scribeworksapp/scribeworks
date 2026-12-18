@@ -113,7 +113,7 @@ export function LocalModelRow({ model, busy, error, ...on }: Props) {
         <input
           type="radio"
           className="mt-1 size-4 accent-signal"
-          name="local-default-model"
+          name="default-model"
           aria-label={`Use ${model.name} as the default`}
           aria-describedby={model.greyedReason ? reasonId : undefined}
           checked={model.isDefault}
