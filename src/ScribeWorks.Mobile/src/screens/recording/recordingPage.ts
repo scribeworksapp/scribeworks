@@ -180,7 +180,11 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
   useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
   useEffect(() => uploadSettings.subscribe(() => rerender((n) => n + 1)), [uploadSettings]);
   const [downloadFirst, setDownloadFirst] = useState(false);
-  const spansForPhone = useRef<LanguageSpan[] | null>(null);
+  // What was asked for when the dialog opened: the languages, and the stage the recording was in.
+  const askedForPhone = useRef<{
+    spans: LanguageSpan[] | null;
+    stage: LocalRecording['stage'];
+  } | null>(null);
   // One request per tap: set before the first await, so a second tap in the same tick sends nothing.
   const askingServer = useRef(false);
   const waitingForModel =
@@ -421,7 +425,7 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
       return;
     }
     if (models.state(models.selectedId()).status !== 'ready') {
-      spansForPhone.current = spans;
+      askedForPhone.current = { spans, stage: current.stage };
       setDownloadFirst(true);
       return;
     }
@@ -429,7 +433,14 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
     pipeline.kick();
   };
 
-  const transcribeDownloaded = () => transcribeOnPhone(spansForPhone.current);
+  // The download goes on when the person leaves the page, and so does what they asked for. If the recording went another
+  // way meanwhile, such as to the server, that newer choice stands.
+  const transcribeDownloaded = async () => {
+    const asked = askedForPhone.current;
+    const current = await repo.get(rec.id);
+    if (!asked || current?.stage !== asked.stage) return;
+    await transcribeOnPhone(asked.spans);
+  };
 
   const remove = async () => {
     try {
