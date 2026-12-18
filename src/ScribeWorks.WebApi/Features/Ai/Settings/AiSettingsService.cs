@@ -89,11 +89,23 @@ public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore
             notSetUp,
             notSetUp ? AiSettingsText.NOT_SET_UP_NOTE : null,
             environment,
-            AiSettingsText.Privacy(routes, deny),
+            AiSettingsText.Privacy(routes, deny, await OffersCloudSpeechAsync()),
             deny,
             AiSettingsText.DENY_NOTE,
             isAdmin ? await ProviderViewsAsync() : [],
             tasks);
+    }
+
+    // An offer whose provider was removed can't be used, so it doesn't count.
+    private async Task<bool> OffersCloudSpeechAsync()
+    {
+        if (!await db.ServerSettings.AnyAsync(s => s.ServerTranscriptionEnabled && s.CloudSpeechAllowed))
+        {
+            return false;
+        }
+
+        var offers = await SpeechOffers.CountsAsync(db);
+        return offers.Count > 0 && (await providers.ListAsync(CancellationToken.None)).Any(p => offers.ContainsKey(p.Id));
     }
 
     private static TaskModelView TaskView(LlmTask task, TaskRoute? route, bool hasOwnModel, bool environment, bool isAdmin)
@@ -122,6 +134,7 @@ public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore
     private async Task<IReadOnlyList<ProviderView>> ProviderViewsAsync()
     {
         var models = await db.LlmModels.AsNoTracking().ToListAsync();
+        var speech = await SpeechOffers.CountsAsync(db);
         var views = new List<ProviderView>();
         foreach (var provider in await providers.ListAsync(CancellationToken.None))
         {
@@ -130,11 +143,11 @@ public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore
                 // The environment's one model is not in the table, so it is made here.
                 var endpoint = (await settings.GetAsync(CancellationToken.None)).Endpoint;
                 LlmModel[] own = endpoint == null ? [] : [new LlmModel { ProviderId = provider.Id, ModelId = endpoint.Model, Label = endpoint.Model, ContextTokens = endpoint.ContextTokens }];
-                views.Add(ProviderViews.From(provider, own));
+                views.Add(ProviderViews.From(provider, own, speech.GetValueOrDefault(provider.Id)));
                 continue;
             }
 
-            views.Add(ProviderViews.From(provider, models.Where(m => m.ProviderId == provider.Id).ToList()));
+            views.Add(ProviderViews.From(provider, models.Where(m => m.ProviderId == provider.Id).ToList(), speech.GetValueOrDefault(provider.Id)));
         }
 
         return views;

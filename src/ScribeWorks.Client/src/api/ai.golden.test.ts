@@ -188,7 +188,7 @@ describe('golden files in src/contracts/ai', () => {
   it('usage.csv starts with the fixed header', () => {
     const header = readFileSync(join(folder, 'usage.csv'), 'utf8').split('\n')[0];
     expect(header).toBe(
-      'at,recording_id,task,kind,person,provider,model,where,input_tokens,output_tokens,cost_usd,cost_source,by_fallback',
+      'at,recording_id,task,kind,person,provider,model,where,input_tokens,output_tokens,cost_usd,cost_source,by_fallback,audio_ms',
     );
   });
 });
