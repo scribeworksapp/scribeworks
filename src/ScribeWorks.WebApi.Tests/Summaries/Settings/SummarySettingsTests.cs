@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Tests.Ai.Kit;
+using ScribeWorks.WebApi.Tests.Tags;
 
 namespace ScribeWorks.WebApi.Tests.Summaries.Settings;
 
@@ -56,6 +57,49 @@ public class SummarySettingsTests : SummarySettingsFixture
         var body = (await Client.GetFromJsonAsync<JsonNode>(SETTINGS))!;
 
         body["privacy"]!["isSetUp"]!.GetValue<bool>().ShouldBeFalse();
+    }
+
+    private const string TAGS_SENT = "The summary model also gets the names and descriptions of your tags, except tags with no description.";
+
+    [Test]
+    public async Task Get_WhenIHaveATagWithADescription_ShouldSayTagsAreSent()
+    {
+        await Ai.SetUpDefaultAsync();
+        using var member = ClientFor(await TestUsers.ApprovedAsync("tags-sent@example.test"));
+        await TagKit.AddAsync(member, "Hiring", "Interviews and candidates.");
+        var ai = (await member.GetFromJsonAsync<JsonNode>("/api/settings/ai"))!;
+
+        var body = (await member.GetFromJsonAsync<JsonNode>(SETTINGS))!;
+
+        body["privacy"]!["note"]!.GetValue<string>().ShouldBe($"{ai["privacyNote"]!.GetValue<string>()} {TAGS_SENT}");
+    }
+
+    [Test]
+    public async Task Get_WhenIHaveNoTagsOrOnlyTagsWithNoDescription_ShouldNotMentionTags()
+    {
+        await Ai.SetUpDefaultAsync();
+        using var none = ClientFor(await TestUsers.ApprovedAsync("tags-none@example.test"));
+        using var bare = ClientFor(await TestUsers.ApprovedAsync("tags-bare@example.test"));
+        await TagKit.AddAsync(bare, "Hiring");
+
+        var noneNote = (await none.GetFromJsonAsync<JsonNode>(SETTINGS))!["privacy"]!["note"]!.GetValue<string>();
+        var bareNote = (await bare.GetFromJsonAsync<JsonNode>(SETTINGS))!["privacy"]!["note"]!.GetValue<string>();
+
+        noneNote.ShouldNotContain("your tags");
+        bareNote.ShouldNotContain("your tags");
+    }
+
+    [Test]
+    public async Task Get_WhenSomeoneElseHasTags_ShouldNotMentionTags()
+    {
+        await Ai.SetUpDefaultAsync();
+        using var owner = ClientFor(await TestUsers.ApprovedAsync("tags-owner@example.test"));
+        using var other = ClientFor(await TestUsers.ApprovedAsync("tags-other@example.test"));
+        await TagKit.AddAsync(owner, "Hiring", "Interviews and candidates.");
+
+        var note = (await other.GetFromJsonAsync<JsonNode>(SETTINGS))!["privacy"]!["note"]!.GetValue<string>();
+
+        note.ShouldNotContain("your tags");
     }
 
     [Test]
