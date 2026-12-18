@@ -32,4 +32,6 @@ public record CreateRecordingRequest(
     // The languages that were on while recording (K6). LanguagesRules answers 400 with field "languages" for a bad list.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<LanguageSpanInput>? Languages = null,
     // How the phone made the transcript (D32); every field is optional.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TranscriptionDetailsInput? Transcription = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TranscriptionDetailsInput? Transcription = null,
+    // Ask the server to transcribe (K3). With it Segments must be empty and Speakers null. Absent for a phone that transcribed.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TranscribeOnInput? TranscribeOn = null);

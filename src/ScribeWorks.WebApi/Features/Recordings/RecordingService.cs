@@ -54,6 +54,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         var bookmarks = ValidBookmarks(request);
         var languages = LanguagesRules.Validate(request.Languages, request.DurationMs);
         var lineLanguages = request.Segments.Select(s => LanguagesRules.ValidLineLanguage(s.Language)).ToList();
+        ServerTranscriptionRules.Validate(request);
         var existing = await db.Recordings.AsNoTracking()
             .SingleOrDefaultAsync(r => r.UserId == UserId && r.SourceKind == kind && r.ExternalId == request.ExternalId);
         if (existing != null)
@@ -263,7 +264,11 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             read.IsOwner ? await summaryViews.CardAsync(r.Id) : (await summaryViews.CardAsync(r.Id)) with { Details = null, CanSetUp = false, PollAfterMs = null, SuggestedTitle = null },
             await cleanupViews.ViewAsync(r.Id),
             canCorrect && !correctionWaits,
-            canCorrect && correctionWaits ? CorrectionWaits.Label : null);
+            canCorrect && correctionWaits ? CorrectionWaits.Label : null,
+#pragma warning disable S1135 // The brief asks for plain TODO comments on temporary behaviour.
+            // TODO: build the server transcription state from the recording's TranscribeState columns.
+#pragma warning restore S1135
+            TranscriptionStatusView.None);
     }
 
     private static string TrimmedTitle(string title)

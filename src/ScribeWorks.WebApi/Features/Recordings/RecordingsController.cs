@@ -1,11 +1,12 @@
 using Microsoft.AspNetCore.Mvc;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
+using ScribeWorks.WebApi.Features.Transcription.Options;
 using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Recordings;
 
 [Route("api/recordings")]
-public class RecordingsController(IRecordingService recordings, IRecordingList list, ITranscriptReplace replace) : ApiControllerBase
+public class RecordingsController(IRecordingService recordings, IRecordingList list, ITranscriptReplace replace, IServerTranscriptionRequests serverTranscription) : ApiControllerBase
 {
     private const long MAX_AUDIO_BYTES = 500L * 1024 * 1024;
 
@@ -23,6 +24,14 @@ public class RecordingsController(IRecordingService recordings, IRecordingList l
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
     public Task<NoContentResult> ReplaceTranscript(Guid id, ReplaceTranscriptRequest request) => NoContentAfter(replace.ReplaceAsync(id, request));
+
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
+    [HttpPost("{id:guid}/transcription")]
+    [ProducesResponseType<TranscriptionStatusView>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ErrorResponse>(StatusCodes.Status409Conflict)]
+    public async Task<ObjectResult> TranscribeOnServer(Guid id, TranscribeOnServerRequest request)
+        => StatusCode(StatusCodes.Status202Accepted, await serverTranscription.RequestAsync(id, request.Model));
 
     [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [StreamedBody("audio/mp4", "audio/ogg", "audio/mpeg", "audio/wav")]

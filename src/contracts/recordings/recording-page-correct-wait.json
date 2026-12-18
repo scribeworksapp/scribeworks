@@ -170,5 +170,16 @@
     "segments": null
   },
   "canCorrect": false,
-  "correctWaitLabel": "Cleaning up… You can correct lines when it's done."
+  "correctWaitLabel": "Cleaning up… You can correct lines when it's done.",
+  "transcription": {
+    "state": "none",
+    "progressPct": null,
+    "queuePosition": null,
+    "statusLabel": null,
+    "errorLabel": null,
+    "modelLabel": null,
+    "whereLabel": null,
+    "modelNote": null,
+    "canRetry": false
+  }
 }
