@@ -17,17 +17,19 @@ async function loaded(deps: TranscribeOnStampDeps): Promise<void> {
   }
 }
 
-// The model the row asks for: the person's pick while the server still offers it, else the server's default. Null when
-// the person has it off, the server never answered this sign-in, or nothing is on offer: the phone then transcribes.
+// The model the row asks for: the person's pick while the server still offers it, else the server's default, else the
+// first one. A cloud model the person hasn't agreed to is never asked for: the setting stays on the phone when another
+// account signs in, but an agreement is the account's own. Null when the person has it off, the server never answered
+// this sign-in, or nothing can be used: the phone then transcribes.
 function stampFor(deps: TranscribeOnStampDeps): TranscribeOn | null {
   const { on, model } = deps.settings.get();
   const options = deps.options.get();
   if (!on || !options?.shown) return null;
-  const picked = model ? options.models.find((m) => m.ref === model) : undefined;
-  const fallback =
-    options.models.find((m) => m.ref === options.defaultRef) ??
-    options.models.find((m) => m.isDefault);
-  const chosen = picked ?? fallback;
+  const usable = options.models.filter((m) => !m.needsConsent);
+  const chosen =
+    usable.find((m) => m.ref === model) ??
+    usable.find((m) => m.ref === options.defaultRef) ??
+    usable[0];
   return chosen ? { where: 'server', model: chosen.ref, modelLabel: chosen.name } : null;
 }
 

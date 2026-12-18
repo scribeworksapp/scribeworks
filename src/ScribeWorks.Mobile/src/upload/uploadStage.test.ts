@@ -989,4 +989,41 @@ describe('uploadStage for a row the server transcribes', () => {
     await expect(t.run()).rejects.toThrow();
     expect(await t.row()).toMatchObject({ stage: 'queued', transcribeOn });
   });
+
+  it('uploadStage_ServerRowResumedWhileItIsCreated_StillSendsItsAudioOnce', async () => {
+    const base = createFakeRecordingsApi();
+    const t = await serverSetup({
+      api: {
+        ...base,
+        createRecording: async (request) => {
+          // What resume() does with an uploading server row.
+          await t.repo.update(t.id, { stage: 'queued' });
+          return base.createRecording(request);
+        },
+      },
+    });
+    await t.run();
+    expect(base.audio).toHaveLength(1);
+    const row = await t.row();
+    expect(row).toMatchObject({ stage: 'on_server', serverId: 'server-1', transcribeOn });
+    expect(row.transcriptPending).toBeFalsy();
+  });
+
+  it('uploadStage_ServerRowGivenToThePhoneWhileItIsCreated_StaysQueuedForThePhone', async () => {
+    const base = createFakeRecordingsApi();
+    const t = await serverSetup({
+      api: {
+        ...base,
+        createRecording: async (request) => {
+          await t.repo.update(t.id, { stage: 'queued', transcribeOn: undefined });
+          return base.createRecording(request);
+        },
+      },
+    });
+    await t.run();
+    expect(base.audio).toHaveLength(0);
+    const row = await t.row();
+    expect(row).toMatchObject({ stage: 'queued', serverId: 'server-1', transcriptPending: true });
+    expect(row.transcribeOn).toBeUndefined();
+  });
 });

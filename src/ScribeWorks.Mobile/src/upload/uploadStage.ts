@@ -43,9 +43,16 @@ function wantsAudioOnce(rec: LocalRecording): boolean {
   );
 }
 
-// A row on the server whose phone transcript is newer than the server's (a Transcribe again not yet sent).
+// A row on the server whose phone transcript is newer than the server's (a Transcribe again not yet sent). A row the
+// server transcribes has no phone transcript to send.
 function wantsReplace(rec: LocalRecording): boolean {
-  return rec.serverId !== undefined && rec.transcriptPending === true;
+  return rec.serverId !== undefined && rec.transcriptPending === true && !rec.transcribeOn;
+}
+
+// Queued for the phone to transcribe. A row the server transcribes is queued for this stage instead, and resume() puts
+// it back there while a send runs, so for that row it says nothing.
+function queuedForThePhone(rec: LocalRecording | null | undefined): boolean {
+  return rec?.stage === 'queued' && !rec.transcribeOn;
 }
 
 // Any stage: a row on the server whose audio is flagged to go just this once and hasn't gone yet.
@@ -113,14 +120,14 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
       // Transcribe again clears the lines and queues the row while a send may be in flight; the send then stops and
       // writes nothing, so the new run is not overwritten and no empty transcript goes out. Only 'queued' counts:
       // resume() can put an 'uploading' row back to 'transcribed' while a send runs.
-      const requeued = async () => (await repo.get(initial.id))?.stage === 'queued';
+      const requeued = async () => queuedForThePhone(await repo.get(initial.id));
 
       // Which send is in flight, so a refusal clears the flag of that send and no other.
       let step = 'create' as 'create' | 'transcript' | 'audio';
       const attempt = async () => {
         let rec = (await repo.get(initial.id)) ?? initial;
         step = 'create';
-        if (rec.stage === 'queued') return;
+        if (queuedForThePhone(rec)) return;
         if (!rec.serverId) {
           // A row the server transcribes goes without lines: the server fills them in.
           const forServer = !!rec.transcribeOn;

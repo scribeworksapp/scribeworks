@@ -56,13 +56,35 @@ describe('withTranscribeOnStamp', () => {
   });
 
   it('stamps the model the person picked while the server still offers it', async () => {
-    const cloud = fakeOptions.models[1];
-    const { recording } = await stamped({ on: true, model: cloud.ref }).add(input());
+    const [local, offered] = fakeOptions.models;
+    const cloud = { ...offered, needsConsent: false };
+    const options = { ...fakeOptions, models: [local, cloud] };
+    const { recording } = await stamped({ on: true, model: cloud.ref }, options).add(input());
     expect(recording.transcribeOn).toEqual({
       where: 'server',
       model: cloud.ref,
       modelLabel: cloud.name,
     });
+  });
+
+  it('never asks for a cloud model the person has not agreed to', async () => {
+    const cloud = fakeOptions.models[1];
+    expect(cloud.needsConsent).toBe(true);
+    const { recording } = await stamped({ on: true, model: cloud.ref }).add(input());
+    expect(recording.transcribeOn?.model).toBe('local/whisper-large-v3-turbo-int8');
+  });
+
+  it('leaves the row to the phone when every model needs an agreement first', async () => {
+    const cloud = fakeOptions.models[1];
+    const options = { ...fakeOptions, defaultRef: cloud.ref, models: [cloud] };
+    const { recording } = await stamped({ on: true, model: cloud.ref }, options).add(input());
+    expect(recording.transcribeOn).toBeUndefined();
+  });
+
+  it('uses the first usable model when the default is one the person has not agreed to', async () => {
+    const options = { ...fakeOptions, defaultRef: fakeOptions.models[1].ref };
+    const { recording } = await stamped({ on: true }, options).add(input());
+    expect(recording.transcribeOn?.model).toBe('local/whisper-large-v3-turbo-int8');
   });
 
   it('uses the default when the picked model is no longer offered', async () => {

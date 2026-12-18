@@ -1,4 +1,4 @@
-import type { LocalRecording, Segment, SpeakerTurn } from '../core/recordings/types';
+import type { LocalRecording, Segment, SpeakerTurn, TranscribeOn } from '../core/recordings/types';
 import type { LanguageSpan } from '../core/languages/spans';
 import type {
   CreateRecordingRequest,
@@ -63,8 +63,11 @@ export function transcriptionDetails(rec: LocalRecording): TranscriptionDetails 
 
 // The body of a row the server transcribes: no lines, no speakers, no language or engine (the server fills them in), and
 // the model the person asked for. Marks and the webhook choice go as they do for any row.
-function buildServerCreateRequest(rec: LocalRecording, phoneName: string): CreateRecordingRequest {
-  const transcribeOn = rec.transcribeOn as NonNullable<LocalRecording['transcribeOn']>;
+function buildServerCreateRequest(
+  rec: LocalRecording,
+  { where, model }: TranscribeOn,
+  phoneName: string,
+): CreateRecordingRequest {
   return {
     sourceKind: rec.sourceKind,
     sourceName: rec.sourceName,
@@ -75,7 +78,7 @@ function buildServerCreateRequest(rec: LocalRecording, phoneName: string): Creat
     phoneName,
     segments: [],
     sendToWebhooks: rec.sendToWebhooks,
-    transcribeOn: { where: transcribeOn.where, model: transcribeOn.model },
+    transcribeOn: { where, model },
     ...(rec.bookmarksMs?.length ? { bookmarksMs: rec.bookmarksMs } : {}),
     ...(rec.startedFrom === 'lockScreen' ? { startedFrom: 'lockScreen' as const } : {}),
     ...(rec.languages?.length ? { languages: spansWithin(rec.languages, rec.durationMs) } : {}),
@@ -91,7 +94,7 @@ export function buildCreateRequest(
   turns?: SpeakerTurn[],
   transcription?: TranscriptionDetails,
 ): CreateRecordingRequest {
-  if (rec.transcribeOn) return buildServerCreateRequest(rec, phoneName);
+  if (rec.transcribeOn) return buildServerCreateRequest(rec, rec.transcribeOn, phoneName);
   if (!rec.language || !rec.engine) {
     throw new Error('The transcript has no language or engine');
   }
