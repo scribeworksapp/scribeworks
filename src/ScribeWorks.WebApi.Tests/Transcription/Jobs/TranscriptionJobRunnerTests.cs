@@ -116,11 +116,13 @@ public class TranscriptionJobRunnerTests : JobsFixture
         FileRuns.Calls.Count.ShouldBe(1);
     }
 
-    [Test]
-    public async Task AnyOtherException_ShouldRetryOnceAndThenFailWithAGenericReason()
+    [TestCase(false, TranscriptionJobRunner.GENERIC_REASON)]
+    [TestCase(true, TranscriptionJobRunner.UNAVAILABLE_REASON)]
+    public async Task AnyOtherException_ShouldRetryOnceAndThenFailWithoutItsDetail(bool modelUnavailable, string reason)
     {
+        const string DETAIL = "secret detail that must not reach the person";
         var id = await SeedAsync();
-        FileRuns.ScriptFailure(new InvalidOperationException("secret detail that must not reach the person"));
+        FileRuns.ScriptFailure(modelUnavailable ? new SpeechModelUnavailableException(DETAIL) : new InvalidOperationException(DETAIL));
 
         Wake();
 
@@ -128,7 +130,7 @@ public class TranscriptionJobRunnerTests : JobsFixture
         Clock.Advance(TimeSpan.FromSeconds(31));
 
         var failed = await WaitForAsync(id, r => r.TranscribeState == TranscribeState.Failed);
-        failed.TranscribeError.ShouldBe(TranscriptionJobRunner.FAILURE_PREFIX + TranscriptionJobRunner.GENERIC_REASON);
+        failed.TranscribeError.ShouldBe(TranscriptionJobRunner.FAILURE_PREFIX + reason);
     }
 
     [Test]
