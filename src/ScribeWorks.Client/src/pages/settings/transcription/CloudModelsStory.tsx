@@ -37,6 +37,8 @@ export function CloudModelsStory({
     stubContract(
       transcriptionRoutes({
         'GET /api/admin/transcription/cloud-start': 'transcription/admin-cloud.json',
+        'PUT /api/admin/transcription/offer': 'transcription/admin-cloud.json',
+        'PUT /api/admin/transcription/default': 'transcription/admin-cloud.json',
         'PUT /api/admin/transcription/cloud-allowed': 'transcription/admin-cloud.json',
         'POST /api/admin/transcription/cloud': 'transcription/admin-cloud.json',
         'DELETE /api/admin/transcription/cloud': 'transcription/admin-cloud.json',
