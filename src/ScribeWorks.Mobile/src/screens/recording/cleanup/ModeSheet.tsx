@@ -22,6 +22,10 @@ export function ModeSheet({ open, view, onPick, onClose }: ModeSheetProps) {
   }, [open]);
 
   const shown = view ? (view.mode ?? view.defaultMode) : null;
+  // A mode this build doesn't know can't be sent, so it isn't offered, and when it is the current one nothing is ticked.
+  const options = (view?.modes ?? []).flatMap((m) =>
+    m.id === 'unknown' ? [] : [{ ...m, id: m.id }],
+  );
 
   // A second pick while the first runs is ignored.
   const pick = async (mode: CleanupMode) => {
@@ -42,12 +46,12 @@ export function ModeSheet({ open, view, onPick, onClose }: ModeSheetProps) {
       testID="cleanup-mode-sheet"
       scroll
     >
-      {view?.modes.map((mode) => (
+      {options.map((mode) => (
         <SheetOption
           key={mode.id}
           label={`${mode.label}${mode.isDefault ? ' · your default' : ''}`}
           detail={mode.description}
-          selected={mode.id === shown && view.mode !== null}
+          selected={mode.id === shown && view?.mode !== null}
           onPress={() => void pick(mode.id)}
         />
       ))}

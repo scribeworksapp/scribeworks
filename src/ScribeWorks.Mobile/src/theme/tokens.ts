@@ -93,14 +93,21 @@ export const darkColors: ThemeColors = {
   ],
 };
 
-// Noto Sans, loaded at startup by app/_layout.tsx (@expo-google-fonts/noto-sans). A family name is one weight, so a
-// style sets `fontFamily: fonts.bold` and never `fontWeight`.
-export const fonts = {
-  regular: 'NotoSans_400Regular',
-  medium: 'NotoSans_500Medium',
-  semibold: 'NotoSans_600SemiBold',
-  bold: 'NotoSans_700Bold',
-} as const;
+// iOS exposes the bundled fonts by PostScript name, not by asset filename.
+export const fonts =
+  Platform.OS === 'ios'
+    ? {
+        regular: 'NotoSans-Regular',
+        medium: 'NotoSans-Medium',
+        semibold: 'NotoSans-SemiBold',
+        bold: 'NotoSans-Bold',
+      }
+    : {
+        regular: 'NotoSans_400Regular',
+        medium: 'NotoSans_500Medium',
+        semibold: 'NotoSans_600SemiBold',
+        bold: 'NotoSans_700Bold',
+      };
 
 // Menlo on iOS, the system monospace elsewhere.
 export const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });

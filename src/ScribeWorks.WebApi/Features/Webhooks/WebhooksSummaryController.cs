@@ -8,6 +8,7 @@ namespace ScribeWorks.WebApi.Features.Webhooks;
 [Route("api/webhooks/summary")]
 public class WebhooksSummaryController(IWebhookLists lists) : ApiControllerBase
 {
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet]
     [ProducesResponseType<WebhooksSummaryView>(StatusCodes.Status200OK)]
     public Task<WebhooksSummaryView> Get() => lists.SummaryAsync();

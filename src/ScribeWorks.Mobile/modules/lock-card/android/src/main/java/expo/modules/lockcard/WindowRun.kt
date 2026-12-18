@@ -8,13 +8,19 @@ data class WindowConstraintSpec(val network: Network, val requiresCharging: Bool
   enum class Network { UNMETERED, CONNECTED }
 
   companion object {
-    /** The four reasons of C1's `schedule`. Anything else is a bug in the caller and is refused. */
-    fun forReason(reason: String, delayMs: Long): WindowConstraintSpec = when (reason) {
-      "wifi" -> WindowConstraintSpec(Network.UNMETERED, false, 0)
-      "network" -> WindowConstraintSpec(Network.CONNECTED, false, 0)
-      "charging" -> WindowConstraintSpec(Network.CONNECTED, true, 0)
-      "later" -> WindowConstraintSpec(Network.CONNECTED, false, delayMs.coerceAtLeast(0))
-      else -> throw IllegalArgumentException("Unknown schedule reason: $reason")
+    /**
+     * The four reasons of C1's `schedule`. Anything else is a bug in the caller and is refused. Every reason keeps its
+     * delay: JS asks for one after a window that did nothing, when the constraint may hold already.
+     */
+    fun forReason(reason: String, delayMs: Long): WindowConstraintSpec {
+      val delay = delayMs.coerceAtLeast(0)
+      return when (reason) {
+        "wifi" -> WindowConstraintSpec(Network.UNMETERED, false, delay)
+        "network" -> WindowConstraintSpec(Network.CONNECTED, false, delay)
+        "charging" -> WindowConstraintSpec(Network.CONNECTED, true, delay)
+        "later" -> WindowConstraintSpec(Network.CONNECTED, false, delay)
+        else -> throw IllegalArgumentException("Unknown schedule reason: $reason")
+      }
     }
   }
 }

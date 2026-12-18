@@ -73,4 +73,12 @@ describe('WhatLeavesPanel', () => {
       /goes to your server and on to the speech provider your admin picked/,
     );
   });
+
+  it('WhatLeavesPanel_ListsPhoneAndAppDetails', async () => {
+    await renderPanel(storeOn(null));
+
+    expect(await screen.findByText('• Phone and app details')).toBeOnTheScreen();
+    // The sentence that explains it lives in the sheet only.
+    expect(screen.queryByText(/With each transcript/)).toBeNull();
+  });
 });

@@ -164,6 +164,10 @@ export type RecordingPage = {
   webhooks: RecordingWebhooks | null; // owner only
   summary: SummaryCard;
   cleanup: CleanupView;
+  // SCR-1425: the person joined the training program and this is their recording with audio on the server.
+  canCorrect: boolean;
+  // While clean-up runs: "Cleaning up… You can correct lines when it's done." Otherwise null.
+  correctWaitLabel: string | null;
 };
 
 // PATCH /api/recordings/{id}

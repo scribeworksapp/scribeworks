@@ -74,6 +74,45 @@ class WorkflowAndGemfileTests(unittest.TestCase):
             self.assertIn("(github.event_name == 'push' || inputs.listing)", job)
             self.assertIn(f"""contains(fromJSON('["all", "{platform}"]'), needs.guard.outputs.platform)""", job)
 
+    def test_journey_job_needs_the_build_and_is_the_only_one_that_writes(self):
+        text = (ROOT / ".github" / "workflows" / "mobile-release.yml").read_text()
+        job = self.job(text, "publish-journey")
+        self.assertIn("needs: build\n", job)
+        self.assertIn("needs.build.result == 'success'", job)
+        self.assertIn("contents: write", job)
+        self.assertEqual(1, text.count("contents: write"))
+        self.assertIn("permissions:\n  contents: read\n", text[:text.index("\njobs:")])
+
+    def test_journey_job_names_the_release_after_the_run_number_and_never_blocks_another_job(self):
+        text = (ROOT / ".github" / "workflows" / "mobile-release.yml").read_text()
+        job = self.job(text, "publish-journey")
+        self.assertIn("APP_VERSION_PATCH: ${{ github.run_number }}", job)
+        self.assertIn("python3 store/app_version.py --print", job)
+        self.assertIn('tag="app-v$APP_VERSION"', job)
+        self.assertIn("--prerelease --latest=false", job)
+        self.assertIn('--target "$GITHUB_SHA"', job)
+        self.assertIn("--clobber", job)
+        for other in re.findall(r"^  ([a-z-]+):$", text[text.index("\njobs:"):], re.M):
+            if other != "publish-journey":
+                self.assertNotIn("publish-journey", self.job(text, other).split("steps:")[0], other)
+
+    def test_app_compat_runs_both_checks_and_the_second_runs_after_a_failed_first(self):
+        text = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+        job = self.job(text, "app-compat")
+        self.assertIn("fetch-depth: 0", job)
+        self.assertIn("filter: blob:none", job)
+        self.assertIn("needs.changes.outputs.appcompat == 'true'", job)
+        self.assertIn("run: dotnet run --configuration Release --project src/ScribeWorks.AppCompat\n", job)
+        self.assertIn("-- journeys --old-servers", job)
+        self.assertIn("!cancelled()", job[job.index("older servers"):])
+        self.assertNotIn("continue-on-error", job)
+
+    @staticmethod
+    def job(text, name):
+        start = text.index(f"\n  {name}:") + 1
+        following = re.search(r"^  [a-z-]+:$", text[start + 1:], re.M)
+        return text[start:start + 1 + following.start()] if following else text[start:]
+
 
 if __name__ == "__main__":
     unittest.main()

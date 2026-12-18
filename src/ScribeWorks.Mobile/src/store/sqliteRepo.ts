@@ -9,6 +9,7 @@ import type {
   PipelineStage,
   Segment,
   SpeakerTurn,
+  TranscriptionRun,
 } from '../core/recordings/types';
 import type { LanguageSpan } from '../core/languages/spans';
 import type { SourceKind } from '../core/sources/types';
@@ -49,6 +50,7 @@ interface Row {
   speakers: string | null;
   languages: string | null;
   transcript_pending: number | null;
+  transcription: string | null;
 }
 
 function toRecording(row: Row): LocalRecording {
@@ -82,6 +84,8 @@ function toRecording(row: Row): LocalRecording {
   if (row.speakers !== null) rec.speakers = JSON.parse(row.speakers) as PhoneSpeakers;
   if (row.languages !== null) rec.languages = JSON.parse(row.languages) as LanguageSpan[];
   if (row.transcript_pending !== null) rec.transcriptPending = row.transcript_pending === 1;
+  if (row.transcription !== null)
+    rec.transcription = JSON.parse(row.transcription) as TranscriptionRun;
   return rec;
 }
 
@@ -112,6 +116,9 @@ const patchColumns: Record<keyof RecordingPatch, (v: never) => Record<string, Sq
   languages: (v: LanguageSpan[] | undefined) => ({ languages: v ? JSON.stringify(v) : null }),
   transcriptPending: (v: boolean | undefined) => ({
     transcript_pending: v === undefined ? null : v ? 1 : 0,
+  }),
+  transcription: (v: TranscriptionRun | undefined) => ({
+    transcription: v ? JSON.stringify(v) : null,
   }),
 };
 

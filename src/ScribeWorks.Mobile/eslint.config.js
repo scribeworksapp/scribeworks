@@ -8,7 +8,7 @@ const testSupportImports = ['**/test-support', '**/test-support/**'];
 
 module.exports = tseslint.config(
   // fixtures/ holds code that breaks these rules on purpose (src/lint.test.ts lints it).
-  { ignores: ['android', 'ios', 'dist', '.expo', 'expo-env.d.ts', 'fixtures'] },
+  { ignores: ['android', 'ios', 'dist', 'dist-journey', '.expo', 'expo-env.d.ts', 'fixtures'] },
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   eslint.configs.recommended,
   tseslint.configs.recommended,
@@ -24,6 +24,13 @@ module.exports = tseslint.config(
   {
     files: ['scripts/*.mjs'],
     languageOptions: { globals: { URL: 'readonly' } },
+  },
+  {
+    // The journey's build and dev-run scripts run in Node.
+    files: ['journey/*.mjs'],
+    languageOptions: {
+      globals: { process: 'readonly', console: 'readonly', fetch: 'readonly', URL: 'readonly' },
+    },
   },
   {
     // The UI kit takes every colour from useTheme(): no hex or rgba() literals.

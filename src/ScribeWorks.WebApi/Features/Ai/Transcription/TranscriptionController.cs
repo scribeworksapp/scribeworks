@@ -44,6 +44,7 @@ public partial class TranscriptionController(ITranscriptionService transcription
     }
 
     [HttpPost]
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [RequestSizeLimit(MAX_JSON_BYTES)]
     [Consumes("application/json")]
     [ProducesResponseType<TranscriptionView>(StatusCodes.Status200OK)]

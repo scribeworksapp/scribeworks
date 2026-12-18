@@ -1,0 +1,52 @@
+{
+  "open": {
+    "voice": [
+      "VoiceProfilePage.state",
+      "VoicePlace.kind",
+      "ChunkResult.reason",
+      "TestResult.strength",
+      "PhoneVoiceProfile.state"
+    ],
+    "recordings": [
+      "RecordingPageView.sourceKind",
+      "RecordingPageView.access",
+      "RecordingRow.sourceKind",
+      "RecordingRow.access",
+      "SourceCount.kind",
+      "SummaryCardView.state",
+      "CleanupView.state",
+      "CleanupView.mode",
+      "CleanupView.defaultMode",
+      "CleanupView.openIn",
+      "CleanupModeView.id",
+      "CleanupBannerView.kind",
+      "CleanupActionView.kind",
+      "CleanupSettingsView.openIn",
+      "CleanupSettingsView.defaultMode",
+      "CleanupModelView.state",
+      "SpeakersView.state",
+      "SpeakersView.source",
+      "SpeakerRow.match"
+    ],
+    "account": [
+      "MeView.state",
+      "AuthOptionsView.mode",
+      "AuthOptionsView.signupMode",
+      "TaskModelView.task",
+      "TaskModelView.where",
+      "TaskModelView.fallbackWhere",
+      "RecordingAiTaskView.task",
+      "RecordingAiTaskView.where",
+      "RegenerateOptionView.where",
+      "AiProviderStepView.reason",
+      "WhoCanJoinStepView.reason",
+      "SignUpSettingsView.mode",
+      "PhoneTermView.list",
+      "TermRowView.flags"
+    ]
+  },
+  "closed": {
+    "AgentRow.status": "The phone never reads it: it reads only the count and summaryLabel of the agents page, so a new value cannot change anything on screen.",
+    "RecordingsPageView.owner": "The phone never reads it: the list only echoes the owner filter the phone sent in the request (mine, others or all), and no screen uses the echo."
+  }
+}

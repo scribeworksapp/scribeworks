@@ -1,3 +1,4 @@
+import * as Device from 'expo-device';
 import * as SecureStore from 'expo-secure-store';
 import { createLiveConnection } from '@scribeworks/core';
 import { createAuthHeaderSource } from '../auth/createAuthHeaderSource';
@@ -5,6 +6,7 @@ import { createEntraSignIn } from '../signIn/entra/expoEntraSignIn';
 import { createSecureEntraTokenStore } from '../signIn/entra/secureEntraTokenStore';
 import { createAdminSetup } from './adminSetup';
 import { createAi } from './ai';
+import { createTranscription } from './transcription';
 import { createApi } from './api';
 import { createHapticsSettings } from './hapticsSettings';
 import { createDecoder } from './decoder';
@@ -44,8 +46,11 @@ import { createUploadStage } from './uploadStage';
 import { createVocabularyStore, createVocabularySync } from './vocabulary';
 import { createAgents } from './agents';
 import { createVoicePrintStore } from './voicePrintStore';
+import { appVersion, versionWithBuild } from '../settings/summaries/about';
 import { createVoicePrintSync } from './voicePrintSync';
 import { createVoiceProfileApi } from './voiceProfileApi';
+import { createImproveTranscription } from './improveTranscription';
+import { createAccount } from './account';
 import { createWebhooks } from './webhooks';
 import { createFileWindowStore } from '../speakers/fileWindowStore';
 import { createExpoWindowFiles } from '../speakers/expoWindowFiles';
@@ -55,21 +60,41 @@ export function createServices(): Services {
   const session = createSession();
   const entraTokens = createSecureEntraTokenStore(SecureStore, sessionSecureOptions);
   const entraSignIn = createEntraSignIn(Date.now);
-  const authHeaders = createAuthHeaderSource(session, entraTokens, entraSignIn, Date.now);
+  const authHeaders = createAuthHeaderSource(
+    session,
+    entraTokens,
+    entraSignIn,
+    Date.now,
+    appVersion().version,
+  );
   const api = createApi(session, authHeaders);
   const uploadSettings = createUploadSettings();
   const vocabularyStore = createVocabularyStore();
   const cloudKey = createCloudKey();
-  const transcriber = createTranscriber(vocabularyStore, cloudKey, {
-    serverUrl: () => session.get()?.serverUrl ?? null,
-    headers: () => authHeaders.headers(),
-  });
+  const transcriber = createTranscriber(
+    vocabularyStore,
+    cloudKey,
+    createTranscription(session, authHeaders),
+  );
   const decoder = createDecoder();
   const power = createPower();
   const models = createModels();
   const thermal = createThermal();
   const mobileDataOnce = createMobileDataOnce();
-  const transcribeStage = createTranscribeStage({ transcriber, decoder, models, power, thermal });
+  const transcribeStage = createTranscribeStage({
+    transcriber,
+    decoder,
+    models,
+    power,
+    thermal,
+    device: {
+      // Left out when the build does not say, rather than sending "unknown".
+      ...(appVersion().version !== 'unknown' ? { appVersion: versionWithBuild() } : {}),
+      ...(Device.osName || Device.osVersion
+        ? { osVersion: [Device.osName, Device.osVersion].filter(Boolean).join(' ') }
+        : {}),
+    },
+  });
   const speakerWindows = createFileWindowStore(createExpoWindowFiles());
   const speakerModels = createSpeakerModels();
   const speakerSettings = createSpeakerSettings();
@@ -99,7 +124,9 @@ export function createServices(): Services {
     speakers,
     pendingNames: createPendingNames(),
     webhooks: createWebhooks(session, authHeaders),
+    improveTranscription: createImproveTranscription(session, authHeaders),
     agents: createAgents(session, authHeaders),
+    account: createAccount(session, authHeaders),
     ai: createAi(session, authHeaders),
     adminSetup: createAdminSetup(session, authHeaders),
     session,

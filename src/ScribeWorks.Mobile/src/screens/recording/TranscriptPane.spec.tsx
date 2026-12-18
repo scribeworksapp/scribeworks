@@ -209,6 +209,16 @@ describe('recording screen with speakers', () => {
     expect(mockProps.transcript?.playingIndex).toBe(0);
   });
 
+  it('Screen_WhenSpeakerStateIsUnknown_ShouldShowTheSpeakersItHasAndNoFindingLine', async () => {
+    await setupWithSpeakers({ state: 'unknown' });
+    await waitFor(() => expect(mockProps.transcript).toBeDefined());
+
+    expect(mockProps.transcript?.view.speakers.rows).toHaveLength(4);
+    expect(screen.queryByText('Hello there')).toBeNull();
+    expect(screen.queryByTestId('status-line')).toBeNull();
+    expect(screen.queryByText(/Finding speakers/)).toBeNull();
+  });
+
   it('Screen_OnSeek_ShouldMoveThePlayer', async () => {
     await setupWithSpeakers();
     await waitFor(() => expect(mockProps.transcript).toBeDefined());

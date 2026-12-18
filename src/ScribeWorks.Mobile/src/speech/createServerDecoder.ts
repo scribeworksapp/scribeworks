@@ -1,4 +1,5 @@
-import { appUrl } from '../upload/appUrl';
+import type { TranscriptionApi } from '../core/transcribe/TranscriptionApi';
+import { ApiFailure } from '../core/upload/RecordingsApi';
 import { createCloudDecoder } from './cloudDecoder';
 import type { Decoder } from './types';
 import { encodeWav, toBase64 } from './wav';
@@ -22,20 +23,17 @@ export class ServerSpeechError extends Error {
 }
 
 export interface ServerDecoderDeps {
-  // The signed-in server's address, or null when signed out.
-  serverUrl: () => string | null;
-  // The headers that sign the next call (the same ones every other call to the server uses).
-  headers: () => Promise<Record<string, string>>;
-  fetch?: typeof fetch;
+  // The phone's client for the server's transcription endpoint.
+  api: TranscriptionApi;
   sleep?: (ms: number) => Promise<void>;
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-async function errorCode(response: Response): Promise<string> {
+function errorCode(body: string): string {
   try {
-    const body = (await response.json()) as { error?: unknown };
-    return typeof body.error === 'string' ? body.error : '';
+    const parsed = JSON.parse(body) as { error?: unknown };
+    return typeof parsed.error === 'string' ? parsed.error : '';
   } catch {
     return '';
   }
@@ -50,24 +48,14 @@ const providerTexts: Record<string, string> = {
 
 // A decoder that sends each phrase to the server's own speech model (Settings › AI › Transcription) as a WAV file in JSON.
 // The audio goes to the server and on to the provider an admin chose; the server keeps none of it.
-export function createServerDecoder({
-  serverUrl,
-  headers,
-  fetch: fetchIt = fetch,
-  sleep = defaultSleep,
-}: ServerDecoderDeps): Decoder {
+export function createServerDecoder({ api, sleep = defaultSleep }: ServerDecoderDeps): Decoder {
   let released = false;
 
-  async function once(url: string, body: string): Promise<Response> {
+  async function once(body: string): Promise<{ status: number; body: string }> {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), REQUEST_TIMEOUT_MS);
     try {
-      return await fetchIt(url, {
-        method: 'POST',
-        headers: { ...(await headers()), 'Content-Type': 'application/json' },
-        body,
-        signal: stop.signal,
-      });
+      return await api.transcribe(body, stop.signal);
     } finally {
       clearTimeout(timer);
     }
@@ -75,10 +63,6 @@ export function createServerDecoder({
 
   // One request, retried on a dropped connection, a timeout, 429, 5xx and a provider that is briefly down; a refusal is final.
   async function request(samples: Float32Array, hint: string) {
-    const base = serverUrl();
-    if (!base)
-      throw new ServerSpeechError('Sign in to your server to use its speech model.', 'signin');
-    const url = appUrl(base, '/api/transcriptions');
     const body = JSON.stringify({
       input_audio: { data: toBase64(encodeWav(samples, SAMPLE_RATE)), format: 'wav' },
       ...(hint !== '' && { language: hint }),
@@ -87,37 +71,40 @@ export function createServerDecoder({
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       if (attempt > 0) await sleep(BACKOFF_MS[attempt - 1]!);
       if (released) throw new Error('The decoder was released.');
-      let response: Response;
+      let answer: { status: number; body: string };
       try {
-        response = await once(url, body);
-      } catch {
+        answer = await once(body);
+      } catch (error) {
+        if (error instanceof ApiFailure && error.kind === 'unauthorized') {
+          throw new ServerSpeechError('Sign in to your server to use its speech model.', 'signin');
+        }
         last = 'no connection';
         continue;
       }
-      if (response.ok) {
-        const json = (await response.json()) as { text?: unknown; language?: unknown };
+      if (answer.status >= 200 && answer.status < 300) {
+        const json = JSON.parse(answer.body) as { text?: unknown; language?: unknown };
         return { text: typeof json.text === 'string' ? json.text.trim() : '', lang: json.language };
       }
-      if (response.status === 401 || response.status === 403) {
+      if (answer.status === 401 || answer.status === 403) {
         throw new ServerSpeechError(
           'Sign in to your server again to use its speech model.',
           'signin',
         );
       }
-      const code = await errorCode(response);
-      if (response.status === 409) {
+      const code = errorCode(answer.body);
+      if (answer.status === 409) {
         throw new ServerSpeechError(
           'Your server has no speech model yet. An admin sets one in Settings › AI.',
           'not_set_up',
         );
       }
       if (providerTexts[code]) throw new ServerSpeechError(providerTexts[code], 'provider');
-      if (response.status === 408 || response.status === 429 || response.status >= 500) {
-        last = `HTTP ${response.status}`;
+      if (answer.status === 408 || answer.status === 429 || answer.status >= 500) {
+        last = `HTTP ${answer.status}`;
         continue;
       }
       throw new ServerSpeechError(
-        `Your server refused the audio (HTTP ${response.status}).`,
+        `Your server refused the audio (HTTP ${answer.status}).`,
         'refused',
       );
     }

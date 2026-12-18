@@ -7,12 +7,17 @@ and the people who connect an agent.
 ## The endpoint
 
 The server answers MCP over streamable HTTP at `<server>/mcp`, where `<server>` is `SCRIBEWORKS_PUBLIC_URL`, or the
-address of the request when that is unset. Settings › Agents shows the exact address, with copy-and-paste setup for Claude
-(claude.ai and Claude Code), Cursor, ChatGPT and other clients. Every call is checked on its own, so there are no sessions
-to lose and nothing to configure for more than one instance.
+address of the request when that is unset. Settings › Agents shows that address, with copy-and-paste setup for Claude
+(claude.ai and Claude Code), Cursor, ChatGPT and other clients, unless `SCRIBEWORKS_MCP_URL` is set. Every call is
+checked on its own, so there are no sessions to lose and nothing to configure for more than one instance.
 
 Set `SCRIBEWORKS_PUBLIC_URL` to the address people really use. The addresses an agent is told about are built from it
 when it is set, so a proxy that rewrites the host can't change them.
+
+Set `SCRIBEWORKS_MCP_URL` when the address to paste is a gateway in front of `/mcp`, such as
+`https://gateway.example/scribe-works/mcp`. Settings › Agents copies that address. The server still answers at `/mcp`,
+and OAuth still names `<SCRIBEWORKS_PUBLIC_URL>/mcp` as its resource. A path is allowed. A user name, query or fragment
+stops the server from starting. Unset, Settings copies `<server>/mcp`.
 
 ## Connecting an agent
 
@@ -24,9 +29,9 @@ Agents sign in with OAuth. The person doesn't paste a key anywhere.
 2. The agent opens `/oauth/authorize` in the person's browser. ScribeWorks shows a consent page with the agent's name,
    its address and where the person goes afterwards. If they aren't signed in, it asks them to sign in first. A person
    still waiting for approval sees a waiting notice instead.
-3. The consent page always grants reading: recordings, transcripts and summaries. When the agent also asks to rename, a
-   box for "Rename recordings and speakers" is ticked, and the person can untick it to keep the agent read-only. Deny
-   sends the agent back with an access-denied error and saves nothing.
+3. The consent page always grants reading: recordings, transcripts, summaries and vocabulary. When the agent also asks to
+   rename, a box for "Rename recordings and speakers, and edit your vocabulary" is ticked, and the person can untick it
+   to keep the agent read-only. Deny sends the agent back with an access-denied error and saves nothing.
 4. On Allow, the agent swaps the code for tokens at `/oauth/token`. An access token lasts one hour and the agent renews it
    with a refresh token that lasts 30 days. After 30 days without a renewal the connection shows "Sign-in expired" and the
    person connects again.
@@ -37,7 +42,7 @@ own scheme such as `cursor://`. A request that has expired, or was already answe
 ## What an agent can do
 
 An agent can reach only the recordings its person owns. A recording someone shared with them is not included. It can't
-delete anything, download audio or change settings.
+delete anything or change settings.
 
 | Tool | What it does | Needs |
 |---|---|---|
@@ -45,13 +50,18 @@ delete anything, download audio or change settings.
 | `search_recordings` | Searches titles and what was said. Each hit has the line, its time, who said it and a link that opens the recording at that moment | Read |
 | `get_recording` | One recording: when, how long, its main language, how many 15-minute transcript pages there are, and its speakers with their ids | Read |
 | `get_transcript` | The transcript, at most 15 minutes of audio at a time, with each line's time, speaker and link. Paged | Read |
+| `get_audio_link` | A link to the recording's audio, so the file can go straight to disk (`curl -o`) without passing through the model. The link needs no sign-in and stops working after 1 hour. The result has the link, when it expires, the content type, a suggested file name and the duration. A recording with no stored audio gives an error | Read |
 | `get_summary` | The summary: overview, then sections with their items, owners and times | Read |
 | `list_action_items` | Action items from summaries, for one recording or a date range, with owner and link | Read |
 | `rename_recording` | Changes a recording's title | Rename |
 | `rename_speaker` | Names a speaker, or puts "Speaker N" back | Rename |
+| `list_vocabulary` | The words in the person's own vocabulary, each with how to write it and the forms clean-up hears instead. Optional search. Paged | Read |
+| `add_vocabulary_word` | Adds a word to the person's own vocabulary. With `cleanUpAgain`, it also cleans up again their recordings whose raw text has a heard-as form | Rename |
+| `update_vocabulary_word` | Changes a word in the person's own vocabulary. Fields left out stay as they are. Takes `cleanUpAgain` too | Rename |
 
-An agent with read access only gets a "not allowed" answer from the two rename tools. `get_transcript` takes a `version` of
-`raw` or `clean`; see the note in [Known limits](#known-limits).
+An agent with read access only gets a "not allowed" answer from the two rename tools and the two vocabulary write tools.
+Agents change only the person's own vocabulary, never the server's list. `get_transcript` takes a `version` of `clean`
+(the default) or `raw`; see the note in [Known limits](#known-limits).
 
 ## Seeing and revoking
 
@@ -66,9 +76,10 @@ Turning off or rejecting a person also revokes every agent they connected.
 ## Through an MCP gateway
 
 Some deployments put an MCP gateway in front of ScribeWorks. The gateway signs people in upstream and tells ScribeWorks who is
-calling by setting a request header on `/mcp`. Set `SCRIBEWORKS_MCP_GATEWAY_EMAIL_HEADER` to that header's name (for example
-`x-user-email`). The value must be exactly one usable email address. On a request whose raw path is exactly `/mcp`, ScribeWorks
-trusts that header and the agent bearer is not needed. Unset or blank, `/mcp` accepts only OAuth agent bearers as today.
+calling by setting a request header on `/mcp`. Set `SCRIBEWORKS_MCP_URL` to the gateway address people paste into an agent,
+and `SCRIBEWORKS_MCP_GATEWAY_EMAIL_HEADER` to that header's name (for example `x-user-email`). The header's value must be
+exactly one usable email address. On a request whose raw path is exactly `/mcp`, ScribeWorks
+trusts that header and the agent bearer is not needed. When the header name is unset or blank, `/mcp` accepts only OAuth agent bearers as today.
 
 This setting does not make the header trustworthy by itself. A correct deployment **must**:
 
@@ -103,5 +114,6 @@ agent page that is not a pass-through: it opens in the person's browser, so the 
 
 ## Known limits
 
-- `get_transcript` with `version: clean` returns the raw transcript and says so in its `note`, even though clean-up exists.
+- `get_transcript` returns the cleaned-up text by default. A recording that was never cleaned up comes back raw, and `note` says so. Ask for `version: raw` to get the raw text.
+- An audio link works for anyone who has it until it expires, even for a recording that is left out of webhooks. Ask for a new one when it runs out.
 - Agents see only what a person owns, never what was shared with them.

@@ -1,3 +1,5 @@
+using ScribeWorks.WebApi.Infrastructure;
+
 namespace ScribeWorks.WebApi.Features.Vocabulary.Contracts;
 
 // One word in the vocabulary page. Flags: commonWord (a heard-as form is an everyday word), overridesServer, spellingOnly (no heard-as form).
@@ -11,5 +13,5 @@ public sealed record TermRowView(
     string LastAppliedLabel,
     string AddedLabel,
     string AddedByLabel,
-    IReadOnlyList<string> Flags,
+    [param: PhoneValues("commonWord", "overridesServer", "spellingOnly")] IReadOnlyList<string> Flags,
     int CleaningCount);

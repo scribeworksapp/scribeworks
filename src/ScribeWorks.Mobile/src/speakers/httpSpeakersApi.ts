@@ -7,6 +7,7 @@ import type {
   SpeakersApi,
   SpeakersView,
 } from '../core/speakers/SpeakersApi';
+import { readSpeakersView } from '../core/recordings/readRecordingPage';
 import { ApiFailure } from '../core/upload/RecordingsApi';
 import { appUrl } from '../upload/appUrl';
 import { failureFor, type HttpPorts } from '../upload/httpRecordingsApi';
@@ -48,7 +49,7 @@ export function createHttpSpeakersApi(
   const readPage = ({ base, body }: { base: string; body: string }): RecordingSpeakers => {
     const page = JSON.parse(body) as RecordingPage;
     return {
-      speakers: page.speakers,
+      speakers: readSpeakersView(page.speakers),
       segments: page.segments,
       audioUrl: page.audioUrl ? appUrl(base, page.audioUrl) : null,
     };

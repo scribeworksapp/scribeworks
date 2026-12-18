@@ -12,6 +12,7 @@ namespace ScribeWorks.WebApi.Features.Summaries;
 [Route("api/recordings/{id:guid}/summary")]
 public class SummaryController(ISummaryService summaries) : ApiControllerBase
 {
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet]
     [ProducesResponseType<SummaryCardView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]

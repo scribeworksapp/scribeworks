@@ -156,6 +156,18 @@ describe('sqlite repo', () => {
     expect(await db.all('PRAGMA user_version')).toEqual([{ user_version: migrations.length }]);
   });
 
+  it('keeps the transcription details of a row', async () => {
+    const repo = createSqliteRepo(createBetterSqliteDb(), options());
+    const { recording } = await repo.add(newRecording);
+    const run = { modelId: 'whisper-small', transcribingMs: 9, heatPauses: 1, batteryPauses: 2 };
+
+    expect((await repo.update(recording.id, { transcription: run })).transcription).toEqual(run);
+    expect((await repo.get(recording.id))?.transcription).toEqual(run);
+    expect((await repo.update(recording.id, { transcription: undefined })).transcription).toBe(
+      undefined,
+    );
+  });
+
   it('bookmarks: a saved row goes through buildCreateRequest with them', async () => {
     const repo = createSqliteRepo(createBetterSqliteDb(), options());
     const { recording } = await repo.add({ ...newRecording, bookmarksMs: [4200, 17500] });

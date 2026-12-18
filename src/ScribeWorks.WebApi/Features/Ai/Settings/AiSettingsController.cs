@@ -9,6 +9,7 @@ namespace ScribeWorks.WebApi.Features.Ai.Settings;
 [Route("api/settings/ai")]
 public class AiSettingsController(IAiSettingsService settings) : ApiControllerBase
 {
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet]
     [ProducesResponseType<AiSettingsView>(StatusCodes.Status200OK)]
     public Task<AiSettingsView> Get() => settings.GetAsync();

@@ -1,3 +1,4 @@
+import type { OrUnknown } from '../compat/known';
 import type { SourceKind } from '../sources/types';
 import type { Segment } from '../recordings/types';
 import type { LanguageSpan } from '../languages/spans';
@@ -55,6 +56,19 @@ export interface PhoneSpeakersRequest {
   segments: (number | null)[];
 }
 
+// SCR-1425 C2 (D32): how the transcript was made, for everyone, with the first upload and with Transcribe again. Each field
+// is sent only when the phone knows it. finishedAt is ISO 8601 with an offset.
+export interface TranscriptionDetails {
+  modelFileVersion?: string;
+  appVersion?: string;
+  osVersion?: string;
+  finishedAt?: string;
+  transcribingMs?: number;
+  heatPauses?: number;
+  batteryPauses?: number;
+  vocabularyHints?: boolean;
+}
+
 // C1 request body. Dates are ISO 8601 with an offset.
 export interface CreateRecordingRequest {
   sourceKind: SourceKind;
@@ -77,6 +91,8 @@ export interface CreateRecordingRequest {
   speakers?: PhoneSpeakersBlock;
   // The languages on while recording (K6); sent only when the recording has them.
   languages?: LanguageSpan[];
+  // D32: sent when the phone has details of the transcription.
+  transcription?: TranscriptionDetails;
 }
 
 // K7 request body: PUT /api/recordings/{id}/transcript. Replaces the uploaded transcript of a recording.
@@ -88,6 +104,8 @@ export interface ReplaceTranscriptRequest {
   languages: LanguageSpan[];
   segments: Segment[];
   speakers?: PhoneSpeakersBlock;
+  // D32: sent when the phone has details of the transcription.
+  transcription?: TranscriptionDetails;
 }
 
 // C3 /api/me.
@@ -96,18 +114,24 @@ export interface Me {
   name: string | null;
   email: string | null;
   photoUrl: string | null;
-  state: 'approved' | 'pending' | null;
+  state: OrUnknown<'approved' | 'pending' | 'rejected'> | null;
   isAdmin: boolean;
 }
 
 // C4 as the phone reads it. The nullable fields are typed by hand: the golden's first row holds a null in every
 // field that is null on either kind of row.
-export type ServerRowAccess = 'owner' | 'view' | 'link';
+export const serverRowAccesses = ['owner', 'view', 'link'] as const;
+export type ServerRowAccess = OrUnknown<(typeof serverRowAccesses)[number]>;
+
+// The kinds this build can name; the server may add more. A reply holds OrUnknown<SourceKind>, a request SourceKind.
+export const serverSourceKinds: readonly SourceKind[] = ['mic', 'file', 'plaud'];
+
+export const serverPageAccesses = ['owner', 'viewer'] as const;
 
 export interface SharedRecordingRow {
   id: string;
   title: string;
-  sourceKind: SourceKind;
+  sourceKind: OrUnknown<SourceKind>;
   sourceLabel: string;
   recordedLabel: string;
   lengthLabel: string;
@@ -127,7 +151,7 @@ export interface SharedRecordingRow {
 // GET /api/recordings?owner=others
 export interface SharedRecordingsPage {
   rows: SharedRecordingRow[];
-  sources: { kind: SourceKind; label: string; count: number }[];
+  sources: { kind: OrUnknown<SourceKind>; label: string; count: number }[];
   total: number;
   totalDurationMs: number;
   isEmpty: boolean;
@@ -150,7 +174,7 @@ export interface ServerRecordingLanguages {
 export interface ServerRecordingPage {
   id: string;
   title: string;
-  sourceKind: SourceKind;
+  sourceKind: OrUnknown<SourceKind>;
   sourceLabel: string;
   recordedLabel: string;
   uploadedLabel: string | null;
@@ -168,7 +192,7 @@ export interface ServerRecordingPage {
   audioLabel: string | null;
   segments: ServerSegment[];
   speakers: SpeakersView;
-  access: 'owner' | 'viewer';
+  access: OrUnknown<(typeof serverPageAccesses)[number]>;
   ownerName: string;
   sharingLabel: string | null;
   sharedLabel: string | null;
@@ -180,6 +204,9 @@ export interface ServerRecordingPage {
   summary: SummaryCard;
   // The clean-up view (C-CL1): the viewer's own default mode and open-in setting, and the recording's state.
   cleanup: CleanupView;
+  // SCR-1425: the web's Correct. The phone never edits a transcript (D1), so it reads neither.
+  canCorrect: boolean;
+  correctWaitLabel: string | null;
 }
 
 export type ApiFailureKind =

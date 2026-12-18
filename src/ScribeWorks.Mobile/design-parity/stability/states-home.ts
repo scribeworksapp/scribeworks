@@ -42,23 +42,33 @@ function lazyBelow(load: () => Promise<Record<string, unknown>>, name: string) {
   return () => createElement(Suspense, { fallback: null }, createElement(Lazy));
 }
 
-async function sessionOf(me: {
-  name: string;
-  email: string;
-  state: 'approved' | 'pending';
-  isAdmin: boolean;
-}) {
-  const [{ createFakeSessionStore }, { createFakeAuthHeaderSource }] = await Promise.all([
-    import('../../src/core/session/fakeSessionStore'),
-    import('../../src/auth/fakeAuthHeaderSource'),
-  ]);
+async function sessionOf(
+  me: {
+    name: string;
+    email: string;
+    state: 'approved' | 'pending';
+    isAdmin: boolean;
+  },
+  stuck = false,
+) {
+  const [{ createFakeSessionStore }, { createFakeAuthHeaderSource }, { createFakeAccountApi }] =
+    await Promise.all([
+      import('../../src/core/session/fakeSessionStore'),
+      import('../../src/auth/fakeAuthHeaderSource'),
+      import('../../src/core/account/fakeAccountApi'),
+    ]);
   const session = createFakeSessionStore({
     serverUrl: 'https://scribe.example.com',
     secret: 'swd_harness',
     deviceId: 'd1',
     me: { signedIn: true, photoUrl: null, ...me },
   });
-  return { session, authHeaders: createFakeAuthHeaderSource(session) };
+  const real = createFakeAuthHeaderSource(session);
+  // `stuck` makes every call that needs the sign-in header wait; the account client is built over the same header source.
+  const authHeaders = stuck
+    ? { ...real, headers: () => new Promise<never>(() => undefined) }
+    : real;
+  return { session, authHeaders, account: createFakeAccountApi(session, authHeaders) };
 }
 
 const adminSession = () =>
@@ -66,18 +76,15 @@ const adminSession = () =>
 
 // A signed-in phone as `member`, `admin` or `pending`; `stuck` makes every call that needs the sign-in header wait.
 async function account(kind: string, stuck: boolean) {
-  const base = await sessionOf({
-    name: 'Priya Shah',
-    email: 'priya@example.com',
-    state: kind === 'pending' ? 'pending' : 'approved',
-    isAdmin: kind === 'admin',
-  });
-  return stuck
-    ? {
-        ...base,
-        authHeaders: { ...base.authHeaders, headers: () => new Promise<never>(() => undefined) },
-      }
-    : base;
+  return sessionOf(
+    {
+      name: 'Priya Shah',
+      email: 'priya@example.com',
+      state: kind === 'pending' ? 'pending' : 'approved',
+      isAdmin: kind === 'admin',
+    },
+    stuck,
+  );
 }
 
 async function memoryRepo() {

@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="ScribeWorks.WebApi/ScribeWorks.WebApi.csproj" />
   <Project Path="ScribeWorks.WebApi.Tests/ScribeWorks.WebApi.Tests.csproj" />
+  <Project Path="ScribeWorks.AppCompat/ScribeWorks.AppCompat.csproj" />
+  <Project Path="ScribeWorks.AppCompat.Tests/ScribeWorks.AppCompat.Tests.csproj" />
 </Solution>

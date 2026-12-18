@@ -1,0 +1,2 @@
+# Breaks the maintainers accepted on purpose, in the format of OasDelta's --err-ignore file.
+# Put a "# reason" line above each entry. A failing `api` run prints the exact line to add.

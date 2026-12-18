@@ -17,3 +17,5 @@ node_modules/
 # Gradle output of local Expo modules (from a local compile check).
 modules/*/android/build/
 modules/*/android/.gradle/
+# The journey file (pnpm run journey:build).
+/dist-journey

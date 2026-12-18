@@ -19,9 +19,9 @@ class WorkerWindowsTest {
     schedule("later", 90_000, calls)
     val U = WindowConstraintSpec.Network.UNMETERED
     val C = WindowConstraintSpec.Network.CONNECTED
-    assertEquals(WindowConstraintSpec(U, false, 0), calls[0].spec)
-    assertEquals(WindowConstraintSpec(C, false, 0), calls[1].spec)
-    assertEquals(WindowConstraintSpec(C, true, 0), calls[2].spec)
+    assertEquals(WindowConstraintSpec(U, false, 123), calls[0].spec)
+    assertEquals(WindowConstraintSpec(C, false, 123), calls[1].spec)
+    assertEquals(WindowConstraintSpec(C, true, 123), calls[2].spec)
     assertEquals(WindowConstraintSpec(C, false, 90_000), calls[3].spec)
   }
 

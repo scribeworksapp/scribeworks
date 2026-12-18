@@ -1,4 +1,5 @@
 import { memo, useCallback, useMemo, useRef } from 'react';
+import { serverSpeakersShown } from '../../core/speakers/serverSpeakersShown';
 import { FlatList, StyleSheet, Text, View, type ListRenderItem } from 'react-native';
 import { chromeText, FadeInRise, mono, space, Tappable, type, useTheme } from '../../theme';
 import { cleanLinesByIndex, textParts, type TranscriptRow } from './cleanup/cleanSegments';
@@ -53,7 +54,10 @@ export function TranscriptPane({ page }: { page: RecordingPage }) {
     ),
     [playingIndex, longestMs, seek, openActions, tags],
   );
-  if (page.speakersState === 'done' && speakersRecording) {
+  if (
+    speakersRecording &&
+    serverSpeakersShown(page.speakersState, speakersRecording.speakers.rows.length)
+  ) {
     return (
       <SpeakersTranscript
         view={speakersRecording}

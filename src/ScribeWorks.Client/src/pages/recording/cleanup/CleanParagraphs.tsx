@@ -2,6 +2,8 @@ import { Fragment, useEffect, useMemo, useRef } from 'react';
 import type { CleanupFix, CleanupSegment } from '../../../api/cleanupTypes';
 import type { SpeakerRow, TranscriptSegment } from '../../../api/recordingsTypes';
 import type { Match } from '../findMatches';
+import { CorrectButton } from '../correct/CorrectButton';
+import { LineEditor } from '../correct/LineEditor';
 import { groupTurns } from '../speakers/groupTurns';
 import { TurnHeader } from '../speakers/TurnHeader';
 import { selectionIsCollapsed } from './useTextSelection';
@@ -143,6 +145,8 @@ function Sentence({
       ref={refCallback}
       data-testid="cleanup-sentence"
       data-kept-raw={segment.keptRaw}
+      data-line-index={segment.index}
+      data-line-view="clean"
       aria-current={playing ? 'true' : undefined}
       role={plain ? 'button' : undefined}
       tabIndex={plain ? 0 : undefined}
@@ -163,7 +167,10 @@ function Sentence({
     >
       {pieces}
       {segment.keptRaw && (
-        <span className="ml-1 rounded-sm border border-edge px-1 text-[0.6875rem] not-italic text-ink-muted">
+        <span
+          data-not-line-text
+          className="ml-1 rounded-sm border border-edge px-1 text-[0.6875rem] not-italic text-ink-muted"
+        >
           kept raw
         </span>
       )}{' '}
@@ -225,17 +232,25 @@ export function CleanParagraphs({
               </button>
               <p className="text-[1.0625rem] leading-8 text-ink">
                 {paragraph.items.map(([segment, position]) => (
-                  <Sentence
+                  <LineEditor
                     key={segment.index}
-                    segment={segment}
-                    playing={segment.index === playingIndex}
-                    matches={indexed.filter(([m]) => m.segment === position)}
-                    activeMatch={activeMatch}
-                    onSeek={onSeek}
-                    refCallback={(el) => {
-                      sentenceRefs.current[position] = el;
-                    }}
-                  />
+                    index={segment.index}
+                    view="clean"
+                    text={segment.text}
+                  >
+                    <CorrectButton index={segment.index} view="clean">
+                      <Sentence
+                        segment={segment}
+                        playing={segment.index === playingIndex}
+                        matches={indexed.filter(([m]) => m.segment === position)}
+                        activeMatch={activeMatch}
+                        onSeek={onSeek}
+                        refCallback={(el) => {
+                          sentenceRefs.current[position] = el;
+                        }}
+                      />
+                    </CorrectButton>
+                  </LineEditor>
                 ))}
                 {(() => {
                   const tag = sharedTag(paragraph.items.map(([s]) => tagOf.get(s.index) ?? null));

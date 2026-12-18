@@ -3,6 +3,11 @@ import { languages } from '../core/languages/languages';
 import { modelCatalog } from './modelCatalog';
 
 describe('model catalog', () => {
+  it('gives every model a file version of id@7 hex', () => {
+    for (const { info } of modelCatalog)
+      expect(info.fileVersion).toMatch(new RegExp(`^${info.id.replace('.', '\\.')}@[0-9a-f]{7}$`));
+  });
+
   it('has the four speech models, by id', () => {
     expect(modelCatalog.map((m) => m.info.id)).toEqual([
       'whisper-small',

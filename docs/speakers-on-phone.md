@@ -33,7 +33,7 @@ The progress is one bar over the whole run. The list pill, the recording page an
 
 What the upload carries for speakers (C5): `speakers` with the engine, the People count that was set (or null for Auto), the speaker count, the names, and the turns, plus `segments[].speaker` on each line. The turns carry the joined speaker numbers (D23). The line speakers are authoritative: the server uses them as sent and does not assign by overlap. The phone's name is the existing top-level `phoneName`. The server marks the recording's speakers as found on the phone, with the engine `phone:pyannote-segmentation-3.0` (D35), and queues no job.
 
-The server rejects with 400 `invalid_request` a speaker outside 1 to the count, turns out of order or overlapping, a count the turns don't use, a name for an unknown or repeated number, or a name over 100 characters.
+The server rejects with 400 `invalid_request` a speaker outside 1 to the count, turns that are out of order by start time, a turn that is empty, a count the turns don't use, a name for an unknown or repeated number, or a name over 100 characters. Turns may overlap, because people talk at the same time.
 
 ## People, after the run
 

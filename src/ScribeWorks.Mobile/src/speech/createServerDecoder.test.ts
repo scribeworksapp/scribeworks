@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { AuthHeaderSource } from '../auth/AuthHeaderSource';
+import type { Session, SessionStore } from '../core/session/SessionStore';
 import { createServerDecoder, ServerSpeechError } from './createServerDecoder';
+import { createHttpTranscriptionApi } from './httpTranscriptionApi';
 
 interface Call {
   url: string;
@@ -28,6 +31,23 @@ function server(answers: (Response | Error)[]) {
 
 const phrase = new Float32Array(1600).fill(0.1);
 
+function sessionAt(serverUrl: string | null): SessionStore {
+  const session = serverUrl
+    ? ({ serverUrl, secret: 's', deviceId: 'd', me: {} } as unknown as Session)
+    : null;
+  return {
+    get: () => session,
+    set: async () => {},
+    clear: async () => {},
+    subscribe: () => () => {},
+  };
+}
+
+const authHeaders: AuthHeaderSource = {
+  headers: async () => ({ Authorization: 'Bearer device-token' }),
+  cachedHeaders: () => ({ Authorization: 'Bearer device-token' }),
+};
+
 function decoderOn(
   answers: (Response | Error)[],
   serverUrl: string | null = 'https://scribe.test/',
@@ -35,9 +55,7 @@ function decoderOn(
   const { calls, fetchIt } = server(answers);
   const sleeps: number[] = [];
   const decoder = createServerDecoder({
-    serverUrl: () => serverUrl,
-    headers: async () => ({ Authorization: 'Bearer device-token' }),
-    fetch: fetchIt,
+    api: createHttpTranscriptionApi(sessionAt(serverUrl), { fetch: fetchIt }, authHeaders),
     sleep: async (ms) => void sleeps.push(ms),
   });
   return { decoder, calls, sleeps };

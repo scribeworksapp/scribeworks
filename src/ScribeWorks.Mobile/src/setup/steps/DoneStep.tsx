@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { AdminSetupView, SignUpSettings } from '../../core/admin/AdminSetupApi';
+import { whoCanJoinApplies } from '../../core/admin/readAdmin';
 import { languageName } from '../../core/languages/languages';
 import { onCodes } from '../../core/languages/list';
 import type { PermissionState } from '../../core/permissions/types';
@@ -10,6 +11,12 @@ import { useServices } from '../../services/ServicesProvider';
 import { fonts, LiveText, ProgressBar, radius, space, type, useTheme } from '../../theme';
 import type { StepBodyProps } from '../stepTypes';
 import { WizardFrame } from '../WizardFrame';
+
+const signUpTitle: Record<SignUpSettings['mode'], string> = {
+  approval: 'People you approve',
+  invite_only: 'Only people you invite',
+  unknown: 'Set on your server',
+};
 
 export const doneTestIds = {
   languages: 'done-languages',
@@ -222,10 +229,10 @@ function AdminLines() {
           value={setup.aiProvider.providerName ? 'AI on your server' : 'Set up on the web'}
         />
       ) : null}
-      {signUp && setup?.whoCanJoin.reason !== 'not_google' ? (
+      {signUp && (!setup || whoCanJoinApplies(setup.whoCanJoin)) ? (
         <Line
           testID={doneTestIds.whoCanJoin}
-          title={signUp.mode === 'approval' ? 'People you approve' : 'Only people you invite'}
+          title={signUpTitle[signUp.mode]}
           value={signUp.allowedDomains.length > 0 ? signUp.allowedDomains.join(', ') : 'No domains'}
         />
       ) : null}

@@ -3,6 +3,7 @@ import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { createAuthHeaderSource } from '../../../auth/createAuthHeaderSource';
 import { withSessionAuth } from '../../../testing/withSessionAuth';
 import { SCRIBEWORKS_KEY_HEADER } from '../../../auth/requestHeaders';
+import { createFakeAccountApi } from '../../../core/account/fakeAccountApi';
 import { createFakeSessionStore } from '../../../core/session/fakeSessionStore';
 import { createFakeEntraSignIn } from '../../../signIn/entra/fakeEntraSignIn';
 import { createFakeEntraTokenStore } from '../../../signIn/entra/fakeEntraTokenStore';
@@ -357,7 +358,9 @@ describe('account', () => {
       return new Response(null, { status: 404 });
     });
     await render(
-      <ServicesProvider overrides={{ session, authHeaders }}>
+      <ServicesProvider
+        overrides={{ session, authHeaders, account: createFakeAccountApi(session, authHeaders) }}
+      >
         <AccountSection />
       </ServicesProvider>,
     );

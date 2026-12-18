@@ -368,3 +368,43 @@ describe('recording screen with speakers', () => {
     );
   });
 });
+
+describe('recording clean-up with a value this build does not know', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('a clean-up state it does not know shows the raw text, the server label and no mode menu', async () => {
+    const view = { ...cleanupGolden('cleanup-ready'), state: 'unknown' as const };
+    const { api } = await setupCleanup(view);
+    expect(await screen.findByText('Hello there')).toBeOnTheScreen();
+    expect(screen.getByText(view.pillLabel)).toBeOnTheScreen();
+    expect(screen.queryByTestId('cleanup-switch')).toBeNull();
+    expect(screen.queryByLabelText(/Clean-up mode/)).toBeNull();
+    expect(api.startedCleanups).toEqual([]);
+  });
+
+  it('an unknown clean-up action has no button', async () => {
+    const failed = cleanupGolden('cleanup-failed');
+    await setupCleanup({
+      ...failed,
+      banner: { ...failed.banner!, action: { ...failed.banner!.action!, kind: 'unknown' } },
+    });
+    expect(await screen.findByText(new RegExp(failed.banner!.title))).toBeOnTheScreen();
+    expect(screen.queryByText(failed.banner!.action!.label)).toBeNull();
+  });
+
+  it('an unknown clean-up banner shows its title and text and no button', async () => {
+    const failed = cleanupGolden('cleanup-failed');
+    await setupCleanup({ ...failed, banner: { ...failed.banner!, kind: 'unknown' } });
+    // The summary failure is the banner here; the clean-up notice waits behind +N.
+    await fireEvent.press(await screen.findByLabelText(/\d more$/));
+    const notice = await screen.findByTestId('notice-cleanup-unknown');
+    expect(within(notice).getByText(new RegExp(failed.banner!.title))).toBeOnTheScreen();
+    expect(screen.queryByText(failed.banner!.action!.label)).toBeNull();
+  });
+
+  it('an open-in it does not know opens on the raw text', async () => {
+    await setupCleanup({ ...cleanupGolden('cleanup-ready'), openIn: 'unknown' });
+    expect(await screen.findByTestId('cleanup-switch')).toBeOnTheScreen();
+    expect(screen.getByText('Hello there')).toBeOnTheScreen();
+  });
+});

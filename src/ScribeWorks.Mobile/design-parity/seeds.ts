@@ -14,6 +14,7 @@ import {
   createFakeDeviceSources,
 } from '../src/core/sources/fakeDeviceSources';
 import { createFakeAuthHeaderSource } from '../src/auth/fakeAuthHeaderSource';
+import { createFakeAccountApi } from '../src/core/account/fakeAccountApi';
 import { createFakeCardPermission } from '../src/core/recorder/fakeCardPermission';
 import { createFakeLockStartSetup } from '../src/core/recorder/fakeLockStartSetup';
 import { createFakeMicSource, type FakeMicSource } from '../src/core/recorder/fakeMicSource';
@@ -359,7 +360,9 @@ export async function seedSignedIn(): Promise<Partial<Services>> {
       isAdmin: false,
     },
   });
-  return { session, authHeaders: createFakeAuthHeaderSource(session) };
+  // The account client reads the session it is given, so it is built over this one, not the base set's signed-out one.
+  const authHeaders = createFakeAuthHeaderSource(session);
+  return { session, authHeaders, account: createFakeAccountApi(session, authHeaders) };
 }
 
 // The record screen follows the recorder's status (C3): the scenario plays a recording on the fake mic. The meter
@@ -748,7 +751,9 @@ export async function seedSettingsProxy(): Promise<Partial<Services>> {
       isAdmin: false,
     },
   });
-  return { session, authHeaders: createFakeAuthHeaderSource(session) };
+  // The account client reads the session it is given, so it is built over this one, not the base set's signed-out one.
+  const authHeaders = createFakeAuthHeaderSource(session);
+  return { session, authHeaders, account: createFakeAccountApi(session, authHeaders) };
 }
 
 // SCR-8 P13: the Shared chip on, as Settings › Shared with you opens it.

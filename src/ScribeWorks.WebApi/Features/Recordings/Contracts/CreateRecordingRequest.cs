@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using ScribeWorks.WebApi.Features.Corrections.Contracts;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
@@ -29,4 +30,6 @@ public record CreateRecordingRequest(
     // The speakers the phone found (C5). Absent for a phone that did not look for them.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PhoneSpeakersInput? Speakers = null,
     // The languages that were on while recording (K6). LanguagesRules answers 400 with field "languages" for a bad list.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<LanguageSpanInput>? Languages = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<LanguageSpanInput>? Languages = null,
+    // How the phone made the transcript (D32); every field is optional.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TranscriptionDetailsInput? Transcription = null);

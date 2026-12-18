@@ -2,7 +2,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import { fonts, Icon, radius, space, type, useTheme } from '../../theme';
 import { useModelChoices } from './sections/models/useModelChoices';
 
-const toServer = ['Transcripts', 'Audio, if on below', 'Title, time, speakers'];
+const toServer = [
+  'Transcripts',
+  'Audio, if on below',
+  'Title, time, speakers',
+  'Phone and app details',
+];
 const staysHere = ['Speech model', 'Transcribing', 'Audio, if off below'];
 const staysHereWithOpenRouter = ['Your OpenRouter key'];
 const toServerWhenItTranscribes = [

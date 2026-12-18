@@ -88,4 +88,22 @@ describe('syncVoicePrint', () => {
     await syncVoicePrint({ api, store, now });
     expect(await store.load()).toBeNull();
   });
+
+  it("an unknown state keeps the phone's voice print", async () => {
+    const api = createFakeVoiceProfileApi({
+      phoneResult: { ...ready, state: 'unknown', version: null, print: null },
+    });
+    const store = createFakeVoicePrintStore(held(daysAgo(1)));
+    await syncVoicePrint({ api, store, now });
+    expect(await store.load()).toEqual(held(daysAgo(1)));
+  });
+
+  it("an unknown state doesn't reset the age of the voice print", async () => {
+    const api = createFakeVoiceProfileApi({
+      phoneResult: { ...ready, state: 'unknown', version: null, print: null },
+    });
+    const store = createFakeVoicePrintStore(held(daysAgo(5)));
+    await syncVoicePrint({ api, store, now });
+    expect((await store.load())?.syncedAt).toBe(daysAgo(5));
+  });
 });

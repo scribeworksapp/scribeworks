@@ -24,6 +24,8 @@ export interface ModelInfo extends DownloadInfo {
   languages: readonly string[];
   // For an 'openrouter' model: its id at OpenRouter ("openai/whisper-large-v3").
   remoteModel?: string;
+  // The file set the phone downloaded, as "id@revision"; sent with a transcript (D32). Absent when not known.
+  fileVersion?: string;
 }
 
 export type ModelStatus = 'missing' | 'downloading' | 'ready' | 'failed';
@@ -51,6 +53,9 @@ export interface ModelDownloads<
 > {
   catalog(): I[];
   selectedId(): string;
+  // Resolves once the store has read its saved choice and found the models already on the phone. Before that,
+  // state() says 'missing' for every model and selectedId() is the first one.
+  whenLoaded(): Promise<void>;
   select(id: string): Promise<void>;
   state(id: string): ModelState;
   ensure(id: string, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<F>;

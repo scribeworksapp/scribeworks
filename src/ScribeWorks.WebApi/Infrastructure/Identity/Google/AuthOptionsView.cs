@@ -8,8 +8,8 @@ namespace ScribeWorks.WebApi.Infrastructure.Identity.Google;
 // then offers an email form.
 public sealed record AuthOptionsView(
     bool Google,
-    string SignupMode,
+    [param: PhoneValues("approval", "invite_only")] string SignupMode,
     IReadOnlyList<string> AllowedDomains,
-    string Mode,
+    [param: PhoneValues("google", "proxy", "off")] string Mode,
     ProxyOptionsView? Proxy,
     bool Password);

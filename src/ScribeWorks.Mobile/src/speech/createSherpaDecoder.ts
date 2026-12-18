@@ -51,7 +51,7 @@ async function createTransducer(
   config: Parameters<typeof createSTT>[0],
   directory: string,
   hotwords: HotwordSetup | undefined,
-) {
+): Promise<{ stt: Awaited<ReturnType<typeof createSTT>>; hotwords: boolean }> {
   let options: HotwordOptions | null = null;
   if (hotwords) {
     try {
@@ -60,18 +60,19 @@ async function createTransducer(
       console.warn(`Hotwords skipped: ${errorKind(error)}`);
     }
   }
-  if (!options) return createSTT(config);
+  if (!options) return { stt: await createSTT(config), hotwords: false };
   try {
-    return await createSTT({
+    const stt = await createSTT({
       ...config,
       hotwordsFile: options.hotwordsFile,
       hotwordsScore: HOTWORDS_SCORE,
       modelingUnit: 'bpe',
       bpeVocab: options.bpeVocab,
     });
+    return { stt, hotwords: true };
   } catch (error) {
     console.warn(`Hotwords failed, loading without: ${errorKind(error)}`);
-    return createSTT(config);
+    return { stt: await createSTT(config), hotwords: false };
   }
 }
 
@@ -105,6 +106,7 @@ export async function createSherpaDecoder(
     numThreads: STT_THREADS,
   };
   let stt: Awaited<ReturnType<typeof createSTT>>;
+  let usedHotwords = false;
   switch (model.engine) {
     case 'whisper':
       // Created with no hint; decode() sets the language before each phrase.
@@ -115,15 +117,19 @@ export async function createSherpaDecoder(
       });
       break;
     case 'nemo_transducer':
-      stt = await createTransducer(
+      ({ stt, hotwords: usedHotwords } = await createTransducer(
         { ...config, modelType: 'nemo_transducer' },
         directory,
         hotwords,
-      );
+      ));
       break;
     case 'transducer':
       // The Thai model has no language to set and doesn't report one; it takes the person's vocabulary like Parakeet.
-      stt = await createTransducer({ ...config, modelType: 'transducer' }, directory, hotwords);
+      ({ stt, hotwords: usedHotwords } = await createTransducer(
+        { ...config, modelType: 'transducer' },
+        directory,
+        hotwords,
+      ));
       break;
     case 'sense_voice':
       // This binding fixes SenseVoice's language when the engine is created, so it is created to detect (''); a
@@ -197,6 +203,7 @@ export async function createSherpaDecoder(
 
   return {
     modelId: model.id,
+    hotwords: usedHotwords,
     async decode(samples, codes): Promise<Decoded> {
       assertLive();
       const started = Date.now();

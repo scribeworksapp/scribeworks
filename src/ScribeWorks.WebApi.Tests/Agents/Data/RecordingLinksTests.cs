@@ -24,5 +24,7 @@ public class RecordingLinksTests
         public string Base => baseUrl;
 
         public string Mcp => $"{baseUrl}/mcp";
+
+        public string AdvertisedMcp => Mcp;
     }
 }
