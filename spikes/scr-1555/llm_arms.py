@@ -98,13 +98,15 @@ def control(backend, model, meeting):
 # ---------------------------------------------------------------- shared rendering for site arms
 
 CTX = "(context) "
+# The 3B model gave one-line or echo replies on parts of 2500-8000 tokens, so the filler arms use parts of about 350 tokens.
+F_PART_TOKENS = 350
 
 
 def render_parts(backend, system, blocks, nbr_text):
     """blocks {piece: line text with markers}. nbr_text {piece: raw text} for context lines. Parts by the app's budget."""
     segs = [(i, blocks[i]) for i in sorted(blocks)]
     out = []
-    for part in llm.split_parts(segs, llm.budget(backend, system)):
+    for part in llm.split_parts(segs, min(F_PART_TOKENS, llm.budget(backend, system))):
         idx = {i for i, _ in part}
         shown = set(idx)
         for i in idx:
@@ -304,6 +306,7 @@ def apply_marked(text, reply, marked):
     reply = reply.replace("<<", " ").replace(">>", " ")
     sa, sb = spans(text), spans(reply)
     a, b = [x[0] for x in sa], [x[0] for x in sb]
+    over = [0]
     out, last, acc, drop = [], 0, 0, 0
     for op, a1, a2, b1, b2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if op == "equal":
@@ -312,6 +315,9 @@ def apply_marked(text, reply, marked):
             ok = (a1 - 1) in marked or a1 in marked
         else:
             ok = all(k in marked for k in range(a1, a2))
+        if ok and b2 - b1 > (a2 - a1) + 3:  # a runaway reply (repeated words): not a correction of marked words
+            ok = False
+            over[0] += 1
         if not ok:
             drop += 1
             continue
@@ -323,7 +329,7 @@ def apply_marked(text, reply, marked):
         out.append(new)
         last = s1
     out.append(text[last:])
-    return re.sub(r"  +", " ", "".join(out)).strip(), acc, drop
+    return re.sub(r"  +", " ", "".join(out)).strip(), acc, drop, over[0]
 
 
 def conf_arm(backend, selector, model, meeting):
@@ -357,13 +363,29 @@ def conf_arm(backend, selector, model, meeting):
             if pi not in got:
                 tally["missing_reply"] += 1
                 continue
-            new, acc, drop = apply_marked(texts_raw[pi], got[pi], marks[pi])
+            new, acc, drop, over = apply_marked(texts_raw[pi], got[pi], marks[pi])
+            tally["edits_dropped_too_long"] = tally.get("edits_dropped_too_long", 0) + over
             tally["edits_accepted"] += acc
             tally["edits_dropped_outside_marks"] += drop
             if acc and new != texts_raw[pi]:
                 texts[pi] = new
                 tally["pieces_changed"] += 1
     return core.save_arm(arm, model, meeting, texts, extra={"llm": stats, "tally": tally, "duration_s": duration(meeting)})
+
+
+def lenguard(backend, model, meeting):
+    """L-verbatim again with one extra guard the app lacks: a clean line over 2x the raw line's characters + 40 stays raw.
+    Reads the saved texts of the control (no LLM call)."""
+    d = json.loads((core.RESULTS / f"L-verbatim.{backend}" / model / f"{meeting}.json").read_text())
+    pieces = core.capture(meeting, model)["pieces"]
+    texts, n = {}, 0
+    for k, t in d["texts"].items():
+        raw = pieces[int(k)]["text"]
+        if len(t) > 2 * len(raw) + 40:
+            t, n = raw, n + 1
+        texts[int(k)] = t
+    return core.save_arm(f"L-verbatim-lenguard.{backend}", model, meeting, texts,
+                         extra={"llm": d["llm"], "tally": {**d["tally"], "runaway_lines_kept_raw": n}, "duration_s": d["duration_s"]})
 
 
 # ---------------------------------------------------------------- tables
@@ -401,6 +423,10 @@ if __name__ == "__main__":
             for model in MODELS:
                 r = control(backend, model, m)
                 print(m, model, round(r["plaud"]["agree_ref"], 4), flush=True)
+    elif cmd == "lenguard":
+        for m in args[1:]:
+            for model in MODELS:
+                lenguard(args[0], model, m)
     elif cmd == "arm":
         kind, backend, selector, ms = args[0], args[1], args[2], args[3:]
         for m in ms:
