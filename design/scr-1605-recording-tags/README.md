@@ -30,7 +30,7 @@ Open [`scr-1605-recording-tags-mockups.html`](scr-1605-recording-tags-mockups.ht
 
 ## Decisions drawn
 
-Q1 to Q18 were answered on 18 Dec 2026. On SCR-1605 in ShipLean, Q1 to Q6 are questions with the same numbers, and Q7 to Q18 are decisions D1 to D12.
+Q1 to Q20 are answered. On SCR-1605 in ShipLean, Q1 to Q6 are questions with the same numbers, Q7 to Q18 are decisions D1 to D12, and Q19 and Q20 are questions Q7 and Q8. The first drawings had both of those answered the other way, and this folder now draws what was decided.
 
 | # | About | Answer |
 |---|---|---|
@@ -52,15 +52,8 @@ Q1 to Q18 were answered on 18 Dec 2026. On SCR-1605 in ShipLean, Q1 to Q6 are qu
 | Q16 | MCP tools and webhooks | Both get tags in this Feature |
 | Q17 | Which colours | Any colour, picked the way GitHub's labels are (W2) |
 | Q18 | How much colour a tag shows | The whole tag is tinted |
-
-## Still open
-
-Both come from answers above that pull in different directions. They are Q7 and Q8 in SCR-1605's own list of questions.
-
-| # | Question | Drawn as |
-|---|---|---|
-| Q19 | Does a regenerate remove a tag that has no description? (Q1 and Q12) | No. The model is never offered it, so it stays until the owner removes it (W8) |
-| Q20 | Do server webhooks get the tags? (Q3 and Q16) | No. They go to the server's admins, so only a person's own webhooks carry tags |
+| Q19 | Does a regenerate remove a tag that has no description? | Yes. Every tag is replaced, the ones added by hand and the ones with no description too (W8) |
+| Q20 | Do server webhooks get the tags? | Yes. They carry them too, so an admin who reads them sees tags on everyone's recordings. Settings › Tags says so (W1, W4) |
 
 ## Tag colours
 
@@ -69,6 +62,5 @@ A tag stores the six-digit code that was picked. The pale version for light, the
 ## Not drawn
 
 - How to measure whether the model picks well. The Feature suggests counting the tags people remove or add afterwards.
-- Commas in tag names. The model's reply separates tags with commas, so names can't have one, or the reply needs another separator.
 - A shared list of tags for the server, tags the model suggests, and CSV import and export. The Feature leaves them out.
 - The docs that change: `docs/mcp.md`, `docs/webhooks.md`, `docs/summaries.md` and `docs/app-compatibility.md`.
