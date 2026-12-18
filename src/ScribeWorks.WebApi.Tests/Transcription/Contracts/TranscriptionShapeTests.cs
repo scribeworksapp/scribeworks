@@ -2,6 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Agents.Settings;
+using ScribeWorks.WebApi.Features.Transcription.Data;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Transcription.Contracts;
@@ -108,6 +113,15 @@ public class TranscriptionShapeTests : RecordingsFixture
     {
         using var owner = ClientFor(await TestUsers.ApprovedAsync("transcription-shape-owner@example.test"));
         var id = await CreateAsync(owner, NewRequest("transcription-shape-1"));
+        // The route is real now: it needs audio on the server (set directly, so no speaker run starts) and a model on offer.
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Recordings.SingleAsync(r => r.Id == id)).AudioBlobKey = id.ToString("N");
+            (await db.ServerSettings.SingleAsync(s => s.Id == ServerSettings.ROW_ID)).ServerTranscriptionEnabled = true;
+            db.SpeechModelOffers.Add(new SpeechModelOffer { Ref = "local/whisper-large-v3-turbo-int8", ModelId = "whisper-large-v3-turbo-int8", Label = "Whisper", Offered = true, IsDefault = true, AddedAt = Clock.GetUtcNow() });
+            await db.SaveChangesAsync();
+        }
 
         var response = await owner.PostAsJsonAsync($"/api/recordings/{id}/transcription", Golden.Load("recordings/transcribe-on-server-request.json"));
 
