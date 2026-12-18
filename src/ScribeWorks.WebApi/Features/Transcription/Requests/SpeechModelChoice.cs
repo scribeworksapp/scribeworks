@@ -5,17 +5,20 @@ using ScribeWorks.WebApi.Features.Agents.Settings;
 using ScribeWorks.WebApi.Features.Transcription.Data;
 using ScribeWorks.WebApi.Features.Transcription.Models;
 using ScribeWorks.WebApi.Infrastructure;
+using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.Transcription.Requests;
 
 [RegisterPerRequest(For = typeof(ISpeechModelChoice))]
-public class SpeechModelChoice(AppDbContext db) : ISpeechModelChoice
+public class SpeechModelChoice(AppDbContext db, ICurrentUser currentUser) : ISpeechModelChoice
 {
     public const string OFF = "server_transcription_off";
 
     public const string NOT_OFFERED_NOTE = "Your server's default model is used because the one you picked is no longer offered.";
 
     public const string CLOUD_OFF_NOTE = "Your server's default model is used because cloud speech models are turned off.";
+
+    public const string NO_CONSENT_NOTE = "Your server's default model is used because you haven't agreed to send audio to the provider of the one you picked.";
 
     public async Task<SpeechModelPick> ChooseAsync(string? requested)
     {
@@ -26,8 +29,11 @@ public class SpeechModelChoice(AppDbContext db) : ISpeechModelChoice
         }
 
         var offers = await db.SpeechModelOffers.AsNoTracking().Where(o => o.Offered && o.DeletedAt == null).ToListAsync();
-        // A cloud model can't be reached while the admin's cloud switch is off, whatever its row says.
-        var usable = offers.Where(o => !o.IsCloud || settings.CloudSpeechAllowed).OrderBy(o => o.AddedAt).ThenBy(o => o.Ref, StringComparer.Ordinal).ToList();
+        var userId = currentUser.Id;
+        var agreed = await db.CloudSpeechConsents.AsNoTracking().Where(c => c.UserId == userId).Select(c => (Guid?)c.ProviderId).ToListAsync();
+        // A cloud model can't be reached while the admin's cloud switch is off, whatever its row says, and a person's audio never
+        // goes to a provider they haven't agreed to. The phone asks first; this is the check that holds when it didn't.
+        var usable = offers.Where(o => !o.IsCloud || (settings.CloudSpeechAllowed && agreed.Contains(o.ProviderId))).OrderBy(o => o.AddedAt).ThenBy(o => o.Ref, StringComparer.Ordinal).ToList();
         var fallback = usable.FirstOrDefault(o => o.IsDefault) ?? usable.FirstOrDefault() ?? throw new ConflictException(OFF);
         if (requested == null)
         {
@@ -41,7 +47,13 @@ public class SpeechModelChoice(AppDbContext db) : ISpeechModelChoice
             return new SpeechModelPick(wanted, null);
         }
 
-        var cloudOff = !settings.CloudSpeechAllowed && offers.Any(o => o.IsCloud && o.Ref == wanted);
-        return new SpeechModelPick(fallback.Ref, cloudOff ? CLOUD_OFF_NOTE : NOT_OFFERED_NOTE);
+        // Offered but not usable is a cloud model, so one of the two reasons above applies.
+        var blocked = offers.Any(o => o.Ref == wanted);
+        return new SpeechModelPick(fallback.Ref, (blocked, settings.CloudSpeechAllowed) switch
+        {
+            (true, false) => CLOUD_OFF_NOTE,
+            (true, true) => NO_CONSENT_NOTE,
+            _ => NOT_OFFERED_NOTE,
+        });
     }
 }

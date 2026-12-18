@@ -79,13 +79,34 @@ public class CreateForServerTests : ServerRequestsFixture
     }
 
     [Test]
-    public async Task Create_WithACloudModelWhileCloudIsOn_ShouldKeepIt()
+    public async Task Create_WithACloudModelThePersonAgreedTo_ShouldKeepIt()
     {
+        await ConsentAsync();
         await OfferAsync(true, true, TURBO, TURBO, CloudRef);
 
         var id = await CreatedForServerAsync("k3-cloud-on", CloudRef);
 
         (await RowAsync(id)).TranscribeModel.ShouldBe(CloudRef);
+    }
+
+    [Test]
+    public async Task Create_WithACloudModelBeforeAgreeingToItsProvider_ShouldUseTheDefaultAndSayWhy()
+    {
+        await OfferAsync(true, true, TURBO, TURBO, CloudRef);
+
+        var id = await CreatedForServerAsync("k3-no-consent", CloudRef);
+
+        var row = await RowAsync(id);
+        row.TranscribeModel.ShouldBe(TURBO);
+        row.TranscribeModelNote.ShouldNotBeNull().ShouldContain("haven't agreed");
+    }
+
+    [Test]
+    public async Task Create_WhenOnlyACloudModelIsOfferedAndThePersonDidNotAgree_ShouldAnswer409()
+    {
+        await OfferAsync(true, true, CloudRef, CloudRef);
+
+        (await CreateForServerAsync(Client, "k3-only-cloud", CloudRef)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
 
     [Test]

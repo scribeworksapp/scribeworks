@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using ScribeWorks.WebApi.Features.Events;
+using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Transcription.Data;
 
@@ -127,6 +129,49 @@ public class AskAgainTests : ServerRequestsFixture
         var id = await PhoneRecordingWithAudioAsync("k4-off");
 
         (await ConflictBodyAsync(await AskAsync(Client, id))).ShouldContain("server_transcription_off");
+    }
+
+    [Test]
+    public async Task Ask_ForTheCloudDefaultBeforeAgreeingToItsProvider_ShouldAnswer409AndQueueNothing()
+    {
+        await OfferAsync(true, true, CloudRef, CloudRef);
+        var id = await PhoneRecordingWithAudioAsync("k4-no-consent");
+
+        (await ConflictBodyAsync(await AskAsync(Client, id))).ShouldContain("server_transcription_off");
+
+        (await RowAsync(id)).TranscribeState.ShouldBe(TranscribeState.None);
+    }
+
+    [Test]
+    public async Task Ask_TwiceAtOnce_ShouldQueueItOnce()
+    {
+        await OfferAsync(true, false, TURBO, TURBO);
+        var id = await PhoneRecordingWithAudioAsync("k4-twice");
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => AskAsync(Client, id)));
+
+        answers.Count(a => a.StatusCode == HttpStatusCode.Accepted).ShouldBe(1);
+        answers.Count(a => a.StatusCode == HttpStatusCode.Conflict).ShouldBe(3);
+    }
+
+    // "Transcribe on this phone" after the server failed, or instead of waiting for it (S4).
+    [TestCase(TranscribeState.Failed)]
+    [TestCase(TranscribeState.Queued)]
+    [TestCase(TranscribeState.Running)]
+    public async Task PhoneLines_ForARecordingMadeForTheServer_ShouldEndTheServerJobAnnounceItAndFindSpeakers(TranscribeState state)
+    {
+        await OfferAsync(true, false, TURBO, TURBO);
+        var id = await QueuedForServerAsync($"k4-phone-{state}");
+        await SetTranscribeAsync(id, state);
+        Outlet.Clear();
+
+        (await Client.PutAsJsonAsync($"/api/recordings/{id}/transcript", new ReplaceTranscriptRequest(
+            "Phone", "en", "phone-engine", null, null, [new SegmentInput(0, 4000, "from the phone", null)]))).EnsureSuccessStatusCode();
+
+        (await RowAsync(id)).TranscribeState.ShouldBe(TranscribeState.None);
+        (await TranscriptionOfAsync(Client, id))["state"]!.GetValue<string>().ShouldBe("none");
+        (await Outlet.NextAsync()).Type.ShouldBe(EventTypes.TRANSCRIPT_READY);
+        (await ReadSpeakersAsync(id)).State.ShouldNotBe(SpeakersState.None);
     }
 
     private async Task<Guid> PhoneRecordingWithAudioAsync(string key)

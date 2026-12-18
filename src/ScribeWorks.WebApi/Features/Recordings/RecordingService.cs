@@ -302,7 +302,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             await cleanupViews.ViewAsync(r.Id),
             canCorrect && !correctionWaits,
             canCorrect && correctionWaits ? CorrectionWaits.Label : null,
-await transcriptionViews.BuildAsync(r, read.IsOwner));
+            await transcriptionViews.BuildAsync(r, read.IsOwner));
     }
 
     private static string TrimmedTitle(string title)

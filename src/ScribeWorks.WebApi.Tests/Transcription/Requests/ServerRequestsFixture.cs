@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Agents.Settings;
 using ScribeWorks.WebApi.Features.Events;
@@ -9,6 +10,7 @@ using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Engine;
 using ScribeWorks.WebApi.Features.Transcription.Data;
+using ScribeWorks.WebApi.Features.Transcription.Jobs;
 using ScribeWorks.WebApi.Tests.Events;
 
 namespace ScribeWorks.WebApi.Tests.Transcription.Requests;
@@ -33,6 +35,8 @@ public abstract class ServerRequestsFixture : TranscriptionFixture
     {
         base.ConfigureTestServices!(services);
         services.AddSingleton<IEventOutlet>(Outlet);
+        // No runner: these tests read what a request left in the queue, and it would take the job away.
+        services.Remove(services.Single(d => d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(TranscriptionJobRunner)));
     };
 
     // The host is shared by the tests of a class, so each test starts with no offers and nothing in the server's queue.
@@ -44,6 +48,7 @@ public abstract class ServerRequestsFixture : TranscriptionFixture
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.SpeechModelOffers.ExecuteDeleteAsync();
+        await db.CloudSpeechConsents.ExecuteDeleteAsync();
         await db.Recordings.Where(r => r.TranscribeState != TranscribeState.None).ExecuteUpdateAsync(set => set.SetProperty(r => r.TranscribeState, TranscribeState.None));
     }
 
@@ -69,6 +74,18 @@ public abstract class ServerRequestsFixture : TranscriptionFixture
             });
         }
     });
+
+    // The signed-in person agreed to send audio to the cloud provider.
+    protected async Task ConsentAsync()
+    {
+        var email = await TestUsers.AdminAsync();
+        await ChangeDbAsync(async db => db.CloudSpeechConsents.Add(new CloudSpeechConsent
+        {
+            UserId = await db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync(),
+            ProviderId = ProviderId,
+            At = Clock.GetUtcNow(),
+        }));
+    }
 
     protected static Task<HttpResponseMessage> CreateForServerAsync(HttpClient client, string key, string model = TURBO)
         => client.PostAsJsonAsync("/api/recordings", new CreateRecordingRequest(

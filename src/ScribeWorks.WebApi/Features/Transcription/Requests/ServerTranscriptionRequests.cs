@@ -38,17 +38,31 @@ public class ServerTranscriptionRequests(
 
         await EnsureNotBusyAsync(recording);
         var pick = await choice.ChooseAsync(model ?? recording.TranscribeModel);
-        recording.TranscribeState = TranscribeState.Queued;
-        recording.TranscribeModel = pick.Ref;
-        recording.TranscribeModelNote = pick.Note;
-        recording.TranscribeAttempts = 0;
-        recording.TranscribeError = null;
-        recording.TranscribeProgress = 0;
-        recording.TranscribeQueuedAt = clock.GetUtcNow();
-        recording.TranscribeClaimedBy = null;
-        recording.TranscribeLeaseUntil = null;
-        recording.TranscribeRequestedBy = currentUser.Id;
-        await db.SaveChangesAsync();
+        var now = clock.GetUtcNow();
+        var askedBy = currentUser.Id;
+        // One statement that asks again whether it is free: two requests at once, or a runner that claimed the job meanwhile, must not
+        // have a running job put back in the queue under them.
+        var queued = await db.Recordings
+            .Where(r => r.Id == recordingId && r.DeletedAt == null
+                && r.TranscribeState != TranscribeState.Queued && r.TranscribeState != TranscribeState.Running
+                && r.SpeakersState != SpeakersState.Queued && r.SpeakersState != SpeakersState.Running)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(r => r.TranscribeState, TranscribeState.Queued)
+                .SetProperty(r => r.TranscribeModel, pick.Ref)
+                .SetProperty(r => r.TranscribeModelNote, pick.Note)
+                .SetProperty(r => r.TranscribeAttempts, 0)
+                .SetProperty(r => r.TranscribeError, (string?)null)
+                .SetProperty(r => r.TranscribeProgress, 0)
+                .SetProperty(r => r.TranscribeQueuedAt, now)
+                .SetProperty(r => r.TranscribeClaimedBy, (string?)null)
+                .SetProperty(r => r.TranscribeLeaseUntil, (DateTimeOffset?)null)
+                .SetProperty(r => r.TranscribeRequestedBy, askedBy));
+        if (queued == 0)
+        {
+            throw new ConflictException(BUSY);
+        }
+
+        await db.Entry(recording).ReloadAsync();
         await live.ToPersonAsync(recording.UserId, new RecordingChanged(recording.Id));
         signal.Wake();
         return await views.BuildAsync(recording, isOwner: true);

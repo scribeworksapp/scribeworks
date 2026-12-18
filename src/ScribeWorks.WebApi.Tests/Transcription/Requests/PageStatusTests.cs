@@ -125,6 +125,7 @@ public class PageStatusTests : ServerRequestsFixture
     [Test]
     public async Task Page_OfACloudModel_ShouldUseTheOffersLabel()
     {
+        await ConsentAsync();
         await OfferAsync(true, true, TURBO, TURBO, CloudRef);
         var id = await CreatedForServerAsync("k5-cloud", CloudRef);
 
