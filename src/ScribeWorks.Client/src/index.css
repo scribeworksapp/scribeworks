@@ -120,3 +120,118 @@
   text-decoration: underline dotted;
   text-underline-offset: 3px;
 }
+
+/* SCR-1605: a tag is tinted with the colour its owner picked. TagChip sets the light and dark shades as variables
+   (from tagShades in @scribeworks/core); the media query picks one, as the rest of the app does. */
+.tag-chip {
+  --tag-bg: var(--tag-bg-l);
+  --tag-fg: var(--tag-fg-l);
+  --tag-bd: var(--tag-bd-l);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 220px;
+  padding: 2px 8px;
+  border: 1px solid var(--tag-bd);
+  border-radius: 6px;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  font: 600 13px/18px var(--font-sans);
+  white-space: nowrap;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tag-chip {
+    --tag-bg: var(--tag-bg-d);
+    --tag-fg: var(--tag-fg-d);
+    --tag-bd: var(--tag-bd-d);
+  }
+}
+
+.tag-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag-chip-sm {
+  max-width: 120px;
+  padding: 1px 6px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+button.tag-chip {
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--tag-fg);
+  }
+
+  &:focus-visible {
+    @apply outline-2 outline-offset-2 outline-signal;
+  }
+}
+
+/* The chip in the list's filter: the text and background colours swap. */
+.tag-chip-on {
+  background: var(--tag-fg);
+  color: var(--tag-bg);
+  border-color: var(--tag-fg);
+}
+
+.tag-chip-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0 -4px 0 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+
+  &:hover {
+    opacity: 1;
+    background: color-mix(in srgb, var(--tag-fg) 16%, transparent);
+  }
+
+  &:focus-visible {
+    @apply outline-2 outline-signal;
+    opacity: 1;
+  }
+}
+
+/* The colour field of the tag dialog. */
+.tag-colour-swatch {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: #fff;
+  cursor: pointer;
+
+  & svg {
+    visibility: hidden;
+  }
+
+  &[aria-pressed='true'] {
+    box-shadow:
+      0 0 0 2px var(--color-panel),
+      0 0 0 4px var(--color-ink);
+  }
+
+  &[aria-pressed='true'] svg {
+    visibility: visible;
+  }
+
+  &:focus-visible {
+    @apply outline-2 outline-offset-4 outline-signal;
+  }
+}

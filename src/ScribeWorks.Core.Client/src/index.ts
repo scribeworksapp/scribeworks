@@ -7,3 +7,11 @@ export {
   type LiveState,
 } from './liveConnection';
 export { createLiveConnection } from './createLiveConnection';
+export {
+  SUGGESTED_TAG_COLOURS,
+  leastUsedTagColour,
+  parseTagColour,
+  randomTagColour,
+  tagShades,
+  type TagShade,
+} from './tagColours';
