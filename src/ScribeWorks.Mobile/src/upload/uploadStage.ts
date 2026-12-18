@@ -74,7 +74,7 @@ export function createUploadStage(deps: UploadStageDeps): Stage {
   return {
     name: 'upload',
     accepts: (rec) =>
-      uploadAccepts.includes(rec.stage) ||
+      uploadAccepts(rec) ||
       hasLocalAudioOnServer(rec) ||
       wantsAudioOnce(rec) ||
       (rec.stage === 'uploaded' && wantsReplace(rec)),

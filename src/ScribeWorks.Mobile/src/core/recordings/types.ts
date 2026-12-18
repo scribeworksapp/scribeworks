@@ -14,6 +14,8 @@ export type PipelineStage =
   | 'waiting_network'
   | 'waiting_approval'
   | 'uploaded'
+  // Uploaded, and waiting for the server's lines (SCR-1557): the server is transcribing it.
+  | 'on_server'
   | 'failed';
 
 export interface Segment {
@@ -87,6 +89,26 @@ export interface LocalRecording {
   transcriptPending?: boolean;
   // How the current transcript is being made (D32, D33). Absent on rows from before.
   transcription?: TranscriptionRun;
+  // Set when the server transcribes this recording instead of the phone (SCR-1557); absent = the phone does.
+  transcribeOn?: TranscribeOn;
+  // What the server last said about its transcription of this row; absent until the first check.
+  server?: ServerRun;
+}
+
+export interface TranscribeOn {
+  where: 'server';
+  // The speech model ref the request names (K2), and its name as the person saw it.
+  model: string;
+  modelLabel: string;
+}
+
+export interface ServerRun {
+  state: 'waiting_audio' | 'queued' | 'running' | 'done' | 'failed';
+  progressPct: number | null;
+  errorLabel?: string;
+  modelLabel?: string;
+  // Epoch ms: the server stage doesn't ask again before this.
+  checkAfter?: number;
 }
 
 // The speech model a transcription started with (a resume uses it, D33) and what was measured while it ran. The

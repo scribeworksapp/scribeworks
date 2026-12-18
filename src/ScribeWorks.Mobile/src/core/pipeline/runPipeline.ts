@@ -102,7 +102,10 @@ export function runPipeline(stages: Stage[], deps: PipelineDeps): RunningPipelin
             ...(rec.speakers && { speakers: onResume(rec.speakers) }),
           });
         else if (rec.stage === 'uploading')
-          await repo.update(rec.id, { stage: 'transcribed', progress: 0 });
+          await repo.update(rec.id, {
+            stage: rec.transcribeOn ? 'queued' : 'transcribed',
+            progress: 0,
+          });
       }
       kick();
     },
