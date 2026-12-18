@@ -1,0 +1,676 @@
+[
+ {
+  "name": "Whisper bare full stop before a lowercase piece is joined and loses the stop",
+  "ops": [
+   {
+    "op": "push",
+    "startMs": 0,
+    "endMs": 15000,
+    "text": "We went to the shop and bought.",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 15000,
+    "endMs": 20000,
+    "text": "some bread today.",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "flush"
+   }
+  ],
+  "lines": [
+   {
+    "startMs": 0,
+    "endMs": 20000,
+    "text": "We went to the shop and bought some bread today.",
+    "language": "en"
+   }
+  ]
+ },
+ {
+  "name": "a finished sentence is not joined",
+  "ops": [
+   {
+    "op": "push",
+    "startMs": 0,
+    "endMs": 3000,
+    "text": "It is done.",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 3200,
+    "endMs": 5000,
+    "text": "next one",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "flush"
+   }
+  ],
+  "lines": [
+   {
+    "startMs": 0,
+    "endMs": 5000,
+    "text": "It is done next one",
+    "language": "en"
+   }
+  ]
+ },
+ {
+  "name": "a sentence that stops mid-way is joined",
+  "ops": [
+   {
+    "op": "push",
+    "startMs": 0,
+    "endMs": 3000,
+    "text": "and then we",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 3500,
+    "endMs": 5000,
+    "text": "carried on",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 5200,
+    "endMs": 6000,
+    "text": "to the end.",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "flush"
+   }
+  ],
+  "lines": [
+   {
+    "startMs": 0,
+    "endMs": 6000,
+    "text": "and then we carried on to the end.",
+    "language": "en"
+   }
+  ]
+ },
+ {
+  "name": "a gap of a second or more splits",
+  "ops": [
+   {
+    "op": "push",
+    "startMs": 0,
+    "endMs": 3000,
+    "text": "and then we",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 4000,
+    "endMs": 5000,
+    "text": "carried on",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 5999,
+    "endMs": 6500,
+    "text": "again",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "flush"
+   }
+  ],
+  "lines": [
+   {
+    "startMs": 0,
+    "endMs": 3000,
+    "text": "and then we",
+    "language": "en"
+   },
+   {
+    "startMs": 4000,
+    "endMs": 6500,
+    "text": "carried on again",
+    "language": "en"
+   }
+  ]
+ },
+ {
+  "name": "a line over 30 seconds splits",
+  "ops": [
+   {
+    "op": "push",
+    "startMs": 0,
+    "endMs": 14000,
+    "text": "one two",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 14200,
+    "endMs": 29000,
+    "text": "three four",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 29200,
+    "endMs": 30000,
+    "text": "five",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 30000,
+    "endMs": 31000,
+    "text": "six",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "flush"
+   }
+  ],
+  "lines": [
+   {
+    "startMs": 0,
+    "endMs": 30000,
+    "text": "one two three four five",
+    "language": "en"
+   },
+   {
+    "startMs": 30000,
+    "endMs": 31000,
+    "text": "six",
+    "language": "en"
+   }
+  ]
+ },
+ {
+  "name": "different languages stay apart, an unknown one joins",
+  "ops": [
+   {
+    "op": "push",
+    "startMs": 0,
+    "endMs": 1000,
+    "text": "bonjour et",
+    "language": "fr",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 1100,
+    "endMs": 2000,
+    "text": "hello",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 2100,
+    "endMs": 3000,
+    "text": "there and",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 3100,
+    "endMs": 4000,
+    "text": "more",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 4100,
+    "endMs": 5000,
+    "text": "again",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "flush"
+   }
+  ],
+  "lines": [
+   {
+    "startMs": 0,
+    "endMs": 1000,
+    "text": "bonjour et",
+    "language": "fr"
+   },
+   {
+    "startMs": 1100,
+    "endMs": 5000,
+    "text": "hello there and more again",
+    "language": "en"
+   }
+  ]
+ },
+ {
+  "name": "the held line takes the language the next piece heard",
+  "ops": [
+   {
+    "op": "push",
+    "startMs": 0,
+    "endMs": 1000,
+    "text": "one two",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 1100,
+    "endMs": 2000,
+    "text": "three",
+    "language": "de",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 2100,
+    "endMs": 3000,
+    "text": "four",
+    "language": "de",
+    "levelDb": -20
+   },
+   {
+    "op": "flush"
+   }
+  ],
+  "lines": [
+   {
+    "startMs": 0,
+    "endMs": 3000,
+    "text": "one two three four",
+    "language": "de"
+   }
+  ]
+ },
+ {
+  "name": "noise lines are dropped and do not break a join",
+  "ops": [
+   {
+    "op": "push",
+    "startMs": 0,
+    "endMs": 1000,
+    "text": "and so",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 1000,
+    "endMs": 1500,
+    "text": "[static]",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 1500,
+    "endMs": 1600,
+    "text": ".",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 1600,
+    "endMs": 2500,
+    "text": "on we go",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 2600,
+    "endMs": 3000,
+    "text": "Thank you.",
+    "language": "en",
+    "levelDb": -45
+   },
+   {
+    "op": "push",
+    "startMs": 3100,
+    "endMs": 3500,
+    "text": "Thank you.",
+    "language": "en",
+    "levelDb": -10
+   },
+   {
+    "op": "flush"
+   }
+  ],
+  "lines": [
+   {
+    "startMs": 0,
+    "endMs": 3500,
+    "text": "and so on we go Thank you.",
+    "language": "en"
+   }
+  ]
+ },
+ {
+  "name": "nothing joins across a flush",
+  "ops": [
+   {
+    "op": "push",
+    "startMs": 0,
+    "endMs": 1000,
+    "text": "and so",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "flush"
+   },
+   {
+    "op": "push",
+    "startMs": 1100,
+    "endMs": 2000,
+    "text": "on we go",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "flush"
+   },
+   {
+    "op": "flush"
+   }
+  ],
+  "lines": [
+   {
+    "startMs": 0,
+    "endMs": 1000,
+    "text": "and so",
+    "language": "en"
+   },
+   {
+    "startMs": 1100,
+    "endMs": 2000,
+    "text": "on we go",
+    "language": "en"
+   }
+  ]
+ },
+ {
+  "name": "closing quotes and brackets after the sentence end",
+  "ops": [
+   {
+    "op": "push",
+    "startMs": 0,
+    "endMs": 1000,
+    "text": "He said \"stop.\"",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 1100,
+    "endMs": 2000,
+    "text": "then left",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 2100,
+    "endMs": 3000,
+    "text": "(it ended!)",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 3100,
+    "endMs": 4000,
+    "text": "again",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 4100,
+    "endMs": 5000,
+    "text": "ok…",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 5100,
+    "endMs": 6000,
+    "text": "x",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "flush"
+   }
+  ],
+  "lines": [
+   {
+    "startMs": 0,
+    "endMs": 1000,
+    "text": "He said \"stop.\"",
+    "language": "en"
+   },
+   {
+    "startMs": 1100,
+    "endMs": 2000,
+    "text": "then left",
+    "language": "en"
+   },
+   {
+    "startMs": 3100,
+    "endMs": 5000,
+    "text": "again ok…",
+    "language": "en"
+   },
+   {
+    "startMs": 5100,
+    "endMs": 6000,
+    "text": "x",
+    "language": "en"
+   }
+  ]
+ },
+ {
+  "name": "sentence ends in other scripts",
+  "ops": [
+   {
+    "op": "push",
+    "startMs": 0,
+    "endMs": 1000,
+    "text": "今日は天気です。",
+    "language": "ja",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 1100,
+    "endMs": 2000,
+    "text": "そして",
+    "language": "ja",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 2100,
+    "endMs": 3000,
+    "text": "ขอบคุณครับ",
+    "language": "th",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 3100,
+    "endMs": 4000,
+    "text": "อีกครั้ง",
+    "language": "th",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 4100,
+    "endMs": 5000,
+    "text": "Qué?",
+    "language": "es",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 5100,
+    "endMs": 6000,
+    "text": "sí",
+    "language": "es",
+    "levelDb": -20
+   },
+   {
+    "op": "flush"
+   }
+  ],
+  "lines": [
+   {
+    "startMs": 0,
+    "endMs": 1000,
+    "text": "今日は天気です。",
+    "language": "ja"
+   },
+   {
+    "startMs": 1100,
+    "endMs": 2000,
+    "text": "そして",
+    "language": "ja"
+   },
+   {
+    "startMs": 2100,
+    "endMs": 4000,
+    "text": "ขอบคุณครับ อีกครั้ง",
+    "language": "th"
+   },
+   {
+    "startMs": 4100,
+    "endMs": 5000,
+    "text": "Qué?",
+    "language": "es"
+   },
+   {
+    "startMs": 5100,
+    "endMs": 6000,
+    "text": "sí",
+    "language": "es"
+   }
+  ]
+ },
+ {
+  "name": "a full stop after a full stop is not a bare one",
+  "ops": [
+   {
+    "op": "push",
+    "startMs": 0,
+    "endMs": 1000,
+    "text": "Wait..",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 1100,
+    "endMs": 2000,
+    "text": "what",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 2100,
+    "endMs": 3000,
+    "text": "ok.",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 3050,
+    "endMs": 4000,
+    "text": "Yes",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "flush"
+   }
+  ],
+  "lines": [
+   {
+    "startMs": 0,
+    "endMs": 1000,
+    "text": "Wait..",
+    "language": "en"
+   },
+   {
+    "startMs": 1100,
+    "endMs": 3000,
+    "text": "what ok.",
+    "language": "en"
+   },
+   {
+    "startMs": 3050,
+    "endMs": 4000,
+    "text": "Yes",
+    "language": "en"
+   }
+  ]
+ },
+ {
+  "name": "a lowercase start after a bare stop with leading space",
+  "ops": [
+   {
+    "op": "push",
+    "startMs": 0,
+    "endMs": 1000,
+    "text": "one.",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "push",
+    "startMs": 1000,
+    "endMs": 2000,
+    "text": "  two",
+    "language": "en",
+    "levelDb": -20
+   },
+   {
+    "op": "flush"
+   }
+  ],
+  "lines": [
+   {
+    "startMs": 0,
+    "endMs": 2000,
+    "text": "one   two",
+    "language": "en"
+   }
+  ]
+ }
+]
