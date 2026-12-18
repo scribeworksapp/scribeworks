@@ -14,6 +14,7 @@ from pathlib import Path
 
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 import common
+from server_models import DIR as SERVER
 import decoder as decoder_module
 import paired
 from common import load_now, write_json
@@ -123,7 +124,7 @@ def table(folder):
 def report(folder, sizes=None):
     """Markdown, numbers only: one table per model, a row per meeting and run."""
     import math
-    rows = {}
+    rows, summary = {}, {}
     for p in sorted(Path(folder).glob("*.json")):
         r = json.loads(p.read_text())
         rows.setdefault(r["model"], {}).setdefault(r["meeting"], {})[p.stem.rsplit("-", 1)[1]] = r
@@ -144,6 +145,14 @@ def report(folder, sizes=None):
             print(f"| {mt} | {r1['agree_ref']:.2%} | {r1['rtf']:.3f} | {f(r2, 'rtf', '{:.3f}')} | {r1['rss_peak_mb']:.0f} / {f(r2, 'rss_peak_mb', '{:.0f}')} | "
                   f"{r1['start']['load'][0]} / {r2['start']['load'][0] if r2 else '-'} | {r1['audio_s']:.0f} |")
         print(f"| pooled | {tot[0] / max(1, tot[1]):.2%} | | | | | |")
+        summary[model] = {"pooled": tot[0] / max(1, tot[1]), "peak_mb": max(r["rss_peak_mb"] for runs in by.values() for r in runs.values()),
+                          "files_mb": sum(f.stat().st_size for f in (SERVER / model).iterdir() if f.is_file()) / 1e6,
+                          "rtf": {mt: min(r["rtf"] for r in by[mt].values()) for mt in MEETINGS if mt in by}}
+    print("\n### Summary\n\n| model | files MB | pooled agreement | best RTF A / B / C | peak RSS MB | MinMemoryBytes proposed (peak + 25%, up to 0.5 GB) | fits 1.5 GB |\n|---|---|---|---|---|---|---|")
+    for model, v in summary.items():
+        need = math.ceil(v["peak_mb"] * 1.25 * 1048576 / (0.5 * 2**30)) * 0.5 * 2**30
+        rtf = " / ".join(f"{v['rtf'][mt]:.2f}" if mt in v["rtf"] else "-" for mt in MEETINGS)
+        print(f"| {model} | {v['files_mb']:.0f} | {v['pooled']:.2%} | {rtf} | {v['peak_mb']:.0f} | {need / 2**30:.1f} GB ({int(need)}) | {'yes' if need <= 1.5 * 2**30 else 'no'} |")
 
 
 if __name__ == "__main__":
