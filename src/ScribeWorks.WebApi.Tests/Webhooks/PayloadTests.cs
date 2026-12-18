@@ -4,6 +4,7 @@ using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Webhooks.Data;
 using ScribeWorks.WebApi.Features.Webhooks.Delivery;
 using ScribeWorks.WebApi.Tests.Contracts;
+using ScribeWorks.WebApi.Tests.Tags;
 
 namespace ScribeWorks.WebApi.Tests.Webhooks;
 
@@ -112,7 +113,7 @@ public class PayloadTests : WebhooksFixture
     }
 
     [Test]
-    public async Task Build_WhenSummaryReady_ShouldMatchGoldenAndCarryTheTemplateNameOnly()
+    public async Task Build_WhenSummaryReady_ShouldMatchGoldenAndCarryTheTemplateNameAndTags()
     {
         var (webhook, recordingId) = await SeededAsync("payload-summary");
 
@@ -120,8 +121,60 @@ public class PayloadTests : WebhooksFixture
 
         ContractShape.AssertMatches(body, "webhooks/events/summary.ready.json");
         body.Select(p => p.Key).ShouldBe(["type", "id", "occurred_at", "webhook", "recording", "summary"]);
-        body["summary"]!.AsObject().Select(p => p.Key).ShouldBe(["template"]);
+        body["summary"]!.AsObject().Select(p => p.Key).ShouldBe(["template", "tags"]);
+        body["summary"]!["tags"]!.AsArray().ShouldBeEmpty();
         body["summary"]!["template"]!.GetValue<string>().ShouldBe("Meeting notes");
+    }
+
+    [TestCase(WebhookScope.User)]
+    [TestCase(WebhookScope.Server)]
+    public async Task SummaryReady_ShouldCarryTheTagNames(WebhookScope scope)
+    {
+        var webhook = await Kit.WebhookAsync(await Kit.SeedWebhookAsync(ADMIN_EMAIL, w => w.Scope = scope));
+        var recordingId = await CreateAsync(Client, NewRequest($"payload-tags-{scope}"));
+        var roadmap = await TagKit.AddAsync(Client, $"Roadmap {scope}", "Plans");
+        var hiring = await TagKit.AddAsync(Client, $"Hiring {scope}");
+        var removed = await TagKit.AddAsync(Client, $"Removed {scope}");
+        foreach (var tag in new[] { roadmap, hiring, removed })
+        {
+            await TagKit.PutOnAsync(Client, recordingId, tag);
+        }
+
+        (await Client.DeleteAsync($"/api/recordings/{recordingId}/tags/{removed}")).EnsureSuccessStatusCode();
+
+        var body = await BuildAsync(EventTypes.SUMMARY_READY, recordingId, webhook, data: new() { ["template"] = "Meeting notes" });
+
+        ContractShape.AssertMatches(body, "webhooks/events/summary.ready.json");
+        body["summary"]!["tags"]!.AsArray().Select(t => t!.GetValue<string>()).ShouldBe([$"Hiring {scope}", $"Roadmap {scope}"]);
+    }
+
+    [Test]
+    public async Task SummaryReady_WithNoTags_ShouldCarryAnEmptyList()
+    {
+        var (webhook, recordingId) = await SeededAsync("payload-no-tags");
+
+        var body = await BuildAsync(EventTypes.SUMMARY_READY, recordingId, webhook);
+
+        body["summary"]!["tags"]!.AsArray().ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task OtherEvents_ShouldNotCarryTags()
+    {
+        var (webhook, recordingId) = await SeededAsync("payload-other-tags");
+        await TagKit.PutOnAsync(Client, recordingId, await TagKit.AddAsync(Client, "Elsewhere"));
+
+        var body = await BuildAsync(EventTypes.CLEANUP_READY, recordingId, webhook, data: new() { ["mode"] = "light", ["state"] = "ready" });
+
+        body.ToJsonString().ShouldNotContain("Elsewhere");
+    }
+
+    [Test]
+    public void Sample_ForSummaryReady_ShouldShowTwoMadeUpNames()
+    {
+        var body = JsonNode.Parse(Builder().Sample(EventTypes.SUMMARY_READY, includeText: false))!;
+
+        body["summary"]!["tags"]!.AsArray().Select(t => t!.GetValue<string>()).ShouldBe(["Hiring", "Roadmap"]);
     }
 
     [Test]

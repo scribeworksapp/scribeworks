@@ -19,6 +19,10 @@
     "url": "https://scribe.example.com/recordings/0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10"
   },
   "summary": {
-    "template": "Meeting notes"
+    "template": "Meeting notes",
+    "tags": [
+      "Hiring",
+      "Roadmap"
+    ]
   }
 }

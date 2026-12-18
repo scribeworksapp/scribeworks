@@ -5,6 +5,8 @@ using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Features.Tags;
+using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Summaries.Pipeline;
 
@@ -24,6 +26,7 @@ public sealed class SummaryJobRunner(
     IDetector detector,
     ISummaryEngine engine,
     ISummaryTitles titles,
+    IRecordingTags recordingTags,
     TimeProvider clock) : ISummaryJobRunner
 {
     private const int RETRIES = 2;
@@ -65,7 +68,8 @@ public sealed class SummaryJobRunner(
             return;
         }
 
-        var transcript = new TranscriptInput(recording.Title, recording.Language, recording.DurationMs, segments);
+        var offered = await recordingTags.OfferedAsync(recording.UserId, cancellationToken);
+        var transcript = new TranscriptInput(recording.Title, recording.Language, recording.DurationMs, segments, offered);
         var run = new LlmRun(Guid.NewGuid(), recordingId, LlmTask.Summary, picked == null ? LlmCallKind.Run : LlmCallKind.Regenerate, summary.RequestedByUserId);
         summary.StartedAt = clock.GetUtcNow();
         summary.Position = null;
@@ -75,7 +79,7 @@ public sealed class SummaryJobRunner(
             var chosen = await ChooseAsync(summary, recording.UserId, setup, route, run, transcript, cancellationToken);
             if (chosen != null)
             {
-                await SummariseAsync(summary, chosen, transcript, route, run, cancellationToken);
+                await SummariseAsync(summary, recording.UserId, chosen, transcript, route, run, cancellationToken);
             }
         }
         catch (LlmFailureException failure) when (FallbackRule.IsProviderLevel(failure.Failure.Kind) && !(failure.Failure.Kind == LlmFailureKind.ModelNotFound && FallbackRule.AllowedFallback(route) == null))
@@ -136,7 +140,7 @@ public sealed class SummaryJobRunner(
         return new Chosen(choice.Template, choice, result);
     }
 
-    private async Task SummariseAsync(Summary summary, Chosen chosen, TranscriptInput transcript, TaskRoute route, LlmRun run, CancellationToken cancellationToken)
+    private async Task SummariseAsync(Summary summary, Guid ownerId, Chosen chosen, TranscriptInput transcript, TaskRoute route, LlmRun run, CancellationToken cancellationToken)
     {
         var template = chosen.Template;
         var resume = summary.TemplateId == template.Id && summary.TemplateVersion == template.Version;
@@ -179,8 +183,32 @@ public sealed class SummaryJobRunner(
         db.SummaryParts.RemoveRange(await db.SummaryParts.Where(p => p.RecordingId == summary.RecordingId).ToListAsync(cancellationToken));
         summary.CurrentVersionNumber = summary.LatestVersionNumber;
         summary.State = SummaryState.Ready;
-        await SaveAsync(summary, cancellationToken);
+        await SaveWithTagsAsync(summary, ownerId, result.TagIds, now, cancellationToken);
         await titles.ApplyAsync(summary.RecordingId, result.SuggestedTitle, cancellationToken);
+    }
+
+    // The model's choice of tags goes in the same save as the version (C6), so a failed save changes neither. The owner can put the
+    // same tag on by hand at this moment and the unique index then refuses the save: every tag row is dropped from the tracker,
+    // the live rows are read again, the changes are worked out again, and the summary, its version and its parts are saved once more.
+    private async Task SaveWithTagsAsync(Summary summary, Guid ownerId, IReadOnlyList<Guid>? tagIds, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (tagIds == null)
+        {
+            await SaveAsync(summary, cancellationToken);
+            return;
+        }
+
+        await SummaryTags.ReplaceAsync(db, summary.RecordingId, ownerId, tagIds, now, cancellationToken);
+        try
+        {
+            await SaveAsync(summary, cancellationToken);
+        }
+        catch (DbUpdateException e) when (e.IsUniqueViolation())
+        {
+            SummaryTags.Forget(db);
+            await SummaryTags.ReplaceAsync(db, summary.RecordingId, ownerId, tagIds, now, cancellationToken);
+            await SaveAsync(summary, cancellationToken);
+        }
     }
 
     // What the job in hand uses, and what Detect found when it chose.

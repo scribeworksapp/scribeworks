@@ -183,7 +183,7 @@ public class WebhookContractTests
         }
     }
 
-    [TestCase("summary.ready", "summary", new[] { "template" })]
+    [TestCase("summary.ready", "summary", new[] { "template", "tags" })]
     [TestCase("cleanup.ready", "cleanup", new[] { "mode", "state" })]
     [TestCase("speakers.named", "speaker", new[] { "id", "number", "name" })]
     public void LaterEventPayload_WhenParsed_ShouldHaveTheEnvelopeAndItsOwnBlock(string type, string block, string[] blockKeys)
