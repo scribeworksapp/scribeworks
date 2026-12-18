@@ -124,7 +124,8 @@ public class TranscriptionOptions(
                 model.Languages,
                 false,
                 false,
-                null);
+                null,
+                false);
     }
 
     private static SpeechModelOptionView? CloudOption(SpeechModelOffer offer, bool allowed, Dictionary<Guid, ProviderRecord> known, HashSet<Guid> agreed)
@@ -152,6 +153,7 @@ public class TranscriptionOptions(
             CloudSpeechLabels.Languages(offer.ModelId),
             false,
             !agreed.Contains(providerId),
-            CloudSpeechLabels.PolicyUrl(provider));
+            CloudSpeechLabels.PolicyUrl(provider),
+            CloudSpeechLabels.PassesOn(provider));
     }
 }
