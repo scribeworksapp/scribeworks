@@ -181,19 +181,21 @@ public sealed class FileTranscriptionTests
     [Test]
     public async Task Run_ShouldTakeTheMainLanguageFromTheMostSpeech()
     {
-        _speech.ScriptLanguage("th");
+        // Neither the first nor the last language heard, and not one the phone named.
+        _speech.ScriptLanguage("en", "th", "th", "th", "de");
+        _speech.Script(Enumerable.Range(0, _audio.BurstCount).Select(n => n < 5 ? $"phrase {n}" : "").ToArray());
 
         var transcript = await RunAsync(spans: [new LanguageSpanInput(0, ["en"])]);
 
+        transcript.Lines.Select(l => l.Language).ShouldBe(["en", "th", "th", "th", "de"]);
         transcript.Language.ShouldBe("th");
-        transcript.Lines.ShouldAllBe(l => l.Language == "th");
     }
 
     [Test]
     public async Task NoSpeech_ShouldTakeTheFirstExpectedLanguage()
     {
         _speech.Script();
-        _speech.ScriptLanguage(null);
+        _speech.ScriptLanguage((string?)null);
 
         var transcript = await RunAsync(spans: [new LanguageSpanInput(0, ["de", "en"])]);
 

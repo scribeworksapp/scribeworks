@@ -125,7 +125,7 @@ public sealed class FileTranscription(
         }
         catch (DiarizationException)
         {
-            throw new TranscriptionFailedException("The audio couldn't be read. The file may be damaged or not audio.", retryable: false);
+            throw new TranscriptionFailedException("the audio couldn't be read. The file may be damaged or not audio.", retryable: false);
         }
     }
 }

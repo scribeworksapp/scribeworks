@@ -13,7 +13,7 @@ public sealed class FakeSpeechTranscribers : ISpeechTranscribers
     private readonly List<SpeechModelRef> _opened = [];
     private readonly List<PhraseCall> _calls = [];
     private IReadOnlyList<string> _texts = [];
-    private string? _language = "en";
+    private IReadOnlyList<string?> _languages = ["en"];
     private TranscriptionFailedException? _failure;
     private string? _unavailable;
     private TaskCompletionSource? _gate;
@@ -66,12 +66,12 @@ public sealed class FakeSpeechTranscribers : ISpeechTranscribers
         }
     }
 
-    // The language every phrase reports.
-    public void ScriptLanguage(string? language)
+    // The language each phrase reports, in order; the last one goes on for the phrases after it.
+    public void ScriptLanguage(params string?[] languages)
     {
         lock (_lock)
         {
-            _language = language;
+            _languages = languages;
         }
     }
 
@@ -121,7 +121,7 @@ public sealed class FakeSpeechTranscribers : ISpeechTranscribers
             _opened.Clear();
             _calls.Clear();
             _texts = [];
-            _language = "en";
+            _languages = ["en"];
             _failure = null;
             _unavailable = null;
         }
@@ -153,7 +153,7 @@ public sealed class FakeSpeechTranscribers : ISpeechTranscribers
         {
             var index = _calls.Count;
             _calls.Add(new PhraseCall(model, samples.Length, languageCodes));
-            (failure, gate, reached, language) = (_failure, _gate, _reachedGate, _language);
+            (failure, gate, reached, language) = (_failure, _gate, _reachedGate, _languages[Math.Min(index, _languages.Count - 1)]);
             text = index < _texts.Count ? _texts[index] : $"phrase {index}";
         }
 
