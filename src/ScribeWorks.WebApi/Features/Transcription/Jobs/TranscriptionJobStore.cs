@@ -100,6 +100,7 @@ public sealed class TranscriptionJobStore(IServiceScopeFactory scopes, TimeProvi
             .SetProperty(r => r.TranscribeLeaseUntil, (DateTimeOffset?)null), ct) == 1;
     }
 
+    // The claim stays on the finished recording: it says which instance did the work, and the admin page counts those.
     public async Task<bool> CompleteAsync(Guid id, string instance, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
@@ -107,9 +108,7 @@ public sealed class TranscriptionJobStore(IServiceScopeFactory scopes, TimeProvi
         return await Owned(db, id, instance).ExecuteUpdateAsync(set => set
             .SetProperty(r => r.TranscribeState, TranscribeState.Done)
             .SetProperty(r => r.TranscribeProgress, 100)
-            .SetProperty(r => r.TranscribeError, (string?)null)
-            .SetProperty(r => r.TranscribeClaimedBy, (string?)null)
-            .SetProperty(r => r.TranscribeLeaseUntil, (DateTimeOffset?)null), ct) == 1;
+            .SetProperty(r => r.TranscribeError, (string?)null), ct) == 1;
     }
 
     private static IQueryable<Recording> Owned(AppDbContext db, Guid id, string instance)

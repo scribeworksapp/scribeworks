@@ -16,41 +16,13 @@ using ScribeWorks.WebApi.Tests.Recordings;
 
 namespace ScribeWorks.WebApi.Tests.Transcription.Contracts;
 
-// K3 to K8 for server transcription against src/contracts/: every route answers its golden's shape, the goldens read into their C# types, and the
-// refusals. The routes answer stand-ins until the wave 1 tasks make them real, so only shapes and access are asserted here.
+// Server transcription against src/contracts/: each route answers its golden's shape, the goldens read into their C# types, and the
+// refusals. The admin page and its writes are in AdminShapeTests, whose host has fake model files.
 [TestFixture]
 public class TranscriptionShapeTests : RecordingsFixture
 {
     private const string ADMIN = "/api/admin/transcription";
     private static readonly Guid ProviderId = Guid.Parse("6f1d3c52-a8e4-4b0f-9a7d-2b6c1e5f4a30");
-
-    [Test]
-    public async Task AdminPage_WhenRead_ShouldMatchGolden()
-    {
-        var body = await JsonOfAsync(await Client.GetAsync(ADMIN));
-
-        body.ShouldNotBeNull();
-        ContractShape.AssertMatches(body, "transcription/admin.json");
-        ContractShape.AssertMatches(body, "transcription/admin-cloud.json");
-    }
-
-    [TestCase("PUT", "/enabled", "transcription/enabled-request.json")]
-    [TestCase("POST", "/local/whisper-large-v3-int8/download", "")]
-    [TestCase("DELETE", "/local/whisper-large-v3-int8", "")]
-    [TestCase("PUT", "/offer", "transcription/offer-request.json")]
-    [TestCase("PUT", "/default", "transcription/default-request.json")]
-    [TestCase("PUT", "/cloud-allowed", "transcription/cloud-allowed-request.json")]
-    [TestCase("POST", "/cloud", "transcription/add-cloud-request.json")]
-    [TestCase("DELETE", "/cloud?ref=cloud/6f1d3c52a8e44b0f9a7d2b6c1e5f4a30/openai/whisper-1", "")]
-    public async Task AdminWrite_WhenCalled_ShouldAnswerTheWholePage(string method, string path, string requestGolden)
-    {
-        var response = await SendAsync(Client, method, ADMIN + path, requestGolden);
-
-        ((int)response.StatusCode).ShouldBeInRange(200, 202);
-        var body = await JsonOfAsync(response);
-        body.ShouldNotBeNull();
-        ContractShape.AssertMatches(body, "transcription/admin.json");
-    }
 
     [TestCase("GET", "")]
     [TestCase("PUT", "/enabled")]
