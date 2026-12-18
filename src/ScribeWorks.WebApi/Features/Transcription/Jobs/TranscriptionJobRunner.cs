@@ -48,6 +48,10 @@ public sealed partial class TranscriptionJobRunner(
 
     private static readonly TimeSpan RETRY_AFTER = TimeSpan.FromSeconds(30);
 
+    private static readonly TimeSpan BUSY_RETRY = TimeSpan.FromSeconds(10);
+
+    private static readonly TimeSpan BUSY_LIMIT = TimeSpan.FromMinutes(10);
+
     private static readonly TimeSpan BACK_OFF = TimeSpan.FromSeconds(5);
 
     // One per process (K10's TranscribeClaimedBy).
@@ -113,10 +117,11 @@ public sealed partial class TranscriptionJobRunner(
             try
             {
                 // The gate comes before the claim: a job that waits behind a long speakers run must not hold a lease while it waits.
+                // RunAsync lets the gate go as soon as the engine is done: waiting to apply the lines is not heavy work.
                 using var turn = await heavyJobs.EnterAsync(ct);
                 if (await store.ClaimAsync(id, _instance, ct))
                 {
-                    await RunAsync(id, ct);
+                    await RunAsync(id, turn, ct);
                 }
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -128,7 +133,7 @@ public sealed partial class TranscriptionJobRunner(
         }
     }
 
-    private async Task RunAsync(Guid id, CancellationToken ct)
+    private async Task RunAsync(Guid id, IDisposable turn, CancellationToken ct)
     {
         var job = await ReadJobAsync(id, ct);
         await NotifyAsync(job.OwnerId, id, ct);
@@ -149,25 +154,23 @@ public sealed partial class TranscriptionJobRunner(
             }
 
             var transcript = await TranscribeAsync(job, model, run, OnLost);
-            // The lease is extended in the same statement that proves it is still ours. Past this point the lines are applied.
-            if (!await store.RenewAsync(id, _instance, ct))
+            turn.Dispose();
+            var first = await ApplyWhenFreeAsync(job, transcript, OnLost, run.Token);
+            // The lines are readable now, so the first transcript is announced now: a run that is taken over before it completes
+            // finds lines and doesn't announce it again, and one that dies after this point has already told people.
+            if (first)
             {
-                return;
+                await Independently(job.Id, () => events.RaiseAsync(EventTypes.TRANSCRIPT_READY, job.Id, job.OwnerId));
             }
 
-            var first = await ApplyAsync(id, transcript, ct);
             if (!await store.CompleteAsync(id, _instance, ct))
             {
                 return;
             }
 
-            await usageLog.RecordAsync(id, job.OwnerId, model, transcript.Usage, ct);
-            if (first)
-            {
-                await events.RaiseAsync(EventTypes.TRANSCRIPT_READY, id, job.OwnerId);
-            }
-
-            await QueueSpeakersAsync(id, ct);
+            // Each follow-up logs its own failure; the job is Done already, so a failure can't undo it and must not stop the others.
+            await Independently(id, () => usageLog.RecordAsync(id, job.OwnerId, model, transcript.Usage, ct));
+            await Independently(id, () => QueueSpeakersAsync(id, ct));
             await FinishNotifyAsync(job.OwnerId, id, ct);
         }
         catch (OperationCanceledException) when (lost && !ct.IsCancellationRequested)
@@ -199,7 +202,7 @@ public sealed partial class TranscriptionJobRunner(
         try
         {
             await using var local = await blobs.GetLocalFileAsync(job.AudioKey, run.Token);
-            return await file.RunAsync(local.Path, model, null, new ChannelProgress(reports.Writer), run.Token);
+            return await file.RunAsync(local.Path, model, job.LanguagesAsInput(), new ChannelProgress(reports.Writer), run.Token);
         }
         finally
         {
@@ -239,9 +242,54 @@ public sealed partial class TranscriptionJobRunner(
         }
     }
 
-    // Applies the lines as a Server run. True when this is the recording's first transcript, which is when transcript.ready is raised.
-    private async Task<bool> ApplyAsync(Guid id, FileTranscript transcript, CancellationToken ct)
+    // The apply is refused while a summary, clean-up or speakers job of the recording is queued or running. The finished transcript is
+    // kept and only the apply is tried again, on the clock, with the lease renewed and no attempt counted. The heavy gate is not held
+    // here: a queued speakers job needs it to finish.
+    private async Task<bool> ApplyWhenFreeAsync(Job job, FileTranscript transcript, Action onLost, CancellationToken ct)
     {
+        DateTimeOffset? giveUpAt = null;
+        while (true)
+        {
+            // The lease is extended in the same statement that proves it is still ours. Past this point the lines are applied.
+            if (!await store.RenewAsync(job.Id, _instance, ct))
+            {
+                onLost();
+                throw new OperationCanceledException(ct);
+            }
+
+            try
+            {
+                return await ApplyAsync(job, transcript, ct);
+            }
+            catch (ConflictException e) when (e.Message == TranscriptApply.BUSY)
+            {
+                giveUpAt ??= clock.GetUtcNow() + BUSY_LIMIT;
+                if (clock.GetUtcNow() >= giveUpAt)
+                {
+                    throw new TranscriptionFailedException("another job on this recording didn't finish in time.", retryable: true);
+                }
+
+                await Task.Delay(BUSY_RETRY, clock, ct);
+            }
+        }
+    }
+
+    private async Task Independently(Guid id, Func<Task> followUp)
+    {
+        try
+        {
+            await followUp();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            LogJobFailed(e, id);
+        }
+    }
+
+    // Applies the lines as a Server run. True when this is the recording's first transcript, which is when transcript.ready is raised.
+    private async Task<bool> ApplyAsync(Job job, FileTranscript transcript, CancellationToken ct)
+    {
+        var id = job.Id;
         using var scope = scopes.CreateScope();
         var services = scope.ServiceProvider;
         var db = services.GetRequiredService<AppDbContext>();
@@ -249,11 +297,12 @@ public sealed partial class TranscriptionJobRunner(
         var first = !await db.RecordingSegments.AnyAsync(s => s.RecordingId == id, ct);
         var now = clock.GetUtcNow();
         var request = new ReplaceTranscriptRequest(
-            PhoneName: null,
+            // Nothing the phone sent is lost: the replace writes these two onto the recording as given.
+            PhoneName: job.PhoneName,
             Language: transcript.Language,
             Engine: transcript.EngineLabel,
             TranscribedAt: now,
-            Languages: null,
+            Languages: job.LanguagesAsInput(),
             Segments: transcript.Lines.Select(l => new SegmentInput(l.StartMs, l.EndMs, l.Text, Language: l.Language)).ToList(),
             Transcription: new TranscriptionDetailsInput(FinishedAt: now, TranscribingMs: transcript.TranscribingMs));
         await services.GetRequiredService<ITranscriptApply>().ApplyAsync(recording, request, TranscriptionRunSource.Server, recording.TranscribeRequestedBy);
@@ -287,7 +336,7 @@ public sealed partial class TranscriptionJobRunner(
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var r = await db.Recordings.AsNoTracking().Where(x => x.Id == id)
-            .Select(x => new Job(x.Id, x.UserId, x.AudioBlobKey!, x.TranscribeModel, x.TranscribeAttempts))
+            .Select(x => new Job(x.Id, x.UserId, x.AudioBlobKey!, x.TranscribeModel, x.TranscribeAttempts, x.PhoneName, x.Languages))
             .SingleAsync(ct);
         return r;
     }
@@ -359,7 +408,15 @@ public sealed partial class TranscriptionJobRunner(
         }
     }
 
-    private sealed record Job(Guid Id, Guid OwnerId, string AudioKey, string? Model, int Attempts);
+    private sealed record Job(Guid Id, Guid OwnerId, string AudioKey, string? Model, int Attempts, string? PhoneName, IReadOnlyList<RecordingLanguageSpan>? Spans)
+    {
+        // What the person chose while recording, as the engine is told it.
+        public IReadOnlyList<LanguageSpanInput>? LanguagesAsInput()
+        {
+            IReadOnlyList<LanguageSpanInput>? none = null;
+            return Spans is { Count: > 0 } ? Spans.Select(l => new LanguageSpanInput(l.FromMs, l.Codes)).ToList() : none;
+        }
+    }
 
     // Reports arrive on the engine's thread; they are written to the database on the runner's own.
     private sealed class ChannelProgress(ChannelWriter<int> writer) : IProgress<int>

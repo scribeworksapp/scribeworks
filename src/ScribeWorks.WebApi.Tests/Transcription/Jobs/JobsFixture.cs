@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Cleanup;
+using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
@@ -24,11 +25,15 @@ public abstract class JobsFixture : TranscriptionFixture
 
     protected CapturedJobs Jobs { get; } = new();
 
+    // Sits in front of the real apply: a test makes it refuse as busy, or change the row right after it.
+    protected ApplyHooks Apply { get; } = new();
+
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
     {
         base.ConfigureTestServices!(services);
         services.Replace(ServiceDescriptor.Singleton<ISummaryQueue>(Jobs));
         services.Replace(ServiceDescriptor.Singleton<ICleanupQueue>(Jobs));
+        services.Replace(ServiceDescriptor.Scoped<ITranscriptApply>(sp => new HookedApply(ActivatorUtilities.CreateInstance<TranscriptApply>(sp), Apply)));
         services.WithoutWebhookOutlet().AddSingleton<IEventOutlet>(Jobs);
     };
 
@@ -36,6 +41,7 @@ public abstract class JobsFixture : TranscriptionFixture
     public void ResetJobs()
     {
         Jobs.Clear();
+        Apply.Reset();
         Diarizer.Release();
     }
 
@@ -46,7 +52,8 @@ public abstract class JobsFixture : TranscriptionFixture
         TimeSpan? dueIn = null,
         string? claimedBy = null,
         TimeSpan? leaseIn = null,
-        int attempts = 0)
+        int attempts = 0,
+        IReadOnlyList<RecordingLanguageSpan>? languages = null)
     {
         var id = await CreateAsync(Client, NewRequest($"job-{Interlocked.Increment(ref _next)}"));
         (await PutAudioAsync(Client, id, new byte[2048])).EnsureSuccessStatusCode();
@@ -67,6 +74,13 @@ public abstract class JobsFixture : TranscriptionFixture
             .SetProperty(r => r.TranscribeQueuedAt, now + (dueIn ?? TimeSpan.Zero))
             .SetProperty(r => r.TranscribeClaimedBy, claimedBy)
             .SetProperty(r => r.TranscribeLeaseUntil, leaseIn is { } lease ? now + lease : (DateTimeOffset?)null));
+        if (languages != null)
+        {
+            var row = await db.Recordings.SingleAsync(r => r.Id == id);
+            row.Languages = languages;
+            await db.SaveChangesAsync();
+        }
+
         Jobs.Clear();
         return id;
     }
