@@ -88,6 +88,15 @@ export function providerLabel(model: SpeechModelOption): string {
   return model.providerName ?? model.providerHost ?? 'this cloud provider';
 }
 
+// "OpenAI · gpt-transcribe": the provider, then the model without the provider's name repeated.
+export function consentCard(model: SpeechModelOption): string {
+  const provider = providerLabel(model);
+  const own = model.name.startsWith(`${provider} `)
+    ? model.name.slice(provider.length + 1)
+    : model.name;
+  return `${provider} · ${own}`;
+}
+
 export function consentTitle(model: SpeechModelOption): string {
   return `Send meeting audio to ${providerLabel(model)}?`;
 }

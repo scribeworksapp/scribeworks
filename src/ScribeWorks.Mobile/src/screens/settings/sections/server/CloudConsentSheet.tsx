@@ -15,11 +15,11 @@ import {
 import {
   askAgainNote,
   consentBody,
+  consentCard,
   consentFailure,
   consentSend,
   consentTitle,
   policyLabel,
-  providerLabel,
   useServerModel,
 } from './serverPicker';
 
@@ -87,7 +87,7 @@ export function CloudConsentSheet({
       <View style={styles.body}>
         <View style={[styles.card, { backgroundColor: colors.ground, borderColor: colors.edge }]}>
           <Text {...chromeText} style={[type.body, styles.cardName, { color: colors.ink }]}>
-            {`${providerLabel(model)} · ${model.name}`}
+            {consentCard(model)}
           </Text>
           {model.providerHost ? (
             <Text style={[type.small, { color: colors.inkMuted }]}>{model.providerHost}</Text>
