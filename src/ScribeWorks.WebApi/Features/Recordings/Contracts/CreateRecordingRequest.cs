@@ -5,8 +5,8 @@ using ScribeWorks.WebApi.Features.Corrections.Contracts;
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
 /// <summary>
-/// POST /api/recordings (C1). SourceKind is "mic", "file" or "plaud"; R1 maps it to the enum. Creating always raises transcript.ready
-/// and recording.uploaded; the audio link answers 404 until the audio arrives. SendToWebhooks is the recording's webhook opt-out (H1). CopiedAt
+/// POST /api/recordings (C1). SourceKind is "mic", "file" or "plaud"; R1 maps it to the enum. Creating raises recording.uploaded,
+/// and transcript.ready too unless the server is to transcribe it; the audio link answers 404 until the audio arrives. SendToWebhooks is the recording's webhook opt-out (H1). CopiedAt
 /// (device to phone) and TranscribedAt are optional and additive; a recording without them shows no Copied/Transcribed row.
 /// </summary>
 public record CreateRecordingRequest(

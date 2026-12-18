@@ -111,7 +111,7 @@ overwrites an old one. These rows hold no transcript text, and a correction poin
 | What runs | What happens to corrections |
 |---|---|
 | Clean up again | Clean-up reads the corrected transcript line, so most corrections carry through. If a corrected word comes back wrong, the server puts it back from the history. |
-| Transcribe again (phone) | The new lines replace the old. Before that, the server saves the old text of the lines that were corrected, and only those, with their changes. A correction is put back when the same wrong words turn up at the same time in the new transcript. The rest leave the transcript and stay in the history. |
+| Transcribe again, on the phone or on the server | The new lines replace the old. Before that, the server saves the old text of the lines that were corrected, and only those, with their changes. A correction is put back when the same wrong words turn up at the same time in the new transcript. The rest leave the transcript and stay in the history. |
 | Split a line | Corrections wholly after the cut move to the new second line. One that the cut runs through stays with the first part and still counts in the figures. An earlier version of either half can't give back the whole original line. |
 
 ## The admin page
@@ -167,7 +167,7 @@ from storage) and `audio_unreadable` (ffmpeg could not cut a clip). Lines left o
 | File | What it holds |
 |---|---|
 | `audio/<id>.wav` | One clip per line, from its start to its end: 16 kHz, mono, 16-bit. No padding. The id is the recording and the line number, for example `r0001-l0012`. |
-| `manifest.jsonl` | One JSON object per line. `audio_filepath`, `duration` (the clip's length in seconds) and `text` are the NeMo manifest keys, so the file trains as it is. `text` is the line as it reads now, and empty for a removed line. Then `id` (as above), `recording` and `person` (numbers for this export only), `line` (the line's number) and `offset` (where the clip starts in the recording, in seconds). Then `heard_text` (the line as the speech model wrote it), `clean_text`, `language` and `changes` (what was corrected, oldest first). Then the speech model (`speech_model`) and its file version, how it was transcribed (`transcribed`: `upload`, `again` or `backfill`), the phone, app and system, whether vocabulary hints were used, and the clean-up mode and model. A value that isn't known is `null`. |
+| `manifest.jsonl` | One JSON object per line. `audio_filepath`, `duration` (the clip's length in seconds) and `text` are the NeMo manifest keys, so the file trains as it is. `text` is the line as it reads now, and empty for a removed line. Then `id` (as above), `recording` and `person` (numbers for this export only), `line` (the line's number) and `offset` (where the clip starts in the recording, in seconds). Then `heard_text` (the line as the speech model wrote it), `clean_text`, `language` and `changes` (what was corrected, oldest first). Then the speech model (`speech_model`) and its file version, how it was transcribed (`transcribed`: `upload`, `again`, `server` or `backfill`), the phone, app and system, whether vocabulary hints were used, and the clean-up mode and model. A value that isn't known is `null`. |
 | `export.json` | The format and version, the period, and the totals for lines, audio seconds, recordings and people. `left_out` lists the faults above with a count each. |
 
 Nobody is named. Recordings and people are numbered (`r0001`, `p01`), and the file has no emails, titles or recording ids.

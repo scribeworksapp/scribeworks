@@ -38,7 +38,7 @@ One card on the lock screen follows a recording from Record to Synced. The words
 
 ### iPhone, iOS 17 to 25
 
-Nothing runs while the phone is locked. The recording transcribes and uploads the next time you open ScribeWorks. The Live Activity says `Saved · syncs when you open ScribeWorks`. The server can't take a transcript after the recording is created, so there is no audio-only upload step.
+Nothing runs while the phone is locked. The recording transcribes and uploads the next time you open ScribeWorks. The Live Activity says `Saved · syncs when you open ScribeWorks`. There is no audio-only upload step.
 
 ## Limits
 
