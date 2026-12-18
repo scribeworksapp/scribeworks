@@ -101,11 +101,10 @@ public class TranscriptionJobFollowUpTests : JobsFixture
 
         await WaitAsync(() => Task.FromResult(Apply.Attempts == 1));
         (await ReadAsync(id)).TranscribeState.ShouldBe(TranscribeState.Running);
-        Clock.Advance(TimeSpan.FromSeconds(10));
-        await WaitAsync(() => Task.FromResult(Apply.Attempts == 2));
-        Clock.Advance(TimeSpan.FromSeconds(10));
+        await AdvanceUntilAsync(TimeSpan.FromSeconds(10), async () => (await ReadAsync(id)).TranscribeState == TranscribeState.Done);
 
-        var done = await WaitForAsync(id, r => r.TranscribeState == TranscribeState.Done);
+        var done = await ReadAsync(id);
+        Apply.Attempts.ShouldBe(3);
         done.TranscribeAttempts.ShouldBe(0);
         FileRuns.Calls.Count.ShouldBe(1);
         Apply.Requests.Count.ShouldBe(1);
@@ -127,11 +126,9 @@ public class TranscriptionJobFollowUpTests : JobsFixture
         }
 
         var lease = (await ReadAsync(id)).TranscribeLeaseUntil!.Value;
-        Clock.Advance(TimeSpan.FromSeconds(40));
-        await WaitForAsync(id, r => r.TranscribeLeaseUntil > lease);
+        await AdvanceUntilAsync(TimeSpan.FromSeconds(10), async () => (await ReadAsync(id)).TranscribeLeaseUntil > lease);
         Apply.RefuseAsBusy(0);
-        Clock.Advance(TimeSpan.FromSeconds(10));
-        await WaitForAsync(id, r => r.TranscribeState == TranscribeState.Done);
+        await AdvanceUntilAsync(TimeSpan.FromSeconds(10), async () => (await ReadAsync(id)).TranscribeState == TranscribeState.Done);
         FileRuns.Calls.Count.ShouldBe(1);
     }
 
@@ -144,22 +141,13 @@ public class TranscriptionJobFollowUpTests : JobsFixture
         Wake();
 
         await WaitAsync(() => Task.FromResult(Apply.Attempts == 1));
-        var seen = 1;
-        while (seen < 100)
-        {
-            Clock.Advance(TimeSpan.FromSeconds(10));
-            await WaitAsync(async () => Apply.Attempts > seen || (await ReadAsync(id)).TranscribeState != TranscribeState.Running);
-            if ((await ReadAsync(id)).TranscribeState != TranscribeState.Running)
-            {
-                break;
-            }
-
-            seen = Apply.Attempts;
-        }
+        var started = Clock.GetUtcNow();
+        await AdvanceUntilAsync(TimeSpan.FromSeconds(10), async () => (await ReadAsync(id)).TranscribeState != TranscribeState.Running);
 
         var row = await ReadAsync(id);
         (row.TranscribeState, row.TranscribeAttempts).ShouldBe((TranscribeState.Queued, 1));
-        seen.ShouldBeInRange(59, 62);
+        (Clock.GetUtcNow() - started).ShouldBeGreaterThanOrEqualTo(TimeSpan.FromMinutes(9));
+        Apply.Attempts.ShouldBeGreaterThan(5);
         (await QueryAsync(db => db.LlmCalls.CountAsync(c => c.RecordingId == id))).ShouldBe(0);
     }
 

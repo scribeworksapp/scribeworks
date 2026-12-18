@@ -135,8 +135,8 @@ public sealed partial class TranscriptionJobRunner(
 
     private async Task RunAsync(Guid id, IDisposable turn, CancellationToken ct)
     {
-        var job = await ReadJobAsync(id, ct);
-        await NotifyAsync(job.OwnerId, id, ct);
+        var claimed = await ReadClaimedAsync(id, ct);
+        await NotifyAsync(claimed.OwnerId, id, ct);
         using var run = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var lost = false;
         void OnLost()
@@ -148,6 +148,8 @@ public sealed partial class TranscriptionJobRunner(
         var renewing = KeepLeaseAsync(id, OnLost, run.Token);
         try
         {
+            // Read in here, so a row whose content can't be read ends as Failed instead of being claimed again for ever.
+            var job = await ReadJobAsync(id, ct);
             if (!SpeechModelRef.TryParse(job.Model, out var model))
             {
                 throw new TranscriptionFailedException("the speech model isn't valid.", retryable: false);
@@ -181,13 +183,13 @@ public sealed partial class TranscriptionJobRunner(
         {
             if (!lost)
             {
-                await HandleFailureAsync(job, e, ct);
+                await HandleFailureAsync(claimed, e, ct);
             }
         }
         finally
         {
             await run.CancelAsync();
-            await Task.WhenAny(renewing);
+            await renewing;
         }
     }
 
@@ -316,7 +318,7 @@ public sealed partial class TranscriptionJobRunner(
         ct.ThrowIfCancellationRequested();
     }
 
-    private async Task HandleFailureAsync(Job job, Exception e, CancellationToken ct)
+    private async Task HandleFailureAsync(Claimed job, Exception e, CancellationToken ct)
     {
         LogJobFailed(e, job.Id);
         var failed = e as TranscriptionFailedException;
@@ -331,12 +333,19 @@ public sealed partial class TranscriptionJobRunner(
         }
     }
 
+    private async Task<Claimed> ReadClaimedAsync(Guid id, CancellationToken ct)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Recordings.AsNoTracking().Where(x => x.Id == id).Select(x => new Claimed(x.Id, x.UserId, x.TranscribeAttempts)).SingleAsync(ct);
+    }
+
     private async Task<Job> ReadJobAsync(Guid id, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var r = await db.Recordings.AsNoTracking().Where(x => x.Id == id)
-            .Select(x => new Job(x.Id, x.UserId, x.AudioBlobKey!, x.TranscribeModel, x.TranscribeAttempts, x.PhoneName, x.Languages))
+            .Select(x => new Job(x.Id, x.UserId, x.AudioBlobKey!, x.TranscribeModel, x.PhoneName, x.Languages))
             .SingleAsync(ct);
         return r;
     }
@@ -408,7 +417,10 @@ public sealed partial class TranscriptionJobRunner(
         }
     }
 
-    private sealed record Job(Guid Id, Guid OwnerId, string AudioKey, string? Model, int Attempts, string? PhoneName, IReadOnlyList<RecordingLanguageSpan>? Spans)
+    // What a failure needs, from plain columns only.
+    private sealed record Claimed(Guid Id, Guid OwnerId, int Attempts);
+
+    private sealed record Job(Guid Id, Guid OwnerId, string AudioKey, string? Model, string? PhoneName, IReadOnlyList<RecordingLanguageSpan>? Spans)
     {
         // What the person chose while recording, as the engine is told it.
         public IReadOnlyList<LanguageSpanInput>? LanguagesAsInput()

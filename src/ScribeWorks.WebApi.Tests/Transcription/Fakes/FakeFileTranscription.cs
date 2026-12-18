@@ -17,6 +17,7 @@ public sealed class FakeFileTranscription : IFileTranscription
     private FileTranscript _result = Default();
     private IReadOnlyList<int> _progress = [];
     private Exception? _failure;
+    private int _cancelled;
     private TaskCompletionSource? _gate;
     private TaskCompletionSource _reachedGate = NewSignal();
 
@@ -43,6 +44,9 @@ public sealed class FakeFileTranscription : IFileTranscription
             }
         }
     }
+
+    // How many held runs were stopped through their cancellation token.
+    public int Cancelled => Volatile.Read(ref _cancelled);
 
     // What the next runs return. Clears a scripted failure.
     public void Script(FileTranscript result)
@@ -100,6 +104,7 @@ public sealed class FakeFileTranscription : IFileTranscription
             _result = Default();
             _progress = [];
             _failure = null;
+            Interlocked.Exchange(ref _cancelled, 0);
         }
     }
 
@@ -124,8 +129,15 @@ public sealed class FakeFileTranscription : IFileTranscription
         if (gate != null)
         {
             reached.TrySetResult();
-            await using var registration = cancellationToken.Register(() => gate.TrySetCanceled(cancellationToken));
-            await gate.Task;
+            // A cancelled run stops on its own; the gate stays shut for the next one.
+            var stopped = NewSignal();
+            await using var registration = cancellationToken.Register(() => stopped.TrySetResult());
+            await Task.WhenAny(gate.Task, stopped.Task);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                Interlocked.Increment(ref _cancelled);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
         }
 
         return failure != null ? throw failure : result;

@@ -24,11 +24,12 @@ public sealed class TranscriptionJobStore(IServiceScopeFactory scopes, TimeProvi
             .Where(r => r.DeletedAt == null && r.AudioBlobKey != null && (r.TranscribeState == TranscribeState.Queued || r.TranscribeState == TranscribeState.Running))
             .Select(r => new { r.Id, r.TranscribeState, r.TranscribeQueuedAt, r.TranscribeLeaseUntil })
             .ToListAsync(ct);
+        // The same rule as the claim's: a row it would refuse must not be offered, or the runner would ask again and again.
         // Compared in memory so nothing depends on how a database sorts or compares a DateTimeOffset.
         var due = open
             .Where(r => r.TranscribeState == TranscribeState.Queued
                 ? (r.TranscribeQueuedAt ?? DateTimeOffset.MinValue) <= now
-                : (r.TranscribeLeaseUntil ?? DateTimeOffset.MinValue) < now)
+                : r.TranscribeLeaseUntil < now)
             .OrderBy(r => r.TranscribeQueuedAt ?? DateTimeOffset.MinValue).ThenBy(r => r.Id)
             .Select(r => (Guid?)r.Id)
             .FirstOrDefault();

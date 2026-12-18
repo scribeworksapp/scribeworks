@@ -5,11 +5,14 @@ using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Cleanup;
 using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Events;
+using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Summaries;
 using ScribeWorks.WebApi.Features.Transcription;
 using ScribeWorks.WebApi.Features.Transcription.Data;
+using ScribeWorks.WebApi.Tests.Speakers;
+using ScribeWorks.WebApi.Tests.Transcription.Fakes;
 using ScribeWorks.WebApi.Tests.Webhooks;
 
 namespace ScribeWorks.WebApi.Tests.Transcription.Jobs;
@@ -25,6 +28,8 @@ public abstract class JobsFixture : TranscriptionFixture
 
     protected CapturedJobs Jobs { get; } = new();
 
+    protected RecordingLiveEvents Live { get; } = new();
+
     // Sits in front of the real apply: a test makes it refuse as busy, or change the row right after it.
     protected ApplyHooks Apply { get; } = new();
 
@@ -33,6 +38,7 @@ public abstract class JobsFixture : TranscriptionFixture
         base.ConfigureTestServices!(services);
         services.Replace(ServiceDescriptor.Singleton<ISummaryQueue>(Jobs));
         services.Replace(ServiceDescriptor.Singleton<ICleanupQueue>(Jobs));
+        services.Replace(ServiceDescriptor.Singleton<ILiveEvents>(Live));
         services.Replace(ServiceDescriptor.Scoped<ITranscriptApply>(sp => new HookedApply(ActivatorUtilities.CreateInstance<TranscriptApply>(sp), Apply)));
         services.WithoutWebhookOutlet().AddSingleton<IEventOutlet>(Jobs);
     };
@@ -57,6 +63,8 @@ public abstract class JobsFixture : TranscriptionFixture
             .Where(r => r.TranscribeState == TranscribeState.Queued || r.TranscribeState == TranscribeState.Running)
             .ExecuteUpdateAsync(set => set.SetProperty(r => r.TranscribeState, TranscribeState.None).SetProperty(r => r.TranscribeClaimedBy, (string?)null)));
         Clock.Advance(TimeSpan.FromSeconds(15));
+        // A run still with the engine holds the gate, so this waits for it to leave.
+        using var idle = await Within.SecondsAsync(Factory.Services.GetRequiredService<HeavyJobGate>().EnterAsync(CancellationToken.None));
     }
 
     // Seeds a recording that has audio, lines from an upload (unless noLines), no speakers run and a transcription waiting.
@@ -118,6 +126,28 @@ public abstract class JobsFixture : TranscriptionFixture
         await WaitAsync(async () => condition(await ReadAsync(id)));
         return await ReadAsync(id);
     }
+
+    // The job is Done before its follow-ups run, so a usage row can come a moment after the state a test waited for.
+    protected async Task AssertUsageRowsAsync(int expected, params Guid[] ids)
+    {
+        await WaitAsync(async () => await CountUsageRowsAsync(ids) >= expected);
+        (await CountUsageRowsAsync(ids)).ShouldBe(expected);
+    }
+
+    private Task<int> CountUsageRowsAsync(Guid[] ids) => QueryAsync(db => db.LlmCalls.CountAsync(c => ids.Contains(c.RecordingId!.Value)));
+
+    // Moves the clock on until the condition holds. A step can come before the runner has started its wait and is then lost, so the
+    // clock moves again when nothing happened; a test must not count the steps.
+    protected async Task AdvanceUntilAsync(TimeSpan step, Func<Task<bool>> condition) => await WaitAsync(async () =>
+    {
+        if (await condition())
+        {
+            return true;
+        }
+
+        Clock.Advance(step);
+        return false;
+    });
 
     // The one place a wait is fine: a short, bounded loop on what the database says, on the real clock.
     protected static async Task WaitAsync(Func<Task<bool>> condition)

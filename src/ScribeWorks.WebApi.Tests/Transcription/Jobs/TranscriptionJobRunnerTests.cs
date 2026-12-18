@@ -4,12 +4,16 @@ using ScribeWorks.WebApi.Features.Ai.Data;
 using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Corrections.Data;
 using ScribeWorks.WebApi.Features.Events;
+using ScribeWorks.WebApi.Features.Live;
+using ScribeWorks.WebApi.Features.Speakers;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Transcription;
 using ScribeWorks.WebApi.Features.Transcription.Cutting;
 using ScribeWorks.WebApi.Features.Transcription.Data;
 using ScribeWorks.WebApi.Features.Transcription.Engine;
+using ScribeWorks.WebApi.Features.Transcription.Models;
 using ScribeWorks.WebApi.Features.Transcription.Run;
+using ScribeWorks.WebApi.Features.Transcription.Usage;
 using ScribeWorks.WebApi.Features.Transcription.Jobs;
 using ScribeWorks.WebApi.Tests.Transcription.Fakes;
 
@@ -56,7 +60,7 @@ public class TranscriptionJobRunnerTests : JobsFixture
 
         await WaitForAsync(id, r => r.TranscribeState == TranscribeState.Done);
         Jobs.Events.ShouldNotContain(e => e.Type == EventTypes.TRANSCRIPT_READY);
-        (await QueryAsync(db => db.LlmCalls.CountAsync(c => c.RecordingId == id))).ShouldBe(1);
+        await AssertUsageRowsAsync(1, id);
     }
 
     [Test]
@@ -76,13 +80,13 @@ public class TranscriptionJobRunnerTests : JobsFixture
         var done = await WaitForAsync(id, r => r.TranscribeState == TranscribeState.Done);
         done.TranscribeAttempts.ShouldBe(1);
         FileRuns.Calls.Count.ShouldBe(2);
-        (await QueryAsync(db => db.LlmCalls.CountAsync(c => c.RecordingId == id))).ShouldBe(1);
+        await AssertUsageRowsAsync(1, id);
     }
 
     [Test]
     public async Task FailsTwice_ShouldBeFailedWithTheReasonAndNoLinesOrUsage()
     {
-        var id = await SeedAsync();
+        var id = await SeedAsync(noLines: true);
         FileRuns.ScriptFailure(new TranscriptionFailedException("the audio could not be read", retryable: true));
 
         Wake();
@@ -93,6 +97,7 @@ public class TranscriptionJobRunnerTests : JobsFixture
         var failed = await WaitForAsync(id, r => r.TranscribeState == TranscribeState.Failed);
         failed.TranscribeError.ShouldBe("The server couldn't transcribe this: the audio could not be read");
         failed.TranscribeAttempts.ShouldBe(2);
+        (await QueryAsync(db => db.RecordingSegments.CountAsync(s => s.RecordingId == id))).ShouldBe(0);
         (await QueryAsync(db => db.LlmCalls.CountAsync(c => c.RecordingId == id))).ShouldBe(0);
         Jobs.Events.ShouldNotContain(e => e.Type == EventTypes.TRANSCRIPT_READY);
         (await ReadSpeakersAsync(id)).State.ShouldBe(SpeakersState.None);
@@ -127,9 +132,69 @@ public class TranscriptionJobRunnerTests : JobsFixture
     }
 
     [Test]
+    public async Task LanguagesThatCannotBeRead_ShouldEndAsFailedInsteadOfComingBackForEver()
+    {
+        var id = await SeedAsync();
+        await QueryAsync(db => db.Database.ExecuteSqlAsync($"UPDATE Recordings SET Languages = '{{broken' WHERE Id = {id}"));
+
+        Wake();
+
+        await AdvanceUntilAsync(TimeSpan.FromSeconds(10), () => QueryAsync(db => db.Recordings.AnyAsync(r => r.Id == id && r.TranscribeState == TranscribeState.Failed)));
+        FileRuns.Calls.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task RunningWithNoLease_ShouldNotBeOfferedAsTheClaimWouldRefuseIt()
+    {
+        var id = await SeedAsync(TranscribeState.Running, claimedBy: "someone");
+        var store = Factory.Services.GetRequiredService<TranscriptionJobStore>();
+
+        (await store.NextAsync(CancellationToken.None)).Due.ShouldBeNull();
+        (await store.ClaimAsync(id, "me", CancellationToken.None)).ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Progress_ShouldReachTheOwnerEveryTenPercentAndTheAdminsOnStateChangesOnly()
+    {
+        var id = await SeedAsync();
+        Live.Clear();
+        FileRuns.ScriptProgress(3, 9, 12, 15, 31);
+
+        Wake();
+
+        await WaitForAsync(id, r => r.TranscribeState == TranscribeState.Done);
+        await WaitAsync(() => Task.FromResult(Live.ToAdmins.OfType<TranscriptionChanged>().Count() >= 2));
+        Live.ToAdmins.OfType<TranscriptionChanged>().Count().ShouldBe(2);
+        Live.Sent.ShouldContain(e => e.Event == new RecordingChanged(id));
+    }
+
+    [Test]
+    public async Task CloudRun_ShouldBeLoggedWithTheProviderItsLabelAndTheReportedCost()
+    {
+        var id = await SeedAsync(TranscribeState.None);
+        var owner = (await ReadAsync(id)).UserId;
+        var provider = new LlmProvider { Id = Guid.NewGuid(), Name = "Example AI", BaseUrl = "https://ai.example.test", Where = ModelWhere.Cloud };
+        var model = SpeechModelRef.Cloud(provider.Id, "vendor/speech-1");
+        await QueryAsync(async db =>
+        {
+            db.LlmProviders.Add(provider);
+            db.SpeechModelOffers.Add(new SpeechModelOffer { Ref = model.ToString(), IsCloud = true, ProviderId = provider.Id, ModelId = model.ModelId, Label = "Speech One", AddedAt = Clock.GetUtcNow() });
+            return await db.SaveChangesAsync();
+        });
+
+        await Factory.Services.GetRequiredService<ITranscriptionUsageLog>().RecordAsync(id, owner, model, new SpeechUsage(60_000, 0.006m, CostSource.Reported), CancellationToken.None);
+
+        var call = (await QueryAsync(db => db.LlmCalls.Where(c => c.RecordingId == id).ToListAsync())).Single();
+        (call.ProviderId, call.ProviderName, call.ModelId, call.ModelLabel).ShouldBe((provider.Id, "Example AI", "vendor/speech-1", "Speech One"));
+        (call.Where, call.AudioMs, call.CostUsd, call.CostSource).ShouldBe((ModelWhere.Cloud, 60_000L, 0.006m, CostSource.Reported));
+    }
+
+    [Test]
     public async Task TwoRunners_ShouldTakeEachRecordingOnce()
     {
-        using var second = ActivatorUtilities.CreateInstance<TranscriptionJobRunner>(Factory.Services);
+        // Its own signal and gate, as another server has: only the database is shared.
+        var signal = new TranscriptionSignal();
+        using var second = ActivatorUtilities.CreateInstance<TranscriptionJobRunner>(Factory.Services, signal, new HeavyJobGate());
         await second.StartAsync(CancellationToken.None);
         try
         {
@@ -139,7 +204,15 @@ public class TranscriptionJobRunnerTests : JobsFixture
                 ids.Add(await SeedAsync());
             }
 
+            FileRuns.Hold();
             Wake();
+            signal.Wake();
+            // Both are in a run at the same moment, so both were after the same queue.
+            await WaitAsync(() => Task.FromResult(FileRuns.Calls.Count == 2));
+            (await QueryAsync(db => db.Recordings
+                .Where(r => ids.Contains(r.Id) && r.TranscribeState == TranscribeState.Running)
+                .Select(r => r.TranscribeClaimedBy).Distinct().CountAsync())).ShouldBe(2);
+            FileRuns.Release();
 
             foreach (var id in ids)
             {
@@ -147,7 +220,7 @@ public class TranscriptionJobRunnerTests : JobsFixture
             }
 
             FileRuns.Calls.Count.ShouldBe(3);
-            (await QueryAsync(db => db.LlmCalls.CountAsync(c => ids.Contains(c.RecordingId!.Value)))).ShouldBe(3);
+            await AssertUsageRowsAsync(3, [.. ids]);
         }
         finally
         {
@@ -268,6 +341,7 @@ public class TranscriptionJobRunnerTests : JobsFixture
         await TakeOverAsync(id);
         // No release: the renewal finds the job is gone and cancels the held run.
         Clock.Advance(TimeSpan.FromSeconds(35));
+        await WaitAsync(() => Task.FromResult(FileRuns.Cancelled == 1));
 
         await AssertRunnerWroteNothingAsync(id, other);
         (await ReadAsync(id)).TranscribeClaimedBy.ShouldBe("new-owner");
