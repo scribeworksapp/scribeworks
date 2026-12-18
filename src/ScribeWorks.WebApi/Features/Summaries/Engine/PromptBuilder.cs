@@ -1,10 +1,12 @@
 using System.Text;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Features.Tags;
 using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Summaries.Engine;
 
-// Builds the messages for each kind of request. Only the title, the language, segment times and segment text go in (D11).
+// Builds the messages for each kind of request. Only the title, the language, segment times and segment text go in (D11),
+// plus the owner's tags (name and description) in the request that writes the finished summary (SCR-1605 C5).
 public static class PromptBuilder
 {
     public static string LanguagePhrase(string? language)
@@ -78,14 +80,40 @@ public static class PromptBuilder
         system.Append('\n');
     }
 
+    // The offered tags as the request shows them: "Tags:" and one "name: description" line each. Empty when there are none.
+    // The engine takes its size off the model's window before it splits the transcript.
+    public static string TagsBlock(IReadOnlyList<TagOption>? tags)
+    {
+        if (tags == null || tags.Count == 0)
+        {
+            return "";
+        }
+
+        var block = new StringBuilder("Tags:\n");
+        foreach (var tag in tags)
+        {
+            block.Append(tag.Name).Append(": ").Append(tag.Description).Append('\n');
+        }
+
+        return block.ToString();
+    }
+
     private static void AppendRules(StringBuilder system, TranscriptInput transcript, bool askTitle)
     {
+        var askTags = askTitle && transcript.Tags is { Count: > 0 };
         system.Append("Format rules:\n");
         if (askTitle)
         {
             system.Append("- The first line is \"Title: <a short title that says what the recording is about, at most ").Append(SuggestedTitleParser.MAX_LENGTH)
                 .Append(" characters, in the transcript's language>\", before the first heading. It is not a section. Name the subject, not the device, the date or the time.\n");
         }
+
+        if (askTags)
+        {
+            system.Append("- The second line is \"Tags: <names from the list of tags below that fit the recording, at most ").Append(SuggestedTagsParser.MAX_TAGS)
+                .Append(", separated by commas, each copied exactly>\". Write \"Tags: none\" if nothing fits. Never translate or change a name, and never make one up.\n");
+        }
+
         system.Append("- Use only the headings above. Under the first heading write a short paragraph; under the others write bullets.\n");
         system.Append("- Write every bullet in your own words, shorter than the transcript lines it covers. Never copy a transcript line.\n");
         system.Append("- Every bullet in every section (Key points and Decisions too, not only the last section) ends with a time in square brackets, like \"- <the point, in your own words> [04:35]\" (or [1:04:35] past an hour). The time is the start time of the line it came from, copied from the times given. Never invent a time, and never leave one out.\n");
@@ -97,6 +125,10 @@ public static class PromptBuilder
 
         system.Append("- Say only what the transcript says, and don't repeat a point under two headings. Don't add dates, days or reasons that weren't said.\n");
         system.Append("- Write in ").Append(LanguagePhrase(transcript.Language)).Append(": every word of the summary, every bullet included, with the headings' wording the only exception. Reply with the Markdown only.\n");
+        if (askTags)
+        {
+            system.Append('\n').Append(TagsBlock(transcript.Tags));
+        }
     }
 
     private static string TranscriptUser(TranscriptInput transcript, TranscriptPart part, int total)

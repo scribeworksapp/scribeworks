@@ -113,4 +113,68 @@ public class PromptBuilderTests
         messages[0].Content.ShouldNotContain("speaker's name");
         messages[1].Content.ShouldContain("one \"[time] text\" line per segment");
     }
+
+    private static readonly Guid AcmeId = Guid.NewGuid();
+
+    private static TranscriptInput WithTags(int minutes = 2)
+        => EngineFixtures.Transcript(minutes) with
+        {
+            Tags = [new(AcmeId, "Acme rollout", "Anything about the Acme launch."), new(Guid.NewGuid(), "1:1", "One-to-one meetings.")],
+        };
+
+    [Test]
+    public void Summary_WithNoTags_ShouldBeByteForByteAsBefore()
+    {
+        var plain = EngineFixtures.Transcript(2);
+        var part = TranscriptSplitter.Split(plain.Segments, 5000)[0];
+        var before = PromptBuilder.Summary(EngineFixtures.Meeting, plain, part);
+
+        var empty = PromptBuilder.Summary(EngineFixtures.Meeting, plain with { Tags = [] }, part);
+        var final = PromptBuilder.Combine(EngineFixtures.Meeting, plain, ["a", "b"], true);
+        var finalEmpty = PromptBuilder.Combine(EngineFixtures.Meeting, plain with { Tags = [] }, ["a", "b"], true);
+
+        empty.Select(m => m.Content).ShouldBe(before.Select(m => m.Content));
+        finalEmpty.Select(m => m.Content).ShouldBe(final.Select(m => m.Content));
+        before[0].Content.ShouldNotContain("Tags");
+        before[0].Content.ShouldEndWith("Reply with the Markdown only.\n");
+        final[0].Content.ShouldNotContain("Tags");
+        final[0].Content.ShouldEndWith("Reply with the Markdown only.\n");
+    }
+
+    [Test]
+    public void Summary_WithTags_ShouldAskForTheSecondLineAndListThem()
+    {
+        var transcript = WithTags();
+        var part = TranscriptSplitter.Split(transcript.Segments, 5000)[0];
+
+        var system = PromptBuilder.Summary(EngineFixtures.Meeting, transcript, part)[0].Content;
+        var final = PromptBuilder.Combine(EngineFixtures.Meeting, transcript, ["a", "b"], true)[0].Content;
+
+        foreach (var content in new[] { system, final })
+        {
+            content.ShouldContain("- The second line is \"Tags: <names from the list of tags below that fit the recording, at most 5, separated by commas, each copied exactly>\". Write \"Tags: none\" if nothing fits. Never translate or change a name, and never make one up.\n");
+            content.ShouldEndWith("Reply with the Markdown only.\n\nTags:\nAcme rollout: Anything about the Acme launch.\n1:1: One-to-one meetings.\n");
+            content.IndexOf("- The second line", StringComparison.Ordinal).ShouldBeGreaterThan(content.IndexOf("- The first line", StringComparison.Ordinal));
+            content.IndexOf("- The second line", StringComparison.Ordinal).ShouldBeLessThan(content.IndexOf("- Use only the headings", StringComparison.Ordinal));
+        }
+    }
+
+    [Test]
+    public void PartNotes_WithTags_ShouldNotMentionThem()
+    {
+        var transcript = WithTags();
+        var part = TranscriptSplitter.Split(transcript.Segments, 5000)[0];
+
+        var messages = PromptBuilder.PartNotes(EngineFixtures.Meeting, transcript, part, 2);
+
+        messages.ShouldAllBe(m => !m.Content.Contains("Tags") && !m.Content.Contains("Acme rollout"));
+    }
+
+    [Test]
+    public void Combine_WhenNotFinal_ShouldNotMentionThem()
+    {
+        var messages = PromptBuilder.Combine(EngineFixtures.Meeting, WithTags(), ["a", "b"], false);
+
+        messages.ShouldAllBe(m => !m.Content.Contains("Tags") && !m.Content.Contains("Acme rollout"));
+    }
 }
