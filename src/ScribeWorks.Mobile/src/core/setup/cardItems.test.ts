@@ -194,3 +194,36 @@ describe('cardItems', () => {
     expect(cardItems(ran({ cleanup: 'skipped' }), facts).map((i) => i.step)).toContain('cleanup');
   });
 });
+
+describe('cardItems while the server transcribes', () => {
+  const server = { ...facts, serverTranscribes: true };
+
+  it('CardAsksForNoModelWhenTheDownloadFailed', () => {
+    const failed = { ...facts, modelReady: false, modelFailed: true };
+    expect(cardItems(ran({}), failed)[0]).toEqual({ step: 'model-retry', recommended: true });
+    expect(cardItems(ran({}), { ...failed, serverTranscribes: true })).toEqual(optional);
+  });
+
+  it('CardAsksForNoModelWhenTheWizardEndedWithoutOne', () => {
+    const missing = { ...facts, modelReady: false, modelMissing: true };
+    expect(cardItems(ran({}), missing)[0]).toEqual({ step: 'model-retry', recommended: true });
+    expect(cardItems(ran({}), { ...missing, serverTranscribes: true })).toEqual(optional);
+  });
+
+  it('CardDropsTheSpeechModelStepOfAnExistingInstallAndOfASkippedWizardStep', () => {
+    const unset = { ...facts, modelReady: false };
+    const existing = { ...emptySetupState, seen: true };
+    expect(cardItems(existing, unset).map((i) => i.step)).toContain('speech-model');
+    expect(cardItems(existing, { ...unset, serverTranscribes: true })).toEqual([]);
+    const skipped = ran({ 'speech-model': 'skipped' });
+    expect(cardItems(skipped, unset).map((i) => i.step)).toContain('speech-model');
+    expect(cardItems(skipped, { ...unset, serverTranscribes: true })).toEqual(optional);
+  });
+
+  it('CardKeepsEveryOtherItem', () => {
+    expect(cardItems(ran({ permissions: 'skipped' }), server)).toEqual([
+      { step: 'permissions', recommended: true },
+      ...optional,
+    ]);
+  });
+});
