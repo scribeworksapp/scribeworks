@@ -1,5 +1,6 @@
 import type { CleanupView } from './cleanupTypes';
 import type { SummaryCard, SummaryRowLabel } from './summaryTypes';
+import type { TagView } from './tagsTypes';
 import type { RecordingWebhooks } from './webhooksTypes';
 
 // C2: recordings on the web. Labels are pre-formatted by the server; no Date objects in the SPA.
@@ -27,6 +28,8 @@ export type RecordingRow = {
   sharingLabel: string | null;
   sharedLabel: string | null;
   summary: SummaryRowLabel;
+  // A list on the caller's own rows (empty when none), null on everyone else's.
+  tags: TagView[] | null;
 };
 
 export type SourceCount = { kind: SourceKind; label: string; count: number };
@@ -34,7 +37,7 @@ export type SourceCount = { kind: SourceKind; label: string; count: number };
 // The Summary filter: '' is any. The server also accepts 'any'.
 export type SummaryFilter = '' | 'has' | 'none' | 'failed';
 
-// GET /api/recordings?q=&source=&owner=&summary=
+// GET /api/recordings?q=&source=&owner=&summary=&tag=
 export type RecordingsPage = {
   rows: RecordingRow[];
   sources: SourceCount[];

@@ -2,7 +2,7 @@ import type { OrUnknown } from '../compat/known';
 import type { SourceKind } from '../sources/types';
 import type { Segment } from '../recordings/types';
 import type { LanguageSpan } from '../languages/spans';
-import type { SummaryCard } from '../summary/types';
+import type { SummaryCard, TagView } from '../summary/types';
 import type { SpeakerSegment, SpeakersView } from '../speakers/SpeakersApi';
 import type {
   CleanupSettingsRequest,
@@ -145,6 +145,8 @@ export interface SharedRecordingRow {
   sharedLabel: string | null;
   // The web's summary pill (SCR-3). The phone doesn't show it.
   summary: { kind: string; label: string };
+  // The owner's tags on their own rows, null on shared ones. The phone shows them on the summary card only.
+  tags?: TagView[] | null;
   startedFromLockScreen: boolean;
 }
 

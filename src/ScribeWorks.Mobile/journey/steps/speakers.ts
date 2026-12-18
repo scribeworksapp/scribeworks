@@ -11,7 +11,7 @@ import {
 import { expectShape } from '../shape';
 import { MissingInput } from '../skipped';
 import type { Step } from '../Step';
-import { createAs, expectSame, need } from './support';
+import { createAs, expectPageShape, expectSame, need } from './support';
 
 const SPEAKER_LINES = [1, 2, 1];
 
@@ -22,7 +22,7 @@ export const speakersUploadStep: Step = {
     if (!context.session.get()) throw new MissingInput('a signed-in session');
     const id = await createAs(context, 'speakers', speakersRecording(randomId('journey-speakers')));
     const found = await context.clients.speakers.get(id);
-    expectShape(context.lastReply(), recordingSpeakers);
+    expectPageShape(context.lastReply(), recordingSpeakers);
     expectSame('state', found.speakers.state, 'done');
     expectSame('source', found.speakers.source, 'phone');
     expectSame('rows', found.speakers.rows.length, 2);
@@ -39,7 +39,7 @@ export const phoneSpeakersAgainStep: Step = {
       segments: SPEAKER_LINES,
     });
     const found = await context.clients.speakers.get(id);
-    expectShape(context.lastReply(), recordingSpeakers);
+    expectPageShape(context.lastReply(), recordingSpeakers);
     expectSame('state', found.speakers.state, 'done');
     expectSame(
       'lines per speaker',
@@ -57,7 +57,7 @@ export const nameSpeakerStep: Step = {
     const row = before.speakers.rows[0];
     if (!row) throw new MissingInput('a speaker row');
     const after = await context.clients.speakers.name(id, row.id, SPEAKER_NAME);
-    expectShape(context.lastReply(), recordingSpeakers);
+    expectPageShape(context.lastReply(), recordingSpeakers);
     expectSame('name', after.speakers.rows.find((r) => r.id === row.id)?.name, SPEAKER_NAME);
   },
 };
@@ -91,7 +91,7 @@ export const replaceTranscriptStep: Step = {
       speakers: speakersBlock(),
     });
     const page = await context.clients.recordings.getRecording(id);
-    expectShape(context.lastReply(), recordingPage);
+    expectPageShape(context.lastReply(), recordingPage);
     expectSame(
       'lines',
       page.segments.map((s) => s.text),

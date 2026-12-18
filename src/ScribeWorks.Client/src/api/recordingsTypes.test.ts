@@ -6,6 +6,7 @@ import { recordingApi } from './recording';
 import { getRecordings } from './recordings';
 import type { RecordingPage, RecordingRow, RecordingsPage } from './recordingsTypes';
 import type { SummaryCard } from './summaryTypes';
+import type { TagInput, TagRow, TagsPage } from './tagsTypes';
 
 const row: RecordingRow = {
   id: '',
@@ -24,6 +25,7 @@ const row: RecordingRow = {
   sharingLabel: null,
   sharedLabel: null,
   summary: { kind: 'none', label: '' },
+  tags: [],
 };
 const page: RecordingsPage = {
   rows: [row],
@@ -101,6 +103,7 @@ const detail: RecordingPage = {
     details: null,
     suggestedTitle: null,
     transcriptChanged: false,
+    tags: [],
   } satisfies SummaryCard,
   cleanup: {
     state: 'none',
@@ -143,9 +146,20 @@ describe('recordingsTypes', () => {
 
     restore = stubContract({
       'GET /api/recordings?owner=others': 'recordings/recordings-page.json',
+      'GET /api/recordings?tag=t1': 'recordings/recordings-page.json',
       'POST /api/recordings/r1/hide': { status: 204 },
     });
     expect((await getRecordings('', '', 'others')).counts.sharedWithMe).toBe(1);
+    expect((await getRecordings('', '', undefined, '', 't1')).rows).toHaveLength(3);
     await expect(recordingApi.hide('r1')).resolves.toBeUndefined();
+  });
+
+  it('has tag types that match the tags golden files', () => {
+    const tagRow: TagRow = { id: '', name: '', description: '', colour: '', recordings: 0 };
+    const tagsPage: TagsPage = { rows: [tagRow], countLabel: '', fullLabel: null };
+    const tagInput: TagInput = { name: '', description: '', colour: '' };
+    expectMatchesGolden('tags/tag-row.json', tagRow);
+    expectMatchesGolden('tags/tags-page.json', tagsPage);
+    expectMatchesGolden('tags/tag-request.json', tagInput);
   });
 });

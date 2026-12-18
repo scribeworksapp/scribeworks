@@ -6,7 +6,7 @@ import summaryNotSetUp from '../../../contracts/summaries/summary-card-not-set-u
 import { expectShape } from '../shape';
 import { MissingInput } from '../skipped';
 import type { Step } from '../Step';
-import { expectRefused, expectSame, need } from './support';
+import { expectCardShape, expectRefused, expectSame, need } from './support';
 
 export const cleanupSettingsStep: Step = {
   name: 'clean-up settings',
@@ -34,7 +34,7 @@ export const summaryStep: Step = {
   async run(context) {
     const id = need(context, 'speakers', 'the speakers recording');
     const card = await context.clients.recordings.getSummary(id);
-    expectShape(context.lastReply(), summaryNotSetUp);
+    expectCardShape(context.lastReply(), summaryNotSetUp);
     expectSame('state', card.state, 'notSetUp');
   },
 };
