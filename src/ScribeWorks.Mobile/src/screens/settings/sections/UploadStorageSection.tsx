@@ -40,9 +40,10 @@ function UploadAudioRow({ inStep }: { inStep?: boolean }) {
   const uploadSettings = useUploadSettings();
   const turnOff = useUploadAudioSwitch();
   const { inEffect } = useServerTranscription();
+  const showServerNote = inEffect && !inStep;
   const description = inStep
     ? 'So you can play it on the web'
-    : inEffect
+    : showServerNote
       ? uploadAudioServerNote
       : uploadAudioDescription;
   return (
@@ -50,6 +51,7 @@ function UploadAudioRow({ inStep }: { inStep?: boolean }) {
       <SettingsRow
         title="Upload audio"
         description={description}
+        wrapDescription={showServerNote}
         right={
           <Toggle
             accessibilityLabel="Upload audio"
