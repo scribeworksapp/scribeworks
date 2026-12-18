@@ -3,7 +3,7 @@
 ScribeWorks sends transcript text to an AI model to write summaries ([docs/summaries.md](summaries.md)) and to clean up
 transcripts ([docs/cleanup.md](cleanup.md)). This page is for whoever runs the server. It covers how an admin adds
 providers, how each task gets a model and a fallback, what happens when a provider is down, and where tokens and cost
-show up. The server never sends audio to a model, only transcript text. A phone can send audio to OpenRouter to be transcribed if its owner chooses that and adds their own key; the server isn't part of it. See [speech-models.md](speech-models.md#transcribing-with-openrouter).
+show up. Audio reaches a model in one case: the Transcription task, described in [Transcription for phones](#transcription-for-phones). Summaries and clean-up only ever get transcript text. A phone can also send audio straight to OpenRouter with its owner's own key, and the server isn't part of that. See [speech-models.md](speech-models.md#transcribing-with-openrouter).
 
 ## Who configures it
 
@@ -89,6 +89,25 @@ ScribeWorks gets the answer from OpenRouter's public Zero Data Retention list (`
 on, the model picker shows only models that have a host on that list, says how many it hid, and every OpenRouter call
 asks for `data_collection: deny` and `zdr: true`. OpenRouter's model list has no per-host retention field of its own, so
 the Zero Data Retention list is the only source.
+
+## Transcription for phones
+
+A phone can pick "Your server's speech model" in Settings › Speech model. Each phrase of a recording then goes to your server, and the server sends it on to the speech provider an admin chose. The phone holds no key. The server's own key pays for it.
+
+Settings › AI lists Transcription as a fourth task, empty until an admin picks a model for it. The picker lists the models of your providers, so add the speech model as one of a provider's models first. With a Custom provider you type the model name. With OpenRouter you tick it in the list. The Transcription task has no "use the default" choice, because a chat model can't transcribe. Until it has a model, a phone that chooses "Your server" is told that an admin has to set one.
+
+How a phrase travels:
+
+- The phone cuts the recording into phrases of up to 15 seconds and posts each one to `POST /api/app/transcriptions` as JSON: `input_audio.data` (a 16 kHz mono WAV in base64), `input_audio.format` (`wav`) and an optional `language`. The same route without the `/app` prefix, `POST /api/transcriptions`, also takes a multipart `file` field. The audio is at most 4 MiB, and the server checks that it is a WAV.
+- An OpenRouter provider gets OpenRouter's own JSON shape, with `provider.data_collection = deny` when the privacy switch is on. Any other provider gets an OpenAI style multipart request (`model`, `file`, `response_format=verbose_json`, optional `language`).
+- The fallback rule is the one the other tasks use: if the primary provider can't be reached, refuses the key, has no credit or doesn't know the model, the server tries the task's fallback model.
+- Failures reach the phone as 409 `transcription_not_set_up`, 429 `provider_busy`, or 502 with `provider_unreachable`, `provider_key`, `provider_credit`, `provider_refused` or `provider_error`. The phone retries a busy or briefly failing provider three times and stops at once on a key or credit problem.
+
+Who can call it and what it costs:
+
+- Any signed-in person or phone can call the endpoint. Each call spends the admin's money. Usage records it under the caller, in a Transcription row of Settings › Usage. Settings › AI shows "Billed by the provider" where the other tasks show a price per hour, because speech is priced by the second, not by the token.
+- There is no rate limit and no budget cap. Set a limit on the provider's key.
+- The audio goes to the provider you picked and, for OpenRouter, to the host it passes it to. Settings › AI's privacy note names those places once a Transcription model is set.
 
 ## Fallbacks and waiting
 

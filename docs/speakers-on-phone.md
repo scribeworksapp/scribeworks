@@ -61,7 +61,7 @@ On the web, a recording whose speakers the phone found shows a `Found on phone` 
 
 ## The setting
 
-Settings › Speakers & voice has **Find speakers on this phone**, on by default and per phone (D9, D16). Off means the server finds speakers from the uploaded audio. SCR-5's **Identify speakers** stays the account switch and is separate. A **Speaker models** row under it shows `On this phone · 34 MB`, `Downloading NN% of 34 MB`, `Download failed`, or `Not downloaded · 34 MB · Your server finds speakers until it's here`, with Get, Try again and Cancel buttons.
+Settings › Speakers & voice has **Find speakers on this phone**, on by default and per phone (D9, D16). Off means the server finds speakers from the uploaded audio, so with Upload audio off as well nobody finds them, and the row says so. This is the same whichever speech model transcribes, including OpenRouter and your server's model. SCR-5's **Identify speakers** stays the account switch and is separate. A **Speaker models** row under it shows `On this phone · 34 MB`, `Downloading NN% of 34 MB`, `Download failed`, or `Not downloaded · 34 MB · Your server finds speakers until it's here`, with Get, Try again and Cancel buttons.
 
 ## The model download
 

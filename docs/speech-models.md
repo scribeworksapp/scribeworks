@@ -1,6 +1,6 @@
 # Speech model credits
 
-ScribeWorks turns speech into text on your phone. By default the model runs on the phone, so a recording never leaves it to be transcribed, and only the finished transcript is uploaded to your server (and the audio, if you turned Upload audio on). One setting changes that: if you choose OpenRouter as the speech model, the audio goes to OpenRouter. [Transcribing with OpenRouter](#transcribing-with-openrouter) says what that means.
+ScribeWorks turns speech into text on your phone. By default the model runs on the phone, so a recording never leaves it to be transcribed, and only the finished transcript is uploaded to your server (and the audio, if you turned Upload audio on). Two choices change that. With OpenRouter as the speech model, the audio goes to OpenRouter from the phone ([Transcribing with OpenRouter](#transcribing-with-openrouter)). With "Your server's speech model", it goes to your server, which sends it to the provider an admin picked ([Transcribing on your server](#transcribing-on-your-server)).
 
 The model files do not ship inside the app. The app downloads them once from Hugging Face, from a fixed revision, and checks each file's checksum. The page also explains how the language list and the models work together. It names who made each model, the licence it is under, where the app gets it, how big it is and which languages it knows. Each licence was read from the model's own page on the date given at the end, and the link beside it is where it was read. Where a page doesn't state a licence, this page says so.
 
@@ -61,6 +61,18 @@ How it works with the rest of the app:
 
 Not checked: OpenRouter lists Whisper large v3 with 99+ languages and doesn't say which. This page was written without testing Thai or any other language against it, so try your languages before you rely on it. Which hosts keep audio is OpenRouter's claim for each host, not something ScribeWorks can check.
 
+## Transcribing on your server
+
+The other cloud choice needs no key on the phone. Settings › Speech model › Change model › Your server's speech model has the phone send each phrase to your ScribeWorks server, which forwards it to the speech provider an admin set under Settings › AI › Transcription ([how the server does that](ai-models.md#transcription-for-phones)). It is off until you pick it, and the app doesn't suggest it.
+
+- The row can only be chosen when the server has a speech model. Otherwise the sheet says "Your server has no speech model yet. An admin sets one in Settings › AI." and the phone keeps its current model.
+- What leaves the phone: each phrase, as a WAV, goes to your server and then to the provider, whatever Upload audio says. The server keeps the audio only if Upload audio is on. Settings › Processing & upload › What leaves this phone changes its text while this model is chosen.
+- Signed out, the phone can't use it: the recording fails with a message to sign in again.
+- It needs a connection to the server and, past the server, to the provider. A dropped connection, a 408, a 429 and a 5xx are tried three times, with a pause of 1 and then 2 seconds. A key or credit problem at the provider fails at once and names the cause.
+- The cost lands on the server's provider account and shows in Settings › Usage under the person who recorded. The phone shows no price.
+- Languages, vocabulary and phrase timing work as with OpenRouter. The languages depend on the model the admin chose.
+- The recording's engine reads `server:server-transcription`.
+
 ## Speech models
 
 ### Whisper small
@@ -80,6 +92,14 @@ Not checked: OpenRouter lists Whisper large v3 with 99+ languages and doesn't sa
 - Size: nothing to download.
 - Languages: all 33 that ScribeWorks offers. OpenRouter says 99+. Whisper has no Cantonese, so it is given Chinese when Cantonese is on.
 - Can't do: work without a connection. The audio leaves the phone. It takes no vocabulary hints from ScribeWorks.
+
+### Your server's speech model
+
+- Made by: whoever made the model the admin picked in Settings › AI › Transcription.
+- Sent to: your ScribeWorks server, then the provider of that model.
+- Size: nothing to download.
+- Languages: all 33 that ScribeWorks offers are allowed. What the model understands is up to the model.
+- Can't do: work without a connection to the server, or before an admin has set a model. The audio leaves the phone. It takes no vocabulary hints from ScribeWorks.
 
 ### Parakeet TDT 0.6B v3
 
