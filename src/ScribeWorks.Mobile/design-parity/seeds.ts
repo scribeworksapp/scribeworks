@@ -57,6 +57,13 @@ import { SharedScreen } from '../src/screens/shared/SharedScreen';
 import { SignInScreen } from '../src/screens/signIn/SignInScreen';
 import { SourcesScreen } from '../src/screens/sources/SourcesScreen';
 import { harness } from './harnessState';
+import {
+  createFakeTranscriptionApi,
+  fakeOptions,
+  fakeOptionsOff,
+} from '../src/core/transcription/fakeTranscriptionApi';
+import { createFakeServerTranscriptionSettings } from '../src/core/transcription/fakeServerTranscriptionSettings';
+import { createTranscriptionOptionsStore } from '../src/core/transcription/TranscriptionOptionsStore';
 
 export const mockupsDay = '2026-12-05';
 export const row = (
@@ -363,6 +370,61 @@ export async function seedSignedIn(): Promise<Partial<Services>> {
   // The account client reads the session it is given, so it is built over this one, not the base set's signed-out one.
   const authHeaders = createFakeAuthHeaderSource(session);
   return { session, authHeaders, account: createFakeAccountApi(session, authHeaders) };
+}
+
+// Server transcription (SCR-1557): a signed-in person, what the server offers them, and their own switch.
+async function seedServerTranscription(offered: boolean, on: boolean): Promise<Partial<Services>> {
+  const base = await seedSignedIn();
+  const transcriptionApi = createFakeTranscriptionApi(offered ? fakeOptions : fakeOptionsOff);
+  const transcriptionOptions = createTranscriptionOptionsStore(transcriptionApi, base.session!);
+  await transcriptionOptions.refresh();
+  return {
+    ...base,
+    transcriptionApi,
+    transcriptionOptions,
+    serverTranscriptionSettings: createFakeServerTranscriptionSettings({ on }),
+  };
+}
+export const seedServerTranscriptionOff = () => seedServerTranscription(false, false);
+export const seedServerTranscriptionOn = () => seedServerTranscription(true, true);
+
+const serverRun = {
+  where: 'server' as const,
+  model: 'local/whisper-large-v3-turbo-int8',
+  modelLabel: 'Whisper large-v3-turbo · int8',
+};
+
+// The home list plus one recording the server is transcribing.
+export async function seedServerRecordings(): Promise<Partial<Services>> {
+  const services = await seedHome();
+  const { recording } = await services.repo!.add({
+    ...row(
+      'Standup, server run',
+      'mic',
+      'Phone mic',
+      `${mockupsDay}T10:40:00+07:00`,
+      600000,
+      'srv',
+    ),
+    transcribeOn: serverRun,
+  });
+  await services.repo!.update(recording.id, {
+    stage: 'on_server',
+    server: { state: 'running', progressPct: 42 },
+  });
+  return services;
+}
+
+// A recording page for a row the server transcribes.
+export async function seedServerRecordingPage(): Promise<Partial<Services>> {
+  const services = await seedRecording();
+  const [rec] = await services.repo!.list();
+  await services.repo!.update(rec.id, {
+    transcribeOn: serverRun,
+    stage: 'on_server',
+    server: { state: 'running', progressPct: 42 },
+  });
+  return services;
 }
 
 // The record screen follows the recorder's status (C3): the scenario plays a recording on the fake mic. The meter

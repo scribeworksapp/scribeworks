@@ -1,12 +1,6 @@
 import type { LanguageSpan } from '../languages/spans';
 import type { SourceKind } from '../sources/types';
-import type {
-  LocalRecording,
-  PipelineStage,
-  Segment,
-  SpeakerTurn,
-  TranscribeOn,
-} from './types';
+import type { LocalRecording, PipelineStage, Segment, SpeakerTurn, TranscribeOn } from './types';
 
 export interface NewRecording {
   sourceKind: SourceKind;

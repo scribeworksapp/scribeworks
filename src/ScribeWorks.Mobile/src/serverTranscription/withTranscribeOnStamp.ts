@@ -12,7 +12,8 @@ export interface TranscribeOnStampDeps {
 // row passes through unchanged, so a person with server transcription off sees no difference.
 export function withTranscribeOnStamp(
   repo: RecordingsRepo,
-  _deps: TranscribeOnStampDeps,
+  deps: TranscribeOnStampDeps,
 ): RecordingsRepo {
+  void deps;
   return repo;
 }

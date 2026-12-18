@@ -64,8 +64,7 @@ export const fakeQueuedStatus: ServerTranscriptionStatus = {
   errorLabel: null,
   modelLabel: 'Whisper large-v3-turbo · int8',
   whereLabel: null,
-  modelNote:
-    "Your server's default model is used because the one you picked is no longer offered.",
+  modelNote: "Your server's default model is used because the one you picked is no longer offered.",
   canRetry: false,
 };
 
@@ -99,7 +98,8 @@ export function createFakeTranscriptionApi(
     transcribeOnServer: async (serverId, model) => {
       if (fake.failWith) throw fake.failWith;
       fake.transcribed.push({ serverId, ...(model !== undefined ? { model } : {}) });
-      if (!fake.options.shown) throw new ApiFailure('client', 409, 'server_transcription_off (409)');
+      if (!fake.options.shown)
+        throw new ApiFailure('client', 409, 'server_transcription_off (409)');
       return { ...fake.status };
     },
   };

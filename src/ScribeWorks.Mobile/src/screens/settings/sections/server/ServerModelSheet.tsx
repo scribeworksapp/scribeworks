@@ -14,6 +14,7 @@ export interface ServerModelSheetProps {
 }
 
 // SCR-1557 P3: the sheet that lists the models the server offers. TODO: draw it; until then it draws nothing.
-export function ServerModelSheet(_props: ServerModelSheetProps) {
+export function ServerModelSheet(props: ServerModelSheetProps) {
+  void props;
   return null;
 }

@@ -14,6 +14,7 @@ export interface CloudConsentSheetProps {
 
 // SCR-1557 P4: asked once before the first recording uses a cloud speech model, and again if the provider changes (Q3).
 // TODO: draw it; until then it draws nothing.
-export function CloudConsentSheet(_props: CloudConsentSheetProps) {
+export function CloudConsentSheet(props: CloudConsentSheetProps) {
+  void props;
   return null;
 }

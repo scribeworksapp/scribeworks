@@ -21,7 +21,11 @@ export interface Stage {
 }
 
 const phoneTranscribeStages: readonly PipelineStage[] = ['queued', 'paused_battery', 'paused_hot'];
-const uploadStages: readonly PipelineStage[] = ['transcribed', 'waiting_network', 'waiting_approval'];
+const uploadStages: readonly PipelineStage[] = [
+  'transcribed',
+  'waiting_network',
+  'waiting_approval',
+];
 
 // What the transcribe, diarize, upload and server stages pick up, shared by the real stages and the fakes.
 // A row the server transcribes (transcribeOn) never goes through the phone's transcribe or speakers stages.

@@ -35,12 +35,16 @@ describe('the fake transcription API against the K4–K6 goldens', () => {
   });
 
   it('transcribeOnServer sends the golden body shape and answers the queued status', async () => {
-    const body = golden('recordings/transcribe-on-server-request.json') as TranscribeOnServerRequest;
+    const body = golden(
+      'recordings/transcribe-on-server-request.json',
+    ) as TranscribeOnServerRequest;
     const fake = createFakeTranscriptionApi();
     const status = await fake.transcribeOnServer('rec-1', body.model ?? undefined);
     expect(fake.transcribed).toEqual([{ serverId: 'rec-1', model: body.model }]);
     expect(status).toEqual(fakeQueuedStatus);
-    const page = golden('recordings/recording-page-server-queued.json') as { transcription: unknown };
+    const page = golden('recordings/recording-page-server-queued.json') as {
+      transcription: unknown;
+    };
     expect(status).toEqual(page.transcription);
   });
 

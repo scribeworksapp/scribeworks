@@ -15,7 +15,8 @@ export interface ServerStageDeps {
 // The stage after upload: asks the server how its transcription of an uploaded row is going, and takes the lines when done.
 // TODO: accept rows with serverAccepts(rec, now()) and read the server's state into rec.server, then bring the lines down
 // and finish the row; until then it accepts nothing, so no row ever reaches it.
-export function createServerStage(_deps: ServerStageDeps): Stage {
+export function createServerStage(deps: ServerStageDeps): Stage {
+  void deps;
   return {
     name: 'server',
     accepts: () => false,

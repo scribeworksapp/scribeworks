@@ -171,7 +171,8 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
   useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
   useEffect(() => uploadSettings.subscribe(() => rerender((n) => n + 1)), [uploadSettings]);
   const [downloadFirst, setDownloadFirst] = useState(false);
-  const waitingForModel = !rec?.transcribeOn && models.state(models.selectedId()).status !== 'ready';
+  const waitingForModel =
+    !rec?.transcribeOn && models.state(models.selectedId()).status !== 'ready';
   const [dragFraction, setDragFraction] = useState<number | null>(null);
   const trackWidth = useRef(0);
   const dragStart = useRef(0);

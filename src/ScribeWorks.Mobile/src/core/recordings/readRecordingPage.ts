@@ -28,7 +28,9 @@ export function readSpeakersView(view: SpeakersView): SpeakersView {
   };
 }
 
-export function readServerTranscription(status: ServerTranscriptionStatus): ServerTranscriptionStatus {
+export function readServerTranscription(
+  status: ServerTranscriptionStatus,
+): ServerTranscriptionStatus {
   return { ...status, state: known(serverTranscriptionStates, status.state) };
 }
 
