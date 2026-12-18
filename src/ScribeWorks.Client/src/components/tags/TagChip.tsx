@@ -8,9 +8,7 @@ type Props = {
   // 'sm' and `active` are the recordings list's (W9).
   size?: 'md' | 'sm';
   active?: boolean;
-  onRemove?: () => void;
-  onClick?: () => void;
-};
+} & ({ onRemove?: () => void; onClick?: never } | { onClick?: () => void; onRemove?: never });
 
 // A tag: the whole chip is tinted with the colour the person picked. Both shades go on the element as CSS variables and
 // index.css picks the light or dark one.

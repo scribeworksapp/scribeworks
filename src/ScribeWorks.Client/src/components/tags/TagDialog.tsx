@@ -7,6 +7,8 @@ import { TagColourField } from './TagColourField';
 
 const NAME_MAX = 40;
 const DESCRIPTION_MAX = 200;
+// A machine code (lower-case words joined by underscores), as opposed to a sentence.
+const CODE_ONLY = /^[a-z0-9]+(_[a-z0-9]+)+$/;
 const BAD_CODE = 'Use # and six characters, such as #1d76db.';
 
 type Field = 'name' | 'description' | 'colour';
@@ -39,13 +41,18 @@ export function TagDialog({ mode, initial, note, onSave, onClose }: Props) {
   // A new tag whose name is already filled in (W7) opens with the cursor where the person still has to type.
   const descriptionFirst = mode === 'add' && initial.name.trim() !== '';
 
+  const clearProblem = (field: Field) =>
+    setProblem((current) => (current?.field === field ? null : current));
+
   function pick(next: string) {
+    clearProblem('colour');
     setColour(next);
     setCode(next);
     setCodeChecked(false);
   }
 
   function typeCode(text: string) {
+    clearProblem('colour');
     setCode(text);
     const parsed = parseTagColour(text);
     if (parsed) {
@@ -68,10 +75,13 @@ export function TagDialog({ mode, initial, note, onSave, onClose }: Props) {
       if (error instanceof ApiError && error.field && FIELDS.includes(error.field)) {
         setProblem({ field: error.field as Field, message: error.message });
       } else {
+        // The server's sentence when it sent one; a bare code such as transcript_busy is not a sentence, so it never shows.
         setProblem({
           field: null,
           message:
-            error instanceof Error && error.message ? error.message : 'Could not save that tag.',
+            error instanceof ApiError && !CODE_ONLY.test(error.message)
+              ? error.message
+              : 'Could not save that tag.',
         });
       }
     } finally {
@@ -81,9 +91,9 @@ export function TagDialog({ mode, initial, note, onSave, onClose }: Props) {
 
   const fieldError = (field: 'name' | 'description') =>
     problem?.field === field ? (
-      <small id={`tag-${field}-error`} role="alert" className="font-normal text-danger">
+      <span id={`tag-${field}-error`} role="alert" className="text-meta font-normal text-danger">
         {problem.message}
-      </small>
+      </span>
     ) : null;
   const invalid = (field: Field) => (problem?.field === field ? true : undefined);
 
@@ -97,7 +107,10 @@ export function TagDialog({ mode, initial, note, onSave, onClose }: Props) {
             data-autofocus={descriptionFirst ? undefined : ''}
             value={name}
             maxLength={NAME_MAX}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              clearProblem('name');
+            }}
             aria-invalid={invalid('name')}
             aria-describedby={invalid('name') && 'tag-name-error'}
           />
@@ -120,20 +133,23 @@ export function TagDialog({ mode, initial, note, onSave, onClose }: Props) {
             rows={3}
             value={description}
             maxLength={DESCRIPTION_MAX}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => {
+              setDescription(e.target.value);
+              clearProblem('description');
+            }}
             aria-invalid={invalid('description')}
             aria-describedby={
               invalid('description') ? 'tag-description-error' : 'tag-description-help'
             }
           />
           <span className="flex justify-between gap-3 font-normal text-ink-muted">
-            <small id="tag-description-help">
+            <span id="tag-description-help" className="text-meta">
               The model reads this when it writes a summary. Leave it empty to add the tag only by
               hand.
-            </small>
-            <small className="whitespace-nowrap">
+            </span>
+            <span className="whitespace-nowrap text-meta">
               {description.length} of {DESCRIPTION_MAX}
-            </small>
+            </span>
           </span>
           {fieldError('description')}
         </label>

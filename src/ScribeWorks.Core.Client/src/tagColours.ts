@@ -47,7 +47,7 @@ export function randomTagColour(random: () => number = Math.random): string {
 }
 
 export function tagShades(hex: string): { light: TagShade; dark: TagShade } {
-  const colour = toRgb(hex);
+  const colour = toRgb(parseTagColour(hex) ?? SUGGESTED_TAG_COLOURS[0].hex);
   return {
     light: shade(colour, LIGHT_GROUND, 0.18, [0, 0, 0]),
     dark: shade(colour, DARK_GROUND, 0.26, [255, 255, 255]),

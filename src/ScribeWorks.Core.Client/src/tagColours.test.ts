@@ -41,10 +41,24 @@ describe('tagShades', () => {
     expect(dark.border).toBe('#494c75');
   });
 
-  it('reads at 5:1 or better in both themes for 200 spread-out colours, extremes included', () => {
-    const colours = ['#ffffff', '#000000', '#ffff00'];
-    for (let i = 0; i < 197; i++) colours.push(randomTagColour(() => (i * 0.618034) % 1));
-    expect(colours).toHaveLength(200);
+  it('accepts a code without # and falls back to the first suggestion for bad input', () => {
+    expect(tagShades('1d76db')).toEqual(tagShades('#1d76db'));
+    for (const bad of ['', 'red', '#12345']) {
+      expect(tagShades(bad)).toEqual(tagShades(SUGGESTED_TAG_COLOURS[0].hex));
+      expect(JSON.stringify(tagShades(bad))).not.toContain('NaN');
+    }
+  });
+
+  it('reads at 5:1 or better in both themes for 217 colours from an RGB grid, extremes included', () => {
+    const colours = ['#ffff00'];
+    const steps = [0, 51, 102, 153, 204, 255];
+    for (const r of steps)
+      for (const g of steps)
+        for (const b of steps)
+          colours.push(`#${[r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('')}`);
+    expect(colours).toHaveLength(217);
+    expect(colours).toContain('#ffffff');
+    expect(colours).toContain('#000000');
     for (const hex of colours) {
       const { light, dark } = tagShades(hex);
       expect(contrast(light.text, light.background), `${hex} light`).toBeGreaterThanOrEqual(5);

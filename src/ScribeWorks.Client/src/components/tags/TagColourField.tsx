@@ -18,8 +18,12 @@ type Props = {
 // The colour of a tag: the native picker, a code box, an arrows button for another colour, and eight suggestions.
 export function TagColourField({ colour, code, error, name, onPick, onCode, onCodeBlur }: Props) {
   return (
-    <div className="grid gap-2 text-meta font-semibold text-ink">
-      <span>Colour</span>
+    <div
+      role="group"
+      aria-labelledby="tag-colour-label"
+      className="grid gap-2 text-meta font-semibold text-ink"
+    >
+      <span id="tag-colour-label">Colour</span>
       <div className="flex items-center gap-2">
         <label
           className="relative size-9 flex-none cursor-pointer rounded-panel border border-edge-strong focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-signal"
@@ -35,14 +39,13 @@ export function TagColourField({ colour, code, error, name, onPick, onCode, onCo
           />
         </label>
         <input
-          className="field w-[104px] font-mono font-normal"
+          className={`field w-[104px] font-mono font-normal ${error ? 'border-danger' : ''}`}
           value={code}
           maxLength={7}
           spellCheck={false}
           aria-label="Colour code"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? 'tag-colour-error' : undefined}
-          style={error ? { borderColor: 'var(--color-danger)' } : undefined}
           onChange={(e) => onCode(e.target.value)}
           onBlur={onCodeBlur}
         />
@@ -60,9 +63,9 @@ export function TagColourField({ colour, code, error, name, onPick, onCode, onCo
         </span>
       </div>
       {error && (
-        <small id="tag-colour-error" role="alert" className="font-normal text-danger">
+        <span id="tag-colour-error" role="alert" className="text-meta font-normal text-danger">
           {error}
-        </small>
+        </span>
       )}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Suggested colours">
         {SUGGESTED_TAG_COLOURS.map(({ hex, name: colourName }) => (
