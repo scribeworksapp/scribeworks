@@ -401,7 +401,9 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
       try {
         await askServer({ repo, api: transcriptionApi, kick: () => pipeline.kick() }, rec, model);
       } catch (error) {
-        throw new Error(error instanceof ApiFailure ? serverRefusal(error) : message(error));
+        throw new Error(error instanceof ApiFailure ? serverRefusal(error) : message(error), {
+          cause: error,
+        });
       }
       closeSheet();
     });
