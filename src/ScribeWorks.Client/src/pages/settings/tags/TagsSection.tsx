@@ -29,6 +29,8 @@ export function TagsSection() {
   const [editing, setEditing] = useState<TagRow | null>(null);
   const [deleting, setDeleting] = useState<TagRow | null>(null);
   const mounted = useRef(true);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusWhenLoaded = useRef(false);
 
   const load = useCallback(() => {
     tagsApi.list().then(
@@ -43,6 +45,15 @@ export function TagsSection() {
     );
   }, []);
 
+  // After the tag a person acted on is gone (or the first one is added), the button they used is gone too, so focus
+  // moves to the heading once the new list is on screen.
+  useEffect(() => {
+    if (page !== null && focusWhenLoaded.current) {
+      focusWhenLoaded.current = false;
+      heading.current?.focus();
+    }
+  }, [page]);
+
   useEffect(() => {
     mounted.current = true;
     load();
@@ -55,6 +66,7 @@ export function TagsSection() {
     await tagsApi.add(input);
     setAdding(false);
     toast.show({ message: `${input.name} added.` });
+    focusWhenLoaded.current = page !== null && page.rows.length === 0;
     load();
   }
 
@@ -69,6 +81,7 @@ export function TagsSection() {
     try {
       await tagsApi.remove(tag.id);
       toast.show({ message: `${tag.name} deleted.` });
+      focusWhenLoaded.current = true;
       load();
     } catch (e) {
       toast.show({ message: e instanceof ApiError ? e.message : `Could not delete ${tag.name}.` });
@@ -76,26 +89,26 @@ export function TagsSection() {
     setDeleting(null);
   }
 
+  const failure = error !== null && (
+    <div className="grid justify-items-start gap-3">
+      <p role="alert" data-testid="tags-error" className="text-meta text-danger">
+        {error}
+      </p>
+      <button
+        type="button"
+        className="btn-ghost"
+        onClick={() => {
+          setError(null);
+          load();
+        }}
+      >
+        Retry
+      </button>
+    </div>
+  );
+
   if (page === null)
-    return error === null ? (
-      <p className="text-sm text-ink-muted">Loading tags…</p>
-    ) : (
-      <div className="grid justify-items-start gap-3">
-        <p role="alert" data-testid="tags-error" className="text-meta text-danger">
-          {error}
-        </p>
-        <button
-          type="button"
-          className="btn-ghost"
-          onClick={() => {
-            setError(null);
-            load();
-          }}
-        >
-          Retry
-        </button>
-      </div>
-    );
+    return error === null ? <p className="text-sm text-ink-muted">Loading tags…</p> : failure;
 
   const full = page.fullLabel !== null;
   const colourFor = () => leastUsedTagColour(page.rows.map((r) => r.colour));
@@ -104,8 +117,10 @@ export function TagsSection() {
     <section data-testid="tags-section" aria-label="Tags" className="panel grid gap-4 p-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-ink">Tags</h2>
-          <p className="max-w-[62ch] text-meta text-ink-muted">
+          <h2 ref={heading} tabIndex={-1} className="text-lg font-bold text-ink">
+            Tags
+          </h2>
+          <p className="text-meta text-ink-muted">
             Say what you want your recordings sorted by. When a summary is written, the model reads
             these descriptions and picks the tags that fit. A tag with no description is for adding
             by hand. Only you see your tags in ScribeWorks. Webhooks an admin sets up for the server
@@ -123,6 +138,7 @@ export function TagsSection() {
           </button>
         )}
       </div>
+      {failure}
       {full && (
         <p role="status" className="text-meta text-ink-muted">
           {page.fullLabel}
@@ -131,7 +147,7 @@ export function TagsSection() {
       {page.rows.length === 0 ? (
         <div className="grid justify-items-center gap-2 px-4 py-10 text-center">
           <h3 className="text-base font-bold text-ink">No tags yet</h3>
-          <p className="max-w-[52ch] text-meta text-ink-muted">
+          <p className="max-w-[460px] text-sm text-ink-muted">
             Start with something you often look for: a customer, a project, or a kind of meeting.
             Until you add one, your recordings and summaries stay as they are today.
           </p>
@@ -207,7 +223,7 @@ export function TagsSection() {
             </table>
           </div>
           <div className="flex items-baseline justify-between gap-3 text-meta text-ink-muted">
-            <span className="max-w-[62ch]">
+            <span className="max-w-[640px]">
               A new or changed tag is used from the next summary on. Recordings you already have
               keep their tags until you regenerate their summary or change them by hand.
             </span>

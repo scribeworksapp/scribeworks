@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import { SUGGESTED_TAG_COLOURS } from '@scribeworks/core';
 import type { Page } from 'playwright';
 import { TagsSectionStory } from './TagsSectionStory';
 
@@ -20,10 +21,20 @@ const page1 = (rows: ReturnType<typeof row>[], fullLabel: string | null = null) 
 });
 
 test('adds the first tag and shows it in the list', async ({ mount, page }) => {
+  const added = {
+    ...row('t1', 'Hiring', 0, 'Interviews and job ads.'),
+    colour: SUGGESTED_TAG_COLOURS[0].hex,
+  };
   const component = await mount(
     <TagsSectionStory
-      routes={{ [list]: 'tags/tags-page-empty.json' }}
-      inline={{ 'POST /api/tags': { status: 201, body: row('t1', 'Hiring', 0) } }}
+      routes={{}}
+      inline={{
+        [list]: [
+          { status: 200, body: page1([]) },
+          { status: 200, body: page1([added]) },
+        ],
+        'POST /api/tags': { status: 201, body: added },
+      }}
     />,
   );
   await expect(component.getByText('No tags yet')).toBeVisible();
@@ -34,9 +45,16 @@ test('adds the first tag and shows it in the list', async ({ mount, page }) => {
   await dialog.getByRole('button', { name: 'Add tag' }).click();
 
   const post = (await calls(page)).find((c) => c.startsWith('POST'));
-  expect(bodyOf(post!)).toMatchObject({ name: 'Hiring', description: 'Interviews and job ads.' });
-  expect(bodyOf(post!).colour).toMatch(/^#[0-9a-f]{6}$/);
+  expect(bodyOf(post!)).toMatchObject({
+    name: 'Hiring',
+    description: 'Interviews and job ads.',
+    colour: SUGGESTED_TAG_COLOURS[0].hex,
+  });
   await expect(page.getByRole('status')).toContainText('Hiring added.');
+  await expect(component.getByTestId('tag-row')).toHaveCount(1);
+  await expect(component.getByTestId('tag-row')).toContainText('Hiring');
+  await expect(component.getByText('No tags yet')).toHaveCount(0);
+  await expect(component.getByRole('heading', { name: 'Tags', level: 2 })).toBeFocused();
 });
 
 test("edits a tag's name, colour and description", async ({ mount, page }) => {
@@ -126,7 +144,10 @@ for (const [count, text] of [
       <TagsSectionStory
         routes={{}}
         inline={{
-          [list]: { status: 200, body: page1([row('t1', 'Hiring', count)]) },
+          [list]: [
+            { status: 200, body: page1([row('t1', 'Hiring', count)]) },
+            { status: 200, body: page1([]) },
+          ],
           'DELETE /api/tags/t1': { status: 204 },
         }}
       />,
@@ -138,6 +159,7 @@ for (const [count, text] of [
     await dialog.getByRole('button', { name: 'Delete tag' }).click();
 
     await expect(page.getByRole('status')).toContainText('Hiring deleted.');
+    await expect(component.getByRole('heading', { name: 'Tags', level: 2 })).toBeFocused();
     expect((await calls(page)).some((c) => c.startsWith('DELETE /api/tags/t1'))).toBe(true);
   });
 }
@@ -192,13 +214,44 @@ test('says that server webhooks get the tags', async ({ mount }) => {
 
 test('a failed read can be tried again', async ({ mount, page }) => {
   const component = await mount(
-    <TagsSectionStory routes={{}} inline={{ [list]: { status: 500, body: { error: 'x' } } }} />,
+    <TagsSectionStory
+      routes={{}}
+      inline={{
+        [list]: [
+          { status: 500, body: { error: 'x' } },
+          { status: 200, body: page1([row('t1', 'Hiring', 14), row('t2', 'Board', 4)]) },
+        ],
+      }}
+    />,
   );
   await expect(component.getByTestId('tags-error')).toBeVisible();
   await component.getByRole('button', { name: 'Retry' }).click();
-  await expect
-    .poll(async () => (await calls(page)).filter((c) => c === 'GET /api/tags').length)
-    .toBe(2);
+  await expect(component.getByTestId('tag-row')).toHaveCount(2);
+  await expect(component.getByTestId('tags-error')).toHaveCount(0);
+  expect((await calls(page)).filter((c) => c === 'GET /api/tags')).toHaveLength(2);
+});
+
+test('a failed reload shows the error above the table, with Retry', async ({ mount }) => {
+  const component = await mount(
+    <TagsSectionStory
+      routes={{}}
+      inline={{
+        [list]: [
+          { status: 200, body: page1([row('t1', 'Hiring', 14)]) },
+          { status: 500, body: { error: 'x' } },
+          { status: 200, body: page1([row('t1', 'Hiring', 14)]) },
+        ],
+        'DELETE /api/tags/t2': { status: 204 },
+        'PUT /api/tags/t1': { status: 200, body: row('t1', 'Hiring', 14) },
+      }}
+    />,
+  );
+  await component.getByRole('button', { name: 'Edit Hiring' }).click();
+  await component.page().getByRole('button', { name: 'Save tag' }).click();
+  await expect(component.getByTestId('tags-error')).toBeVisible();
+  await expect(component.getByTestId('tag-row')).toHaveCount(1);
+  await component.getByRole('button', { name: 'Retry' }).click();
+  await expect(component.getByTestId('tags-error')).toHaveCount(0);
 });
 
 for (const scheme of ['light', 'dark'] as const) {

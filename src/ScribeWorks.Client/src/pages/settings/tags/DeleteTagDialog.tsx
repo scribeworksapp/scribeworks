@@ -22,14 +22,14 @@ export function DeleteTagDialog({
   const [busy, setBusy] = useState(false);
   return (
     <Dialog title={`Delete ${tag.name}?`} role="alertdialog" onClose={onClose}>
-      <p className="text-meta text-ink-muted">{sentence(tag.recordings)}</p>
+      <p className="text-meta text-ink">{sentence(tag.recordings)}</p>
       <div className="flex justify-end gap-2">
         <button type="button" className="btn-ghost" data-autofocus onClick={onClose}>
           Cancel
         </button>
         <button
           type="button"
-          className="btn-signal"
+          className="btn-ghost border-danger font-bold text-danger"
           disabled={busy}
           onClick={() => {
             setBusy(true);
