@@ -2,6 +2,7 @@ import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import type { TranscribeOn } from '../core/recordings/types';
 import type { ServerTranscriptionSettingsStore } from '../core/transcription/ServerTranscriptionSettings';
 import type { TranscriptionOptionsStore } from '../core/transcription/TranscriptionOptionsStore';
+import { chosenModel } from './chosenModel';
 
 export interface TranscribeOnStampDeps {
   settings: ServerTranscriptionSettingsStore;
@@ -17,19 +18,11 @@ async function loaded(deps: TranscribeOnStampDeps): Promise<void> {
   }
 }
 
-// The model the row asks for: the person's pick while the server still offers it, else the server's default, else the
-// first one. A cloud model the person hasn't agreed to is never asked for: the setting stays on the phone when another
-// account signs in, but an agreement is the account's own. Null when the person has it off, the server never answered
-// this sign-in, or nothing can be used: the phone then transcribes.
+// Null when the person has it off, the server never answered this sign-in, or nothing can be used: the phone then
+// transcribes.
 function stampFor(deps: TranscribeOnStampDeps): TranscribeOn | null {
   const { on, model } = deps.settings.get();
-  const options = deps.options.get();
-  if (!on || !options?.shown) return null;
-  const usable = options.models.filter((m) => !m.needsConsent);
-  const chosen =
-    usable.find((m) => m.ref === model) ??
-    usable.find((m) => m.ref === options.defaultRef) ??
-    usable[0];
+  const chosen = on ? chosenModel(deps.options.get(), model) : null;
   return chosen ? { where: 'server', model: chosen.ref, modelLabel: chosen.name } : null;
 }
 
