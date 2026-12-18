@@ -6,13 +6,16 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Agents.Settings;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Transcription.Data;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Transcription.Contracts;
 using ScribeWorks.WebApi.Infrastructure;
+using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Tests.Contracts;
 using ScribeWorks.WebApi.Tests.Recordings;
+using ScribeWorks.WebApi.Tests.Summaries.Settings;
 
 namespace ScribeWorks.WebApi.Tests.Transcription.Contracts;
 
@@ -23,6 +26,10 @@ public class TranscriptionShapeTests : RecordingsFixture
 {
     private const string ADMIN = "/api/admin/transcription";
     private static readonly Guid ProviderId = Guid.Parse("6f1d3c52-a8e4-4b0f-9a7d-2b6c1e5f4a30");
+
+    private readonly FakeLlmHandler _llm = new();
+
+    protected override Dictionary<string, HttpMessageHandler> NamedHandlers => new(base.NamedHandlers) { ["llm"] = _llm };
 
     [TestCase("GET", "")]
     [TestCase("PUT", "/enabled")]
@@ -46,6 +53,7 @@ public class TranscriptionShapeTests : RecordingsFixture
     [Test]
     public async Task CloudAvailable_WhenRead_ShouldMatchGolden()
     {
+        await ArrangeProviderAsync();
         var response = await Client.GetAsync($"{ADMIN}/cloud/available?providerId={ProviderId}");
 
         response.EnsureSuccessStatusCode();
@@ -57,6 +65,8 @@ public class TranscriptionShapeTests : RecordingsFixture
     [Test]
     public async Task Options_WhenRead_ShouldMatchGolden()
     {
+        await ArrangeProviderAsync();
+        await ArrangeOfferedAsync();
         using var person = ClientFor(await TestUsers.ApprovedAsync("transcription-shape-options@example.test"));
 
         var response = await person.GetAsync("/api/settings/transcription");
@@ -70,6 +80,8 @@ public class TranscriptionShapeTests : RecordingsFixture
     [Test]
     public async Task Consent_WhenGiven_ShouldAnswerTheOptionsAgain()
     {
+        await ArrangeProviderAsync();
+        await ArrangeOfferedAsync();
         using var person = ClientFor(await TestUsers.ApprovedAsync("transcription-shape-consent@example.test"));
 
         var response = await person.PutAsJsonAsync("/api/settings/transcription/consent", Golden.Load("transcription/consent-request.json"));
@@ -142,6 +154,44 @@ public class TranscriptionShapeTests : RecordingsFixture
         var response = await person.PostAsJsonAsync("/api/recordings", request);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    // The offers one test arranged are not another test's: the K4 test adds the same model itself.
+    [TearDown]
+    public async Task ClearOffers()
+    {
+        using var scope = Factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().SpeechModelOffers.ExecuteDeleteAsync();
+    }
+
+    // The provider the goldens name exists, and answers its speech list from the stub: the route is real now.
+    private async Task ArrangeProviderAsync()
+    {
+        _llm.Respond = _ => FakeLlmHandler.Json(HttpStatusCode.OK, """{"data":[{"id":"openai/whisper-1","name":"Whisper"},{"id":"openai/gpt-4o-transcribe","name":"GPT-4o Transcribe","pricing":{"per_second":"0.0001"}}]}""");
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (!await db.LlmProviders.AnyAsync(p => p.Id == ProviderId))
+        {
+            await new AiKit(Factory.Services, Clock).ProviderAsync(p =>
+            {
+                p.Id = ProviderId;
+                p.Name = "OpenRouter";
+                p.Kind = ProviderKind.OpenRouter;
+                p.Where = ModelWhere.Cloud;
+                p.BaseUrl = "https://openrouter.ai/api/v1";
+            });
+        }
+    }
+
+    // The switch is on and one local model is offered and the default, so the phone's options are shown.
+    private async Task ArrangeOfferedAsync()
+    {
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.ServerSettings.SingleAsync(s => s.Id == ServerSettings.ROW_ID)).ServerTranscriptionEnabled = true;
+        await db.SpeechModelOffers.ExecuteDeleteAsync();
+        db.SpeechModelOffers.Add(new SpeechModelOffer { Ref = "local/whisper-large-v3-turbo-int8", ModelId = "whisper-large-v3-turbo-int8", Label = "Whisper", Offered = true, IsDefault = true, AddedAt = Clock.GetUtcNow() });
+        await db.SaveChangesAsync();
     }
 
     [Test]
