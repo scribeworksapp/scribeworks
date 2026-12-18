@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
@@ -19,12 +20,13 @@ public class AskAgainTests : ServerRequestsFixture
         var id = await QueuedForServerAsync("k4-owner");
         await ChangeDbAsync(async db =>
         {
-            var row = db.Recordings.Single(r => r.Id == id);
+            var row = await db.Recordings.SingleAsync(r => r.Id == id);
             row.TranscribeState = TranscribeState.Failed;
             row.TranscribeAttempts = 2;
             row.TranscribeError = "The model ran out of memory.";
             row.TranscribeClaimedBy = "instance-1";
-            await Task.CompletedTask;
+            row.TranscribeProgress = 40;
+            row.TranscribeLeaseUntil = Clock.GetUtcNow();
         });
         Clock.Advance(TimeSpan.FromMinutes(5));
 
@@ -36,19 +38,21 @@ public class AskAgainTests : ServerRequestsFixture
         var row = await RowAsync(id);
         (row.TranscribeState, row.TranscribeAttempts, row.TranscribeError, row.TranscribeClaimedBy, row.TranscribeQueuedAt)
             .ShouldBe((TranscribeState.Queued, 0, null, null, Clock.GetUtcNow()));
+        (row.TranscribeProgress, row.TranscribeLeaseUntil).ShouldBe((0, null));
     }
 
-    [Test]
-    public async Task Ask_ForAPhoneRecordingWithAudio_ShouldQueueItWithTheServerDefault()
+    [TestCase(null, TURBO)]
+    [TestCase(COHERE, COHERE)]
+    public async Task Ask_ForAPhoneRecordingWithAudio_ShouldQueueItWithTheModelAskedForOrTheDefault(string? asked, string used)
     {
-        await OfferAsync(true, false, TURBO, TURBO, COHERE);
+        await OfferAsync(true, false, TURBO, COHERE, TURBO);
         var id = await PhoneRecordingWithAudioAsync("k4-again");
 
-        var response = await AskAsync(Client, id, COHERE);
+        var response = await AskAsync(Client, id, asked);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         var row = await RowAsync(id);
-        (row.TranscribeState, row.TranscribeModel, row.TranscribeModelNote).ShouldBe((TranscribeState.Queued, COHERE, null));
+        (row.TranscribeState, row.TranscribeModel, row.TranscribeModelNote).ShouldBe((TranscribeState.Queued, used, null));
     }
 
     [Test]
@@ -58,10 +62,9 @@ public class AskAgainTests : ServerRequestsFixture
         var id = await QueuedForServerAsync("k4-gone");
         await ChangeDbAsync(async db =>
         {
-            var row = db.Recordings.Single(r => r.Id == id);
+            var row = await db.Recordings.SingleAsync(r => r.Id == id);
             row.TranscribeState = TranscribeState.Failed;
             row.TranscribeModel = COHERE;
-            await Task.CompletedTask;
         });
 
         (await AskAsync(Client, id)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
@@ -104,8 +107,7 @@ public class AskAgainTests : ServerRequestsFixture
         var id = await PhoneRecordingWithAudioAsync("k4-speakers");
         await ChangeDbAsync(async db =>
         {
-            db.Recordings.Single(r => r.Id == id).SpeakersState = SpeakersState.Running;
-            await Task.CompletedTask;
+            (await db.Recordings.SingleAsync(r => r.Id == id)).SpeakersState = SpeakersState.Running;
         });
 
         (await ConflictBodyAsync(await AskAsync(Client, id))).ShouldContain("transcript_busy");
@@ -140,6 +142,37 @@ public class AskAgainTests : ServerRequestsFixture
         (await ConflictBodyAsync(await AskAsync(Client, id))).ShouldContain("server_transcription_off");
 
         (await RowAsync(id)).TranscribeState.ShouldBe(TranscribeState.None);
+    }
+
+    [Test]
+    public async Task Ask_WithAModelThatIsNotASpeechModelRef_ShouldAnswer400()
+    {
+        await OfferAsync(true, false, TURBO, TURBO);
+        var id = await PhoneRecordingWithAudioAsync("k4-bad-ref");
+
+        (await AskAsync(Client, id, "not-a-ref")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task Ask_ForADeletedRecording_ShouldAnswer404()
+    {
+        await OfferAsync(true, false, TURBO, TURBO);
+        var id = await PhoneRecordingWithAudioAsync("k4-deleted");
+        await ChangeDbAsync(async db => (await db.Recordings.SingleAsync(r => r.Id == id)).DeletedAt = Clock.GetUtcNow());
+
+        (await AskAsync(Client, id)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [TestCase(TranscribeState.Queued, HttpStatusCode.Conflict)]
+    [TestCase(TranscribeState.Running, HttpStatusCode.Conflict)]
+    [TestCase(TranscribeState.Done, HttpStatusCode.Accepted)]
+    public async Task FindSpeakers_WhileTheServerTranscribes_ShouldWaitForTheLines(TranscribeState state, HttpStatusCode expected)
+    {
+        await OfferAsync(true, false, TURBO, TURBO);
+        var id = await QueuedForServerAsync($"k4-identify-{state}");
+        await SetTranscribeAsync(id, state);
+
+        (await Client.PostAsJsonAsync($"/api/recordings/{id}/speakers/identify", new { keepFixes = true, expectedSpeakers = (int?)null })).StatusCode.ShouldBe(expected);
     }
 
     [Test]
@@ -179,13 +212,12 @@ public class AskAgainTests : ServerRequestsFixture
         var response = await Client.PostAsJsonAsync("/api/recordings", NewRequest(key));
         response.EnsureSuccessStatusCode();
         var id = (await response.Content.ReadFromJsonAsync<ScribeWorks.WebApi.Features.Recordings.Contracts.CreateRecordingResponse>())!.Id;
-        Diarizer.Hold();
-        (await PutAudioAsync(Client, id, new byte[2048])).EnsureSuccessStatusCode();
-        Diarizer.Release();
+        // Straight to the row: an upload would start a speakers run, and whether it has ended decides if the recording is busy.
         await ChangeDbAsync(async db =>
         {
-            db.Recordings.Single(r => r.Id == id).SpeakersState = SpeakersState.Done;
-            await Task.CompletedTask;
+            var row = await db.Recordings.SingleAsync(r => r.Id == id);
+            row.AudioBlobKey = id.ToString("N");
+            row.SpeakersState = SpeakersState.Done;
         });
         return id;
     }

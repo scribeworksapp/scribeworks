@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Events;
+using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Speakers.Engine;
 using ScribeWorks.WebApi.Features.Speakers;
@@ -146,6 +147,42 @@ public class CreateForServerTests : ServerRequestsFixture
         row.TranscribeQueuedAt.ShouldBe(Clock.GetUtcNow());
         row.SpeakersState.ShouldBe(SpeakersState.None);
         Diarizer.Calls.ShouldNotContain(c => c.AudioPath.Contains(id.ToString("N")));
+    }
+
+    // A second upload of the same audio that ends after the runner took the job.
+    [Test]
+    public async Task PutAudio_ThatEndsAfterTheRunnerTookTheJob_ShouldLeaveTheRunAlone()
+    {
+        await OfferAsync(true, false, TURBO, TURBO);
+        var id = await CreatedForServerAsync("k3-audio-late");
+        var slow = new GatedStream(new byte[2048]);
+        using var content = new StreamContent(slow);
+        content.Headers.ContentType = new("audio/mp4");
+        var late = Client.PutAsync($"/api/recordings/{id}/audio", content);
+        await slow.Reading;
+        (await PutAudioAsync(Client, id, new byte[2048])).EnsureSuccessStatusCode();
+        await ChangeDbAsync(async db =>
+        {
+            var row = await db.Recordings.SingleAsync(r => r.Id == id);
+            row.TranscribeState = TranscribeState.Running;
+            row.TranscribeClaimedBy = "instance-1";
+        });
+
+        slow.Open();
+        (await late).EnsureSuccessStatusCode();
+
+        var after = await RowAsync(id);
+        (after.TranscribeState, after.TranscribeClaimedBy).ShouldBe((TranscribeState.Running, "instance-1"));
+    }
+
+    [Test]
+    public async Task Create_WithTranscribeOnSomewhereElse_ShouldAnswer400()
+    {
+        await OfferAsync(true, false, TURBO, TURBO);
+        var request = new CreateRecordingRequest(
+            "mic", "Phone mic", "k3-where", "Planning", Clock.GetUtcNow(), 60_000, "Phone", null, null, [], TranscribeOn: new TranscribeOnInput("phone", TURBO));
+
+        (await Client.PostAsJsonAsync("/api/recordings", request)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     [Test]

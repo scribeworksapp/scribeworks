@@ -35,14 +35,15 @@ public class TranscriptionStatusViews(AppDbContext db) : ITranscriptionStatusVie
 
     private async Task<TranscriptionStatusView> QueuedAsync(Recording r, string? model, string? note)
     {
-        // One plus the recordings queued before this one, across the server. Compared in memory: SQLite stores the time as text.
-        var mine = r.TranscribeQueuedAt ?? DateTimeOffset.MaxValue;
+        // One plus the recordings queued before this one, across the server, in the order the runner takes them. Compared in memory:
+        // SQLite stores the time as text.
+        var mine = r.TranscribeQueuedAt ?? DateTimeOffset.MinValue;
         var queued = await db.Recordings.AsNoTracking()
-            .Where(o => o.TranscribeState == TranscribeState.Queued && o.DeletedAt == null && o.Id != r.Id)
+            .Where(o => o.TranscribeState == TranscribeState.Queued && o.DeletedAt == null && o.AudioBlobKey != null && o.Id != r.Id)
             .Select(o => new { o.Id, o.TranscribeQueuedAt })
             .ToListAsync();
-        var ahead = queued.Count(o => (o.TranscribeQueuedAt ?? DateTimeOffset.MaxValue) < mine
-            || ((o.TranscribeQueuedAt ?? DateTimeOffset.MaxValue) == mine && o.Id.CompareTo(r.Id) < 0));
+        var ahead = queued.Count(o => (o.TranscribeQueuedAt ?? DateTimeOffset.MinValue) is var theirs
+            && (theirs < mine || (theirs == mine && o.Id.CompareTo(r.Id) < 0)));
         var position = ahead + 1;
         return new("queued", null, position, $"Waiting for the server · {Ordinal(position)} in line", null, model, null, note, false);
     }

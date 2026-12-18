@@ -158,25 +158,27 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         recording.AudioBytes = await blobs.SaveAsync(key, body, cancellationToken);
         recording.AudioBlobKey = key;
         recording.AudioContentType = mediaType;
-        var forServer = recording.TranscribeState == TranscribeState.WaitingAudio;
-        if (forServer)
-        {
-            recording.TranscribeState = TranscribeState.Queued;
-            recording.TranscribeQueuedAt = clock.GetUtcNow();
-        }
-
         await db.SaveChangesAsync(cancellationToken);
+        // Only now, with the audio saved, and only from waiting: an upload takes a while, and a second one that ends after the runner
+        // took the job must not put it back in the queue.
+        var now = clock.GetUtcNow();
+        var queuedForServer = await db.Recordings
+            .Where(r => r.Id == id && r.TranscribeState == TranscribeState.WaitingAudio)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(r => r.TranscribeState, TranscribeState.Queued)
+                .SetProperty(r => r.TranscribeQueuedAt, now), cancellationToken) == 1;
         if (firstAudio)
         {
             // No bus event: recording.uploaded was raised when the recording was created. Open pages just reload.
             await SendLiveAsync(recording.UserId, new RecordingChanged(recording.Id));
         }
-        if (forServer)
+        if (queuedForServer)
         {
             transcriptionSignal.Wake();
         }
         else
         {
+            // Does nothing while the server still has to transcribe the recording.
             await speakerJobs.EnqueueAsync(recording.Id);
         }
 

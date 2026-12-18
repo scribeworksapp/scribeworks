@@ -40,7 +40,7 @@ public class SpeechModelChoice(AppDbContext db, ICurrentUser currentUser) : ISpe
             return new SpeechModelPick(fallback.Ref, null);
         }
 
-        // The ref is read back through K2, so two spellings of one model are the same model.
+        // The ref is parsed and written again, so two spellings of one model are the same model.
         var wanted = SpeechModelRef.TryParse(requested, out var parsed) ? parsed.ToString() : requested;
         if (usable.Any(o => o.Ref == wanted))
         {

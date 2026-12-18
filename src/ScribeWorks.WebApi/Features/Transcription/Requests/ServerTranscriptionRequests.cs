@@ -8,6 +8,7 @@ using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Transcription.Data;
+using ScribeWorks.WebApi.Features.Transcription.Models;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -30,6 +31,11 @@ public class ServerTranscriptionRequests(
 
     public async Task<TranscriptionStatusView> RequestAsync(Guid recordingId, string? model)
     {
+        if (model != null && !SpeechModelRef.TryParse(model, out _))
+        {
+            throw new BadRequestException("The model is not a speech model reference.", "model");
+        }
+
         var recording = await guard.FindAsync(recordingId);
         if (recording.AudioBlobKey == null)
         {

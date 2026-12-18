@@ -1,8 +1,5 @@
 namespace ScribeWorks.WebApi.Features.Transcription.Requests;
 
-// The model a server run will use, and why it is not the one asked for (S2, S3).
-public record SpeechModelPick(string Ref, string? Note);
-
 // Turns the model a phone asked for into one the server offers right now.
 public interface ISpeechModelChoice
 {

@@ -4,9 +4,11 @@ using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Recordings;
 
-// K3: a create that asks the server to transcribe carries no lines and no speakers.
+// A create that asks the server to transcribe carries no lines and no speakers.
 public static class ServerTranscriptionRules
 {
+    private const string SERVER = "server";
+
     public static void Validate(CreateRecordingRequest request)
     {
         if (request.TranscribeOn == null)
@@ -22,6 +24,11 @@ public static class ServerTranscriptionRules
         if (request.Speakers != null)
         {
             throw new BadRequestException("A recording the server transcribes has no speakers.", "speakers");
+        }
+
+        if (request.TranscribeOn.Where != SERVER)
+        {
+            throw new BadRequestException("A recording can only be transcribed on the server.", "transcribeOn.where");
         }
 
         if (!SpeechModelRef.TryParse(request.TranscribeOn.Model, out _))

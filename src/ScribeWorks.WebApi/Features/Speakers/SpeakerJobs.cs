@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Transcription.Data;
+using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Speakers;
 
@@ -38,6 +39,12 @@ public class SpeakerJobs(AppDbContext db, ISpeakerGuard guard, ILiveEvents live,
     public async Task IdentifyAsync(Guid recordingId, IdentifyRequest request)
     {
         var recording = await guard.FindEditableAsync(recordingId);
+        if (recording.TranscribeState is TranscribeState.WaitingAudio or TranscribeState.Queued or TranscribeState.Running)
+        {
+            // Speakers are found for the lines the server is still making, when they are there.
+            throw new ConflictException(SpeakerGuard.BUSY);
+        }
+
         await QueueAsync(recording, request.KeepFixes ?? true, request.ExpectedSpeakers);
     }
 
