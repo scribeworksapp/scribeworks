@@ -4,6 +4,7 @@ import type { SummaryCard, SummaryItem } from '../../../core/summary/types';
 import { chromeText, fonts, Icon, mono, space, Tappable, type, useTheme } from '../../../theme';
 import { SpeakerAvatar } from '../speakers/SpeakerAvatar';
 import { SummaryProgress } from './SummaryProgress';
+import { TagRow } from './TagRow';
 
 const running = new Set(['queued', 'waiting', 'detecting', 'summarising', 'combining']);
 
@@ -93,6 +94,7 @@ export function SummaryTab({
 
   return (
     <ScrollView testID="summary-tab" contentContainerStyle={styles.scroll}>
+      <TagRow tags={card?.tags} />
       {content}
     </ScrollView>
   );
