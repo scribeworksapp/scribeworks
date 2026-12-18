@@ -4,6 +4,8 @@ import type { TranscriptionAdminView } from '../../../api/transcriptionTypes';
 import { useLiveEvent, useReReadOnLive } from '../../../realtime/hooks';
 import { CloudModelsCard } from './CloudModelsCard';
 import { LocalModelsCard } from './LocalModelsCard';
+import { ServerSwitch } from './ServerSwitch';
+import { StatsLine } from './StatsLine';
 
 const LOAD_FAILED = "Couldn't load this. Try again.";
 
@@ -48,6 +50,9 @@ export function TranscriptionSection() {
       <h2 id="transcription-title" className="text-lg font-bold text-ink">
         Transcription
       </h2>
+      <p className="-mt-3 text-ink-muted">
+        Let people send their audio here to be transcribed with bigger models than a phone can run.
+      </p>
       {error && view === null && (
         <p role="alert" className="text-danger">
           {error}
@@ -55,7 +60,11 @@ export function TranscriptionSection() {
       )}
       {view && (
         <>
-          <LocalModelsCard view={view} onUpdated={onUpdated} />
+          <div className="grid gap-4" data-testid="transcription-local-area">
+            <ServerSwitch view={view} onUpdated={onUpdated} />
+            <StatsLine stats={view.stats} />
+            <LocalModelsCard view={view} onUpdated={onUpdated} />
+          </div>
           <CloudModelsCard view={view} onUpdated={onUpdated} />
         </>
       )}
