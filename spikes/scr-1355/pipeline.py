@@ -7,7 +7,7 @@ import again, cutter, engine, speakers
 from common import RUNS, js_round, load_audio, load_now, load_rttm, write_json
 from decoder import MAX_PADDED_S, Cache, Decoder
 from finder import find_windows
-from models import LANGUAGES
+from models import LANGUAGES, is_whisper
 from phraselevel import phrase_level_db
 from score import VERSION, diarization_error, score
 
@@ -36,7 +36,7 @@ def expand(items, meetings) -> list[dict]:
             s = dict(zip(many, values))
             if s["order"] == "token" and s["model"] not in HAS_TIMES:
                 raise ValueError(f"{s['model']} returns no token times")
-            if s["model"] == "whisper-small" and s["cap_s"] > 30:
+            if (is_whisper(s["model"]) or s["model"] == "cohere-transcribe-v1") and s["cap_s"] > 30:
                 raise ValueError("Whisper takes 30 s at most")
             if s.get("engine", engine.TODAY) != engine.TODAY and (s["model"] != "parakeet" or s["engine"] not in engine.VENVS):
                 raise ValueError("another engine is for parakeet only: " + ", ".join(engine.VENVS))

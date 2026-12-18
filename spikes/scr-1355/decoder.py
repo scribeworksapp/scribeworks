@@ -6,7 +6,7 @@ import sherpa_onnx
 
 from common import CACHE, RATE, Clock, fingerprint, load_now
 from engine import TODAY, Worker
-from models import OPTIONS, THREADS, load_speech
+from models import OPTIONS, THREADS, is_whisper, load_speech
 
 # speech/whisperLimit.ts
 TOKENS_PER_SECOND, PAD_FACTOR, MAX_PADDED_S = 6, 3, 28
@@ -42,7 +42,7 @@ def decode(recognizer, model, x) -> dict:
     x = np.ascontiguousarray(x)
     with Clock() as clock:
         out = _once(recognizer, x)
-        hit = model == "whisper-small" and hit_limit(len(out["tokens"]), len(x))
+        hit = is_whisper(model) and hit_limit(len(out["tokens"]), len(x))
         retried = rescued = still_hit = False
         longer = padded_length(len(x)) if hit else None
         if longer is not None:
@@ -90,7 +90,7 @@ class Decoder:
         self.cache, self.loaded, self.recognizer, self.misses = cache, None, None, 0
 
     def load(self, model, language, engine, weights):
-        want = (model, language if model == "whisper-small" else "", engine, weights)
+        want = (model, language if is_whisper(model) or model == "cohere-transcribe-v1" else "", engine, weights)
         if self.loaded == want:
             return
         if isinstance(self.recognizer, Worker):
@@ -102,7 +102,7 @@ class Decoder:
     def decode(self, model, meeting, audio, start, end, gain=None, engine=TODAY, dither=None, pad_s=None, weights="int8"):
         language = meeting["language"]
         options = {**OPTIONS[model], "threads": THREADS, "sherpa": engine}
-        if model == "whisper-small":
+        if is_whisper(model) or model == "cohere-transcribe-v1":
             options["language"] = language
         if gain is not None:
             options["gain"] = gain
