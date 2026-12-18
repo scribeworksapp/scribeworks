@@ -7,6 +7,7 @@ using ScribeWorks.WebApi.Features.Ai.Data;
 using ScribeWorks.WebApi.Features.Ai.Labels;
 using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Ai.Settings;
+using ScribeWorks.WebApi.Features.Transcription.Data;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -195,24 +196,30 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
     }
 
     // A model that ran on this server says so, and its cost is not applicable.
-    private static IEnumerable<UsageTaskRowView> TranscriptionRows(IEnumerable<UsageCall> calls)
-        => calls.GroupBy(c => (c.ProviderId, c.ModelId))
+    private static List<UsageTaskRowView> TranscriptionRows(IEnumerable<UsageCall> calls)
+    {
+        var models = calls.GroupBy(c => (c.ProviderId, c.ModelId))
             .Select(g => g.ToList())
             .OrderByDescending(g => g.Sum(c => c.AudioMs ?? 0))
             .ThenBy(g => g[0].ModelLabel, StringComparer.OrdinalIgnoreCase)
-            .Select(g =>
-            {
-                var local = g[0].Where == ModelWhere.Local;
-                var latest = g.OrderByDescending(c => c.At).First();
-                return new UsageTaskRowView(
-                    "Transcription",
-                    local ? latest.ModelLabel + ", on this server" : latest.ModelLabel,
-                    local ? "local" : "cloud",
-                    NONE,
-                    local ? NONE : CostLabel(g),
-                    Count(g),
-                    AudioLabel(g));
-            });
+            .Select(g => (Calls: g, Latest: g.OrderByDescending(c => c.At).First()))
+            .ToList();
+        return models.ConvertAll(m =>
+        {
+            var local = m.Latest.ProviderId == TranscriptionUsage.SERVER_PROVIDER_ID;
+            // Two providers can offer a model of one name: the provider tells their rows apart.
+            var shared = models.Exists(o => o.Latest.ProviderId != m.Latest.ProviderId && o.Latest.ModelLabel == m.Latest.ModelLabel);
+            var cloudDetail = shared ? $"{m.Latest.ModelLabel}, {m.Latest.ProviderName}" : m.Latest.ModelLabel;
+            return new UsageTaskRowView(
+                "Transcription",
+                local ? m.Latest.ModelLabel + ", on this server" : cloudDetail,
+                local ? "local" : "cloud",
+                NONE,
+                local ? NONE : CostLabel(m.Calls),
+                Count(m.Calls),
+                AudioLabel(m.Calls));
+        });
+    }
 
     private static UsageTaskRowView TaskRow(string label, List<UsageCall> calls, bool anyModel)
     {

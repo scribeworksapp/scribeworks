@@ -89,12 +89,16 @@ public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore
             notSetUp,
             notSetUp ? AiSettingsText.NOT_SET_UP_NOTE : null,
             environment,
-            AiSettingsText.Privacy(routes, deny),
+            AiSettingsText.Privacy(routes, deny, await OffersCloudSpeechAsync()),
             deny,
             AiSettingsText.DENY_NOTE,
             isAdmin ? await ProviderViewsAsync() : [],
             tasks);
     }
+
+    private async Task<bool> OffersCloudSpeechAsync()
+        => await db.ServerSettings.AnyAsync(s => s.ServerTranscriptionEnabled && s.CloudSpeechAllowed)
+            && await db.SpeechModelOffers.AnyAsync(o => o.IsCloud && o.Offered && o.DeletedAt == null);
 
     private static TaskModelView TaskView(LlmTask task, TaskRoute? route, bool hasOwnModel, bool environment, bool isAdmin)
     {

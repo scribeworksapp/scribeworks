@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Ai.Routing;
@@ -52,6 +53,27 @@ public class SpeechLabelTests : AiApiFixture
 
         put!["speechLabel"]!.GetValue<string>().ShouldBe("1 speech model");
         (await LabelsAsync())[put["name"]!.GetValue<string>()].ShouldBe("1 speech model");
+    }
+
+    [TestCase(true, true, true, "Meeting audio goes to a cloud speech model only for people who agreed to it.")]
+    [TestCase(false, true, true, "Audio never goes to an LLM.")]
+    [TestCase(true, false, true, "Audio never goes to an LLM.")]
+    [TestCase(true, true, false, "Audio never goes to an LLM.")]
+    public async Task PrivacyNote_ShouldPromiseNoAudioLeavesOnlyWhileNoCloudSpeechModelCanBeUsed(bool enabled, bool allowed, bool offered, string sentence)
+    {
+        await ChangeAsync(db => db.SpeechModelOffers.ExecuteDeleteAsync());
+        await ChangeAsync(db => db.ServerSettings.ExecuteUpdateAsync(set => set.SetProperty(s => s.ServerTranscriptionEnabled, enabled).SetProperty(s => s.CloudSpeechAllowed, allowed)));
+        await OfferAsync(await CloudProviderAsync($"Privacy {enabled} {allowed} {offered}"), "speech", offered);
+
+        var view = (await AiApiTestData.JsonOf(await Client.GetAsync("/api/settings/ai")))!;
+
+        view["privacyNote"]!.GetValue<string>().ShouldEndWith(sentence);
+    }
+
+    private async Task ChangeAsync(Func<AppDbContext, Task> change)
+    {
+        using var scope = Factory.Services.CreateScope();
+        await change(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 
     private async Task<Guid> CloudProviderAsync(string name)

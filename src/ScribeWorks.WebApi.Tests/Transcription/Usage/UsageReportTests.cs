@@ -126,6 +126,29 @@ public class UsageReportTests : AiApiFixture
     }
 
     [Test]
+    public async Task Transcription_WhenTwoProvidersOfferOneModelName_ShouldNameTheProviderOnEachRow()
+    {
+        var recording = await RecordingAsync(Client);
+        var day = UsageTestData.On(2025, 11, 3);
+        var other = (await Ai.ProviderAsync(p => p.Name = "Other cloud")).Id;
+        await TranscriptionCallAsync(recording, day, 2 * HOUR_MS, 0.1m, local: false, label: "gpt-transcribe");
+        await Ai.CallAsync(other, c =>
+        {
+            c.RecordingId = recording;
+            c.At = day;
+            c.Task = LlmTask.Transcription;
+            c.ProviderName = "Other cloud";
+            c.ModelId = "gpt-transcribe";
+            c.ModelLabel = "gpt-transcribe";
+            c.AudioMs = HOUR_MS;
+        });
+
+        var view = await GetAsync(Client, "2025-11");
+
+        Rows(view, "Transcription").ConvertAll(r => r["detail"]!.GetValue<string>()).ShouldBe(["gpt-transcribe, Speech cloud", "gpt-transcribe, Other cloud"]);
+    }
+
+    [Test]
     public async Task Transcription_WhenMember_ShouldShowOnlyTheirOwn()
     {
         var mine = await RecordingAsync(_member);
