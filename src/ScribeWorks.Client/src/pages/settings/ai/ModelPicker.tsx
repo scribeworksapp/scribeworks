@@ -10,6 +10,7 @@ const taskNames: Record<AiTask, string> = {
   default: 'Default',
   summary: 'Summary',
   cleanup: 'Clean-up',
+  transcription: 'Transcription',
 };
 
 // W10 and S19. Only calls the picker endpoints (L4).

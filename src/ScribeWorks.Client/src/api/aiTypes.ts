@@ -2,7 +2,7 @@
 // ScribeWorks.WebApi/Features/Ai/Contracts; the golden files in src/contracts/ai are the shape.
 // Every label (money, tokens, dates) comes from the server.
 
-export type AiTask = 'default' | 'summary' | 'cleanup';
+export type AiTask = 'default' | 'summary' | 'cleanup' | 'transcription';
 export type AiWhere = 'local' | 'cloud';
 export type AiProviderKind = 'openrouter' | 'local' | 'custom';
 export type AiProviderStatus =
