@@ -48,6 +48,8 @@ function onServerPatch(
     progress: 1,
     error: undefined,
     transcribeOn: model ?? rec.transcribeOn,
+    // The server's lines replace whatever the phone still had to send.
+    transcriptPending: false,
     server: { state, progressPct: status.progressPct, ...(modelLabel ? { modelLabel } : {}) },
   };
 }
@@ -73,7 +75,9 @@ export async function askServer(
   const on: TranscribeOn | undefined = model
     ? { where: 'server', model: model.ref, modelLabel: model.name }
     : undefined;
-  await deps.repo.update(rec.id, onServerPatch(rec, status, on));
+  const current = await deps.repo.get(rec.id);
+  if (!current || current.deletedAt) return;
+  await deps.repo.update(rec.id, onServerPatch(current, status, on));
   deps.kick();
 }
 

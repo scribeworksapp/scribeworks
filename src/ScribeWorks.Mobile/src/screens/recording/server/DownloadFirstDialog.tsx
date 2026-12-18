@@ -10,7 +10,8 @@ import type { RecordingPage } from '../recordingPage';
 export function DownloadFirstDialog({ page }: { page: RecordingPage }) {
   const { colors } = useTheme();
   const models = useModelStore();
-  const [busy, setBusy] = useState(false);
+  // The model on its way. Settings can pick another one meanwhile.
+  const [downloading, setDownloading] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   // The download this dialog waits for. Set on the first tap, so a second one before the button redraws starts nothing.
   const waiting = useRef<AbortController | null>(null);
@@ -29,7 +30,7 @@ export function DownloadFirstDialog({ page }: { page: RecordingPage }) {
     waiting.current?.abort();
     // A download started in Settings goes on without this dialog, so nothing here waits for it any more.
     waiting.current = null;
-    setBusy(false);
+    setDownloading(null);
     setFailure(null);
     page.setDownloadFirst(false);
   };
@@ -38,10 +39,11 @@ export function DownloadFirstDialog({ page }: { page: RecordingPage }) {
     if (waiting.current) return;
     const control = new AbortController();
     waiting.current = control;
-    setBusy(true);
+    const id = models.selectedId();
+    setDownloading(id);
     setFailure(null);
     try {
-      await models.ensure(models.selectedId(), () => undefined, control.signal);
+      await models.ensure(id, () => undefined, control.signal);
       if (control.signal.aborted) return;
       page.setDownloadFirst(false);
       await page.transcribeDownloaded();
@@ -54,7 +56,7 @@ export function DownloadFirstDialog({ page }: { page: RecordingPage }) {
     } finally {
       if (waiting.current === control) {
         waiting.current = null;
-        if (mounted.current) setBusy(false);
+        if (mounted.current) setDownloading(null);
       }
     }
   };
@@ -70,9 +72,9 @@ export function DownloadFirstDialog({ page }: { page: RecordingPage }) {
         <Text {...chromeText} style={[type.body, { color: colors.inkMuted }]}>
           {`${model ? `${model.sizeLabel}. ` : ''}The transcript starts when it's downloaded.`}
         </Text>
-        {busy ? (
+        {downloading ? (
           <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
-            {`Downloading ${Math.round((models.state(models.selectedId()).progress ?? 0) * 100)}%`}
+            {`Downloading ${Math.round((models.state(downloading).progress ?? 0) * 100)}%`}
           </Text>
         ) : null}
         {failure ? (
@@ -88,7 +90,7 @@ export function DownloadFirstDialog({ page }: { page: RecordingPage }) {
           <Button
             variant="primary"
             label="Download and transcribe"
-            busy={busy}
+            busy={downloading !== null}
             onPress={() => void download()}
             testID="download-first-go"
           />

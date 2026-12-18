@@ -65,14 +65,32 @@ describe('askServer', () => {
   });
 
   it('Where = server names the chosen model, stores it on the row, and keeps the lines already there', async () => {
-    const t = await setup({ stage: 'uploaded', error: undefined, transcribeOn: undefined });
+    const t = await setup({
+      stage: 'uploaded',
+      error: undefined,
+      transcribeOn: undefined,
+      transcriptPending: true,
+    });
     await t.repo.appendSegments(t.id, [{ startMs: 0, endMs: 1000, text: 'kept' }]);
     await askServer(t.deps, await t.row(), serverModel);
     expect(t.api.transcribed).toEqual([{ serverId: 'srv-1', model: serverModel.ref }]);
     const row = await t.row();
     expect(row.stage).toBe('on_server');
     expect(row.transcribeOn).toEqual(serverRun);
+    expect(row.transcriptPending).toBe(false);
     expect((await t.repo.segments(t.id)).map((s) => s.text)).toEqual(['kept']);
+  });
+
+  it('leaves a recording deleted during the request alone', async () => {
+    const t = await setup();
+    const ask = t.api.transcribeOnServer.bind(t.api);
+    t.api.transcribeOnServer = async (serverId, model) => {
+      await t.repo.softDelete(t.id);
+      return ask(serverId, model);
+    };
+    await askServer(t.deps, await t.row());
+    expect((await t.repo.get(t.id))?.stage).not.toBe('on_server');
+    expect(t.kicks()).toBe(0);
   });
 
   it('a 409 leaves the row as it was and says why in plain words', async () => {

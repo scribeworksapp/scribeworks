@@ -41,7 +41,8 @@ const serverRun = {
 };
 
 // A model store whose phone model is missing until ensure() finishes.
-function missingModels(downloaded: { ensured: string[] }): ModelStore {
+// `hold` keeps it running, as a download started in Settings would, whatever the dialog's own signal says.
+function missingModels(downloaded: { ensured: string[]; hold?: Promise<void> }): ModelStore {
   const base = createFakeModelStore();
   let ready = false;
   const state = (): ModelState =>
@@ -51,7 +52,12 @@ function missingModels(downloaded: { ensured: string[] }): ModelStore {
     state,
     ensure: async (id, onProgress, signal) => {
       downloaded.ensured.push(id);
-      const files = await base.ensure(id, onProgress, signal);
+      await downloaded.hold;
+      const files = await base.ensure(
+        id,
+        onProgress,
+        downloaded.hold ? new AbortController().signal : signal,
+      );
       ready = true;
       return files;
     },
@@ -83,7 +89,7 @@ async function setup(
   api.options = opts.options ?? fakeOptions;
   const options = createTranscriptionOptionsStore(api, session);
   await options.refresh();
-  const downloaded = { ensured: [] as string[] };
+  const downloaded: { ensured: string[]; hold?: Promise<void> } = { ensured: [] };
   const models = opts.modelMissing ? missingModels(downloaded) : createFakeModelStore();
   const services = {
     ...withSessionAuth(createFakeSessionStore(), {
@@ -214,6 +220,20 @@ describe('Transcribe again without the phone’s part', () => {
     });
   });
 
+  it('asks for the missing model first also when server transcription was turned off since', async () => {
+    const { repo } = await setup({
+      on: false,
+      modelMissing: true,
+      patch: { transcribeOn: serverRun },
+    });
+    const before = await repo.get('rec-1');
+    await openMenu('Transcribe again');
+    await fireEvent.press(await screen.findByTestId('transcribe-again-go'));
+    await screen.findByText('Download Whisper small first?');
+    expect(await repo.get('rec-1')).toEqual(before);
+    expect((await repo.segments('rec-1')).map((s) => s.text)).toEqual(['Hello there']);
+  });
+
   it('with the audio only on the server, offers the server and not the phone', async () => {
     const { api } = await setup({ patch: { audioUri: null } });
     await openMenu('Transcribe again');
@@ -309,6 +329,41 @@ describe('the page actions', () => {
     await waitFor(() => expect(page().downloadFirst).toBe(false));
     expect(await repo.get('rec-1')).toEqual(before);
     expect(downloaded.ensured).toEqual([]);
+  });
+
+  // A download that the dialog does not own, held open until finish().
+  async function whileDownloading() {
+    const t = await setup({ render: 'probe', patch: failedOnServer, modelMissing: true });
+    let finish = () => {};
+    t.downloaded.hold = new Promise<void>((resolve) => (finish = resolve));
+    await act(async () => t.page().transcribeOnPhone());
+    await fireEvent.press(await screen.findByTestId('download-first-go'));
+    expect(await screen.findByText(/^Downloading \d+%$/)).toBeOnTheScreen();
+    return { ...t, finish: () => act(async () => finish()) };
+  }
+
+  it('Cancel while a download from elsewhere runs closes the dialog, and its end starts nothing', async () => {
+    const { repo, page, pipeline, finish } = await whileDownloading();
+    const before = await repo.get('rec-1');
+    await fireEvent.press(screen.getByTestId('download-first-cancel'));
+    await waitFor(() => expect(page().downloadFirst).toBe(false));
+    await finish();
+    expect(await repo.get('rec-1')).toEqual(before);
+    expect(pipeline.kicks).toBe(0);
+  });
+
+  it.each([
+    ['lost its audio', { audioUri: null }],
+    ['was deleted', { deletedAt: '2026-12-05T08:00:00Z' }],
+  ])('a recording that %s during the download keeps its lines', async (_name, patch) => {
+    const { repo, pipeline, finish } = await whileDownloading();
+    await act(async () => {
+      await repo.update('rec-1', patch);
+    });
+    await finish();
+    expect((await repo.segments('rec-1')).map((s) => s.text)).toEqual(['Hello there']);
+    expect((await repo.get('rec-1'))?.stage).toBe('failed');
+    expect(pipeline.kicks).toBe(0);
   });
 
   it('Download and transcribe ensures the model once, then requeues on the phone', async () => {

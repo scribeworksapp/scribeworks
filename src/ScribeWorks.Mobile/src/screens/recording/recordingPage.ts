@@ -354,8 +354,7 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
   const transcribeAgain = async (spans: LanguageSpan[] | null) => {
     closeSheet();
     if (rec.transcribeOn) {
-      await requeueOnPhone(repo, rec, onCodes(models.languages()), spans);
-      pipeline.kick();
+      await transcribeOnPhone(spans);
       return;
     }
     await repo.clearSegments(rec.id);
@@ -412,7 +411,10 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
 
   // The phone's model is downloaded only now (D14): with none, the dialog asks first.
   const transcribeOnPhone = async (spans: LanguageSpan[] | null = null) => {
-    if (!rec.audioUri) {
+    // Read again: a download can take minutes, and the recording may be deleted or lose its audio meanwhile.
+    const current = await repo.get(rec.id);
+    if (!current || current.deletedAt) return;
+    if (!current.audioUri) {
       toast.show(
         'This phone no longer has the audio, so it can only be transcribed on your server.',
       );
@@ -423,7 +425,7 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
       setDownloadFirst(true);
       return;
     }
-    await requeueOnPhone(repo, rec, onCodes(models.languages()), spans);
+    await requeueOnPhone(repo, current, onCodes(models.languages()), spans);
     pipeline.kick();
   };
 
