@@ -15,7 +15,6 @@ import { phraseGain } from '../src/speech/phraseGain';
 import { phraseLevelDb } from '../src/speech/phraseLevel';
 import { createPhraseSegmenter } from '../src/speech/phraseSegmenter';
 import { decodeWithRetry } from '../src/speech/thinRetry';
-import { concat, speech } from '../src/speech/test-support/synthetic';
 import type { Segment } from '../src/core/recordings/types';
 import type { Decoded, Phrase } from '../src/speech/types';
 
@@ -33,6 +32,26 @@ function hiss(ms: number, amplitude: number, seed: number): Float32Array {
   for (let i = 0; i < out.length; i++) {
     state = (state * 1664525 + 1013904223) >>> 0;
     out[i] = amplitude * ((state / 0xffffffff) * 2 - 1);
+  }
+  return out;
+}
+
+function concat(...parts: Float32Array[]): Float32Array {
+  const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
+// Speech-like, as test-support/synthetic.ts speech(): a 220 Hz carrier under a 2.5 Hz syllable envelope.
+function speech(ms: number, amplitude = 0.2): Float32Array {
+  const out = new Float32Array((ms * 16000) / 1000);
+  for (let i = 0; i < out.length; i++) {
+    const envelope = 0.1 + 0.9 * Math.abs(Math.sin((Math.PI * 2.5 * i) / 16000));
+    out[i] = amplitude * envelope * Math.sin((2 * Math.PI * 220 * i) / 16000);
   }
   return out;
 }
