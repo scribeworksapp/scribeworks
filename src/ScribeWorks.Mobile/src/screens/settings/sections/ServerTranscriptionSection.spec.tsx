@@ -120,6 +120,13 @@ describe('Transcribe on your server', () => {
     expect(set).toHaveBeenCalledTimes(1);
   });
 
+  it('writes off when it is turned off again', async () => {
+    const { settings, wrapper } = setup(fakeOptions, { on: true });
+    await render(<ServerTranscriptionSection />, { wrapper });
+    await fireEvent.press(switchRow());
+    expect(settings.get().on).toBe(false);
+  });
+
   it('gives the switch a label, a hint and a disabled state a screen reader can use', async () => {
     const { wrapper } = setup(fakeOptions);
     await render(<ServerTranscriptionSection />, { wrapper });

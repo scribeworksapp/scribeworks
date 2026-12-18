@@ -1,3 +1,4 @@
+import { StyleSheet, View } from 'react-native';
 import { SettingsAnchor } from '../../../../settings/SettingsAnchor';
 import { SettingsRow, Toggle, useToast } from '../../../../theme';
 import { useServices } from '../../../../services/ServicesProvider';
@@ -19,22 +20,29 @@ export function ServerSwitchRow({ on, offered, offLabel }: Props) {
   const toast = useToast();
   return (
     <SettingsAnchor rowId="server-transcription.on">
-      <SettingsRow
-        title={switchTitle}
-        description={offered ? switchDescription : (offLabel ?? offFallback)}
-        wrapDescription
-        right={
-          <Toggle
-            testID={serverSwitchTestId}
-            accessibilityLabel={switchTitle}
-            accessibilityHint={offered ? switchHint : (offLabel ?? offFallback)}
-            value={offered && on}
-            disabled={!offered}
-            onChange={(next) => serverTranscriptionSettings.set({ on: next })}
-            onError={() => toast.show(serverSaveFailed, { tone: 'error' })}
-          />
-        }
-      />
+      <View style={offered ? undefined : styles.greyed}>
+        <SettingsRow
+          title={switchTitle}
+          description={offered ? switchDescription : (offLabel ?? offFallback)}
+          wrapDescription
+          right={
+            <Toggle
+              testID={serverSwitchTestId}
+              accessibilityLabel={switchTitle}
+              accessibilityHint={offered ? switchHint : (offLabel ?? offFallback)}
+              value={offered && on}
+              disabled={!offered}
+              onChange={(next) => serverTranscriptionSettings.set({ on: next })}
+              onError={() => toast.show(serverSaveFailed, { tone: 'error' })}
+            />
+          }
+        />
+      </View>
     </SettingsAnchor>
   );
 }
+
+const styles = StyleSheet.create({
+  // The words of a row that can't be used are lighter too, as the switch is.
+  greyed: { opacity: 0.75 },
+});
