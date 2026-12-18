@@ -191,7 +191,8 @@ export function TabNotices({ page }: { page: RecordingPage }) {
 
 // On the Transcript tab, above the lines: the phone's own speakers panel. Its notices are the banner's.
 export function TranscriptNotices({ page }: { page: RecordingPage }) {
-  if (serverRunInput(page.rec)?.phase === 'working') {
+  // A recording transcribed again keeps the lines it has until the new ones are here.
+  if (page.rows.length === 0 && serverRunInput(page.rec)?.phase === 'working') {
     return (
       <TranscriptPlaceholders note="You can close the app. The transcript shows here when your server is done." />
     );

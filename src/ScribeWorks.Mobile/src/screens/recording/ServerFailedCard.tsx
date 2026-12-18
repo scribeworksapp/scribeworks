@@ -27,7 +27,12 @@ export function ServerFailedCard({
       <Text style={[styles.title, { color: colors.ink }]}>{failure.title}</Text>
       <Text style={[styles.detail, { color: colors.inkMuted }]}>{failure.detail}</Text>
       {callFailed ? (
-        <Text testID="server-failed-call" style={[styles.detail, { color: colors.danger }]}>
+        <Text
+          testID="server-failed-call"
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[styles.detail, { color: colors.danger }]}
+        >
           That didn't start. Check your connection and try again.
         </Text>
       ) : null}

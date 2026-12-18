@@ -44,6 +44,7 @@ function fakePage(rec: LocalRecording, actions: Partial<RecordingPage> = {}): Re
   return {
     rec,
     tab: 'transcript',
+    rows: [],
     hasAudio: rec.audioUri !== null,
     waitingForModel: false,
     speakersState: 'none',
@@ -143,7 +144,7 @@ describe('the failed server card', () => {
       </ServicesProvider>,
     );
     await fireEvent.press(screen.getByText('Try again'));
-    expect(await screen.findByTestId('server-failed-call')).toBeOnTheScreen();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/That didn't start/);
     await fireEvent.press(screen.getByText('Try again'));
     await waitFor(() => expect(screen.queryByTestId('server-failed-call')).not.toBeOnTheScreen());
     expect(tryAgainOnServer).toHaveBeenCalledTimes(2);
@@ -192,6 +193,19 @@ describe('while the server works', () => {
     expect(screen.getByLabelText(/^Transcribing 62%/)).toBeOnTheScreen();
     expect(screen.getByTestId('transcript-placeholders')).toBeOnTheScreen();
     expect(screen.getByTestId('transcript-placeholders-note')).toBeOnTheScreen();
+  });
+
+  it('a recording transcribed again keeps its lines, with no placeholders over them', async () => {
+    const rec = row({ server: { state: 'running', progressPct: 62 } });
+    const page = fakePage(rec, { rows: [{}] as unknown as RecordingPage['rows'] });
+    await render(
+      <ServicesProvider>
+        <TabNotices page={page} />
+        <TranscriptNotices page={page} />
+      </ServicesProvider>,
+    );
+    expect(screen.getByLabelText(/^Transcribing 62%/)).toBeOnTheScreen();
+    expect(screen.queryByTestId('transcript-placeholders')).not.toBeOnTheScreen();
   });
 
   it('an unknown state shows the waiting text', async () => {
