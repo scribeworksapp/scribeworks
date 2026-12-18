@@ -50,7 +50,10 @@ import { createFakeAuthHeaderSource } from '../auth/fakeAuthHeaderSource';
 import { createFakeEntraSignIn } from '../signIn/entra/fakeEntraSignIn';
 import { createFakeEntraTokenStore } from '../signIn/entra/fakeEntraTokenStore';
 import { createFakeServerTranscriptionSettings } from '../core/transcription/fakeServerTranscriptionSettings';
-import { createFakeTranscriptionApi } from '../core/transcription/fakeTranscriptionApi';
+import {
+  createFakeTranscriptionApi,
+  fakeOptionsOff,
+} from '../core/transcription/fakeTranscriptionApi';
 import { createTranscriptionOptionsStore } from '../core/transcription/TranscriptionOptionsStore';
 import { createServerStage } from '../serverTranscription/serverStage';
 import type { Services } from './Services';
@@ -63,7 +66,8 @@ export function createCoreFakeServices(): Services {
   const repo = createFakeRecordingsRepo();
   const api = createFakeRecordingsApi();
   const uploadSettings = createFakeUploadSettings();
-  const transcriptionApi = createFakeTranscriptionApi();
+  // Off, as on a server whose admin has not turned it on: a test or picture about something else shows no server row.
+  const transcriptionApi = createFakeTranscriptionApi(fakeOptionsOff);
   return {
     repo,
     api,
