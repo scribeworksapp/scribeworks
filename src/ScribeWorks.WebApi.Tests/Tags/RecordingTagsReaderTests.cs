@@ -51,6 +51,21 @@ public class RecordingTagsReaderTests : TagsFixture
     }
 
     [Test]
+    public async Task ForAsync_ShouldSortByTheKeyInOrdinalOrder()
+    {
+        using var person = await NewPersonAsync();
+        var recording = await UploadAsync(person);
+        foreach (var name in new[] { "AB", "a-b", "A B" })
+        {
+            await TagKit.PutOnAsync(person, recording, await TagKit.AddAsync(person, name, "Described."));
+        }
+        var userId = await IdOfAsync(person);
+
+        (await TagsOnAsync(recording)).Select(t => t.Name).ShouldBe(["A B", "a-b", "AB"]);
+        (await WithReaderAsync(r => r.OfferedAsync(userId))).Select(o => o.Name).ShouldBe(["A B", "a-b", "AB"]);
+    }
+
+    [Test]
     public async Task ForAsync_ShouldLeaveOutRemovedAndDeletedTags()
     {
         using var person = await NewPersonAsync();

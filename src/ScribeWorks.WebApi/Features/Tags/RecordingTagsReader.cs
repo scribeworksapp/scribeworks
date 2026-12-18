@@ -15,17 +15,18 @@ public sealed class RecordingTagsReader(AppDbContext db) : IRecordingTags
             : await db.RecordingTags.AsNoTracking()
                 .Where(rt => rt.RemovedAt == null && ids.Contains(rt.RecordingId))
                 .Join(db.Tags.Where(t => t.DeletedAt == null), rt => rt.TagId, t => t.Id, (rt, t) => new { rt.RecordingId, t.Id, t.Name, t.NameKey, t.Colour })
-                .OrderBy(r => r.NameKey)
-                .ThenBy(r => r.Id)
                 .ToListAsync(ct);
-        var byRecording = rows.ToLookup(r => r.RecordingId);
+        // Sorted here, not in SQL: Postgres collations order punctuation differently from SQLite.
+        var byRecording = rows.OrderBy(r => r.NameKey, StringComparer.Ordinal).ThenBy(r => r.Id).ToLookup(r => r.RecordingId);
         return ids.ToDictionary(id => id, id => (IReadOnlyList<TagView>)[.. byRecording[id].Select(r => new TagView(r.Id, r.Name, r.Colour))]);
     }
 
     public async Task<IReadOnlyList<TagOption>> OfferedAsync(Guid userId, CancellationToken ct = default)
-        => await db.Tags.AsNoTracking()
+    {
+        var rows = await db.Tags.AsNoTracking()
             .Where(t => t.UserId == userId && t.DeletedAt == null && t.Description != "")
-            .OrderBy(t => t.NameKey)
-            .Select(t => new TagOption(t.Id, t.Name, t.Description))
+            .Select(t => new { t.Id, t.Name, t.NameKey, t.Description })
             .ToListAsync(ct);
+        return [.. rows.OrderBy(t => t.NameKey, StringComparer.Ordinal).ThenBy(t => t.Id).Select(t => new TagOption(t.Id, t.Name, t.Description))];
+    }
 }

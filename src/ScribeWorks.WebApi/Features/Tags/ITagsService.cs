@@ -27,7 +27,9 @@ public sealed class TagsService(AppDbContext db, ICurrentUser currentUser, TimeP
     public async Task<TagsPageView> GetPageAsync()
     {
         var userId = UserId;
-        var tags = await db.Tags.AsNoTracking().Where(t => t.UserId == userId && t.DeletedAt == null).OrderBy(t => t.NameKey).ToListAsync();
+        var tags = await db.Tags.AsNoTracking().Where(t => t.UserId == userId && t.DeletedAt == null).ToListAsync();
+        // Sorted here, not in SQL: Postgres collations order punctuation differently from SQLite.
+        tags = [.. tags.OrderBy(t => t.NameKey, StringComparer.Ordinal).ThenBy(t => t.Id)];
         var counts = await CountsAsync(tags.Select(t => t.Id).ToList());
         var rows = tags.Select(t => RowOf(t, counts.GetValueOrDefault(t.Id))).ToList();
         return new TagsPageView(rows, $"{rows.Count} of {Tag.MAX_PER_PERSON} tags", rows.Count >= Tag.MAX_PER_PERSON ? TagGuards.FullMessage : null);
@@ -72,8 +74,16 @@ public sealed class TagsService(AppDbContext db, ICurrentUser currentUser, TimeP
         }
         catch (DbUpdateException e) when (e.IsUniqueViolation())
         {
-            throw TagGuards.NameTaken(name);
+            throw TagGuards.NameTaken(await ExistingSpellingAsync(name));
         }
+    }
+
+    // The name as the tag that won the race spells it; the request's own when it can't be found.
+    private async Task<string> ExistingSpellingAsync(string name)
+    {
+        var userId = UserId;
+        var key = TagText.KeyOf(name);
+        return await db.Tags.AsNoTracking().Where(t => t.UserId == userId && t.NameKey == key && t.DeletedAt == null).Select(t => t.Name).FirstOrDefaultAsync() ?? name;
     }
 
     private async Task<Dictionary<Guid, int>> CountsAsync(List<Guid> tagIds)

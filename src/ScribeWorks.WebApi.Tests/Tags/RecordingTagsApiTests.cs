@@ -120,8 +120,8 @@ public class RecordingTagsApiTests : TagsFixture
         var owner = await IdOfAsync(person);
         var tag = await TagKit.AddAsync(person, "Hiring");
         var recording = await UploadAsync(person);
-        // The upload's own event goes out through the bus a moment after the request; wait for it so it is not counted as ours.
-        await WaitForFirstEventAsync(recording);
+        // The upload's own event goes out through the bus a moment after the request; wait for them so they are not counted as ours.
+        await WaitForUploadEventsAsync(recording);
         var before = SentFor(recording).Count;
 
         await TagKit.PutOnAsync(person, recording, tag);
@@ -135,13 +135,19 @@ public class RecordingTagsApiTests : TagsFixture
         sent.ShouldAllBe(userId => userId == owner);
     }
 
-    private async Task WaitForFirstEventAsync(Guid recording)
+    private async Task WaitForUploadEventsAsync(Guid recording)
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         using var ticks = new PeriodicTimer(TimeSpan.FromMilliseconds(20));
-        while (SentFor(recording).Count == 0)
+        // Until at least one has come and none has for a while, so an upload that sends several is all counted before ours.
+        var last = -1;
+        var quiet = 0;
+        while (quiet < 10)
         {
             await ticks.WaitForNextTickAsync(deadline.Token);
+            var count = SentFor(recording).Count;
+            quiet = count > 0 && count == last ? quiet + 1 : 0;
+            last = count;
         }
     }
 

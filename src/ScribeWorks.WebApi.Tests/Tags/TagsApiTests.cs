@@ -83,6 +83,20 @@ public class TagsApiTests : TagsFixture
     }
 
     [Test]
+    public async Task List_ShouldSortByTheKeyInOrdinalOrder()
+    {
+        using var person = await NewPersonAsync();
+        foreach (var name in new[] { "AB", "a-b", "A B" })
+        {
+            await TagKit.AddAsync(person, name);
+        }
+
+        var page = (await person.GetFromJsonAsync<TagsPageView>(TAGS))!;
+
+        page.Rows.Select(r => r.Name).ShouldBe(["A B", "a-b", "AB"]);
+    }
+
+    [Test]
     public async Task Post_ShouldMatchGolden()
     {
         using var person = await NewPersonAsync();

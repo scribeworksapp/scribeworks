@@ -14,7 +14,11 @@ public abstract class TagsFixture : RecordingsFixture
 {
     protected RecordingLiveEvents Live { get; } = new();
 
-    protected override Action<IServiceCollection>? ConfigureTestServices => services => services.AddSingleton<ILiveEvents>(Live);
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        base.ConfigureTestServices?.Invoke(services);
+        services.AddSingleton<ILiveEvents>(Live);
+    };
 
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<HttpClient, string> _emails = [];
 
