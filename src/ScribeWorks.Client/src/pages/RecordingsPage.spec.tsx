@@ -605,7 +605,7 @@ test('two tags show and the rest are counted', async ({ mount, page }) => {
   const row = component.getByRole('row').filter({ hasText: 'Three tags' });
   const tagsCell = row.getByRole('cell').nth(1);
   await expect(tagsCell.getByRole('button')).toHaveCount(2);
-  const more = tagsCell.getByRole('img', { name: 'Budget' });
+  const more = tagsCell.getByRole('img', { name: '1 more: Budget' });
   await expect(more).toHaveText('+1');
   await expect(more).toHaveAttribute('title', 'Budget');
   await expect(component.getByRole('columnheader', { name: 'Tags' })).toBeVisible();
@@ -624,6 +624,8 @@ test('a link with a deleted tag goes back to any', async ({ mount, page }) => {
   await expect(component.getByTestId('where')).toHaveText('/');
   await expect(component.getByRole('combobox', { name: /^Tag/ })).toHaveValue('');
   await expect(component.getByRole('row')).toHaveCount(4);
+  expect(asked[0]).toBe(`?tag=${gone}`);
+  expect(asked.length).toBeGreaterThan(1);
   expect(asked.at(-1)).toBe('');
 });
 
@@ -678,12 +680,16 @@ test('with a tag list that cannot be read the list looks as it does today', asyn
   mount,
   page,
 }) => {
-  await serveTagged(page, tagged, 500);
-  const component = await mount(<RecordingsStory />);
+  const asked = await serveTagged(page, tagged, 500);
+  const component = await mount(<RecordingsStory />, {
+    hooksConfig: { route: `/?tag=${tagA.id}` },
+  });
 
   await expect(component.getByRole('columnheader', { name: 'Summary' })).toBeVisible();
   await expect(component.getByRole('columnheader', { name: 'Tags' })).toHaveCount(0);
   await expect(component.getByRole('combobox', { name: /^Tag/ })).toHaveCount(0);
+  expect(asked.every((s) => s === `?tag=${tagA.id}`)).toBe(true);
+  expect(asked.length).toBeGreaterThan(0);
 });
 
 test('tag, search and summary filters work together', async ({ mount, page }) => {

@@ -30,7 +30,12 @@ export function TagsCell({ tags, activeId, onPick }: Props) {
         />
       ))}
       {rest.length > 0 && (
-        <span role="img" title={others} aria-label={others} className="text-xs text-ink-muted">
+        <span
+          role="img"
+          title={others}
+          aria-label={`${rest.length} more: ${others}`}
+          className="text-xs text-ink-muted"
+        >
           +{rest.length}
         </span>
       )}
