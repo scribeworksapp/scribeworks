@@ -31,7 +31,7 @@ Recorded on SCR-806 in ShipLean on 7 Dec 2026 as recommended, for the maintainer
 | D18 | Which recordings get a suggestion? | Only ones whose title was never changed since upload |
 | D19 | What does "Not now" do? | Hides it for that recording for good, on every device |
 | D20 | Suggestions on the phone? | Not in SCR-806. The web first, the phone as a follow-up |
-| D21 | Suggest, or rename by itself? | Suggest. Nothing is renamed without a click |
+| D21 | Suggest, or rename by itself? | Suggest. Nothing is renamed without a click. Changed by SCR-1604 (2026-12-18): a recording that still has its automatic name takes the title by itself; any other name still only gets the suggestion |
 | D22 | Where does the title come from? | The same model call as the summary, in the transcript's language, at most 80 characters, stored with the summary version |
 
 ## Regenerating the PNGs

@@ -7,6 +7,7 @@ import { languageName } from '../../core/languages/languages';
 import { onCodes } from '../../core/languages/list';
 import type { PermissionState } from '../../core/permissions/types';
 import { keepAudioOptions } from '../../screens/settings/sections/UploadStorageSection';
+import { useSendsAudio } from '../../serverTranscription/useSendsAudio';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, LiveText, ProgressBar, radius, space, type, useTheme } from '../../theme';
 import type { StepBodyProps } from '../stepTypes';
@@ -185,8 +186,9 @@ function PermissionsLine() {
 function UploadLine() {
   const { uploadSettings } = useServices();
   useStoreVersion(uploadSettings.subscribe);
-  const { uploadAudio, useMobileData, keepAudioDays } = uploadSettings.get();
-  const title = !uploadAudio
+  const { useMobileData, keepAudioDays } = uploadSettings.get();
+  const sendsAudio = useSendsAudio();
+  const title = !sendsAudio
     ? 'Audio stays on this phone'
     : useMobileData
       ? 'Audio uploaded on any network'

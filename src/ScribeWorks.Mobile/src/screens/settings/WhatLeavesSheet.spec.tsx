@@ -1,4 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
+import { createFakeServerTranscriptionSettings } from '../../core/transcription/fakeServerTranscriptionSettings';
+import { fakeOptions } from '../../core/transcription/fakeTranscriptionApi';
+import { ServicesProvider } from '../../services/ServicesProvider';
 import { WhatLeavesSheet } from './WhatLeavesSheet';
 
 describe('WhatLeavesSheet', () => {
@@ -21,5 +24,38 @@ describe('WhatLeavesSheet', () => {
     await render(<WhatLeavesSheet open={false} onClose={() => undefined} />);
 
     expect(screen.queryByText('To your server')).toBeNull();
+  });
+});
+
+describe('WhatLeavesSheet while the server transcribes', () => {
+  const renderWith = (on: boolean) =>
+    render(
+      <ServicesProvider
+        overrides={{
+          serverTranscriptionSettings: createFakeServerTranscriptionSettings({ on }),
+          transcriptionOptions: {
+            get: () => fakeOptions,
+            ready: async () => undefined,
+            subscribe: () => () => undefined,
+            refresh: async () => undefined,
+          },
+        }}
+      >
+        <WhatLeavesSheet open onClose={() => undefined} />
+      </ServicesProvider>,
+    );
+
+  it('WhatLeavesSheet_ServerOn_LeavesOutThePhoneTranscriptionDetails', async () => {
+    await renderWith(true);
+
+    expect(await screen.findByText('\u2022 Audio, to be transcribed')).toBeOnTheScreen();
+    expect(screen.queryByText(/With each transcript/)).toBeNull();
+    expect(screen.getByText(/AI provider your admin picked/)).toBeOnTheScreen();
+  });
+
+  it('WhatLeavesSheet_ServerOff_KeepsTheDetails', async () => {
+    await renderWith(false);
+
+    expect(await screen.findByText(/With each transcript/)).toBeOnTheScreen();
   });
 });

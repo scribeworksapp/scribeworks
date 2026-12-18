@@ -80,11 +80,11 @@ public class LocalAdminTests : LocalAdminFixture
         page.LocalModels.Select(m => m.Id).ShouldBe([TURBO, COHERE, PARAKEET, "whisper-large-v3-int8"]);
         var turbo = page.LocalModels[0];
         turbo.Ref.ShouldBe("local/" + TURBO);
-        turbo.NeedsLabel.ShouldBe("2.5 GB");
+        turbo.NeedsLabel.ShouldBe("3.5 GB");
         turbo.Place.ShouldBe("not_downloaded");
         turbo.Offered.ShouldBeFalse();
         turbo.CanOffer.ShouldBeTrue();
-        page.LocalModels[1].NeedsLabel.ShouldBe("4 GB");
+        page.LocalModels[1].NeedsLabel.ShouldBe("5 GB");
         page.StorageLabel.ShouldBe("This instance only");
         page.InstancesLabel.ShouldBeNull();
         page.MemoryLabel.ShouldBe("Memory limit unknown");
@@ -161,14 +161,14 @@ public class LocalAdminTests : LocalAdminFixture
     [Test]
     public async Task Offer_WhenGreyedOnASmallServer_ShouldAnswer409TooBigEvenWithTheFilesThere()
     {
-        Memory.Set(GB_1_5);
+        Memory.Set(GB_3);
         OnInstance(COHERE, PARAKEET);
 
         var page = await PageAsync();
         var cohere = page.LocalModels.Single(m => m.Id == COHERE);
         cohere.CanOffer.ShouldBeFalse();
-        cohere.GreyedReason.ShouldBe("Needs 4 GB of memory; this server has 1.5 GB");
-        page.MemoryLabel.ShouldBe("1.5 GB on this server");
+        cohere.GreyedReason.ShouldBe("Needs 5 GB of memory; this server has 3 GB");
+        page.MemoryLabel.ShouldBe("3 GB on this server");
         page.LocalModels.Single(m => m.Id == PARAKEET).GreyedReason.ShouldBeNull();
 
         var response = await OfferAsync("local/" + COHERE, true);
@@ -375,12 +375,12 @@ public class LocalAdminTests : LocalAdminFixture
     [Test]
     public async Task Page_WhenTheServerHasJustUnderWhatAModelNeeds_ShouldNotRoundItUp()
     {
-        Memory.Set(3_960_000_000);
+        Memory.Set(4_960_000_000);
 
         var page = await PageAsync();
 
-        page.MemoryLabel.ShouldBe("3.9 GB on this server");
-        page.LocalModels.Single(m => m.Id == COHERE).GreyedReason.ShouldBe("Needs 4 GB of memory; this server has 3.9 GB");
+        page.MemoryLabel.ShouldBe("4.9 GB on this server");
+        page.LocalModels.Single(m => m.Id == COHERE).GreyedReason.ShouldBe("Needs 5 GB of memory; this server has 4.9 GB");
     }
 
     private void OfferTurboElsewhere()

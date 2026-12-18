@@ -69,5 +69,8 @@ export function cardItems(state: SetupState, facts: SetupFacts): CardItem[] {
       if (state.steps[step] !== 'done') add(step, false);
     }
   }
-  return items;
+  // The phone transcribes only when someone picks that for a recording, so it asks for no model now (D14).
+  return facts.serverTranscribes
+    ? items.filter((i) => i.step !== 'model-retry' && i.step !== 'speech-model')
+    : items;
 }

@@ -55,6 +55,9 @@ public static class CloudSpeechLabels
         return host.Equals(OPENAI_HOST, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + OPENAI_HOST, StringComparison.OrdinalIgnoreCase) ? OPENAI_POLICY : null;
     }
 
+    // OpenRouter runs no model itself: it sends each request on to a company that does.
+    public static bool PassesOn(ProviderRecord provider) => provider.Kind == ProviderKind.OpenRouter;
+
     // A provider that runs on a server of its own (Ollama) has no speech endpoint; every other kind may.
     public static bool CanTranscribe(ProviderRecord provider) => provider.Kind != ProviderKind.Local;
 

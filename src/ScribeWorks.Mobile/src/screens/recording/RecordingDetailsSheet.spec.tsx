@@ -2,7 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import type { LocalRecording, Segment } from '../../core/recordings/types';
 import { createFakeAiApi, type FakeAiApi } from '../../core/ai/fakeAiApi';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { engineModelName } from '../../models/engineModel';
 import { RecordingDetailsSheet } from './RecordingDetailsSheet';
+import { transcribedOn } from './transcribedOn';
 
 const transcribed = {
   deviceLabel: 'This phone',
@@ -184,5 +186,56 @@ describe('RecordingDetailsSheet', () => {
       await setup('srv-1');
       expect(screen.queryByText('Languages')).toBeNull();
     });
+  });
+});
+
+describe('transcribedOn', () => {
+  const when = 'Today 09:31';
+  const transcribeOn = { where: 'server' as const, model: 'ref', modelLabel: 'Picked model' };
+
+  it('a phone row names the phone and its model', () => {
+    expect(transcribedOn({ engine: 'whisper-small' as never }, when)).toEqual({
+      deviceLabel: 'This phone',
+      modelLabel: engineModelName('whisper-small' as never),
+      whenLabel: when,
+    });
+  });
+
+  it('a server row names the model the server says ran', () => {
+    expect(
+      transcribedOn(
+        { transcribeOn, server: { state: 'done', progressPct: 100, modelLabel: 'Ran model' } },
+        when,
+      ),
+    ).toMatchObject({ modelLabel: 'Ran model', onServer: true });
+  });
+
+  it('a server row with no answer yet names the model that was picked', () => {
+    expect(transcribedOn({ transcribeOn }, when)).toMatchObject({ modelLabel: 'Picked model' });
+  });
+});
+
+describe('details of a server row', () => {
+  it('says the model and that the server wrote it, with no phone label', async () => {
+    await render(
+      <ServicesProvider overrides={{ ai: createFakeAiApi() }}>
+        <RecordingDetailsSheet
+          transcribed={transcribedOn(
+            {
+              transcribeOn: { where: 'server', model: 'ref', modelLabel: 'Picked model' },
+              server: { state: 'done', progressPct: 100, modelLabel: 'Whisper large-v3-turbo' },
+            },
+            'Today 09:31',
+          )}
+          rec={rec}
+          segments={[]}
+          onClose={jest.fn()}
+        />
+      </ServicesProvider>,
+    );
+    expect(
+      screen.getByText('Whisper large-v3-turbo · on your server · Today 09:31'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('This phone')).not.toBeOnTheScreen();
   });
 });

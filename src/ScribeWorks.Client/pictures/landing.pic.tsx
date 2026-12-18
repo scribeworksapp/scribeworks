@@ -302,7 +302,7 @@ const WEBHOOK: WebhookEdit = {
   events: [
     [
       'transcript.ready',
-      'A transcript is ready to read, straight after the recording is uploaded.',
+      'A transcript is ready to read, straight after the recording is uploaded, or when the server has transcribed it.',
       true,
     ],
     ['cleanup.ready', 'The cleaned-up transcript is ready.', true],

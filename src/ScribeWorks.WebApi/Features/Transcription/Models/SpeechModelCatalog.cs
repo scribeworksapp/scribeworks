@@ -2,7 +2,8 @@ namespace ScribeWorks.WebApi.Features.Transcription.Models;
 
 // The speech models the server can run itself (K1). Each file is pinned to a Hugging Face revision, with the size and sha256 that
 // the Hugging Face API reports for that revision, so a download is checked file by file before it is used. The order is the order
-// the admin page and the phone show them in.
+// the admin page and the phone show them in. MinMemoryBytes is the peak memory measured in a test harness, plus about a quarter
+// of headroom, rounded up to half a gigabyte (decimal).
 public static class SpeechModelCatalog
 {
     public static IReadOnlyList<LocalSpeechModel> All { get; } =
@@ -32,8 +33,7 @@ public static class SpeechModelCatalog
                     816730,
                     "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
             ],
-            // TODO: the measured peak memory plus headroom from the spike replaces this guess from the mock-ups (2.5 GB).
-            MinMemoryBytes: 2_500_000_000L),
+            MinMemoryBytes: 3_500_000_000L),
         new(
             "cohere-transcribe-v1-int8",
             "Cohere Transcribe · int8",
@@ -64,8 +64,7 @@ public static class SpeechModelCatalog
                     207437,
                     "013ede043ae2480e3a9205cc34550d9686100cc682bacc90f702facdfbb93035"),
             ],
-            // TODO: the measured peak memory plus headroom from the spike replaces this guess from the mock-ups (4 GB).
-            MinMemoryBytes: 4_000_000_000L),
+            MinMemoryBytes: 5_000_000_000L),
         new(
             "parakeet-tdt-0.6b-v3-int8",
             "Parakeet TDT 0.6B v3 · int8",
@@ -96,8 +95,7 @@ public static class SpeechModelCatalog
                     93939,
                     "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
             ],
-            // TODO: the measured peak memory plus headroom from the spike replaces this guess from the mock-ups (1.2 GB).
-            MinMemoryBytes: 1_200_000_000L),
+            MinMemoryBytes: 2_500_000_000L),
         new(
             "whisper-large-v3-int8",
             "Whisper large-v3 · int8",
@@ -123,8 +121,7 @@ public static class SpeechModelCatalog
                     816730,
                     "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
             ],
-            // TODO: the measured peak memory plus headroom from the spike replaces this guess from the mock-ups (3.5 GB).
-            MinMemoryBytes: 3_500_000_000L),
+            MinMemoryBytes: 7_000_000_000L),
     ];
 
     public static LocalSpeechModel? Find(string id) => All.FirstOrDefault(m => m.Id == id);

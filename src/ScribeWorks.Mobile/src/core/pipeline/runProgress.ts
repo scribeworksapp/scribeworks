@@ -1,8 +1,8 @@
 import { SPEAKERS_SHARE } from '../speakers/speakerTuning';
-import type { LocalRecording } from '../recordings/types';
+import type { LocalRecording, ServerRun } from '../recordings/types';
 
 export interface RunProgress {
-  stage: 'speakers' | 'transcribe' | 'upload' | null;
+  stage: 'speakers' | 'transcribe' | 'upload' | 'server' | null;
   // The current stage's own progress, 0..100.
   stagePct: number;
   // The whole run's progress over one bar, 0..1.
@@ -17,6 +17,14 @@ function clamp(n: number): number {
 function speakersShare(rec: LocalRecording): number {
   const state = rec.speakers?.state;
   return state === 'pending' || state === 'running' || state === 'done' ? SPEAKERS_SHARE : 0;
+}
+
+// The server's whole percent, 1..100, while it runs. Null when it gives none worth showing: a bar or a number at zero looks
+// stuck.
+export function serverPercent(server: ServerRun | undefined | null): number | null {
+  if (server?.state !== 'running' || typeof server.progressPct !== 'number') return null;
+  const pct = Math.round(Math.min(100, server.progressPct));
+  return pct > 0 ? pct : null;
 }
 
 export function runProgress(rec: LocalRecording): RunProgress {
@@ -36,6 +44,10 @@ export function runProgress(rec: LocalRecording): RunProgress {
       };
     case 'uploading':
       return { stage: 'upload', stagePct, overall: 1 };
+    case 'on_server': {
+      const pct = serverPercent(rec.server) ?? 0;
+      return { stage: 'server', stagePct: pct, overall: pct / 100 };
+    }
     case 'transcribed':
     case 'waiting_network':
     case 'waiting_approval':
