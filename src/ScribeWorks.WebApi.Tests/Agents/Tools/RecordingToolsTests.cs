@@ -10,6 +10,7 @@ using ScribeWorks.WebApi.Features.Corrections.Contracts;
 using ScribeWorks.WebApi.Features.Agents.Settings;
 using ScribeWorks.WebApi.Tests.Cleanup;
 using ScribeWorks.WebApi.Tests.Contracts;
+using ScribeWorks.WebApi.Tests.Tags;
 
 namespace ScribeWorks.WebApi.Tests.Agents.Tools;
 
@@ -48,6 +49,23 @@ public class RecordingToolsTests : ToolsFixture
         json.GetProperty("words").GetInt32().ShouldBeGreaterThan(0);
         json.GetProperty("transcribedLabel").GetString().ShouldBe("Sat 5 Dec, 15:40");
         json.GetProperty("uploadedLabel").GetString().ShouldBe("Fri 2 Jan, 10:04", "the fixed test clock is 03:04 UTC on 2 Jan 2026, which is 10:04 at +07:00");
+    }
+
+    [Test]
+    public async Task GetRecording_ShouldCarryTheTagNames()
+    {
+        var (person, agent) = await PersonWithAgentAsync("get-tags@example.test");
+        await using var _ = agent;
+        var id = await UploadAsync(person, "Tagged", Lines.All, At);
+        var plain = await UploadAsync(person, "Plain", Lines.All, At);
+        await TagKit.PutOnAsync(person, id, await TagKit.AddAsync(person, "Zed"));
+        await TagKit.PutOnAsync(person, id, await TagKit.AddAsync(person, "Acme"));
+
+        var (_, json) = await agent.CallToolAsync(GetRecordingTool.NAME, new { recording = id });
+        var (_, none) = await agent.CallToolAsync(GetRecordingTool.NAME, new { recording = plain });
+
+        json.GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ShouldBe(["Acme", "Zed"]);
+        none.GetProperty("tags").GetArrayLength().ShouldBe(0);
     }
 
     [Test]
