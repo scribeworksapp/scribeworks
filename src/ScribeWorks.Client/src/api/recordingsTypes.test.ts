@@ -117,6 +117,17 @@ const detail: RecordingPage = {
   } satisfies CleanupView,
   canCorrect: false,
   correctWaitLabel: null,
+  transcription: {
+    state: 'none',
+    progressPct: null,
+    queuePosition: null,
+    statusLabel: null,
+    errorLabel: null,
+    modelLabel: null,
+    whereLabel: null,
+    modelNote: null,
+    canRetry: false,
+  },
 };
 
 describe('recordingsTypes', () => {

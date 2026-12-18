@@ -135,6 +135,20 @@ export type SpeakerNames = { names: SpeakerName[] };
 // GET /api/recordings/{id}, and the 200 of PATCH /api/recordings/{id}
 export type PageAccess = 'owner' | 'viewer';
 
+// K5: where the transcript came from. 'none' for every recording the phone transcribed.
+export type TranscriptionState = 'none' | 'waiting_audio' | 'queued' | 'running' | 'done' | 'failed';
+export type TranscriptionStatus = {
+  state: TranscriptionState;
+  progressPct: number | null;
+  queuePosition: number | null;
+  statusLabel: string | null;
+  errorLabel: string | null;
+  modelLabel: string | null;
+  whereLabel: string | null;
+  modelNote: string | null;
+  canRetry: boolean;
+};
+
 export type RecordingPage = {
   id: string;
   title: string;
@@ -168,6 +182,7 @@ export type RecordingPage = {
   canCorrect: boolean;
   // While clean-up runs: "Cleaning up… You can correct lines when it's done." Otherwise null.
   correctWaitLabel: string | null;
+  transcription: TranscriptionStatus;
 };
 
 // PATCH /api/recordings/{id}

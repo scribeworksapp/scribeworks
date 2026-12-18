@@ -46,6 +46,7 @@ const pageKeys: (keyof RecordingPage)[] = [
   'cleanup',
   'canCorrect',
   'correctWaitLabel',
+  'transcription',
 ];
 const segmentKeys = ['index', 'startMs', 'endMs', 'timeLabel', 'text', 'speakerId', 'languageTag'];
 const speakersKeys = [
