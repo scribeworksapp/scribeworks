@@ -122,8 +122,30 @@ public class PromptBuilderTests
             Tags = [new(AcmeId, "Acme rollout", "Anything about the Acme launch."), new(Guid.NewGuid(), "1:1", "One-to-one meetings.")],
         };
 
+    // SHA-256 of each message as 994c96a1 (before tags) built it, for Transcript(2) and Meeting.
+    [TestCase("Summary", "C63093F5B4D47039D776976A9F468C4CAF6C38FC2BDF4B297D0DC031749B1A9A", "0C736A383F282A6A9D6D9FD7A5781E4E277FAD15D53456C104DFBF84EB7C2C79")]
+    [TestCase("PartNotes", "24D8CC82C36978DC7A9112CDB87F1E3571B863E60E0503CF76A74FB6F1C892C5", "88073ACAE9D75A1A4E490F22232F97B776FAE5DB94E33014AECBA15EB4F8F673")]
+    [TestCase("CombineFinal", "D361BA51817C1E4A3A0440534FCC1BC37C59779F7A621BED2DD0473BEC35F5CF", "EB6E2562C7DCBFEF79ED8292FBB7669B1F191CDC1BB09AC3DC9BF5E717CD0F6E")]
+    [TestCase("CombineRound", "9E6154C250E61B33F6222A7BC02CD17501B74172474C10FF25ED582C1B1F0453", "EB6E2562C7DCBFEF79ED8292FBB7669B1F191CDC1BB09AC3DC9BF5E717CD0F6E")]
+    public void Prompt_WithNoTags_ShouldBeByteForByteAsBefore(string kind, string systemHash, string userHash)
+    {
+        var transcript = EngineFixtures.Transcript(2);
+        var part = TranscriptSplitter.Split(transcript.Segments, 5000)[0];
+
+        var messages = kind switch
+        {
+            "Summary" => PromptBuilder.Summary(EngineFixtures.Meeting, transcript, part),
+            "PartNotes" => PromptBuilder.PartNotes(EngineFixtures.Meeting, transcript, part, 2),
+            "CombineFinal" => PromptBuilder.Combine(EngineFixtures.Meeting, transcript, ["a", "b"], true),
+            _ => PromptBuilder.Combine(EngineFixtures.Meeting, transcript, ["a", "b"], false),
+        };
+
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(messages[0].Content))).ShouldBe(systemHash);
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(messages[1].Content))).ShouldBe(userHash);
+    }
+
     [Test]
-    public void Summary_WithNoTags_ShouldBeByteForByteAsBefore()
+    public void Summary_WithEmptyTags_ShouldBeTheSameAsWithNull()
     {
         var plain = EngineFixtures.Transcript(2);
         var part = TranscriptSplitter.Split(plain.Segments, 5000)[0];

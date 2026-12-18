@@ -11,6 +11,8 @@ public class SuggestedTagsParserTests
     private static readonly TagOption Acme = new(Guid.NewGuid(), "Acme rollout", "d");
     private static readonly TagOption OneToOne = new(Guid.NewGuid(), "1:1", "d");
     private static readonly TagOption Board = new(Guid.NewGuid(), "Board", "d");
+    private static readonly TagOption Inc = new(Guid.NewGuid(), "Acme Inc.", "d");
+    private static readonly TagOption Eu = new(Guid.NewGuid(), "Hiring (EU)", "d");
     private static readonly List<TagOption> Offered = [Acme, OneToOne, Board, .. Enumerable.Range(1, 6).Select(i => new TagOption(Guid.NewGuid(), "T" + i, "d"))];
 
     [Test]
@@ -66,6 +68,16 @@ public class SuggestedTagsParserTests
         var (_, ids) = SuggestedTagsParser.Extract("Tags: Board, board, Board\n" + Body, Offered);
 
         ids.ShouldBe([Board.Id]);
+    }
+
+    [Test]
+    public void Extract_WhenOfferedNameEndsInAFullStopOrBracket_ShouldMatchItCopiedExactly()
+    {
+        var offered = new List<TagOption>(Offered) { Inc, Eu };
+
+        var (_, ids) = SuggestedTagsParser.Extract("Tags: Acme Inc., Hiring (EU)\n" + Body, offered);
+
+        ids.ShouldBe([Inc.Id, Eu.Id]);
     }
 
     [Test]

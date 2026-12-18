@@ -41,13 +41,13 @@ public static partial class SuggestedTagsParser
         var chosen = new List<Guid>();
         foreach (var piece in raw.Split(',', '，', '、'))
         {
-            var name = piece.Trim().TrimEnd('.').Trim('"', '\'', '“', '”', '‘', '’', '*', '`', '[', ']', '(', ')').Trim().TrimEnd('.').Trim();
+            var name = Clean(piece);
             if (name.Length == 0 || name.Equals("none", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
-            var tag = offered.FirstOrDefault(o => o.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            var tag = offered.FirstOrDefault(o => Clean(o.Name).Equals(name, StringComparison.OrdinalIgnoreCase));
             if (tag != null && !chosen.Contains(tag.Id) && chosen.Count < MAX_TAGS)
             {
                 chosen.Add(tag.Id);
@@ -56,6 +56,11 @@ public static partial class SuggestedTagsParser
 
         return chosen;
     }
+
+    // The same cleaning for the model's pieces and the offered names, so a name that ends in a full stop or a bracket still
+    // matches when it is copied exactly.
+    private static string Clean(string raw)
+        => raw.Trim().TrimEnd('.').Trim('"', '\'', '\u201c', '\u201d', '\u2018', '\u2019', '*', '`', '[', ']', '(', ')').Trim().TrimEnd('.').Trim();
 
     [GeneratedRegex(@"^(?:#{1,6}\s*)?(?:\*\*)?Tags(?::\*\*|\*\*:|:)\s*(.*)$", RegexOptions.IgnoreCase)]
     private static partial Regex TagsPattern();

@@ -170,6 +170,18 @@ public class SummaryEngineTests
     }
 
     [Test]
+    public async Task Summarise_WhenTagsComeBeforeTheTitleWithBlankLines_ShouldReadBoth()
+    {
+        var client = new ScriptedLlmClient((_, _) => "\nTags: Board\n\n\nTitle: Weekly\n\n" + Done);
+
+        var result = await RunAsync(client, Offering(EngineFixtures.Transcript(5)));
+
+        result.SuggestedTitle.ShouldBe("Weekly");
+        result.TagIds.ShouldBe([BoardId]);
+        result.Markdown.TrimStart().ShouldStartWith("## Overview");
+    }
+
+    [Test]
     public async Task Summarise_WhenNoTagsLine_ShouldGiveNull()
     {
         var client = new ScriptedLlmClient((_, _) => Done);
