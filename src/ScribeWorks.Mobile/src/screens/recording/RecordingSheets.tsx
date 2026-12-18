@@ -1,4 +1,3 @@
-import { engineModelName } from '../../models/engineModel';
 import { LineActions } from './cleanup/LineActions';
 import { ModeSheet } from './cleanup/ModeSheet';
 import { WriteAsSheet } from './cleanup/WriteAsSheet';
@@ -8,6 +7,7 @@ import { RecordingDetailsSheet } from './RecordingDetailsSheet';
 import { RecordingMenuSheet } from './RecordingMenuSheet';
 import type { RecordingPage } from './recordingPage';
 import { whenLabel } from './segmentLogic';
+import { transcribedOn } from './transcribedOn';
 
 // Mounts every sheet of the page; `page.sheet` says which one is open.
 export function RecordingSheets({ page }: { page: RecordingPage }) {
@@ -37,11 +37,7 @@ export function RecordingSheets({ page }: { page: RecordingPage }) {
       {sheet === 'details' && (
         <RecordingDetailsSheet
           serverId={rec.serverId}
-          transcribed={{
-            deviceLabel: 'This phone',
-            modelLabel: engineModelName(rec.engine),
-            whenLabel: whenLabel(rec.uploadedAt ?? rec.createdAt, page.now()),
-          }}
+          transcribed={transcribedOn(rec, whenLabel(rec.uploadedAt ?? rec.createdAt, page.now()))}
           rec={rec}
           segments={page.segments}
           onClose={page.closeSheet}

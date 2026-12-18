@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Banner, BottomSheet, space, StatusLine, useHaptics } from '../../theme';
+import { ServerFailedCard } from './ServerFailedCard';
+import { TranscriptPlaceholders } from './TranscriptPlaceholders';
 import { NoticeSheet } from './NoticeSheet';
 import { NoticeToast } from './NoticeToast';
 import { PhoneSpeakersPanel } from './speakers/PhoneSpeakersPanel';
@@ -10,6 +12,7 @@ import {
   recordingNotices,
   type NoticeAction,
   type NoticeInput,
+  serverRunInput,
   type RecordingNotice,
 } from './recordingNotices';
 
@@ -43,6 +46,7 @@ function inputFrom(page: RecordingPage): NoticeInput {
     summaryFailure: page.summary.failure,
     cleanup: page.cleanup.view,
     onTranscript: page.tab === 'transcript',
+    serverRun: serverRunInput(rec),
   };
 }
 
@@ -95,17 +99,29 @@ export function TabNotices({ page }: { page: RecordingPage }) {
     tryAgainOnServer: () => page.tryAgainOnServer(),
     transcribeOnPhone: () => page.transcribeOnPhone(),
   };
+  const [actionFailed, setActionFailed] = useState(false);
   // A slow action keeps its button busy until the call returns, so a second tap can't start it again.
-  const run = async (notice: RecordingNotice) => {
-    const action = notice.action;
-    if (!action || busyRef.current) return;
+  const runAction = async (id: string, action: NoticeAction) => {
+    if (busyRef.current) return;
     busyRef.current = true;
-    setBusyId(notice.id);
+    setBusyId(id);
     try {
       await handlers[action.kind](action);
     } finally {
       busyRef.current = false;
       setBusyId(null);
+    }
+  };
+  const run = async (notice: RecordingNotice) => {
+    if (notice.action) await runAction(notice.id, notice.action);
+  };
+  // The server card shows when its own call fails, so the person is never left looking at a button that did nothing.
+  const runServerAction = async (action: NoticeAction) => {
+    setActionFailed(false);
+    try {
+      await runAction(action.kind, action);
+    } catch {
+      setActionFailed(true);
     }
   };
 
@@ -140,6 +156,14 @@ export function TabNotices({ page }: { page: RecordingPage }) {
           onMore={() => setNoticesOpen(true)}
         />
       ) : null}
+      {model.serverFailure ? (
+        <ServerFailedCard
+          failure={model.serverFailure}
+          busyKind={busyId}
+          callFailed={actionFailed}
+          onAction={(action) => void runServerAction(action)}
+        />
+      ) : null}
       {/* The sheets sit above the lines drawn after them; on the web harness a sheet paints in tree order. */}
       <View pointerEvents="box-none" style={styles.sheets}>
         <BottomSheet
@@ -167,6 +191,11 @@ export function TabNotices({ page }: { page: RecordingPage }) {
 
 // On the Transcript tab, above the lines: the phone's own speakers panel. Its notices are the banner's.
 export function TranscriptNotices({ page }: { page: RecordingPage }) {
+  if (serverRunInput(page.rec)?.phase === 'working') {
+    return (
+      <TranscriptPlaceholders note="You can close the app. The transcript shows here when your server is done." />
+    );
+  }
   return (
     // While the panel shows its lines it takes the room under the tabs, so its list can scroll.
     <View style={page.phonePanelShowing ? styles.fill : styles.none}>
