@@ -28,6 +28,11 @@ public static class LocalRecognizerConfig
 
         foreach (var code in languageCodes)
         {
+            if (string.IsNullOrWhiteSpace(code))
+            {
+                continue;
+            }
+
             var primary = code.Trim().Split(SUBTAG_SEPARATORS)[0].ToLowerInvariant();
             if (model.Languages.Contains(primary))
             {

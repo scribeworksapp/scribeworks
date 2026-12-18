@@ -21,6 +21,7 @@ public class LocalRecognizerConfigTests
         config.ModelConfig.CohereTranscribe.Decoder.ShouldBe("/models/x/decoder.int8.onnx");
         config.ModelConfig.CohereTranscribe.Language.ShouldBe("fr");
         config.ModelConfig.CohereTranscribe.UsePunct.ShouldBe(1);
+        config.ModelConfig.CohereTranscribe.UseItn.ShouldBe(1);
         config.ModelConfig.Tokens.ShouldBe("/models/x/tokens.txt");
         config.ModelConfig.Whisper.Encoder.ShouldBeNullOrEmpty();
         config.ModelConfig.Transducer.Encoder.ShouldBeNullOrEmpty();
@@ -65,7 +66,7 @@ public class LocalRecognizerConfigTests
     {
         var whisper = Model("whisper-large-v3-turbo-int8");
 
-        LocalRecognizerConfig.LanguageFor(whisper, ["xx", "FR-ca", "de"]).ShouldBe("fr");
+        LocalRecognizerConfig.LanguageFor(whisper, ["", "xx", "FR-ca", "de"]).ShouldBe("fr");
     }
 
     [Test]
