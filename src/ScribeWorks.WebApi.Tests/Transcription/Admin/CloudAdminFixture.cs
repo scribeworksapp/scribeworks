@@ -93,7 +93,12 @@ public abstract class CloudAdminFixture : LocalAdminFixture
         }
     }
 
-    // OpenRouter's list: id, name and a price per second of audio, with the hosts it passes audio to.
-    protected static string OpenRouterList(params (string Id, string Name, string Price)[] models)
-        => $$"""{"data":[{{string.Join(",", models.Select(m => $$"""{"id":"{{m.Id}}","name":"{{m.Name}}","pricing":{"per_second":"{{m.Price}}"},"providers":[{"name":"Groq"},{"name":"DeepInfra"}]}"""))}}]}""";
+    // OpenRouter the way it answers: one list names the models and the companies behind them, the other has the prices.
+    protected void OpenRouterIs(params (string Id, string Name, string Price)[] models)
+        => OpenRouterIs(
+            $$"""{"data":[{{string.Join(",", models.Select(m => $$"""{"id":"{{m.Id}}","name":"{{m.Name}}","endpoints":[{"provider_name":"Groq","provider_slug":"groq"},{"provider_name":"DeepInfra","provider_slug":"deepinfra"}]}"""))}}]}""",
+            $$"""{"data":[{{string.Join(",", models.Select(m => $$"""{"id":"{{m.Id}}","name":"{{m.Name}}","pricing":{"prompt":"{{m.Price}}","completion":"0"} }"""))}}]}""");
+
+    protected void OpenRouterIs(string speechList, string priceList)
+        => Llm.Respond = request => FakeLlmHandler.Json(HttpStatusCode.OK, request.RequestUri!.AbsolutePath == "/api/v1/audio/transcriptions/models" ? speechList : priceList);
 }

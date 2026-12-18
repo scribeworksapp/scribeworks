@@ -2,6 +2,7 @@ using Agoda.IoC.Core;
 using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Agents.Settings;
+using ScribeWorks.WebApi.Features.Ai.Providers;
 using ScribeWorks.WebApi.Features.Transcription.Data;
 using ScribeWorks.WebApi.Features.Transcription.Models;
 using ScribeWorks.WebApi.Infrastructure;
@@ -10,7 +11,7 @@ using ScribeWorks.WebApi.Infrastructure.Identity;
 namespace ScribeWorks.WebApi.Features.Transcription.Requests;
 
 [RegisterPerRequest(For = typeof(ISpeechModelChoice))]
-public class SpeechModelChoice(AppDbContext db, ICurrentUser currentUser) : ISpeechModelChoice
+public class SpeechModelChoice(AppDbContext db, ICurrentUser currentUser, IProviderStore providers) : ISpeechModelChoice
 {
     public const string OFF = "server_transcription_off";
 
@@ -28,7 +29,7 @@ public class SpeechModelChoice(AppDbContext db, ICurrentUser currentUser) : ISpe
             throw new ConflictException(OFF);
         }
 
-        var offers = await db.SpeechModelOffers.AsNoTracking().Where(o => o.Offered && o.DeletedAt == null).ToListAsync();
+        var offers = await ExistingAsync(await db.SpeechModelOffers.AsNoTracking().Where(o => o.Offered && o.DeletedAt == null).ToListAsync());
         var userId = currentUser.Id;
         var agreed = await db.CloudSpeechConsents.AsNoTracking().Where(c => c.UserId == userId).Select(c => (Guid?)c.ProviderId).ToListAsync();
         // A cloud model can't be reached while the admin's cloud switch is off, whatever its row says, and a person's audio never
@@ -55,5 +56,22 @@ public class SpeechModelChoice(AppDbContext db, ICurrentUser currentUser) : ISpe
             (true, true) => NO_CONSENT_NOTE,
             _ => NOT_OFFERED_NOTE,
         });
+    }
+
+    // An offer outlives what it names: the admin can remove a provider, and an update can drop a model from the catalogue. The ids
+    // are read without the providers' keys, because a key that can't be read must not stop a recording made for a local model.
+    private async Task<List<SpeechModelOffer>> ExistingAsync(List<SpeechModelOffer> offers)
+    {
+        var known = new HashSet<Guid>();
+        if (offers.Any(o => o.IsCloud))
+        {
+            known.UnionWith(await db.LlmProviders.AsNoTracking().Where(p => p.DeletedAt == null).Select(p => p.Id).ToListAsync());
+            if (await providers.GetAsync(LlmProviders.ENVIRONMENT_ID, CancellationToken.None) is not null)
+            {
+                known.Add(LlmProviders.ENVIRONMENT_ID);
+            }
+        }
+
+        return [.. offers.Where(o => o.IsCloud ? o.ProviderId is { } id && known.Contains(id) : SpeechModelCatalog.Find(o.ModelId) is not null)];
     }
 }

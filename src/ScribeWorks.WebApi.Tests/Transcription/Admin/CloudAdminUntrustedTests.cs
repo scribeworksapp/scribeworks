@@ -110,8 +110,8 @@ public class CloudAdminUntrustedTests : CloudAdminFixture
         ListIs($$$"""
             {"data":[
               "just a string", 7, null, [], {"name":"no id"}, {"id":42}, {"id":""}, {"id":"  "}, {"id":"{{{tooLong}}}"}, {"id":"bad\u0007id"},
-              {"id":"good/one","name":"Good one","pricing":{"per_second":"0.00001"}},
-              {"id":"good/one","name":"Same id again","pricing":{"per_second":"0.5"}},
+              {"id":"good/one","name":"Good one","pricing":{"prompt":"0.00001","completion":"0"}},
+              {"id":"good/one","name":"Same id again","pricing":{"prompt":"0.001"}},
               {"id":"good/two"}
             ]}
             """);
@@ -124,14 +124,17 @@ public class CloudAdminUntrustedTests : CloudAdminFixture
         list[1]!["label"]!.GetValue<string>().ShouldBe("good/two");
     }
 
-    [TestCase("""{"per_second":"free"}""")]
-    [TestCase("""{"per_second":"-1"}""")]
-    [TestCase("""{"per_second":"1e999"}""")]
-    [TestCase("""{"per_second":99999999999999999999}""")]
-    [TestCase("""{"per_second":{"nested":1}}""")]
-    [TestCase("""{"per_second":null}""")]
-    [TestCase("""{"per_second":[1]}""")]
+    [TestCase("""{"prompt":"free"}""")]
+    [TestCase("""{"prompt":"-1"}""")]
+    [TestCase("""{"prompt":"1e999"}""")]
+    [TestCase("""{"prompt":99999999999999999999}""")]
+    [TestCase("""{"prompt":{"nested":1}}""")]
+    [TestCase("""{"prompt":null}""")]
+    [TestCase("""{"prompt":[1]}""")]
     [TestCase("""{"other":"0.1"}""")]
+    // Priced by the token, and priced by something longer than a second: both are in OpenRouter's real list.
+    [TestCase("""{"prompt":"0.0000025","completion":"0.00001"}""")]
+    [TestCase("""{"prompt":"0.36","completion":"0"}""")]
     [TestCase("{}")]
     [TestCase("\"cheap\"")]
     [TestCase("[]")]
@@ -154,7 +157,7 @@ public class CloudAdminUntrustedTests : CloudAdminFixture
     public async Task Available_WhenAPriceIsGiven_ShouldShowItPerHour(string perSecond, string label)
     {
         var provider = await OpenRouterAsync();
-        ListIs(OpenRouterList(("openai/whisper-1", "Whisper", perSecond)));
+        OpenRouterIs(("openai/whisper-1", "Whisper", perSecond));
 
         var list = await ListOfAsync(await AvailableAsync(provider.Id));
 
@@ -165,11 +168,54 @@ public class CloudAdminUntrustedTests : CloudAdminFixture
     public async Task Available_WhenThePriceIsANumberNotAString_ShouldReadIt()
     {
         var provider = await OpenRouterAsync();
-        ListIs("""{"data":[{"id":"openai/whisper-1","pricing":{"per_second":0.0001}}]}""");
+        ListIs("""{"data":[{"id":"openai/whisper-1","pricing":{"prompt":0.0001}}]}""");
 
         var list = await ListOfAsync(await AvailableAsync(provider.Id));
 
         list[0]!["priceLabel"]!.GetValue<string>().ShouldBe("$0.36 / hour");
+    }
+
+    [TestCase(HttpStatusCode.InternalServerError, "{}")]
+    [TestCase(HttpStatusCode.OK, "<html>")]
+    [TestCase(HttpStatusCode.OK, "[]")]
+    public async Task Available_WhenOnlyThePricesCannotBeRead_ShouldListTheModelsWithNoPrice(HttpStatusCode status, string prices)
+    {
+        var provider = await OpenRouterAsync();
+        Llm.Respond = request => request.RequestUri!.AbsolutePath == "/api/v1/models"
+            ? FakeLlmHandler.Json(status, prices)
+            : FakeLlmHandler.Json(HttpStatusCode.OK, FakeLlmHandler.Models("openai/whisper-1"));
+
+        var list = await ListOfAsync(await AvailableAsync(provider.Id));
+
+        list.ShouldHaveSingleItem()!["priceLabel"].ShouldBeNull();
+    }
+
+    [TestCase("""{"data":[{"id":"whisper-1","id":"whisper-2"}]}""")]
+    [TestCase("""{"data":[],"data":[]}""")]
+    public async Task Available_WhenAnAnswerNamesAThingTwice_ShouldAnswer400(string body)
+    {
+        var provider = await CustomAsync();
+        ListIs(body);
+
+        (await Clear400Async(await AvailableAsync(provider.Id), "didn't answer with JSON")).ShouldNotContain(KEY);
+    }
+
+    [Test]
+    public async Task Available_WhenTheTextIsNotText_ShouldPassItOverAndReadTheRest()
+    {
+        var provider = await CustomAsync();
+        var cutInAPair = new string('n', SpeechModelOffer.LABEL_MAX - 1) + "\U0001F3A4";
+        Llm.Respond = _ =>
+        {
+            var answer = FakeLlmHandler.Json(HttpStatusCode.OK, $$"""{"data":[{"id":"whisper-\ud800"},{"id":"whisper-1","name":"a\u0000b"},{"id":"whisper-2","name":"{{cutInAPair}}"}]}""");
+            answer.Content.Headers.ContentType!.CharSet = "no-such-charset";
+            return answer;
+        };
+
+        var list = await ListOfAsync(await AvailableAsync(provider.Id));
+
+        list.Select(m => m!["modelId"]!.GetValue<string>()).ShouldBe(["whisper-1", "whisper-2"]);
+        list.Select(m => m!["label"]!.GetValue<string>()).ShouldBe(["whisper-1", new string('n', SpeechModelOffer.LABEL_MAX - 1)]);
     }
 
     [Test]
@@ -189,7 +235,7 @@ public class CloudAdminUntrustedTests : CloudAdminFixture
     {
         var provider = await OpenRouterAsync();
         var longName = new string('n', 500);
-        ListIs($$"""{"data":[{"id":"openai/whisper-1","name":"{{longName}}","providers":[{"name":"{{new string('h', 100)}}"},"Groq","Groq",{"x":1},7,"A","B","C"]}]}""");
+        ListIs($$"""{"data":[{"id":"openai/whisper-1","name":"{{longName}}","endpoints":[{"provider_name":"{{new string('h', 100)}}"},{"provider_name":"Groq"},{"provider_name":"Groq"},{"x":1},7,{"provider_name":"A"},{"provider_name":"B"},{"provider_name":"C"}]}]}""");
 
         var list = await ListOfAsync(await AvailableAsync(provider.Id));
 
@@ -203,7 +249,7 @@ public class CloudAdminUntrustedTests : CloudAdminFixture
     public async Task Available_ShouldNeverReturnTheKey()
     {
         var provider = await OpenRouterAsync();
-        ListIs(OpenRouterList(("openai/whisper-1", "Whisper", "0.0001")));
+        OpenRouterIs(("openai/whisper-1", "Whisper", "0.0001"));
 
         var available = await AvailableAsync(provider.Id);
         var added = await AddAsync(provider.Id, "openai/whisper-1");

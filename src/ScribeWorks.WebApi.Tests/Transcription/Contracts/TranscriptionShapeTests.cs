@@ -167,7 +167,7 @@ public class TranscriptionShapeTests : RecordingsFixture
     // The provider the goldens name exists, and answers its speech list from the stub: the route is real now.
     private async Task ArrangeProviderAsync()
     {
-        _llm.Respond = _ => FakeLlmHandler.Json(HttpStatusCode.OK, """{"data":[{"id":"openai/whisper-1","name":"Whisper"},{"id":"openai/gpt-4o-transcribe","name":"GPT-4o Transcribe","pricing":{"per_second":"0.0001"}}]}""");
+        _llm.Respond = _ => FakeLlmHandler.Json(HttpStatusCode.OK, """{"data":[{"id":"openai/whisper-1","name":"Whisper"},{"id":"openai/gpt-4o-transcribe","name":"GPT-4o Transcribe","pricing":{"prompt":"0.0001","completion":"0"}}]}""");
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         if (!await db.LlmProviders.AnyAsync(p => p.Id == ProviderId))

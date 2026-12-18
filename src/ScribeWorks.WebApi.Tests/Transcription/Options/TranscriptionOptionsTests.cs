@@ -117,7 +117,7 @@ public class TranscriptionOptionsTests : CloudAdminFixture
         await EnableAsync();
         OnInstance(TURBO);
         var provider = await OpenRouterAsync();
-        ListIs(OpenRouterList(("openai/whisper-large-v3", "Whisper large-v3", "0.0000305556")));
+        OpenRouterIs(("openai/whisper-large-v3", "Whisper large-v3", "0.0000305556"));
         await AddOfferedAsync(provider.Id, "openai/whisper-large-v3");
         await OfferAsync(TURBO_REF, true);
         await AllowCloudAsync(true);
@@ -167,6 +167,24 @@ public class TranscriptionOptionsTests : CloudAdminFixture
         await ChangeDbAsync(async db => (await db.LlmProviders.SingleAsync(p => p.Id == provider.Id)).DeletedAt = Clock.GetUtcNow());
 
         (await OptionsAsync(Client)).Models.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Options_WhenTheProviderOfTheDefaultWasRemoved_ShouldNameTheLocalModelARecordingGets()
+    {
+        await EnableAsync();
+        OnInstance(TURBO);
+        var provider = await CustomAsync();
+        await OfferAsync(TURBO_REF, true);
+        await AddOfferedAsync(provider.Id, "whisper-1", isDefault: true);
+        await AllowCloudAsync(true);
+        using var person = ClientFor(await TestUsers.ApprovedAsync("options-provider-gone@example.test"));
+        await person.PutAsJsonAsync($"{OPTIONS}/consent", new CloudSpeechConsentRequest(provider.Id));
+        (await OptionsAsync(person)).DefaultRef.ShouldBe(Ref(provider.Id, "whisper-1"));
+        await ChangeDbAsync(async db => (await db.LlmProviders.SingleAsync(p => p.Id == provider.Id)).DeletedAt = Clock.GetUtcNow());
+
+        (await OptionsAsync(person)).DefaultRef.ShouldBe(TURBO_REF);
+        (await ModelOfNewRecordingAsync(person, "options-provider-gone-1", Ref(provider.Id, "whisper-1"))).ShouldBe((TURBO_REF, SpeechModelChoice.NOT_OFFERED_NOTE));
     }
 
     [Test]

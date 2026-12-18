@@ -20,7 +20,7 @@ public class AdminShapeTests : CloudAdminFixture
 
         // A provider the goldens name, with a price on its model, and the hosted model added and offered.
         await OpenRouterAsync(ProviderId);
-        ListIs(OpenRouterList(("openai/whisper-1", "Whisper", "0.0001")));
+        OpenRouterIs(("openai/whisper-1", "Whisper", "0.0001"));
         await AllowCloudAsync(true);
         await AddOfferedAsync(ProviderId, "openai/whisper-1");
         (await OfferAsync("local/" + TURBO, true)).EnsureSuccessStatusCode();

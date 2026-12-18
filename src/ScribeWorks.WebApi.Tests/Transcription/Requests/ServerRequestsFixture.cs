@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Agents.Settings;
+using ScribeWorks.WebApi.Features.Ai.Data;
+using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Recordings.Data;
@@ -58,6 +60,19 @@ public abstract class ServerRequestsFixture : TranscriptionFixture
         var settings = await db.ServerSettings.SingleAsync(s => s.Id == ServerSettings.ROW_ID);
         settings.ServerTranscriptionEnabled = enabled;
         settings.CloudSpeechAllowed = cloudAllowed;
+        if (refs.Contains(CloudRef) && !await db.LlmProviders.AnyAsync(p => p.Id == ProviderId))
+        {
+            db.LlmProviders.Add(new LlmProvider
+            {
+                Id = ProviderId,
+                Name = "Speech host",
+                Kind = ProviderKind.Custom,
+                Where = ModelWhere.Cloud,
+                BaseUrl = "https://speech.example.test/v1",
+                StatusSince = Clock.GetUtcNow(),
+            });
+        }
+
         foreach (var offered in refs)
         {
             var isCloud = offered.StartsWith("cloud/", StringComparison.Ordinal);

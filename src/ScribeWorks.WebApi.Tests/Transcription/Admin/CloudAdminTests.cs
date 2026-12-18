@@ -74,12 +74,13 @@ public class CloudAdminTests : CloudAdminFixture
     public async Task Available_ForOpenRouter_ShouldAskItsSpeechListAndShowPricesPerHour()
     {
         var provider = await OpenRouterAsync();
-        ListIs(OpenRouterList(("openai/whisper-large-v3", "Whisper large-v3", "0.0000305556"), ("cohere/transcribe", "Cohere Transcribe", "0.00001")));
+        OpenRouterIs(("openai/whisper-large-v3", "Whisper large-v3", "0.0000305556"), ("cohere/transcribe", "Cohere Transcribe", "0.00001"));
         await AddAsync(provider.Id, "cohere/transcribe");
 
         var list = await ListOfAsync(await AvailableAsync(provider.Id));
 
         Llm.Requests.ShouldContain($"GET /api/v1/audio/transcriptions/models Bearer {KEY}");
+        Llm.Requests.ShouldContain($"GET /api/v1/models Bearer {KEY}");
         list.Count.ShouldBe(2);
         var whisper = list.Single(m => m!["modelId"]!.GetValue<string>() == "openai/whisper-large-v3")!;
         whisper["label"]!.GetValue<string>().ShouldBe("Whisper large-v3");
@@ -132,7 +133,7 @@ public class CloudAdminTests : CloudAdminFixture
     public async Task Add_ThenTheList_ShouldShowItAddedAndThePageShowItsRow()
     {
         var provider = await OpenRouterAsync();
-        ListIs(OpenRouterList(("openai/whisper-large-v3", "Whisper large-v3", "0.0000305556")));
+        OpenRouterIs(("openai/whisper-large-v3", "Whisper large-v3", "0.0000305556"));
 
         var response = await AddAsync(provider.Id, "openai/whisper-large-v3");
 
@@ -215,10 +216,10 @@ public class CloudAdminTests : CloudAdminFixture
     public async Task Add_AfterRemoving_ShouldTakeTheLabelAndPriceTheProviderGivesNow()
     {
         var provider = await OpenRouterAsync();
-        ListIs(OpenRouterList(("openai/whisper-1", "Whisper", "0.0001")));
+        OpenRouterIs(("openai/whisper-1", "Whisper", "0.0001"));
         await AddAsync(provider.Id, "openai/whisper-1");
         await RemoveAsync(Ref(provider.Id, "openai/whisper-1"));
-        ListIs(OpenRouterList(("openai/whisper-1", "Whisper one", "0.00005")));
+        OpenRouterIs(("openai/whisper-1", "Whisper one", "0.00005"));
 
         await AddAsync(provider.Id, "openai/whisper-1");
 
