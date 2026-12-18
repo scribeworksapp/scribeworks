@@ -1,10 +1,9 @@
 import recordingPage from '../../../contracts/recordings/recording-page.json';
 import { randomId } from '../data/ids';
 import { AWKWARD_TITLE, awkwardRecording, overlappingRecording } from '../data/recordings';
-import { expectShape } from '../shape';
 import { MissingInput } from '../skipped';
 import type { Step } from '../Step';
-import { createAs, expectSame } from './support';
+import { createAs, expectPageShape, expectSame } from './support';
 
 // The rule #117 relaxed, and the one that stopped uploads from build 46: speaker turns may overlap.
 export const overlappingSpeakersStep: Step = {
@@ -14,7 +13,7 @@ export const overlappingSpeakersStep: Step = {
     const sent = overlappingRecording(randomId('journey-overlap'));
     const id = await createAs(context, 'overlap', sent);
     const page = await context.clients.recordings.getRecording(id);
-    expectShape(context.lastReply(), recordingPage);
+    expectPageShape(context, recordingPage);
     expectSame('title', page.title, sent.title);
     expectSame(
       'lines',
@@ -33,7 +32,7 @@ export const awkwardTextStep: Step = {
     const sent = awkwardRecording(randomId('journey-awkward'));
     const id = await createAs(context, 'awkward', sent);
     const page = await context.clients.recordings.getRecording(id);
-    expectShape(context.lastReply(), recordingPage);
+    expectPageShape(context, recordingPage);
     expectSame('title', page.title, AWKWARD_TITLE);
     expectSame(
       'lines',

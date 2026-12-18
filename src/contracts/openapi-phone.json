@@ -3838,7 +3838,8 @@
           "serverLabel",
           "keyLast4",
           "locked",
-          "models"
+          "models",
+          "speechLabel"
         ],
         "type": "object",
         "properties": {

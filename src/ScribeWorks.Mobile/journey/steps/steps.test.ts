@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { golden } from '../../src/upload/goldenShape';
 import { fakeServer, settings } from '../fakeServer';
 import { runJourney } from '../main';
+import type { JourneyContext } from '../Step';
 import { steps } from './index';
 import { meStep } from './me';
 import { signInStep } from './signIn';
+import { expectPageShape } from './support';
 import { uploadAgainStep } from './upload';
 import { vocabularyAddStep } from './vocabulary';
 
@@ -38,6 +40,20 @@ describe('the journey steps', () => {
     });
     expect(report?.steps[1]).toMatchObject({ name: 'vocabulary add', ok: false });
     expect(report?.steps[1]?.detail).toMatch(/^writeAs came back "kubectl", expected "[a-z]+"$/);
+  });
+
+  it('a page field an older server lacks is allowed only against an older server', () => {
+    const page = golden('recordings/recording-page.json') as Record<string, unknown>;
+    const check = (olderServer: boolean, reply: unknown) => () =>
+      expectPageShape({ olderServer, lastReply: () => reply } as JourneyContext, page);
+    const { transcription, ...older } = page;
+    expect(transcription).toBeDefined();
+    expect(check(true, older)).not.toThrow();
+    expect(check(false, older)).toThrow('$.transcription: missing');
+    expect(check(true, { ...page, transcription: 'x' })).toThrow('$.transcription: string');
+    const { title, ...untitled } = older;
+    expect(title).toBeDefined();
+    expect(check(true, untitled)).toThrow('$.title: missing');
   });
 
   it('a step with a missing id is skipped, not crashed', async () => {

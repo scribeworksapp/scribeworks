@@ -7,6 +7,20 @@ import { expectShape } from '../shape';
 import { MissingInput } from '../skipped';
 import type { JourneyContext } from '../Step';
 
+// Fields of the recording page that the oldest supported server doesn't send yet. The app reads each as optional. Delete an
+// entry once that server sends it.
+const NEWER_PAGE_FIELDS = ['transcription'] as const; // SCR-1557
+
+// expectShape for a recording page. Only against an older server may the fields above be missing; one that is sent is checked.
+export function expectPageShape(context: JourneyContext, golden: Record<string, unknown>): void {
+  const reply = context.lastReply();
+  const expected = { ...golden };
+  if (context.olderServer && typeof reply === 'object' && reply !== null) {
+    for (const field of NEWER_PAGE_FIELDS) if (!(field in reply)) delete expected[field];
+  }
+  expectShape(reply, expected);
+}
+
 // What an earlier step left, or a skipped step when it left nothing.
 export function need(context: JourneyContext, key: string, what: string): string {
   const value = context.ids.get(key);
