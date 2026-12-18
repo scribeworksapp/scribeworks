@@ -282,7 +282,8 @@ public class TranscriptionOptionsTests : CloudAdminFixture
         var after = await OptionsAsync(person);
         after.DefaultRef.ShouldBe(Ref(provider.Id, "whisper-1"));
         after.Models.Where(m => m.IsDefault).Select(m => m.Ref).ShouldBe([Ref(provider.Id, "whisper-1")]);
-        (await ModelOfNewRecordingAsync(person, "options-default-2", null)).ShouldBe((Ref(provider.Id, "whisper-1"), SpeechModelChoice.NOT_OFFERED_NOTE));
+        // A phone that asks for a cloud model that is gone gets what the options name; one that asks for a local model that is gone never does.
+        (await ModelOfNewRecordingAsync(person, "options-default-2", Ref(Guid.NewGuid(), "no-longer-offered"))).ShouldBe((Ref(provider.Id, "whisper-1"), SpeechModelChoice.NOT_OFFERED_NOTE));
     }
 
     [Test]
