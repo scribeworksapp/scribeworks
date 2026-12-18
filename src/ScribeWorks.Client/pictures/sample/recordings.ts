@@ -36,6 +36,7 @@ function row(r: Partial<RecordingRow> & Pick<RecordingRow, 'id' | 'title'>): Rec
     sharingLabel: 'Private',
     sharedLabel: null,
     summary: none,
+    tags: [],
     ...r,
   };
 }
@@ -387,6 +388,7 @@ const SUMMARY: SummaryCard = {
   },
   suggestedTitle: null,
   transcriptChanged: false,
+  tags: [],
 };
 
 export const WEEKLY_PLANNING: RecordingPage = {

@@ -111,6 +111,7 @@ const sharedRow: SharedRecordingRow = {
   sharingLabel: null,
   sharedLabel: '4 Dec · with you',
   summary: { kind: 'none', label: 'None' },
+  tags: null,
   startedFromLockScreen: false,
 };
 
@@ -199,6 +200,7 @@ const sharedRecordingPage: ServerRecordingPage = {
     details: null,
     suggestedTitle: null,
     transcriptChanged: false,
+    tags: null,
   },
   webhooks: null,
   cleanup: {

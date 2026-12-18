@@ -38,7 +38,7 @@ public class RecordingsController(IRecordingService recordings, IRecordingList l
     [HttpGet]
     [ProducesResponseType<RecordingsPageView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]
-    public Task<RecordingsPageView> List(string? q, string? source, string? owner, string? summary) => list.ListAsync(q, source, owner, summary);
+    public Task<RecordingsPageView> List(string? q, string? source, string? owner, string? summary, string? tag) => list.ListAsync(q, source, owner, summary, tag);
 
     [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet("{id:guid}")]

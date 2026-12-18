@@ -45,14 +45,14 @@ const views: {
     name: 'w1-recordings',
     route: '/',
     me: 'me',
-    api: { '/api/recordings': 'recordings-page' },
+    api: { '/api/recordings': 'recordings-page', '/api/tags': 'tags-page' },
     wait: 'Candidate interview, backend',
   },
   {
     name: 'w2-recording',
     route: `/recordings/${recordingId}`,
     me: 'me',
-    api: { [`/api/recordings/${recordingId}`]: 'recording-page' },
+    api: { [`/api/recordings/${recordingId}`]: 'recording-page', '/api/tags': 'tags-page' },
     wait: 'Assume shared, three instances behind a load balancer.',
   },
   {
@@ -132,7 +132,10 @@ test.describe('design parity: W2 with an active transcript row', () => {
   for (const scheme of ['light', 'dark'] as const) {
     test(`w2-recording-active-row (${scheme})`, async ({ mount, page }) => {
       await page.emulateMedia({ colorScheme: scheme });
-      await serve(page, 'me', { [`/api/recordings/${recordingId}`]: 'recording-page' });
+      await serve(page, 'me', {
+        [`/api/recordings/${recordingId}`]: 'recording-page',
+        '/api/tags': 'tags-page',
+      });
       await mount(<DesignParityStory />, { hooksConfig: { route: `/recordings/${recordingId}` } });
 
       const row = page.getByText('Assume shared, three instances behind a load balancer.');
