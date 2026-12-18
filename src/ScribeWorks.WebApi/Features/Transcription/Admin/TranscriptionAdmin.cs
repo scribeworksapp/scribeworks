@@ -1,0 +1,310 @@
+using System.Globalization;
+using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Agents.Settings;
+using ScribeWorks.WebApi.Features.Ai.Data;
+using ScribeWorks.WebApi.Features.Ai.Routing;
+using ScribeWorks.WebApi.Features.Corrections.Data;
+using ScribeWorks.WebApi.Features.Live;
+using ScribeWorks.WebApi.Features.Recordings.Blobs;
+using ScribeWorks.WebApi.Features.Transcription.Admin.Cloud;
+using ScribeWorks.WebApi.Features.Transcription.Contracts;
+using ScribeWorks.WebApi.Features.Transcription.Data;
+using ScribeWorks.WebApi.Features.Transcription.Files;
+using ScribeWorks.WebApi.Features.Transcription.Memory;
+using ScribeWorks.WebApi.Features.Transcription.Models;
+using ScribeWorks.WebApi.Infrastructure;
+
+namespace ScribeWorks.WebApi.Features.Transcription.Admin;
+
+// Settings › Transcription, the local side: the server switch, the models on this server, which models are offered and the
+// default. The cloud rows and the cloud switch come from ICloudSpeechAdmin. Every download runs in the background; a request
+// never waits for one.
+[RegisterPerRequest(For = typeof(ITranscriptionAdmin))]
+public class TranscriptionAdmin(
+    AppDbContext db,
+    TimeProvider clock,
+    IModelCache cache,
+    IModelDownloads downloads,
+    IServerMemory memory,
+    ICloudSpeechAdmin cloud,
+    ILiveEvents live,
+    IConfiguration configuration) : ITranscriptionAdmin
+{
+    public const string NOT_DOWNLOADED = "not_downloaded";
+    public const string TOO_BIG = "too_big";
+    public const string MODEL_IN_USE = "model_in_use";
+    public const string NOT_OFFERED = "not_offered";
+
+    private const string CLOUD_NOTE = "Meeting audio is sent to the provider you add. Each person agrees once per provider.";
+
+    private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
+
+    public async Task<TranscriptionAdminView> PageAsync()
+    {
+        var settings = await db.ServerSettings.AsNoTracking().SingleAsync(s => s.Id == ServerSettings.ROW_ID);
+        var offers = await db.SpeechModelOffers.AsNoTracking().Where(o => o.DeletedAt == null).ToListAsync();
+        var limit = memory.LimitBytes();
+        var rows = new List<LocalModelRowView>();
+        foreach (var model in SpeechModelCatalog.All)
+        {
+            rows.Add(await RowAsync(model, offers.FirstOrDefault(o => o.Ref == SpeechModelRef.Local(model.Id).ToString()), limit));
+        }
+
+        var bucket = Bucket();
+        var instances = await InstancesAsync();
+        var defaultRef = offers.FirstOrDefault(o => o.IsDefault && o.Offered)?.Ref;
+        var anyOffered = offers.Any(o => o.Offered);
+        return new TranscriptionAdminView(
+            settings.ServerTranscriptionEnabled,
+            EnabledNote(settings.ServerTranscriptionEnabled, anyOffered),
+            await StatsAsync(),
+            rows,
+            limit is { } bytes ? $"{SizeLabels.Memory(bytes)} on this server" : "Memory limit unknown",
+            instances > 1 ? string.Create(Culture, $"{instances} instances") : null,
+            bucket is null ? "This instance only" : $"S3 bucket {bucket}, under models/",
+            bucket is null
+                ? "With one instance that's all you need. Add an S3 connection to share models between instances."
+                : "Downloaded models go to the bucket, so the other instances copy them from there.",
+            await cloud.AllowedAsync(),
+            CLOUD_NOTE,
+            await cloud.RowsAsync(),
+            await cloud.ProvidersAsync(),
+            defaultRef);
+    }
+
+    public async Task SetEnabledAsync(bool enabled)
+    {
+        var settings = await db.ServerSettings.SingleAsync(s => s.Id == ServerSettings.ROW_ID);
+        if (settings.ServerTranscriptionEnabled != enabled)
+        {
+            settings.ServerTranscriptionEnabled = enabled;
+            settings.ServerTranscriptionChangedAt = clock.GetUtcNow();
+            await db.SaveChangesAsync();
+            await TellAdminsAsync();
+        }
+    }
+
+    public async Task StartDownloadAsync(string id)
+    {
+        var model = Find(id);
+        if (await cache.PlaceAsync(model, CancellationToken.None) != ModelPlace.OnInstance)
+        {
+            downloads.Start(model.Id);
+            await TellAdminsAsync();
+        }
+    }
+
+    public async Task RemoveLocalAsync(string id)
+    {
+        var model = Find(id);
+        try
+        {
+            await cache.RemoveAsync(model, CancellationToken.None);
+        }
+        catch (ModelInUseException)
+        {
+            throw new ConflictException(MODEL_IN_USE);
+        }
+
+        var offer = await db.SpeechModelOffers.SingleOrDefaultAsync(o => o.Ref == SpeechModelRef.Local(model.Id).ToString());
+        if (offer is { Offered: true } or { IsDefault: true })
+        {
+            offer.Offered = false;
+            offer.IsDefault = false;
+            await db.SaveChangesAsync();
+        }
+
+        await TellAdminsAsync();
+    }
+
+    public async Task OfferAsync(string modelRef, bool offered)
+    {
+        if (!SpeechModelRef.TryParse(modelRef, out var parsed))
+        {
+            throw new NotFoundException("There is no such speech model.");
+        }
+
+        var key = parsed.ToString();
+        var offer = await db.SpeechModelOffers.SingleOrDefaultAsync(o => o.Ref == key && o.DeletedAt == null);
+        if (parsed.IsCloud && offer is null)
+        {
+            throw new NotFoundException("That cloud speech model has not been added.");
+        }
+
+        if (!parsed.IsCloud && offered)
+        {
+            offer = await UpsertLocalAsync(Find(parsed.ModelId), offer);
+        }
+
+        if (offer is null || offer.Offered == offered)
+        {
+            return;
+        }
+
+        offer.Offered = offered;
+        if (!offered)
+        {
+            offer.IsDefault = false;
+        }
+
+        await db.SaveChangesAsync();
+        await TellAdminsAsync();
+    }
+
+    public async Task SetDefaultAsync(string modelRef)
+    {
+        if (!SpeechModelRef.TryParse(modelRef, out var parsed))
+        {
+            throw new NotFoundException("There is no such speech model.");
+        }
+
+        var key = parsed.ToString();
+        var target = await db.SpeechModelOffers.SingleOrDefaultAsync(o => o.Ref == key && o.DeletedAt == null) ?? throw new ConflictException(NOT_OFFERED);
+        if (!target.Offered)
+        {
+            throw new ConflictException(NOT_OFFERED);
+        }
+
+        // One save, so the old default and the new one change together.
+        foreach (var other in await db.SpeechModelOffers.Where(o => o.IsDefault && o.Ref != key).ToListAsync())
+        {
+            other.IsDefault = false;
+        }
+
+        target.IsDefault = true;
+        await db.SaveChangesAsync();
+        await TellAdminsAsync();
+    }
+
+    // Offering needs the files on this instance or in the bucket, and a server with enough memory.
+    private async Task<SpeechModelOffer> UpsertLocalAsync(LocalSpeechModel model, SpeechModelOffer? existing)
+    {
+        var limit = memory.LimitBytes();
+        if (IsGreyed(model, limit))
+        {
+            throw new ConflictException(TOO_BIG);
+        }
+
+        var place = await cache.PlaceAsync(model, CancellationToken.None);
+        if (place is not (ModelPlace.OnInstance or ModelPlace.InBucket))
+        {
+            throw new ConflictException(NOT_DOWNLOADED);
+        }
+
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        var row = new SpeechModelOffer
+        {
+            Ref = SpeechModelRef.Local(model.Id).ToString(),
+            IsCloud = false,
+            ModelId = model.Id,
+            Label = model.Name,
+            AddedAt = clock.GetUtcNow(),
+        };
+        db.SpeechModelOffers.Add(row);
+        return row;
+    }
+
+    private async Task<LocalModelRowView> RowAsync(LocalSpeechModel model, SpeechModelOffer? offer, long? limit)
+    {
+        var progress = downloads.Progress(model.Id);
+        var place = await cache.PlaceAsync(model, CancellationToken.None);
+        var downloading = progress != null || place == ModelPlace.Downloading;
+        var greyed = IsGreyed(model, limit);
+        return new LocalModelRowView(
+            SpeechModelRef.Local(model.Id).ToString(),
+            model.Id,
+            model.Name,
+            model.LanguagesLabel,
+            SizeLabels.Size(model.SizeBytes),
+            SizeLabels.Memory(model.MinMemoryBytes),
+            downloading ? "downloading" : place switch
+            {
+                ModelPlace.OnInstance => "on_instance",
+                ModelPlace.InBucket => "in_bucket",
+                _ => "not_downloaded",
+            },
+            downloading ? progress ?? 0 : null,
+            offer?.Offered ?? false,
+            offer is { Offered: true, IsDefault: true },
+            !greyed && !downloading,
+            greyed ? $"Needs {SizeLabels.Memory(model.MinMemoryBytes)} of memory; this server has {SizeLabels.Memory(limit!.Value)}" : null);
+    }
+
+    private async Task<TranscriptionStatsView> StatsAsync()
+    {
+        var states = await db.Recordings.AsNoTracking()
+            .Where(r => r.DeletedAt == null && (r.TranscribeState == TranscribeState.Running || r.TranscribeState == TranscribeState.Queued || r.TranscribeState == TranscribeState.Failed))
+            .GroupBy(r => r.TranscribeState)
+            .Select(g => new { State = g.Key, Count = g.Count() })
+            .ToListAsync();
+        int Of(TranscribeState state) => states.FirstOrDefault(s => s.State == state)?.Count ?? 0;
+
+        var since = clock.GetUtcNow().AddDays(-7);
+        var calls = await db.LlmCalls.AsNoTracking().Where(c => c.Task == LlmTask.Transcription && c.At >= since).ToListAsync();
+        var runMs = await db.TranscriptionRuns.AsNoTracking()
+            .Where(t => t.Source == TranscriptionRunSource.Server && t.CreatedAt >= since)
+            .SumAsync(t => t.TranscribingMs ?? 0);
+        return new TranscriptionStatsView(Of(TranscribeState.Running), Of(TranscribeState.Queued), LastWeek(calls, runMs), Of(TranscribeState.Failed));
+    }
+
+    // "46 recordings, on average 7× faster than they are long": the audio time of the runs against the time they took.
+    private static string? LastWeek(List<LlmCall> calls, long runMs)
+    {
+        var recordings = calls.Select(c => c.RecordingId ?? c.RunId).Distinct().Count();
+        if (recordings == 0)
+        {
+            return null;
+        }
+
+        var count = string.Create(Culture, $"{recordings} {(recordings == 1 ? "recording" : "recordings")}");
+        var audioMs = calls.Sum(c => c.AudioMs ?? 0);
+        if (runMs <= 0 || audioMs <= 0)
+        {
+            return count;
+        }
+
+        var speed = (double)audioMs / runMs;
+        return speed >= 1
+            ? string.Create(Culture, $"{count}, on average {speed:0.#}× faster than they are long")
+            : string.Create(Culture, $"{count}, on average {1 / speed:0.#}× slower than they are long");
+    }
+
+    // The instances that held a job lease in the last day. Each renews its lease while it runs, so the lease end is when it was last seen.
+    private async Task<int> InstancesAsync()
+    {
+        var since = clock.GetUtcNow().AddDays(-1);
+        return await db.Recordings.AsNoTracking()
+            .Where(r => r.TranscribeClaimedBy != null && r.TranscribeLeaseUntil >= since)
+            .Select(r => r.TranscribeClaimedBy)
+            .Distinct()
+            .CountAsync();
+    }
+
+    private string? Bucket()
+    {
+        var connection = configuration[S3BlobConnection.SETTING];
+        return string.IsNullOrWhiteSpace(connection) ? null : S3BlobConnection.Parse(connection).Bucket;
+    }
+
+    private static string EnabledNote(bool enabled, bool anyOffered)
+    {
+        if (!enabled)
+        {
+            return "Off. Phones show no server transcription choice.";
+        }
+
+        return anyOffered ? "On. People turn it on for themselves on their phone." : "On, but no model is offered yet, so phones show nothing.";
+    }
+
+    private static bool IsGreyed(LocalSpeechModel model, long? limit) => limit is { } bytes && model.MinMemoryBytes > bytes;
+
+    private static LocalSpeechModel Find(string id) => SpeechModelCatalog.Find(id) ?? throw new NotFoundException($"There is no speech model {id}.");
+
+    private Task TellAdminsAsync() => live.ToAdminsAsync(new TranscriptionChanged());
+}
