@@ -3,7 +3,7 @@ using Agoda.IoC.Core;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 
-namespace ScribeWorks.WebApi.Features.Transcription.Options;
+namespace ScribeWorks.WebApi.Features.Transcription.Requests;
 
 // TODO: S-create replaces this with the real request: the checks, the model choice and queueing the job. Until then it checks the owner and answers a queued status.
 [RegisterPerRequest(For = typeof(IServerTranscriptionRequests))]

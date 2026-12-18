@@ -1,6 +1,6 @@
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 
-namespace ScribeWorks.WebApi.Features.Transcription.Options;
+namespace ScribeWorks.WebApi.Features.Transcription.Requests;
 
 // Ask the server to transcribe a recording again (K4).
 public interface IServerTranscriptionRequests

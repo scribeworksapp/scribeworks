@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
-using ScribeWorks.WebApi.Features.Transcription.Options;
+using ScribeWorks.WebApi.Features.Transcription.Requests;
 using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Recordings;

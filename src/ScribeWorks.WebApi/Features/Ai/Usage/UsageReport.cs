@@ -195,7 +195,7 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
     {
         var detail = anyModel ? "Any model" : ModelDetail(calls);
         var where = calls.Count > 0 && calls.All(c => c.Where == ModelWhere.Local) ? "local" : "cloud";
-        return new UsageTaskRowView(label, detail, where, TokenLabels.Count(calls.Sum(c => c.Tokens)), CostLabel(calls));
+        return new UsageTaskRowView(label, detail, where, TokenLabels.Count(calls.Sum(c => c.Tokens)), CostLabel(calls), null, null);
     }
 
     // The model that did most of the work, and how many others shared it.
@@ -222,7 +222,9 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
                 p.Name,
                 p.Calls.Where(c => c.RecordingId != null && c.Kind != LlmCallKind.Test).Select(c => c.RecordingId).Distinct().Count(),
                 TokenLabels.Count(p.Calls.Sum(c => c.Tokens)),
-                CostLabel(p.Calls)))
+                CostLabel(p.Calls),
+                null,
+                null))
             .ToList();
 
     private static decimal Sum(List<UsageCall> calls) => calls.Sum(c => c.CostUsd ?? 0m);

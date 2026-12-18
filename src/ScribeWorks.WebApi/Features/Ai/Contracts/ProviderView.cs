@@ -18,4 +18,4 @@ public record ProviderView(
     string? KeyLast4,
     bool Locked,
     IReadOnlyList<ProviderModelView> Models,
-    string? SpeechLabel = null);
+    string? SpeechLabel);
