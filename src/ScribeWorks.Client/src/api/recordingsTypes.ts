@@ -136,7 +136,8 @@ export type SpeakerNames = { names: SpeakerName[] };
 export type PageAccess = 'owner' | 'viewer';
 
 // K5: where the transcript came from. 'none' for every recording the phone transcribed.
-export type TranscriptionState = 'none' | 'waiting_audio' | 'queued' | 'running' | 'done' | 'failed';
+export type TranscriptionState =
+  'none' | 'waiting_audio' | 'queued' | 'running' | 'done' | 'failed';
 export type TranscriptionStatus = {
   state: TranscriptionState;
   progressPct: number | null;
