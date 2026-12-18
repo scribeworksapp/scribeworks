@@ -47,7 +47,7 @@ def expand(items, meetings) -> list[dict]:
             if s.get("retry"):
                 again.parse(s["retry"])
                 if again.is_whisper(s["retry"]):
-                    if s["model"] != "whisper-small" or s.get("pad_s") or again.parse(s["retry"])[0] == "pad":
+                    if not is_whisper(s["model"]) or s.get("pad_s") or again.parse(s["retry"])[0] == "pad":
                         raise ValueError("the whisper retry is thirds or halves, for whisper-small, and doesn't go with pad_s")
                 elif s["model"] not in HAS_TIMES or s.get("pad_s"):
                     raise ValueError("retry needs token times, and doesn't go with pad_s")
