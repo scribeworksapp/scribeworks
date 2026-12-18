@@ -40,4 +40,26 @@ describe('runProgress', () => {
     );
     expect(runProgress(rowWithSpeakers('done', { stage: 'uploaded' })).overall).toBe(1);
   });
+
+  it('on the server: the bar follows the server percent', () => {
+    const r = runProgress(
+      rowWithSpeakers('skipped', {
+        stage: 'on_server',
+        server: { state: 'running', progressPct: 62 },
+      }),
+    );
+    expect(r.stage).toBe('server');
+    expect(r.stagePct).toBe(62);
+    expect(r.overall).toBeCloseTo(0.62);
+  });
+
+  it.each([
+    [{ state: 'running', progressPct: null }],
+    [{ state: 'running', progressPct: 0 }],
+    [{ state: 'queued', progressPct: 40 }],
+    [undefined],
+  ] as const)('on the server with no usable percent: no bar (%j)', (server) => {
+    const r = runProgress(rowWithSpeakers('skipped', { stage: 'on_server', server } as never));
+    expect(r.overall).toBe(0);
+  });
 });

@@ -2,7 +2,7 @@ import { SPEAKERS_SHARE } from '../speakers/speakerTuning';
 import type { LocalRecording } from '../recordings/types';
 
 export interface RunProgress {
-  stage: 'speakers' | 'transcribe' | 'upload' | null;
+  stage: 'speakers' | 'transcribe' | 'upload' | 'server' | null;
   // The current stage's own progress, 0..100.
   stagePct: number;
   // The whole run's progress over one bar, 0..1.
@@ -36,6 +36,13 @@ export function runProgress(rec: LocalRecording): RunProgress {
       };
     case 'uploading':
       return { stage: 'upload', stagePct, overall: 1 };
+    case 'on_server': {
+      // The server's percent, when it gives one: a missing or zero percent draws no bar rather than one that looks stuck.
+      const pct = rec.server?.state === 'running' ? rec.server.progressPct : null;
+      const shown = typeof pct === 'number' && Number.isFinite(pct) && pct > 0;
+      const fraction = shown ? clamp(pct / 100) : 0;
+      return { stage: 'server', stagePct: Math.round(fraction * 100), overall: fraction };
+    }
     case 'transcribed':
     case 'waiting_network':
     case 'waiting_approval':

@@ -94,3 +94,47 @@ describe('StatePill layout (SCR-317)', () => {
     expect(screen.getByText('Uploading 100%', { includeHiddenElements: true })).toBeTruthy();
   });
 });
+
+describe('StatePill on the server', () => {
+  const server = (state: string, progressPct: number | null) => ({ state, progressPct }) as never;
+
+  it.each([
+    ['running', 62, 'Server 62%'],
+    ['running', null, 'Server'],
+    ['running', 0, 'Server'],
+    ['queued', null, 'Queued on server'],
+    ['waiting_audio', null, 'Queued on server'],
+    ['none', null, 'Queued on server'],
+    ['something_new', null, 'Queued on server'],
+  ])('%s at %s reads %s', async (state, pct, text) => {
+    await render(<StatePill stage="on_server" server={server(state, pct)} forServer />);
+
+    expect(screen.getByText(text)).toBeOnTheScreen();
+  });
+
+  it('shows Queued on server while the row has no server answer yet', async () => {
+    await render(<StatePill stage="on_server" forServer />);
+
+    expect(screen.getByText('Queued on server')).toBeOnTheScreen();
+  });
+
+  it('reads the percent out', async () => {
+    await render(<StatePill stage="on_server" server={server('running', 62)} forServer />);
+
+    expect(screen.getByLabelText('Transcribing on the server, 62 percent')).toBeOnTheScreen();
+  });
+
+  it('a queued row for the server waits to upload, a phone row stays Queued', async () => {
+    const { rerender } = await render(<StatePill stage="queued" forServer />);
+    expect(screen.getByText('Waiting to upload')).toBeOnTheScreen();
+
+    await rerender(<StatePill stage="queued" />);
+    expect(screen.getByText('Queued')).toBeOnTheScreen();
+  });
+
+  it('never says Waiting for model for a server row', async () => {
+    await render(<StatePill stage="queued" forServer waitingForModel />);
+
+    expect(screen.queryByText('Waiting for model')).toBeNull();
+  });
+});
