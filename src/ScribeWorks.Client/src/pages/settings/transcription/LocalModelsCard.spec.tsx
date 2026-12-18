@@ -39,6 +39,14 @@ async function intercept(page: Page, rule: Rule) {
   }, rule);
 }
 
+// Waits until a held answer has reached the hold, then lets it through.
+async function release(page: Page) {
+  await page.waitForFunction(
+    () => ((window as unknown as { held?: unknown[] }).held?.length ?? 0) > 0,
+  );
+  await page.evaluate(() => (window as unknown as { releaseHeld: () => void }).releaseHeld());
+}
+
 const row = (
   component: { getByTestId: (id: string) => ReturnType<Page['getByTestId']> },
   id: string,
@@ -57,7 +65,7 @@ test('Switch_Click_PutsAndShowsTheServersAnswer', async ({ mount, page }) => {
   await toggle.click();
   await expect(toggle).toBeDisabled();
   await expect(component.getByText('Saving…')).toBeVisible();
-  await page.evaluate(() => (window as unknown as { releaseHeld: () => void }).releaseHeld());
+  await release(page);
 
   await expect(toggle).not.toBeChecked();
   await expect(toggle).toBeEnabled();
@@ -108,7 +116,7 @@ test('Download_Click_ShowsStartingThenAPercent', async ({ mount, page }) => {
   await target.getByRole('button', { name: `Download Whisper large-v3 · int8` }).click();
   await expect(target.getByRole('button', { name: /Download/ })).toBeDisabled();
   await expect(target.getByText('Starting…')).toBeVisible();
-  await page.evaluate(() => (window as unknown as { releaseHeld: () => void }).releaseHeld());
+  await release(page);
 
   await expect(target.getByTestId('download-percent')).toHaveText('42%');
   await expect(target.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
@@ -150,7 +158,7 @@ test('Offer_Click_PutsTheRefAndTheNewState', async ({ mount, page }) => {
   });
   const checkbox = component.getByRole('checkbox', { name: 'Offer Parakeet TDT 0.6B v3 · int8' });
 
-  await checkbox.check();
+  await checkbox.click();
 
   await expect(checkbox).toBeChecked();
   expect(await writes(page)).toEqual([
@@ -172,10 +180,10 @@ test('Default_Pick_PutsTheRef', async ({ mount, page }) => {
     key: `PUT ${admin}/default`,
     edit: `v => { v.localModels.forEach(x => { x.isDefault = x.id === '${parakeet}'; }); return v; }`,
   });
-  await component.getByRole('checkbox', { name: 'Offer Parakeet TDT 0.6B v3 · int8' }).check();
+  await component.getByRole('checkbox', { name: 'Offer Parakeet TDT 0.6B v3 · int8' }).click();
   await expect(radio).toBeEnabled();
 
-  await radio.check();
+  await radio.click();
 
   await expect(radio).toBeChecked();
   await expect(
@@ -199,7 +207,11 @@ test('Remove_Cancel_SendsNothing', async ({ mount, page }) => {
 });
 
 test('Remove_Confirm_DeletesAndShowsTheServersAnswer', async ({ mount, page }) => {
-  const component = await mount(<TranscriptionSectionStory />);
+  const component = await mount(
+    <TranscriptionSectionStory
+      routes={{ [`DELETE ${admin}/local/${parakeet}`]: 'transcription/admin.json' }}
+    />,
+  );
   await intercept(page, {
     key: `DELETE ${admin}/local/${parakeet}`,
     edit: `v => { const m = v.localModels.find(x => x.id === '${parakeet}'); m.place = 'not_downloaded'; return v; }`,
@@ -210,7 +222,7 @@ test('Remove_Confirm_DeletesAndShowsTheServersAnswer', async ({ mount, page }) =
 
   await dialog.getByRole('button', { name: 'Remove' }).click();
   await expect(dialog.getByRole('button', { name: 'Removing…' })).toBeDisabled();
-  await page.evaluate(() => (window as unknown as { releaseHeld: () => void }).releaseHeld());
+  await release(page);
 
   await expect(dialog).toHaveCount(0);
   await expect(
@@ -288,7 +300,7 @@ test('Section_ReadStillOnItsWayWhenAWriteAnswers_KeepsTheWrite', async ({ mount,
 
   await toggle.click();
   await expect(toggle).not.toBeChecked();
-  await page.evaluate(() => (window as unknown as { releaseHeld: () => void }).releaseHeld());
+  await release(page);
   await page.waitForTimeout(200);
 
   await expect(toggle).not.toBeChecked();

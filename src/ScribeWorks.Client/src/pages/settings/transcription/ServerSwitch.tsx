@@ -29,9 +29,9 @@ export function ServerSwitch({ view, onUpdated }: Props) {
     <div className="panel grid gap-2 p-4" data-testid="transcription-switch-card">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h3 id="server-transcription-label" className="text-base font-bold text-ink">
+          <p id="server-transcription-label" className="text-base font-bold text-ink">
             Server transcription
-          </h3>
+          </p>
           <p id="server-transcription-note" className="text-meta text-ink-muted">
             {busy ? 'Saving…' : view.enabledNote}
           </p>
