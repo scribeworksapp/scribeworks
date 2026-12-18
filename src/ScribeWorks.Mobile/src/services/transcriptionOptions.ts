@@ -4,10 +4,11 @@ import {
   createTranscriptionOptionsStore,
   type TranscriptionOptionsStore,
 } from '../core/transcription/TranscriptionOptionsStore';
+import { createFileTranscriptionOptionsPort } from '../transcription/fileTranscriptionOptions';
 
 export function createTranscriptionOptions(
   api: TranscriptionApi,
   session: SessionStore,
 ): TranscriptionOptionsStore {
-  return createTranscriptionOptionsStore(api, session);
+  return createTranscriptionOptionsStore(api, session, createFileTranscriptionOptionsPort());
 }

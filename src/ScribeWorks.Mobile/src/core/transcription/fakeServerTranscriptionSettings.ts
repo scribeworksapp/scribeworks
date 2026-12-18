@@ -10,6 +10,7 @@ export function createFakeServerTranscriptionSettings(
   let value: ServerTranscriptionSettingsValue = { ...defaultServerTranscriptionSettings, ...seed };
   const listeners = new Set<() => void>();
   return {
+    ready: Promise.resolve(),
     get: () => value,
     set: async (patch) => {
       value = { ...value, ...patch };

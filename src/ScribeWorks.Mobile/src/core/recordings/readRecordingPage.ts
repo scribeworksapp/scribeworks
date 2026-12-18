@@ -34,8 +34,23 @@ export function readServerTranscription(
   return { ...status, state: known(serverTranscriptionStates, status.state) };
 }
 
+// What a page from a server older than server transcription stands for: the phone transcribed it.
+const noServerTranscription: ServerTranscriptionStatus = {
+  state: 'none',
+  progressPct: null,
+  queuePosition: null,
+  statusLabel: null,
+  errorLabel: null,
+  modelLabel: null,
+  whereLabel: null,
+  modelNote: null,
+  canRetry: false,
+};
+
 // The reply is parsed JSON, so each closed set goes through `known` before any screen sees it.
-export function readRecordingPage(reply: ServerRecordingPage): ServerRecordingPage {
+export function readRecordingPage(
+  reply: Omit<ServerRecordingPage, 'transcription'> & Partial<ServerRecordingPage>,
+): ServerRecordingPage {
   return {
     ...reply,
     sourceKind: known(serverSourceKinds, reply.sourceKind),
@@ -43,6 +58,8 @@ export function readRecordingPage(reply: ServerRecordingPage): ServerRecordingPa
     speakers: readSpeakersView(reply.speakers),
     summary: readSummary(reply.summary),
     cleanup: readCleanup(reply.cleanup),
-    ...(reply.transcription ? { transcription: readServerTranscription(reply.transcription) } : {}),
+    transcription: reply.transcription
+      ? readServerTranscription(reply.transcription)
+      : noServerTranscription,
   };
 }

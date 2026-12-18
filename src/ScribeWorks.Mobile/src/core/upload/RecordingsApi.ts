@@ -233,8 +233,8 @@ export interface ServerRecordingPage {
   // SCR-1425: the web's Correct. The phone never edits a transcript (D1), so it reads neither.
   canCorrect: boolean;
   correctWaitLabel: string | null;
-  // SCR-1557 K5. An older server sends none.
-  transcription?: ServerTranscriptionStatus;
+  // SCR-1557 K5. An older server sends none; readRecordingPage then fills in 'none'.
+  transcription: ServerTranscriptionStatus;
 }
 
 export type ApiFailureKind =

@@ -9,23 +9,22 @@ export interface ServerTranscriptionSettingsPort {
   save(value: ServerTranscriptionSettingsValue): Promise<void>;
 }
 
-export interface StoredServerTranscriptionSettings extends ServerTranscriptionSettingsStore {
-  // Resolves once the saved value has been read.
-  ready: Promise<void>;
-}
-
 export function createStoredServerTranscriptionSettings(
   port: ServerTranscriptionSettingsPort,
-): StoredServerTranscriptionSettings {
+): ServerTranscriptionSettingsStore {
   let value: ServerTranscriptionSettingsValue = { ...defaultServerTranscriptionSettings };
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((l) => l());
-  const ready = port.load().then((saved) => {
-    if (saved) {
-      value = { ...value, ...saved };
-      notify();
-    }
-  });
+  // A file that can't be read is the same as none: off. Adding a recording waits for this, so it must not fail.
+  const ready = port.load().then(
+    (saved) => {
+      if (saved) {
+        value = { ...value, ...saved };
+        notify();
+      }
+    },
+    () => undefined,
+  );
   return {
     ready,
     get: () => value,
