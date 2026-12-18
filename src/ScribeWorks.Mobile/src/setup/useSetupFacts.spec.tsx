@@ -215,6 +215,7 @@ describe('useSetupFacts serverTranscribes', () => {
   it.each([
     ['on and offered', true, fakeOptions, true],
     ['off', false, fakeOptions, false],
+    ['on but nothing usable', true, { ...fakeOptions, models: [], defaultRef: null }, false],
     ['on but not shown', true, fakeOptionsOff, false],
     ['on but not loaded', true, null, false],
   ])('is %s: %s', async (_name, on, options, expected) => {
