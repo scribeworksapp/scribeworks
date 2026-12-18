@@ -13,7 +13,7 @@ using ScribeWorks.WebApi.Infrastructure;
 namespace ScribeWorks.WebApi.Features.Transcription.Admin.Cloud;
 
 // Asks a provider which speech models it has, over the named client "llm". OpenRouter has a list of speech models, which names the
-// companies behind each one but no price; the prices are in its general list, asked for at the same time. Every other provider lists
+// companies behind each one but no price; the prices are in its general list. Every other provider lists
 // all its models, and the ones whose names say speech are kept. What comes back is not trusted: a body that isn't a list, a huge one,
 // ids that repeat or are too long for a row, a price that makes no sense, an error status and a timeout each end in a
 // BadRequestException whose message tells the admin what happened, or in a shorter list. The provider's own words and the key are
@@ -38,9 +38,8 @@ public sealed class CloudSpeechModelLists(IHttpClientFactory clients, TimeProvid
     public async Task<IReadOnlyList<ListedSpeechModel>> ListAsync(ProviderRecord provider, CancellationToken cancellationToken)
     {
         var openRouter = provider.Kind == ProviderKind.OpenRouter;
-        var prices = openRouter ? PricesAsync(provider, cancellationToken) : Task.FromResult(new Dictionary<string, string>());
         var listed = await EntriesAsync(provider, openRouter ? SPEECH_LIST : "models", cancellationToken);
-        var priceLabels = await prices;
+        var prices = openRouter ? await PricesAsync(provider, cancellationToken) : [];
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var models = new List<ListedSpeechModel>();
@@ -48,7 +47,7 @@ public sealed class CloudSpeechModelLists(IHttpClientFactory clients, TimeProvid
         {
             if (Text(entry["id"]) is { } id && IsUsableId(id) && (openRouter || LooksLikeSpeech(id)) && seen.Add(id))
             {
-                models.Add(new ListedSpeechModel(id, LabelOf(entry["name"]) ?? id, priceLabels.GetValueOrDefault(id), openRouter ? HostsOf(entry["endpoints"]) : []));
+                models.Add(new ListedSpeechModel(id, LabelOf(entry["name"]) ?? id, prices.GetValueOrDefault(id), openRouter ? HostsOf(entry["endpoints"]) : []));
                 if (models.Count >= MAX_MODELS)
                 {
                     break;
@@ -83,7 +82,8 @@ public sealed class CloudSpeechModelLists(IHttpClientFactory clients, TimeProvid
 
     private async Task<IReadOnlyList<JsonObject>> EntriesAsync(ProviderRecord provider, string path, CancellationToken cancellationToken)
     {
-        var root = await GetAsync(provider, $"{ProviderUrls.OpenAiBase(provider.BaseUrl.TrimEnd('/'))}/{path}", cancellationToken);
+        var baseUrl = ProviderUrls.Clean(provider.BaseUrl) ?? throw new BadRequestException($"{provider.Name} has no usable address.");
+        var root = await GetAsync(provider, $"{ProviderUrls.OpenAiBase(baseUrl)}/{path}", cancellationToken);
         return root is JsonObject body && body["data"] is JsonArray data
             ? [.. data.OfType<JsonObject>()]
             : throw new BadRequestException($"{provider.Name} didn't give a list of models. Check its address.");

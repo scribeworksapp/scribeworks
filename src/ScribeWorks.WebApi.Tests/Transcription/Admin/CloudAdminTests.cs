@@ -280,6 +280,33 @@ public class CloudAdminTests : CloudAdminFixture
     }
 
     [Test]
+    public async Task Offer_WhenAnotherAdminRemovesTheModelJustBeforeTheWrite_ShouldAnswer404AndKeepItRemoved()
+    {
+        var provider = await CustomAsync();
+        (await AddAsync(provider.Id, "whisper-1")).EnsureSuccessStatusCode();
+        BeforeOfferUpdate.Run(async () => (await RemoveAsync(Ref(provider.Id, "whisper-1"))).EnsureSuccessStatusCode());
+
+        var response = await OfferAsync(Ref(provider.Id, "whisper-1"), true);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        var stored = (await OffersAsync()).Single();
+        (stored.DeletedAt is not null, stored.Offered, stored.IsDefault).ShouldBe((true, false, false));
+    }
+
+    [Test]
+    public async Task Add_WithTheLongestIdARowKeeps_ShouldAddOfferAndRemoveIt()
+    {
+        var provider = await CustomAsync();
+        var longest = "Org/" + new string('M', SpeechModelOffer.MODEL_ID_MAX - 4);
+
+        await AddOfferedAsync(provider.Id, longest, isDefault: true);
+
+        (await PageAsync()).DefaultRef.ShouldBe(Ref(provider.Id, longest));
+        (await RemoveAsync(Ref(provider.Id, longest).Replace(provider.Id.ToString("N"), provider.Id.ToString("N").ToUpperInvariant(), StringComparison.Ordinal))).EnsureSuccessStatusCode();
+        (await PageAsync()).CloudModels.ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task Remove_ShouldLeaveAnotherModelsOfferAndDefaultAlone()
     {
         var provider = await CustomAsync();
@@ -399,6 +426,7 @@ public class CloudAdminTests : CloudAdminFixture
         // Nothing changes, so nobody is told.
         await admin.SetAllowedAsync(true);
         await admin.AddAsync(provider.Id, "whisper-1");
+        live.ToAdmins.Count.ShouldBe(4);
         await admin.RemoveAsync(Ref(provider.Id, "whisper-1"));
         await admin.RemoveAsync(Ref(provider.Id, "whisper-1"));
 

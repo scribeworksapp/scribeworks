@@ -1,9 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Features.Ai.Data;
+using ScribeWorks.WebApi.Features.Ai.Providers;
 using ScribeWorks.WebApi.Features.Ai.Routing;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
+using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.Transcription.Contracts;
 using ScribeWorks.WebApi.Features.Transcription.Models;
 using ScribeWorks.WebApi.Features.Transcription.Requests;
@@ -242,11 +246,15 @@ public class TranscriptionOptionsTests : CloudAdminFixture
     }
 
     [Test]
-    public async Task Options_ForAMemberAndSignedOut_ShouldAnswerTheMemberAnd401TheOther()
+    public async Task Options_ForAMemberAPersonWaitingAndNobody_ShouldAnswerTheMemberOnly()
     {
         using var member = ClientFor(await TestUsers.ApprovedAsync("options-member@example.test"));
 
+        using var waiting = ClientFor(await TestUsers.PendingAsync("options-waiting@example.test"));
+
         (await member.GetAsync(OPTIONS)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await waiting.GetAsync(OPTIONS)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await waiting.PutAsJsonAsync($"{OPTIONS}/consent", new CloudSpeechConsentRequest(Guid.NewGuid()))).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await AnonymousClient.GetAsync(OPTIONS)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await AnonymousClient.PutAsJsonAsync($"{OPTIONS}/consent", new CloudSpeechConsentRequest(Guid.NewGuid()))).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -328,6 +336,32 @@ public class TranscriptionOptionsTests : CloudAdminFixture
         await person.PutAsJsonAsync($"{OPTIONS}/consent", new CloudSpeechConsentRequest(provider.Id));
 
         (await ModelOfNewRecordingAsync(person, "options-consent-create-2", cloud)).ShouldBe((cloud, null));
+    }
+
+    [Test]
+    public async Task Options_WhenTheProviderFromTheEnvironmentGoes_ShouldStopOfferingItsModelAndChoosingIt()
+    {
+        var configuration = Factory.Services.GetRequiredService<IConfiguration>();
+        await EnableAsync();
+        OnInstance(TURBO);
+        await OfferAsync(TURBO_REF, true);
+        await AllowCloudAsync(true);
+        using var person = ClientFor(await TestUsers.ApprovedAsync("options-environment@example.test"));
+        configuration[LlmSetup.BASE_URL_KEY] = CUSTOM_BASE;
+        try
+        {
+            await AddOfferedAsync(LlmProviders.ENVIRONMENT_ID, "whisper-1", isDefault: true);
+            (await person.PutAsJsonAsync($"{OPTIONS}/consent", new CloudSpeechConsentRequest(LlmProviders.ENVIRONMENT_ID))).EnsureSuccessStatusCode();
+            (await OptionsAsync(person)).DefaultRef.ShouldBe(Ref(LlmProviders.ENVIRONMENT_ID, "whisper-1"));
+        }
+        finally
+        {
+            configuration[LlmSetup.BASE_URL_KEY] = null;
+        }
+
+        var view = await OptionsAsync(person);
+
+        (view.DefaultRef, view.Models.Count).ShouldBe((TURBO_REF, 1));
     }
 
     private Task EnableAsync() => Client.PutAsJsonAsync($"{ROUTE}/enabled", new SetTranscriptionEnabledRequest(true));

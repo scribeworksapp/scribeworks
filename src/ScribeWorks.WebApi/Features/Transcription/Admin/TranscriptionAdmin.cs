@@ -38,6 +38,8 @@ public class TranscriptionAdmin(
     public const string MODEL_IN_USE = "model_in_use";
     public const string NOT_OFFERED = "not_offered";
 
+    private const string NOT_ADDED = "That cloud speech model has not been added.";
+
     private const string CLOUD_NOTE = "Meeting audio is sent to the provider you add. Each person agrees once per provider.";
 
     private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
@@ -129,10 +131,10 @@ public class TranscriptionAdmin(
         }
 
         var key = parsed.ToString();
-        var offer = await db.SpeechModelOffers.SingleOrDefaultAsync(o => o.Ref == key && o.DeletedAt == null);
-        if (parsed.IsCloud && offer is null)
+        var known = await db.SpeechModelOffers.AnyAsync(o => o.Ref == key && o.DeletedAt == null);
+        if (parsed.IsCloud && !known)
         {
-            throw new NotFoundException("That cloud speech model has not been added.");
+            throw new NotFoundException(NOT_ADDED);
         }
 
         var local = parsed.IsCloud ? null : Find(parsed.ModelId);
@@ -148,26 +150,45 @@ public class TranscriptionAdmin(
 
         if (local is not null)
         {
-            offer = await UpsertLocalAsync(local, offer);
+            await EnsureRunnableAsync(local);
         }
 
-        if (offer is null || offer.Offered)
+        if (local is not null && !known ? await InsertOfferedAsync(local, key) : await OfferRowAsync(key))
         {
-            return;
+            await TellAdminsAsync();
         }
+    }
 
-        offer.Offered = true;
+    // Written in one statement, whatever this request read before: a cloud model another admin removed meanwhile stays removed.
+    private async Task<bool> OfferRowAsync(string key)
+    {
+        var row = db.SpeechModelOffers.Where(o => o.Ref == key && o.DeletedAt == null);
+        var changed = await row.Where(o => !o.Offered).ExecuteUpdateAsync(set => set.SetProperty(o => o.Offered, true)) > 0;
+        return changed || await row.AnyAsync() ? changed : throw new NotFoundException(NOT_ADDED);
+    }
+
+    private async Task<bool> InsertOfferedAsync(LocalSpeechModel model, string key)
+    {
+        db.SpeechModelOffers.Add(new SpeechModelOffer
+        {
+            Ref = key,
+            IsCloud = false,
+            ModelId = model.Id,
+            Label = model.Name,
+            Offered = true,
+            AddedAt = clock.GetUtcNow(),
+        });
         try
         {
             await db.SaveChangesAsync();
+            return true;
         }
         catch (DbUpdateException exception) when (exception.IsUniqueViolation())
         {
             // Another admin offered this model for the first time at the same moment, so it is offered.
-            return;
+            db.ChangeTracker.Clear();
+            return false;
         }
-
-        await TellAdminsAsync();
     }
 
     public async Task SetDefaultAsync(string modelRef)
@@ -195,7 +216,7 @@ public class TranscriptionAdmin(
             .ExecuteUpdateAsync(set => set.SetProperty(o => o.Offered, false).SetProperty(o => o.IsDefault, false)) > 0;
 
     // Offering needs the files on this instance or in the bucket, and a server with enough memory.
-    private async Task<SpeechModelOffer> UpsertLocalAsync(LocalSpeechModel model, SpeechModelOffer? existing)
+    private async Task EnsureRunnableAsync(LocalSpeechModel model)
     {
         var limit = memory.LimitBytes();
         if (IsGreyed(model, limit))
@@ -208,22 +229,6 @@ public class TranscriptionAdmin(
         {
             throw new ConflictException(NOT_DOWNLOADED);
         }
-
-        if (existing is not null)
-        {
-            return existing;
-        }
-
-        var row = new SpeechModelOffer
-        {
-            Ref = SpeechModelRef.Local(model.Id).ToString(),
-            IsCloud = false,
-            ModelId = model.Id,
-            Label = model.Name,
-            AddedAt = clock.GetUtcNow(),
-        };
-        db.SpeechModelOffers.Add(row);
-        return row;
     }
 
     private async Task<LocalModelRowView> RowAsync(LocalSpeechModel model, SpeechModelOffer? offer, long? limit)

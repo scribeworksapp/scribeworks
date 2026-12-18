@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Agents.Settings;
 using ScribeWorks.WebApi.Features.Ai.Data;
 using ScribeWorks.WebApi.Features.Ai.Routing;
@@ -22,6 +24,14 @@ public abstract class CloudAdminFixture : LocalAdminFixture
     protected const string CUSTOM_BASE = "https://speech.example.test/v1";
 
     protected FakeLlmHandler Llm { get; } = new();
+
+    protected BeforeOfferUpdate BeforeOfferUpdate { get; } = new();
+
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        base.ConfigureTestServices?.Invoke(services);
+        services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(BeforeOfferUpdate));
+    };
 
     protected override Dictionary<string, HttpMessageHandler> NamedHandlers => new(base.NamedHandlers) { ["llm"] = Llm };
 
