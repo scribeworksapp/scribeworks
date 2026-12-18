@@ -120,18 +120,20 @@ the template and model that made it, and an earlier one can be restored.
 Deleting a template doesn't change the summaries it wrote. They keep their text and the template's name, and anyone whose
 default it was goes back to the server's default.
 
-## Suggested titles
+## Titles from the summary
 
 The model proposes a title in the same call that writes the summary. The format ScribeWorks adds asks for one first line, `Title: ...`, before the first heading: at most 80 characters, in the transcript's language. ScribeWorks takes that line out of the summary text, trims it, drops quotes and a closing full stop, and cuts it at a word boundary if it runs long. With several parts, only the final merge step asks for it. A reply without the line still makes a summary, just with no suggestion. The title is stored with the summary version, and a hand edit or a restore keeps the title of the version it started from.
 
-The owner's recording page offers the title only while all of these hold:
+A recording nobody named has an automatic name, the source and the time, such as "Phone mic · 18 Dec 11:32". When its summary is ready, ScribeWorks renames it to the model's title. It does this once: after that the recording has a real name, and a regenerate only offers its new title. A recording with no summary, for example one that is too short, keeps its automatic name. When the server starts, it also renames recordings that still have an automatic name and whose summary already has a title.
+
+A name someone typed, and the file name of an imported recording, are never replaced. For those the owner's recording page offers the title, while all of these hold:
 
 - the summary is ready;
 - nobody has renamed the recording since it was uploaded (a rename on the web, on the phone or by the `rename_recording` tool all count, and so does Undo after "Use this title");
 - nobody chose Not now for this recording;
 - the title is not the same as the current one, ignoring case.
 
-Nothing is renamed automatically. "Use this title" is an ordinary rename. Not now is permanent: it is stored on the summary, so the suggestion stays hidden on every device and after a regenerate. People a recording is shared with never see it.
+"Use this title" is an ordinary rename. Not now is permanent: it is stored on the summary, so the suggestion stays hidden on every device and after a regenerate, and the recording keeps its name. People a recording is shared with never see it.
 
 Recordings renamed before this feature shipped have no rename date, so each can be offered one suggestion. Renaming it, or choosing Not now, ends that.
 

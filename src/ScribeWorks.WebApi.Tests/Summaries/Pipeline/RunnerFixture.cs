@@ -70,7 +70,7 @@ public abstract class RunnerFixture : ApiTestFixture
     protected static int VersionOf(string builtInKey) => BuiltInTemplates.All.Single(t => t.Key == builtInKey).ContentVersion;
 
     // A new person with a recording of their own and the summary row a queued job would have; the recording id comes back.
-    protected async Task<(Guid RecordingId, HttpClient Person)> QueuedAsync(SummarySpec? spec = null, string? mode = null, string? fixedKey = null)
+    protected async Task<(Guid RecordingId, HttpClient Person)> QueuedAsync(SummarySpec? spec = null, string? mode = null, string? fixedKey = null, string title = "Weekly planning")
     {
         var email = $"runner-{Guid.NewGuid():N}@example.test";
         var person = ClientFor(await TestUsers.ApprovedAsync(email));
@@ -81,7 +81,7 @@ public abstract class RunnerFixture : ApiTestFixture
         }
 
         var request = new CreateRecordingRequest(
-            "plaud", "Plaud NotePin", Guid.NewGuid().ToString("N"), "Weekly planning",
+            "plaud", "Plaud NotePin", Guid.NewGuid().ToString("N"), title,
             new DateTimeOffset(2026, 12, 5, 7, 15, 0, TimeSpan.FromHours(7)), 60_000, "Pixel 9", "en", "whisper-small",
             [new SegmentInput(0, 4200, "Okay, let's start with the roadmap."), new SegmentInput(4200, 9000, "Then the Android beta.")]);
         var response = await person.PostAsJsonAsync("/api/recordings", request);
