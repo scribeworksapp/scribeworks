@@ -16,6 +16,8 @@ public sealed class CloudSpeechSession(CloudSpeechEndpoint endpoint, IHttpClient
 {
     private static readonly TimeSpan REQUEST_LIMIT = TimeSpan.FromMinutes(2);
 
+    private static readonly char[] SUBTAG_SEPARATORS = ['-', '_'];
+
     private readonly object _lock = new();
     private long _audioMs;
     private int _phrases;
@@ -39,7 +41,7 @@ public sealed class CloudSpeechSession(CloudSpeechEndpoint endpoint, IHttpClient
 
     public async Task<PhraseText> TranscribeAsync(float[] samples16k, IReadOnlyList<string> languageCodes, CancellationToken cancellationToken)
     {
-        var language = languageCodes.FirstOrDefault(code => !string.IsNullOrWhiteSpace(code))?.Trim();
+        var language = LanguageFor(languageCodes);
         var wav = WavClip.From(samples16k);
         TranscriptionFailedException? last = null;
         for (var attempt = 0; attempt < 2; attempt++)
@@ -60,6 +62,11 @@ public sealed class CloudSpeechSession(CloudSpeechEndpoint endpoint, IHttpClient
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    // The endpoint takes two-letter codes and refuses anything else, so "en-GB" goes as "en" and a longer code is passed over. With
+    // none left the provider detects the language.
+    private static string? LanguageFor(IReadOnlyList<string> codes)
+        => codes.Select(code => code.Trim().Split(SUBTAG_SEPARATORS)[0].ToLowerInvariant()).FirstOrDefault(code => code.Length == 2 && code.All(char.IsAsciiLetterLower));
 
     private void Add(int samples, decimal? cost)
     {
@@ -139,12 +146,12 @@ public sealed class CloudSpeechSession(CloudSpeechEndpoint endpoint, IHttpClient
 
     private (string Text, decimal? Cost) Read(JsonNode? json)
     {
-        if (json?["text"] is not JsonValue text || !text.TryGetValue<string>(out var value))
+        if (json is not JsonObject reply || reply["text"] is not JsonValue text || !text.TryGetValue<string>(out var value))
         {
             throw Fail("BadResponse", "The cloud provider answered in a form this server can't read.", false);
         }
 
-        var cost = json["usage"]?["cost"] is JsonValue c && c.TryGetValue<decimal>(out var reported) ? reported : (decimal?)null;
+        var cost = reply["usage"] is JsonObject usage && usage["cost"] is JsonValue c && c.TryGetValue<decimal>(out var reported) ? reported : (decimal?)null;
         return (value.Trim(), cost);
     }
 

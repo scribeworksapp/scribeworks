@@ -11,6 +11,7 @@ using ScribeWorks.WebApi.Features.Transcription.Data;
 using ScribeWorks.WebApi.Features.Transcription.Engine;
 using ScribeWorks.WebApi.Features.Transcription.Models;
 using ScribeWorks.WebApi.Tests.Ai.Kit;
+using ScribeWorks.WebApi.Tests.Transcription.Fakes;
 
 namespace ScribeWorks.WebApi.Tests.Transcription.Cloud;
 
@@ -62,6 +63,9 @@ public class CloudSpeechTests : TranscriptionFixture
         BinaryPrimitives.ReadInt32LittleEndian(wav.AsSpan(24)).ShouldBe(16000);
         BinaryPrimitives.ReadInt16LittleEndian(wav.AsSpan(34)).ShouldBe((short)16);
         BinaryPrimitives.ReadInt32LittleEndian(wav.AsSpan(40)).ShouldBe(3200);
+
+        // Sample 50 is a quarter of full scale.
+        BinaryPrimitives.ReadInt16LittleEndian(wav.AsSpan(44 + 100)).ShouldBe((short)8192);
     }
 
     [Test]
@@ -86,6 +90,37 @@ public class CloudSpeechTests : TranscriptionFixture
         await session.TranscribeAsync(Samples(160), ["fr", "en"], CancellationToken.None);
 
         _speech.Seen.Select(r => r.Field("language")).ShouldBe(["en", "fr"]);
+    }
+
+    [TestCase("en-GB", "en")]
+    [TestCase(" PT_br ", "pt")]
+    [TestCase("yue,zh", "zh")]
+    [TestCase("yue", null)]
+    [TestCase(",de", "de")]
+    public async Task Transcribe_ShouldSendOnlyLanguagesTheEndpointTakes(string codes, string? sent)
+    {
+        var model = await OfferedAsync(new Uri("https://speech.example.test/v1"), "whisper-1");
+        await using var session = await Sessions.OpenAsync(model, CancellationToken.None);
+
+        var heard = await session.TranscribeAsync(Samples(160), codes.Split(','), CancellationToken.None);
+
+        heard.Language.ShouldBe(sent);
+        _speech.Seen.Single().Parts().ContainsKey("language").ShouldBe(sent != null);
+        if (sent != null)
+        {
+            _speech.Seen.Single().Field("language").ShouldBe(sent);
+        }
+    }
+
+    [Test]
+    public async Task Transcribe_OnOpenRouterBeforeAnySettingsAreSaved_ShouldSendZeroDataRetention()
+    {
+        var model = await OfferedAsync(new Uri(OPENROUTER), "openai/whisper-1", ProviderKind.OpenRouter);
+        await using var session = await Sessions.OpenAsync(model, CancellationToken.None);
+
+        await session.TranscribeAsync(Samples(160), ["en"], CancellationToken.None);
+
+        _speech.Seen.Single().Parts().ContainsKey("provider").ShouldBeTrue();
     }
 
     [Test]
@@ -169,6 +204,15 @@ public class CloudSpeechTests : TranscriptionFixture
     }
 
     [Test]
+    public async Task Open_WhenTheProviderHasNoUsableAddress_ShouldBeRefused()
+    {
+        var model = await OfferedAsync(new Uri("https://speech.example.test/v1"), "whisper-1");
+        await UseDbAsync(db => db.LlmProviders.ExecuteUpdateAsync(p => p.SetProperty(x => x.BaseUrl, "not an address")));
+
+        await Should.ThrowAsync<SpeechModelUnavailableException>(async () => await Sessions.OpenAsync(model, CancellationToken.None));
+    }
+
+    [Test]
     public async Task Open_ForALocalRef_ShouldBeRefused()
     {
         await Should.ThrowAsync<SpeechModelUnavailableException>(async () => await Sessions.OpenAsync(SpeechModelRef.Local("whisper-small"), CancellationToken.None));
@@ -216,6 +260,8 @@ public class CloudSpeechTests : TranscriptionFixture
     }
 
     [TestCase(HttpStatusCode.Unauthorized, "The cloud provider refused the key.")]
+    [TestCase(HttpStatusCode.Forbidden, "The cloud provider refused the key.")]
+    [TestCase(HttpStatusCode.RequestEntityTooLarge, "The cloud provider turned the audio down.")]
     [TestCase(HttpStatusCode.PaymentRequired, "The cloud provider says the account has no credit left.")]
     [TestCase(HttpStatusCode.NotFound, "The cloud provider has no speech model with this name.")]
     [TestCase(HttpStatusCode.TooManyRequests, "The cloud provider says there are too many requests.")]
@@ -233,16 +279,55 @@ public class CloudSpeechTests : TranscriptionFixture
         failure.ToString().ShouldNotContain("words from the provider");
     }
 
-    [Test]
-    public async Task Transcribe_WithAReplyThatIsNotATranscript_ShouldFailWithoutRetry()
+    [TestCase("""{"unexpected":1}""")]
+    [TestCase("""{"text":5}""")]
+    [TestCase("[]")]
+    [TestCase("\"ok\"")]
+    [TestCase("null")]
+    [TestCase("<html>")]
+    public async Task Transcribe_WithAReplyThatIsNotATranscript_ShouldFailWithoutRetry(string reply)
     {
         var model = await OfferedAsync(new Uri("https://speech.example.test/v1"), "whisper-1");
-        _speech.Respond = _ => SpeechHandler.Json(HttpStatusCode.OK, """{"unexpected":1}""");
+        _speech.Respond = _ => SpeechHandler.Json(HttpStatusCode.OK, reply);
         await using var session = await Sessions.OpenAsync(model, CancellationToken.None);
 
         var failure = await Should.ThrowAsync<TranscriptionFailedException>(async () => await session.TranscribeAsync(Samples(160), ["en"], CancellationToken.None));
 
         failure.Retryable.ShouldBeFalse();
+        _speech.Seen.Count.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Transcribe_WhenTheProviderNeverAnswers_ShouldTryTwiceAndFailRetryable()
+    {
+        var model = await OfferedAsync(new Uri("https://speech.example.test/v1"), "whisper-1");
+        _speech.Hang = true;
+        await using var session = await Sessions.OpenAsync(model, CancellationToken.None);
+
+        var running = session.TranscribeAsync(Samples(160), ["en"], CancellationToken.None);
+        await Within.SecondsAsync(_speech.WaitForRequestAsync(1));
+        Clock.Advance(TimeSpan.FromMinutes(3));
+        await Within.SecondsAsync(_speech.WaitForRequestAsync(2));
+        Clock.Advance(TimeSpan.FromMinutes(3));
+
+        var failure = await Should.ThrowAsync<TranscriptionFailedException>(async () => await Within.SecondsAsync(running));
+        failure.Retryable.ShouldBeTrue();
+        _speech.Seen.Count.ShouldBe(2);
+    }
+
+    [Test]
+    public async Task Transcribe_WhenCancelled_ShouldStopAtOnceWithoutAnotherRequest()
+    {
+        var model = await OfferedAsync(new Uri("https://speech.example.test/v1"), "whisper-1");
+        _speech.Hang = true;
+        await using var session = await Sessions.OpenAsync(model, CancellationToken.None);
+        using var cancel = new CancellationTokenSource();
+
+        var running = session.TranscribeAsync(Samples(160), ["en"], cancel.Token);
+        await Within.SecondsAsync(_speech.WaitForRequestAsync(1));
+        await cancel.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(async () => await Within.SecondsAsync(running));
         _speech.Seen.Count.ShouldBe(1);
     }
 
