@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import type { PipelineStage } from '../core/recordings/types';
+import type { PipelineStage, ServerRun } from '../core/recordings/types';
 import { StatePill, stageLabels } from './StatePill';
 
 const stages = Object.keys(stageLabels) as PipelineStage[];
@@ -96,14 +96,22 @@ describe('StatePill layout (SCR-317)', () => {
 });
 
 describe('StatePill on the server', () => {
-  const server = (state: string, progressPct: number | null) => ({ state, progressPct }) as never;
+  const server = (state: string, progressPct: number | null): ServerRun => ({
+    state: state as ServerRun['state'],
+    progressPct,
+  });
 
   it.each([
     ['running', 62, 'Server 62%'],
     ['running', null, 'Server'],
     ['running', 0, 'Server'],
+    ['running', 0.4, 'Server'],
+    ['running', -5, 'Server'],
+    ['running', NaN, 'Server'],
+    ['running', 120, 'Server 100%'],
     ['queued', null, 'Queued on server'],
     ['waiting_audio', null, 'Queued on server'],
+    ['done', 100, 'Queued on server'],
     ['none', null, 'Queued on server'],
     ['something_new', null, 'Queued on server'],
   ])('%s at %s reads %s', async (state, pct, text) => {
@@ -121,7 +129,12 @@ describe('StatePill on the server', () => {
   it('reads the percent out', async () => {
     await render(<StatePill stage="on_server" server={server('running', 62)} forServer />);
 
-    expect(screen.getByLabelText('Transcribing on the server, 62 percent')).toBeOnTheScreen();
+    // On the text itself: a focusable pill inside the pressable row would drop out of the row's own name.
+    expect(screen.getByText('Server 62%')).toHaveProp(
+      'accessibilityLabel',
+      'Transcribing on the server, 62 percent',
+    );
+    expect(screen.getByTestId('state-pill-on_server')).not.toHaveProp('accessible', true);
   });
 
   it('a queued row for the server waits to upload, a phone row stays Queued', async () => {

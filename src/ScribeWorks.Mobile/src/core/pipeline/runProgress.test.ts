@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rowWithSpeakers } from '../recordings/speakerRows.fixture';
+import type { ServerRun } from '../recordings/types';
 import { SPEAKERS_SHARE } from '../speakers/speakerTuning';
 import { runProgress } from './runProgress';
 
@@ -53,13 +54,16 @@ describe('runProgress', () => {
     expect(r.overall).toBeCloseTo(0.62);
   });
 
-  it.each([
+  it.each<[ServerRun | undefined]>([
     [{ state: 'running', progressPct: null }],
     [{ state: 'running', progressPct: 0 }],
+    [{ state: 'running', progressPct: 0.4 }],
+    [{ state: 'running', progressPct: -5 }],
+    [{ state: 'running', progressPct: NaN }],
     [{ state: 'queued', progressPct: 40 }],
     [undefined],
-  ] as const)('on the server with no usable percent: no bar (%j)', (server) => {
-    const r = runProgress(rowWithSpeakers('skipped', { stage: 'on_server', server } as never));
+  ])('on the server with no usable percent: no bar (%j)', (server) => {
+    const r = runProgress(rowWithSpeakers('skipped', { stage: 'on_server', server }));
     expect(r.overall).toBe(0);
   });
 });

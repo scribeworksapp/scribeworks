@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import type { PipelineStage, ServerRun } from '../core/recordings/types';
+import { serverPercent } from '../core/pipeline/runProgress';
 import { Icon } from './TabIcon';
 import { useTheme } from './useTheme';
 import { durations, useReduceMotion } from './motion';
@@ -79,28 +80,15 @@ interface ServerPill {
 // The server's own word for a row it holds. A state this build doesn't know reads as waiting, never as an empty pill, and
 // a running row with no percent says "Server" alone.
 export function serverPill(server: ServerRun | undefined | null): ServerPill {
-  const widest = 'Server 100%';
   if (server?.state === 'running') {
-    const pct = server.progressPct;
-    const shown = typeof pct === 'number' && Number.isFinite(pct) && pct > 0;
-    const text = shown ? `Server ${Math.round(Math.min(100, pct))}%` : 'Server';
+    const pct = serverPercent(server);
     return {
-      text,
-      widest,
+      text: pct === null ? 'Server' : `Server ${pct}%`,
+      widest: 'Server 100%',
       tone: 'info',
       cloud: true,
-      label: shown
-        ? `Transcribing on the server, ${Math.round(Math.min(100, pct))} percent`
-        : 'Transcribing on the server',
-    };
-  }
-  if (server?.state === 'done') {
-    return {
-      text: 'Server',
-      widest,
-      tone: 'info',
-      cloud: true,
-      label: 'Transcribed on the server',
+      label:
+        pct === null ? 'Transcribing on the server' : `Transcribing on the server, ${pct} percent`,
     };
   }
   const text = 'Queued on server';
@@ -154,7 +142,6 @@ export function StatePill({
     <View
       style={[styles.pill, onServer?.cloud && styles.withIcon, { backgroundColor: bg }]}
       testID={`state-pill-${stage}`}
-      {...(onServer ? { accessible: true, accessibilityLabel: onServer.label } : {})}
     >
       {onServer?.cloud && <Icon name="cloud" color={fg} size={14} />}
       {/* Keyed by the label: a new label fades in (a plain swap under Reduce Motion). */}
@@ -166,6 +153,7 @@ export function StatePill({
         <LiveText
           text={`${prefix}${text}`}
           widest={`${prefix}${widest}`}
+          accessibilityLabel={onServer?.label}
           style={[styles.text, { color: fg }]}
           {...chromeText}
         />
