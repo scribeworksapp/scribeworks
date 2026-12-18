@@ -98,10 +98,11 @@ public class TagFilterTests : TagsFixture
         using var other = await NewPersonAsync();
         var mine = await UploadAsync(person);
         var theirs = await UploadAsync(other);
-        await TagKit.PutOnAsync(other, theirs, await TagKit.AddAsync(other, "Theirs"));
+        await TagKit.PutOnAsync(other, theirs, await TagKit.AddAsync(other, "Zq private"));
         (await ShareAsync(other, theirs, await IdOfAsync(person))).EnsureSuccessStatusCode();
         (await OpenAsViewerAsync(person, theirs)).EnsureSuccessStatusCode();
 
+        (await person.GetStringAsync("/api/recordings?owner=all")).ShouldNotContain("Zq private");
         var rows = (await ListAsync(person, "?owner=all"))["rows"]!.AsArray().ToDictionary(r => r!["id"]!.GetValue<Guid>());
 
         rows[mine]!["tags"]!.AsArray().ShouldBeEmpty();

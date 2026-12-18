@@ -7,14 +7,14 @@ import { expectShape } from '../shape';
 import { MissingInput } from '../skipped';
 import type { JourneyContext } from '../Step';
 
-// Fields a server older than this build may not send yet, as dotted paths from the top of a recording page. A reply that
-// lacks one is not held to the golden for it; a reply that has it is. Add a field here when a release adds it to the page.
-export const NEWER_PAGE_FIELDS: readonly string[] = ['summary.tags'];
+// Fields of the recording page that the oldest supported server doesn't send yet, as dotted paths from the top of the page.
+// The app reads each as optional. Delete an entry once that server sends it.
+const NEWER_PAGE_FIELDS = ['summary.tags'] as const; // SCR-1605
 
 // The same for a summary card read by itself, where the page's `summary` is the top.
-export const NEWER_CARD_FIELDS: readonly string[] = ['tags'];
+const NEWER_CARD_FIELDS = ['tags'] as const; // SCR-1605
 
-// The golden without the listed paths the reply doesn't have.
+// The golden without the listed paths the reply doesn't have. A field that is sent is still checked.
 function withoutMissing(golden: unknown, reply: unknown, paths: readonly string[]): unknown {
   const copy = structuredClone(golden) as Record<string, unknown>;
   for (const path of paths) {
@@ -35,13 +35,16 @@ function withoutMissing(golden: unknown, reply: unknown, paths: readonly string[
   return copy;
 }
 
-// expectShape for a recording page, which an older server sends without the newer fields.
-export function expectPageShape(reply: unknown, golden: unknown): void {
+// expectShape for a recording page.
+// Here the fields above may be missing on any server; the transcription branch limits that to an older server.
+export function expectPageShape(context: JourneyContext, golden: unknown): void {
+  const reply = context.lastReply();
   expectShape(reply, withoutMissing(golden, reply, NEWER_PAGE_FIELDS));
 }
 
 // expectShape for a summary card read by itself.
-export function expectCardShape(reply: unknown, golden: unknown): void {
+export function expectCardShape(context: JourneyContext, golden: unknown): void {
+  const reply = context.lastReply();
   expectShape(reply, withoutMissing(golden, reply, NEWER_CARD_FIELDS));
 }
 
