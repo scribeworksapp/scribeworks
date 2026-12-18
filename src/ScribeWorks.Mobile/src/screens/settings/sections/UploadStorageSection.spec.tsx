@@ -161,6 +161,7 @@ describe('Upload audio note', () => {
     const toggle = screen.getByRole('switch', { name: 'Upload audio' });
     expect(toggle).toBeChecked();
     expect(toggle).toBeDisabled();
+    expect(toggle).toHaveProp('accessibilityHint', note);
     expect(uploadSettings.get().uploadAudio).toBe(false);
   });
 

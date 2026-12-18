@@ -89,6 +89,21 @@ describe('WhatLeavesPanel while the server transcribes', () => {
     );
   });
 
+  it('WhatLeavesPanel_CloudModelWithNoProviderName_StillSaysTheAudioLeaves', async () => {
+    const agreed = {
+      ...cloud,
+      needsConsent: false,
+      providerName: null,
+      providerHost: null,
+      passesOn: false,
+    };
+    await renderPanel(withModels([local, agreed], agreed.ref), { on: true, model: agreed.ref });
+
+    expect(await screen.findByTestId(whatLeavesTestIds.cloudNotice)).toHaveTextContent(
+      'Your server sends the audio to a cloud provider to be transcribed, because you picked a cloud model.',
+    );
+  });
+
   it('WhatLeavesPanel_CloudModelNotAgreedTo_SaysNothingGoesToAProvider', async () => {
     // The picked model needs consent, so the phone asks for the server's own model.
     await renderPanel(fakeOptions, { on: true, model: cloud.ref });

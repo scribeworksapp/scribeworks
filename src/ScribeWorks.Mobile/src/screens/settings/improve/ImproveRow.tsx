@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useServices } from '../../../services/ServicesProvider';
+import { useSendsAudio } from '../../../serverTranscription/useSendsAudio';
 import { SettingsRow, Toggle, useTheme, useToast } from '../../../theme';
 import { FivePointsSheet } from './FivePointsSheet';
 import { TurnOffImproveSheet } from './TurnOffImproveSheet';
@@ -11,21 +11,13 @@ export const improveRowTestIds = { row: 'improve-row' } as const;
 const label = 'Help improve transcription';
 export const improveSaveFailed = "Couldn't save that. Try again.";
 
-// This phone's Upload audio setting, redrawn when it changes.
-function useUploadAudio(): boolean {
-  const { uploadSettings } = useServices();
-  const [, rerender] = useState(0);
-  useEffect(() => uploadSettings.subscribe(() => rerender((n) => n + 1)), [uploadSettings]);
-  return uploadSettings.get().uploadAudio;
-}
-
 // P1, P3, P4 and P6: the account's Help improve transcription switch, in the wizard's Upload and privacy step and in
 // Settings › Upload & storage. It reads the account's state from the server. Turning it on opens the five points, and
 // only Turn on changes the account (P2); turning it off asks first too (W3, D27). Hidden while the server's switch is off (W18).
 export function ImproveRow({ divider }: { divider?: boolean }) {
   const { colors } = useTheme();
   const toast = useToast();
-  const uploadAudio = useUploadAudio();
+  const uploadAudio = useSendsAudio();
   const { store, view } = useImproveStore();
   const [asking, setAsking] = useState<'on' | 'off' | null>(null);
   const [busy, setBusy] = useState(false);

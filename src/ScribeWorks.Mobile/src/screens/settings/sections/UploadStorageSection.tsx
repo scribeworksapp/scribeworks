@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import type { SearchEntry, SectionModule, SectionProps } from '../../../settings/types';
+import { useSendsAudio } from '../../../serverTranscription/useSendsAudio';
 import { useServerTranscription } from '../../../serverTranscription/useServerTranscription';
 import { useServices } from '../../../services/ServicesProvider';
 import { radius, SettingsRow, space, Toggle, useTheme, useToast } from '../../../theme';
@@ -38,7 +39,7 @@ const uploadAudioServerNote = 'On for every recording while server transcription
 // P5 words the same switch for someone setting up: what it buys them. While the server transcribes, every recording's audio
 // goes to it, so the switch shows on and locked, and the person's own setting is kept for when that ends.
 function UploadAudioRow({ inStep }: { inStep?: boolean }) {
-  const uploadSettings = useUploadSettings();
+  const sendsAudio = useSendsAudio();
   const turnOff = useUploadAudioSwitch();
   const { inEffect } = useServerTranscription();
   const description = inEffect
@@ -56,7 +57,7 @@ function UploadAudioRow({ inStep }: { inStep?: boolean }) {
           <Toggle
             accessibilityLabel="Upload audio"
             accessibilityHint={inEffect ? uploadAudioServerNote : undefined}
-            value={inEffect || uploadSettings.get().uploadAudio}
+            value={sendsAudio}
             disabled={inEffect}
             onChange={turnOff.onChange}
             onError={turnOff.onError}
