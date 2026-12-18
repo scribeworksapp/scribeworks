@@ -5,6 +5,9 @@ import { createFakePermissions } from '../core/permissions/fakePermissions';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import type { Session } from '../core/session/SessionStore';
 import { createFakeModelStore } from '../core/transcribe/fakeTranscribe';
+import { createFakeServerTranscriptionSettings } from '../core/transcription/fakeServerTranscriptionSettings';
+import { fakeOptions, fakeOptionsOff } from '../core/transcription/fakeTranscriptionApi';
+import type { TranscriptionOptions } from '../core/transcription/TranscriptionApi';
 import type { Services } from '../services/Services';
 import { ServicesProvider } from '../services/ServicesProvider';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -195,5 +198,27 @@ describe('useSetupFacts', () => {
     const first = hook.result.current.facts;
     await hook.rerender({});
     expect(hook.result.current.facts).toBe(first);
+  });
+});
+
+describe('useSetupFacts serverTranscribes', () => {
+  const withServer = (on: boolean, options: TranscriptionOptions | null) => ({
+    serverTranscriptionSettings: createFakeServerTranscriptionSettings({ on }),
+    transcriptionOptions: {
+      get: () => options,
+      ready: async () => undefined,
+      subscribe: () => () => undefined,
+      refresh: async () => undefined,
+    },
+  });
+
+  it.each([
+    ['on and offered', true, fakeOptions, true],
+    ['off', false, fakeOptions, false],
+    ['on but not shown', true, fakeOptionsOff, false],
+    ['on but not loaded', true, null, false],
+  ])('is %s: %s', async (_name, on, options, expected) => {
+    const { hook } = await setup(false, withServer(on, options));
+    expect(hook.result.current.serverTranscribes).toBe(expected);
   });
 });

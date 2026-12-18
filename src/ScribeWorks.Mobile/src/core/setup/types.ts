@@ -28,6 +28,8 @@ export interface SetupFacts {
   // Any recording language is on.
   languageSet: boolean;
   // Null for a member, or when the admin setup call failed: no admin steps.
+  // A recording made now is transcribed by the server, so this phone needs no speech model. Absent counts as false.
+  serverTranscribes?: boolean;
   adminSteps: { aiProvider: boolean; whoCanJoin: boolean } | null;
 }
 
