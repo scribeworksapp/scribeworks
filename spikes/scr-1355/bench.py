@@ -82,7 +82,7 @@ def run(model, meeting_id, out):
         "files_bytes": sum(p.stat().st_size for p in models.FILES[model].values()),
         "sherpa": __import__("sherpa_onnx").__version__,
     }
-    write_json(out, result)
+    write_json(Path(out), result)
     os.sync()
     print(json.dumps({k: v for k, v in result.items() if k not in ("start", "end")}))
 
