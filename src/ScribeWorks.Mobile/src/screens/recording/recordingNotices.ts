@@ -11,7 +11,10 @@ export type NoticeActionKind =
   | 'summaryRetry'
   | 'cleanupRetry'
   | 'cleanupRetryPart'
-  | 'cleanupAgain';
+  | 'cleanupAgain'
+  // Asks the server to transcribe a failed server run again, and moves it to the phone (SCR-1557 P7).
+  | 'tryAgainOnServer'
+  | 'transcribeOnPhone';
 
 export interface NoticeAction {
   kind: NoticeActionKind;

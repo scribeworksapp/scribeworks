@@ -92,6 +92,8 @@ export function TabNotices({ page }: { page: RecordingPage }) {
       page.cleanup.start(a.partIndex == null ? undefined : { partIndex: a.partIndex }),
     cleanupAgain: (a) =>
       page.cleanup.start(a.partIndex == null ? undefined : { partIndex: a.partIndex }),
+    tryAgainOnServer: () => page.tryAgainOnServer(),
+    transcribeOnPhone: () => page.transcribeOnPhone(),
   };
   // A slow action keeps its button busy until the call returns, so a second tap can't start it again.
   const run = async (notice: RecordingNotice) => {

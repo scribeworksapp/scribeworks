@@ -10,6 +10,7 @@ import { section as languages } from '../screens/settings/sections/LanguagesSect
 import { section as permissions } from '../screens/settings/sections/PermissionsSection';
 import { section as recordingStart } from '../screens/settings/sections/RecordingStartSection';
 import { section as setup } from '../screens/settings/sections/SetupSection';
+import { section as serverTranscription } from '../screens/settings/sections/ServerTranscriptionSection';
 import { section as speakers } from '../screens/settings/sections/SpeakersSection';
 import { section as speechModel } from '../screens/settings/sections/SpeechModelSection';
 import { section as uploadStorage } from '../screens/settings/sections/UploadStorageSection';
@@ -60,6 +61,7 @@ function register(
 
 const sections: readonly RegisteredSection[] = [
   register('languages', 'languages', 'Languages you record in', languages),
+  register('server-transcription', 'languages', 'Server transcription', serverTranscription),
   register('speech-model', 'languages', 'Speech model', speechModel),
   register('vocabulary', 'languages', 'Vocabulary', vocabulary),
   register('speakers', 'speakers', null, speakers),
