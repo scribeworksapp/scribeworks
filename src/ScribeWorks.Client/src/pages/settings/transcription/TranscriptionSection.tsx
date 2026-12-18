@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { transcriptionApi } from '../../../api/transcription';
 import type { TranscriptionAdminView } from '../../../api/transcriptionTypes';
 import { useLiveEvent, useReReadOnLive } from '../../../realtime/hooks';
@@ -14,6 +14,8 @@ export function TranscriptionSection() {
   const [view, setView] = useState<TranscriptionAdminView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reRead, setReRead] = useState(0);
+  // Counts reads and writes, so a slow read never replaces the answer of a write or read that came after it.
+  const latest = useRef(0);
   const reReadNow = () => setReRead((n) => n + 1);
 
   useLiveEvent((e) => {
@@ -22,21 +24,24 @@ export function TranscriptionSection() {
   useReReadOnLive(reReadNow);
 
   useEffect(() => {
-    let live = true;
+    const mine = ++latest.current;
     transcriptionApi.get().then(
       (loaded) => {
-        if (!live) return;
+        if (mine !== latest.current) return;
         setView(loaded);
         setError(null);
       },
       (e: unknown) => {
-        if (live) setError(e instanceof Error ? e.message : LOAD_FAILED);
+        if (mine === latest.current) setError(e instanceof Error ? e.message : LOAD_FAILED);
       },
     );
-    return () => {
-      live = false;
-    };
   }, [reRead]);
+
+  const onUpdated = (written: TranscriptionAdminView) => {
+    latest.current++;
+    setView(written);
+    setError(null);
+  };
 
   return (
     <section aria-labelledby="transcription-title" className="grid gap-4">
@@ -50,8 +55,8 @@ export function TranscriptionSection() {
       )}
       {view && (
         <>
-          <LocalModelsCard view={view} onUpdated={setView} />
-          <CloudModelsCard view={view} onUpdated={setView} />
+          <LocalModelsCard view={view} onUpdated={onUpdated} />
+          <CloudModelsCard view={view} onUpdated={onUpdated} />
         </>
       )}
     </section>

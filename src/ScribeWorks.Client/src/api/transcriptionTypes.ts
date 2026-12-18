@@ -88,6 +88,8 @@ export type CloudAllowedRequest = { allowed: boolean };
 export type AddCloudRequest = { providerId: string; modelId: string };
 // PUT /api/settings/transcription/consent
 export type ConsentRequest = { providerId: string };
+// POST /api/recordings/{id}/transcription (K4). Null asks for the recording's own model, else the server's default.
+export type TranscribeOnServerRequest = { model: string | null };
 
 // The 409s a write can answer with (ErrorResponse.error).
 export type TranscriptionErrorCode =
