@@ -205,6 +205,7 @@ public sealed class ProviderAdmin(
     private async Task<ProviderView> ViewAsync(Guid id)
     {
         var record = await store.GetAsync(id, CancellationToken.None) ?? throw new NotFoundException("not_found");
-        return ProviderViews.From(record, await db.LlmModels.AsNoTracking().Where(m => m.ProviderId == id).ToListAsync());
+        var offered = (await SpeechOffers.CountsAsync(db)).GetValueOrDefault(id);
+        return ProviderViews.From(record, await db.LlmModels.AsNoTracking().Where(m => m.ProviderId == id).ToListAsync(), offered);
     }
 }
