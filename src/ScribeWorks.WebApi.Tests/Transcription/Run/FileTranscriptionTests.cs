@@ -136,6 +136,31 @@ public sealed class FileTranscriptionTests
     }
 
     [Test]
+    public async Task AudioWithAMissingStretch_ShouldStillBeTranscribedToTheEndWithTheRightTimes()
+    {
+        // The stretch from 40 s to 50 s is gone, so the second window comes back ten seconds short.
+        var path = await _audio.WithoutAsync(40, 50);
+        try
+        {
+            var transcript = await RunAsync(path: path);
+
+            // The first burst after the hole may start early: the cutter takes the hiss for speech until it has heard some of it.
+            transcript.Lines.ShouldContain(l => l.StartMs <= 68_600 && l.EndMs >= 72_000);
+            var later = transcript.Lines.Where(l => l.StartMs > 73_000).ToList();
+            var bursts = Enumerable.Range(0, _audio.BurstCount).Select(_audio.Burst).Where(b => b.Start > 73_000).ToList();
+            later.Count.ShouldBe(bursts.Count);
+            for (var n = 0; n < later.Count; n++)
+            {
+                later[n].StartMs.ShouldBeInRange(bursts[n].Start - 600, bursts[n].Start + 600, $"line {n} after the hole");
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Test]
     public async Task Run_ShouldGiveEachPhraseTheCodesInForceAtItsStart()
     {
         var spans = new List<LanguageSpanInput> { new(0, ["en"]), new(90_000, ["th", "en"]) };

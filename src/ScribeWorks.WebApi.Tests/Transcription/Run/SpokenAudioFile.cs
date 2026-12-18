@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace ScribeWorks.WebApi.Tests.Transcription.Run;
 
 // A generated 16 kHz mono WAV in the temp folder: a faint hiss with a louder hiss burst every ten seconds, starting at the given
@@ -55,6 +57,16 @@ internal sealed class SpokenAudioFile : IDisposable
     public (int Start, int End) Burst(int n) => (FirstBurstMs + n * EVERY_MS, Math.Min(TotalMs, FirstBurstMs + n * EVERY_MS + BURST_MS));
 
     public int BurstCount => (TotalMs - FirstBurstMs + EVERY_MS - 1) / EVERY_MS;
+
+    // A copy with a stretch cut out but the times of the rest kept, as a file with a damaged part reads.
+    public async Task<string> WithoutAsync(int fromSecond, int toSecond)
+    {
+        var copy = System.IO.Path.ChangeExtension(Path, $".without-{fromSecond}.mkv");
+        using var ffmpeg = Process.Start(new ProcessStartInfo("ffmpeg", ["-v", "error", "-nostdin", "-y", "-i", Path, "-af", $"aselect='not(between(t,{fromSecond},{toSecond}))'", "-c:a", "pcm_s16le", copy]))!;
+        await ffmpeg.WaitForExitAsync();
+        ffmpeg.ExitCode.ShouldBe(0);
+        return copy;
+    }
 
     public void Dispose() => File.Delete(Path);
 }

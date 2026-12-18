@@ -62,10 +62,17 @@ public sealed class FileTranscription(
         {
             cancellationToken.ThrowIfCancellationRequested();
             var window = await GuardAsync(() => FfmpegPcmReader.ReadAsync(audioPath, offsetMs, WINDOW_MS, cancellationToken));
+            offsetMs += WINDOW_MS;
+            // A short window is the end of the audio, unless the file is longer than that: then a stretch of it is damaged or missing.
+            // The rest is still read, and silence fills the hole so later lines keep their times.
+            more = window.Length >= windowSamples || offsetMs < durationMs;
+            if (more && window.Length < windowSamples)
+            {
+                Array.Resize(ref window, windowSamples);
+            }
+
             segmenter.Push(window);
             await DrainAsync();
-            more = window.Length >= windowSamples;
-            offsetMs += WINDOW_MS;
         }
 
         segmenter.Flush();
