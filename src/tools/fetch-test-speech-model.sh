@@ -50,6 +50,6 @@ fi
 
 for name in $names; do
   matches "$target/$name" "$name" || { echo "Checksum mismatch for $target/$name" >&2; exit 1; }
+  chmod 644 "$target/$name"
 done
-chmod 644 $(for name in $names; do echo "$target/$name"; done)
 echo "Test speech model is in $target"
