@@ -183,12 +183,20 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
     {
         var tests = calls.Where(c => c.Kind != LlmCallKind.Run).ToList();
         var runs = calls.Where(c => c.Kind == LlmCallKind.Run).ToList();
-        return
-        [
-            TaskRow("Summary", runs.Where(c => c.Task != LlmTask.Cleanup).ToList(), anyModel: false),
+        var transcription = runs.Where(c => c.Task == LlmTask.Transcription).ToList();
+        var rows = new List<UsageTaskRowView>
+        {
+            TaskRow("Summary", runs.Where(c => c.Task is not (LlmTask.Cleanup or LlmTask.Transcription)).ToList(), anyModel: false),
             TaskRow("Clean-up", runs.Where(c => c.Task == LlmTask.Cleanup).ToList(), anyModel: false),
-            TaskRow("Tests and regenerates", tests, anyModel: true),
-        ];
+        };
+        // Only a server that transcribes for phones has this row, so the report of one that doesn't looks as it always did.
+        if (transcription.Count > 0)
+        {
+            rows.Add(TaskRow("Transcription", transcription, anyModel: false));
+        }
+
+        rows.Add(TaskRow("Tests and regenerates", tests, anyModel: true));
+        return rows;
     }
 
     private static UsageTaskRowView TaskRow(string label, List<UsageCall> calls, bool anyModel)

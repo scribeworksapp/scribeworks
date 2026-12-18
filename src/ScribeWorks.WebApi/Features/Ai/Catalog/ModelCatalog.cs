@@ -136,6 +136,11 @@ public sealed class ModelCatalog(AppDbContext db, IProviderStore providers, IPro
             return $"Now: {label}";
         }
 
+        if (task == LlmTask.Transcription)
+        {
+            return "Now: no model chosen";
+        }
+
         var fallbackTo = settings.SingleOrDefault(s => s.Task == LlmTask.Default);
         var defaultLabel = fallbackTo?.ProviderId != null ? await LabelOfAsync(fallbackTo.ProviderId.Value, fallbackTo.ModelId) : null;
         if (defaultLabel == null)
@@ -208,6 +213,7 @@ public sealed class ModelCatalog(AppDbContext db, IProviderStore providers, IPro
     {
         "summary" => LlmTask.Summary,
         "cleanup" => LlmTask.Cleanup,
+        "transcription" => LlmTask.Transcription,
         _ => LlmTask.Default,
     };
 
@@ -215,6 +221,7 @@ public sealed class ModelCatalog(AppDbContext db, IProviderStore providers, IPro
     {
         LlmTask.Summary => "Summary",
         LlmTask.Cleanup => "Clean-up",
+        LlmTask.Transcription => "Transcription",
         _ => "everything else",
     };
 

@@ -29,6 +29,12 @@ public sealed class LlmRouter(ILlmSettings settings, IProviderStore providers, I
             return primary == null ? null : new TaskRoute(task, primary, await FallbackAsync(own, cancellationToken));
         }
 
+        // A chat model can't hear audio, so transcription never borrows the Default's.
+        if (task == LlmTask.Transcription)
+        {
+            return null;
+        }
+
         var fromDefault = await DefaultAsync(rows.FirstOrDefault(r => r.Task == LlmTask.Default), cancellationToken);
         return fromDefault == null ? null : new TaskRoute(task, fromDefault.Value.Primary, fromDefault.Value.Fallback);
     }

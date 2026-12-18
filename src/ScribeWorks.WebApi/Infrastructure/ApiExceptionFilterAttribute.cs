@@ -19,6 +19,7 @@ public sealed class ApiExceptionFilterAttribute : ExceptionFilterAttribute
             GoneException e => new ObjectResult(new ErrorResponse(e.Message)) { StatusCode = StatusCodes.Status410Gone },
             ConflictException e => new ConflictObjectResult(new ErrorResponse(e.Message)),
             UnsupportedMediaTypeException e => new ObjectResult(new ErrorResponse(e.Message)) { StatusCode = StatusCodes.Status415UnsupportedMediaType },
+            BadGatewayException e => new ObjectResult(new ErrorResponse(e.Message)) { StatusCode = StatusCodes.Status502BadGateway },
             TooManyRequestsException e => new ObjectResult(new ErrorResponse(e.Message)) { StatusCode = StatusCodes.Status429TooManyRequests },
             _ => null,
         };

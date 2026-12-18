@@ -32,7 +32,8 @@ public class AiSettingsViewTests : DeviceSignInFixture
 
         view!["isAdmin"]!.GetValue<bool>().ShouldBeFalse();
         view["providers"]!.AsArray().ShouldBeEmpty();
-        view["tasks"]!.AsArray().Count.ShouldBe(3);
+        // Default, Summary, Clean-up and Transcription: the speech row is always listed, with no model until an admin picks one.
+        view["tasks"]!.AsArray().Count.ShouldBe(4);
         view["tasks"]![0]!["modelLabel"]!.GetValue<string>().ShouldBe("big-cloud-model");
         view["tasks"]!.AsArray().ShouldAllBe(t => t!["note"] == null);
         view.ToJsonString().ShouldNotContain("sk-");

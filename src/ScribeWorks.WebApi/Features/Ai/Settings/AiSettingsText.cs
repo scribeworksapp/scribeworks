@@ -9,6 +9,8 @@ public static class AiSettingsText
 
     public const string DENY_NOTE = "Sends provider.data_collection = deny on every OpenRouter call. Some cheap and free models disappear from the picker.";
 
+    public const string TRANSCRIPTION_NOTE = "Pick a speech model so phones can transcribe on this server.";
+
     private const string AUDIO = "Audio never goes to an LLM.";
 
     private const string OPEN_ROUTER_HOSTS = "OpenRouter and the model's host";
@@ -17,23 +19,25 @@ public static class AiSettingsText
     {
         LlmTask.Default => "Default",
         LlmTask.Summary => "Summary",
+        LlmTask.Transcription => "Transcription",
         _ => "Clean-up",
     };
 
     public static string TaskKey(LlmTask task) => task.ToString().ToLowerInvariant();
 
     // Counts the tasks whose primary or fallback runs in the cloud, and says where the text goes.
-    public static string Privacy(IReadOnlyList<TaskRoute?> routes, bool denyDataCollection)
+    public static string Privacy(IReadOnlyList<TaskRoute?> routes, bool denyDataCollection, TaskRoute? transcription = null)
     {
+        var audio = Audio(transcription, denyDataCollection);
         if (routes.All(r => r == null))
         {
-            return "No task has a model yet, so no transcript text is sent anywhere. " + AUDIO;
+            return "No task has a model yet, so no transcript text is sent anywhere. " + audio;
         }
 
         var leaving = routes.Where(r => r != null && Models(r).Any(m => m.Where == ModelWhere.Cloud)).ToList();
         if (leaving.Count == 0)
         {
-            return "No transcript text leaves your network. " + AUDIO;
+            return "No transcript text leaves your network. " + audio;
         }
 
         var cloud = leaving.SelectMany(r => Models(r!)).Where(m => m.Where == ModelWhere.Cloud).ToList();
@@ -52,7 +56,31 @@ public static class AiSettingsText
                 : "OpenRouter may use hosts that keep the text. ";
         }
 
-        return text + AUDIO;
+        return text + audio;
+    }
+
+    // Audio only reaches a model when an admin set one for Transcription, and then only from phones that choose it.
+    private static string Audio(TaskRoute? transcription, bool denyDataCollection)
+    {
+        if (transcription == null)
+        {
+            return AUDIO;
+        }
+
+        var models = Models(transcription).ToList();
+        var places = models.Select(m => m.Kind == ProviderKind.OpenRouter && m.Where == ModelWhere.Cloud ? OPEN_ROUTER_HOSTS : m.ProviderName).Distinct().ToList();
+        var text = $"Audio from phones that transcribe on this server goes to {Join(places)}";
+        if (models.All(m => m.Where == ModelWhere.Local))
+        {
+            return text + ", which runs on your network.";
+        }
+
+        if (!models.Any(m => m.Kind == ProviderKind.OpenRouter))
+        {
+            return text + ".";
+        }
+
+        return text + (denyDataCollection ? ", using only hosts that don't keep the audio." : ", which may use hosts that keep the audio.");
     }
 
     private static IEnumerable<RoutedModel> Models(TaskRoute route) => route.Fallback == null ? [route.Primary] : [route.Primary, route.Fallback];

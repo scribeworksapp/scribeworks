@@ -23,6 +23,10 @@ public sealed class ScriptedLlmClient(Func<IReadOnlyList<LlmMessage>, int, strin
         return new RoutedReply(answer.Text, route.Primary, false, answer.Usage);
     }
 
+    // The engine never hears audio, so there is nothing to script.
+    public Task<LlmTranscript> TranscribeAsync(LlmEndpoint endpoint, ReadOnlyMemory<byte> wav, string? language, CancellationToken cancellationToken)
+        => throw new NotSupportedException();
+
     public Task<IReadOnlyList<string>> ListModelsAsync(LlmEndpoint endpoint, CancellationToken cancellationToken)
         => Task.FromResult<IReadOnlyList<string>>([]);
 }

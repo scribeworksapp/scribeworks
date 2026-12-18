@@ -47,6 +47,59 @@ public sealed class OpenAiCompatibleClient(IHttpClientFactory clients, TimeProvi
         return new LlmReply(text, ReadUsage(json));
     }
 
+    // OpenRouter takes the clip as base64 in JSON at {base}/audio/transcriptions and can be told to use only hosts that keep no
+    // audio. Any other endpoint gets OpenAI's multipart form (file, model, response_format) at the same path.
+    public async Task<LlmTranscript> TranscribeAsync(LlmEndpoint endpoint, ReadOnlyMemory<byte> wav, string? language, CancellationToken cancellationToken)
+    {
+        using var request = NewRequest(endpoint, HttpMethod.Post, "audio/transcriptions");
+        if (endpoint.IsOpenRouter)
+        {
+            var body = new JsonObject
+            {
+                ["model"] = endpoint.Model,
+                ["input_audio"] = new JsonObject { ["data"] = Convert.ToBase64String(wav.Span), ["format"] = "wav" },
+                ["response_format"] = "verbose_json",
+            };
+            if (!string.IsNullOrEmpty(language))
+            {
+                body["language"] = language;
+            }
+
+            if (endpoint.DenyDataCollection)
+            {
+                body["provider"] = new JsonObject { ["data_collection"] = "deny" };
+            }
+
+            request.Content = JsonContent.Create(body);
+        }
+        else
+        {
+            var form = new MultipartFormDataContent
+            {
+                { new StringContent(endpoint.Model), "model" },
+                { new StringContent("verbose_json"), "response_format" },
+            };
+            if (!string.IsNullOrEmpty(language))
+            {
+                form.Add(new StringContent(language), "language");
+            }
+
+            var file = new ByteArrayContent(wav.ToArray());
+            file.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
+            form.Add(file, "file", "audio.wav");
+            request.Content = form;
+        }
+
+        var json = await SendAsync(endpoint, request, cancellationToken, isModelCall: true);
+        if (json?["text"] is not JsonValue text || !text.TryGetValue<string>(out var heard))
+        {
+            throw Fail(endpoint, LlmFailureKind.BadResponse, $"{endpoint.Host} answered, but not in the form a speech model should. Check that the base URL ends in /v1 or the like.");
+        }
+
+        var said = json["language"] is JsonValue lang && lang.TryGetValue<string>(out var name) ? name : null;
+        return new LlmTranscript(heard.Trim(), said, ReadUsage(json));
+    }
+
     private static LlmUsage ReadUsage(JsonNode? json)
     {
         var usage = json?["usage"];

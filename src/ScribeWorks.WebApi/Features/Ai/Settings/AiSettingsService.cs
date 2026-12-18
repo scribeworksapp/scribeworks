@@ -15,7 +15,7 @@ namespace ScribeWorks.WebApi.Features.Ai.Settings;
 [RegisterPerRequest(For = typeof(IAiSettingsService))]
 public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore providers, ILlmRouter router, ILlmSettings settings) : IAiSettingsService
 {
-    private static readonly LlmTask[] TASKS = [LlmTask.Default, LlmTask.Summary, LlmTask.Cleanup];
+    private static readonly LlmTask[] TASKS = [LlmTask.Default, LlmTask.Summary, LlmTask.Cleanup, LlmTask.Transcription];
 
     public Task<AiSettingsView> GetAsync() => BuildAsync(caller.IsAdminInBrowser);
 
@@ -83,23 +83,53 @@ public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore
 
         var deny = await db.LlmSettings.AsNoTracking().Where(r => r.Id == LlmSettingsRow.SINGLE_ID).Select(r => (bool?)r.DenyDataCollection).SingleOrDefaultAsync() ?? true;
         var tasks = TASKS.Select((task, i) => TaskView(task, routes[i], rows.Any(r => r.Task == task && r.ProviderId != null), environment, isAdmin)).ToList();
-        var notSetUp = routes.All(r => r == null);
+        // Transcription is audio, not transcript text, so it stays out of the text tasks' counts and the not-set-up test.
+        var textRoutes = routes.Where((_, i) => TASKS[i] != LlmTask.Transcription).ToList();
+        var notSetUp = textRoutes.All(r => r == null);
         return new AiSettingsView(
             isAdmin,
             notSetUp,
             notSetUp ? AiSettingsText.NOT_SET_UP_NOTE : null,
             environment,
-            AiSettingsText.Privacy(routes, deny),
+            AiSettingsText.Privacy(textRoutes, deny, routes[TASKS.ToList().IndexOf(LlmTask.Transcription)]),
             deny,
             AiSettingsText.DENY_NOTE,
             isAdmin ? await ProviderViewsAsync() : [],
             tasks);
     }
 
+    // A speech model is billed by the second or the clip, not by tokens, so there is no estimate to give.
+    private static string PerHourLabel(LlmTask task, RoutedModel? primary)
+    {
+        if (primary == null)
+        {
+            return "No model";
+        }
+
+        return task == LlmTask.Transcription
+            ? "Billed by the provider"
+            : PerHourEstimate.Label(AiSettingsText.TaskKey(task), primary.Prices?.InputPerMillion, primary.Prices?.OutputPerMillion, primary.Where == ModelWhere.Local);
+    }
+
+    private static string? NoteOf(LlmTask task, RoutedModel? primary, bool usesDefault, bool isAdmin)
+    {
+        if (!isAdmin)
+        {
+            return null;
+        }
+
+        if (usesDefault)
+        {
+            return "Uses the default.";
+        }
+
+        return task == LlmTask.Transcription && primary == null ? AiSettingsText.TRANSCRIPTION_NOTE : null;
+    }
+
     private static TaskModelView TaskView(LlmTask task, TaskRoute? route, bool hasOwnModel, bool environment, bool isAdmin)
     {
         var key = AiSettingsText.TaskKey(task);
-        var usesDefault = task != LlmTask.Default && !hasOwnModel;
+        var usesDefault = task is not (LlmTask.Default or LlmTask.Transcription) && !hasOwnModel;
         var primary = route?.Primary;
         var fallback = route?.Fallback;
         return new TaskModelView(
@@ -114,8 +144,8 @@ public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore
             fallback?.ModelLabel,
             fallback?.ProviderName,
             fallback == null ? null : fallback.Where.ToString().ToLowerInvariant(),
-            primary == null ? "No model" : PerHourEstimate.Label(key, primary.Prices?.InputPerMillion, primary.Prices?.OutputPerMillion, primary.Where == ModelWhere.Local),
-            usesDefault && isAdmin ? "Uses the default." : null,
+            PerHourLabel(task, primary),
+            NoteOf(task, primary, usesDefault, isAdmin),
             task == LlmTask.Default && environment);
     }
 
