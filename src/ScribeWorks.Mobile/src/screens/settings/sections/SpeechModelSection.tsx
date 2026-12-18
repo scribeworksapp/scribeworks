@@ -93,7 +93,9 @@ function ModelRow() {
           />
         </SettingsAnchor>
 
-        {suggested ? <SuggestionRow choice={suggested} onSee={() => setPicking(true)} /> : null}
+        {suggested && !serverInEffect ? (
+          <SuggestionRow choice={suggested} onSee={() => setPicking(true)} />
+        ) : null}
 
         <View style={styles.actions} testID="speech-model-actions">
           {selectedState.status === 'downloading' ? (
@@ -150,7 +152,7 @@ function ModelRow() {
         ) : null}
       </View>
 
-      {missing && !phoneOnly ? (
+      {missing && !serverInEffect ? (
         <MissingDefaultNotice
           model={selected}
           missing={missing}

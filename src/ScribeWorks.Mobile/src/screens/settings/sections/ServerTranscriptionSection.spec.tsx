@@ -284,6 +284,34 @@ describe('Transcribe on your server', () => {
   });
 });
 
+describe('A switch that can not be saved', () => {
+  it('goes back and says so', async () => {
+    const { settings, set, wrapper } = setup(fakeOptions);
+    set.mockRejectedValueOnce(new Error('disk full'));
+    await render(<ServerTranscriptionSection />, { wrapper });
+    await fireEvent.press(switchRow());
+    expect(screen.getByText("Couldn't save that. Try again.")).toBeOnTheScreen();
+    expect(switchRow()).toHaveProp(
+      'accessibilityState',
+      expect.objectContaining({ checked: false }),
+    );
+    expect(settings.get().on).toBe(false);
+  });
+});
+
+describe('A cloud model the person agreed to', () => {
+  it('is marked Cloud and says where the audio is sent on to', async () => {
+    const agreed = { ...cloud, needsConsent: false };
+    const options = withModels([local, agreed], local.ref);
+    const { wrapper } = setup(options, { on: true, model: cloud.ref });
+    await render(<ServerTranscriptionSection />, { wrapper });
+    expect(screen.getByText(cloud.name)).toBeOnTheScreen();
+    expect(screen.getByText('Cloud')).toBeOnTheScreen();
+    const on = `It is then sent on to ${cloud.providerName} (${cloud.providerHost}).`;
+    expect(screen.getByText(on, { exact: false })).toBeOnTheScreen();
+  });
+});
+
 describe('Picking a model', () => {
   it('marks the model a recording gets, saves the pick and shows it', async () => {
     const options = withModels([local, otherLocal], local.ref);
@@ -345,7 +373,12 @@ describe('Speech model row beside it', () => {
 
     const server = setup(fakeOptions, { on: true });
     await thaiOnly(server.models);
-    await renderSpeech(server);
+    const { rerender } = await renderSpeech(server);
+    expect(screen.queryByTestId('model-missing-default')).not.toBeOnTheScreen();
+
+    server.models.state = () => ({ status: 'downloading', progress: 0.4 });
+    await rerender(<SpeechModelSection />);
+    expect(screen.getByTestId('speech-model-progress')).toBeOnTheScreen();
     expect(screen.queryByTestId('model-missing-default')).not.toBeOnTheScreen();
   });
 
