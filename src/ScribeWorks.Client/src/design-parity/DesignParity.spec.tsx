@@ -40,6 +40,7 @@ const views: {
   me: string;
   api: Record<string, string>;
   wait: string;
+  also?: string;
 }[] = [
   {
     name: 'w1-recordings',
@@ -54,6 +55,8 @@ const views: {
     me: 'me',
     api: { [`/api/recordings/${recordingId}`]: 'recording-page', '/api/tags': 'tags-page' },
     wait: 'Assume shared, three instances behind a load balancer.',
+    // The tag row has no tags in this recording, so it is the + Tag button, once the list of tags has been read.
+    also: 'Tag',
   },
   {
     name: 'w3-sign-in',
@@ -91,6 +94,8 @@ test.describe('design parity: W1–W5 in light and dark', () => {
         await mount(<DesignParityStory />, { hooksConfig: { route: view.route } });
 
         await expect(page.getByText(view.wait).first()).toBeVisible();
+        if (view.also)
+          await expect(page.getByRole('button', { name: view.also, exact: true })).toBeVisible();
         if (view.route === '/settings') await settleAdminNav(page);
         await expect(page).toHaveScreenshot(`${view.name}-${scheme}.png`, { fullPage: true });
       });
@@ -138,6 +143,7 @@ test.describe('design parity: W2 with an active transcript row', () => {
       });
       await mount(<DesignParityStory />, { hooksConfig: { route: `/recordings/${recordingId}` } });
 
+      await expect(page.getByRole('button', { name: 'Tag', exact: true })).toBeVisible();
       const row = page.getByText('Assume shared, three instances behind a load balancer.');
       await row.click();
       await expect(row.locator('xpath=ancestor::li')).toHaveAttribute('aria-current', 'true');
