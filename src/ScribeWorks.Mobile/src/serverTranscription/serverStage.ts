@@ -6,13 +6,10 @@ import {
   type RecordingsApi,
   type ServerRecordingPage,
 } from '../core/upload/RecordingsApi';
-import type { UploadSettings } from '../core/upload/UploadSettings';
 
 export interface ServerStageDeps {
   repo: RecordingsRepo;
   recordingsApi: RecordingsApi;
-  uploadSettings: UploadSettings;
-  removeFile: (uri: string) => Promise<void>;
   // Epoch ms, compared with server.checkAfter.
   now: () => number;
 }
@@ -23,8 +20,6 @@ export const WAITING_RECHECK_MS = 60_000;
 export const OFFLINE_RECHECK_MS = 30_000;
 // A server that still says it has no audio this soon after the audio went may just not have caught up yet.
 export const AUDIO_GRACE_MS = 60_000;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const deletedMessage =
   'This recording was deleted on the server, so there are no lines to wait for.';
@@ -51,7 +46,11 @@ export function createServerStage(deps: ServerStageDeps): Stage {
     });
   }
 
-  async function takeLines(rec: LocalRecording, page: ServerRecordingPage) {
+  async function takeLines(
+    rec: LocalRecording,
+    page: ServerRecordingPage,
+    end: Pick<LocalRecording, 'transcribeOn' | 'server'>,
+  ) {
     // Clear, then append, then one row update: dying after the first two leaves the row on_server and the next run
     // does them again from the start.
     await repo.clearSegments(rec.id);
@@ -64,34 +63,34 @@ export function createServerStage(deps: ServerStageDeps): Stage {
       await repo.clearSegments(rec.id);
       return;
     }
-    const modelLabel = page.transcription.modelLabel ?? rec.server?.modelLabel;
-    const stored = await repo.update(rec.id, {
+    // Keep audio is the upload stage's: it cleans up every uploaded row.
+    await repo.update(rec.id, {
       stage: 'uploaded',
       progress: 1,
       error: undefined,
       words: page.words,
       language: page.language,
       engine: page.engine,
-      server: {
-        state: 'done',
-        progressPct: 100,
-        ...(modelLabel ? { modelLabel } : {}),
-      },
+      ...end,
     });
-    await applyKeepAudio(stored);
   }
 
-  // Keep audio counts from the upload. A file that can't be removed now is left to the upload stage's own clean-up.
-  async function applyKeepAudio(rec: LocalRecording) {
-    const days = deps.uploadSettings.get().keepAudioDays;
-    if (days <= 0 || !rec.audioUri || !rec.uploadedAt) return;
-    if (now() - Date.parse(rec.uploadedAt) < days * DAY_MS) return;
-    try {
-      await deps.removeFile(rec.audioUri);
-      await repo.update(rec.id, { audioUri: null });
-    } catch {
-      // Still on the row: it is tried again.
+  // The server has this recording from before and nobody asked it to transcribe: its create answered with the recording
+  // it already had, for example after the app was installed again. Its lines are the recording's own, so the row becomes
+  // an ordinary uploaded one. Without lines the phone transcribes, and its transcript replaces the empty one.
+  async function takeEarlierOrTranscribe(rec: LocalRecording, page: ServerRecordingPage) {
+    if (page.segments.length > 0 || !rec.audioUri) {
+      await takeLines(rec, page, { transcribeOn: undefined, server: undefined });
+      return;
     }
+    await repo.update(rec.id, {
+      stage: 'queued',
+      progress: 0,
+      error: undefined,
+      transcribeOn: undefined,
+      server: undefined,
+      transcriptPending: true,
+    });
   }
 
   async function sendAgainOrFail(rec: LocalRecording, page: ServerRecordingPage) {
@@ -172,8 +171,16 @@ export function createServerStage(deps: ServerStageDeps): Stage {
       const status = page.transcription;
 
       switch (status.state) {
-        case 'done':
-          await takeLines(rec, page);
+        case 'done': {
+          const modelLabel = status.modelLabel ?? rec.server?.modelLabel;
+          await takeLines(rec, page, {
+            transcribeOn: rec.transcribeOn,
+            server: { state: 'done', progressPct: 100, ...(modelLabel ? { modelLabel } : {}) },
+          });
+          return;
+        }
+        case 'none':
+          await takeEarlierOrTranscribe(rec, page);
           return;
         case 'failed': {
           const message = status.errorLabel ?? failedFallback;
@@ -195,7 +202,7 @@ export function createServerStage(deps: ServerStageDeps): Stage {
           });
           return;
         default:
-          // 'none', or a state this build doesn't know: nothing says it is finished, so ask again later.
+          // A state this build doesn't know: nothing says it is finished, so ask again later.
           await repo.update(rec.id, {
             server: {
               ...(rec.server ?? { state: 'queued', progressPct: null }),

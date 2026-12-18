@@ -81,6 +81,22 @@ describe('useServerCheckKick', () => {
     expect(t.pipeline.kicks).toBe(2);
   });
 
+  it('waits for checkAfter before it kicks', async () => {
+    const t = setup();
+    await addRow(t.repo, 'on_server');
+    const [row] = await t.repo.list();
+    await t.repo.update(row.id, {
+      server: { state: 'running', progressPct: 10, checkAfter: Date.now() + 3500 },
+    });
+    await t.mount();
+
+    await t.advance(3000);
+    expect(t.pipeline.kicks).toBe(0);
+
+    await t.advance(1000);
+    expect(t.pipeline.kicks).toBe(1);
+  });
+
   it('does not kick in the background, and kicks again on return', async () => {
     const t = setup('background');
     await addRow(t.repo, 'on_server');

@@ -9,7 +9,8 @@ import {
   type ServerRecordingPage,
   type ServerTranscriptionStatus,
 } from '../core/upload/RecordingsApi';
-import { createFakeRecordingsApi, createFakeUploadSettings } from '../core/upload/fakeUpload';
+import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
+import { hasLocalAudioOnServer } from '../upload/audioHousekeeping';
 import {
   AUDIO_GRACE_MS,
   OFFLINE_RECHECK_MS,
@@ -19,7 +20,6 @@ import {
 } from './serverStage';
 
 const NOW = Date.parse('2026-12-18T10:00:00Z');
-const DAY = 24 * 60 * 60 * 1000;
 
 const status = (patch: Partial<ServerTranscriptionStatus>): ServerTranscriptionStatus => ({
   state: 'queued',
@@ -43,7 +43,6 @@ async function setup(
   options: {
     uploadedAt?: string;
     audioUri?: string | null;
-    keepAudioDays?: number;
   } = {},
 ) {
   const repo: RecordingsRepo = createMemoryRepo();
@@ -78,15 +77,10 @@ async function setup(
       return { ...template, segments: [], words: 0, ...page, transcription: answer };
     },
   };
-  const settings = createFakeUploadSettings();
-  await settings.set({ keepAudioDays: options.keepAudioDays ?? 30 });
-  const removed: string[] = [];
   let clock = NOW;
   const stage = createServerStage({
     repo,
     recordingsApi: api,
-    uploadSettings: settings,
-    removeFile: async (uri) => void removed.push(uri),
     now: () => clock,
   });
   const ctx: StageContext = {
@@ -100,7 +94,6 @@ async function setup(
     id: recording.id,
     stage,
     row,
-    removed,
     reads: () => reads,
     reply: (
       next: ServerTranscriptionStatus | ApiFailure,
@@ -217,62 +210,39 @@ describe('serverStage done', () => {
     expect(await t.repo.segments(t.id)).toEqual([]);
   });
 
-  it('keep audio: removes an old file after the lines are stored, and never before', async () => {
-    const t = await setup({ uploadedAt: new Date(NOW - 31 * DAY).toISOString() });
+  it('a finished row keeps its audio for the upload stage to clean up', async () => {
+    const t = await setup();
     t.reply(status({ state: 'done' }), { segments: lines, words: 2 });
-    const order: string[] = [];
-    const original = t.repo.update.bind(t.repo);
-    t.repo.update = async (id, patch) => {
-      order.push(patch.stage ?? (patch.audioUri === null ? 'audio-gone' : 'other'));
-      return original(id, patch);
-    };
 
     await t.run();
 
-    expect(t.removed).toEqual(['file:///a.m4a']);
-    expect((await t.row()).audioUri).toBeNull();
-    expect(order.indexOf('uploaded')).toBeLessThan(order.indexOf('audio-gone'));
+    expect((await t.row()).audioUri).toBe('file:///a.m4a');
+    expect(hasLocalAudioOnServer(await t.row())).toBe(true);
   });
 
-  it('keep audio: a young file stays, and so does any file when the setting is 0', async () => {
-    const young = await setup();
-    young.reply(status({ state: 'done' }), { segments: lines });
-    await young.run();
-    expect(young.removed).toEqual([]);
-    expect((await young.row()).audioUri).toBe('file:///a.m4a');
+  it('a recording the server had before, with lines, becomes an ordinary uploaded row', async () => {
+    const t = await setup();
+    t.reply(status({ state: 'none' }), { segments: lines, words: 2 });
 
-    const forever = await setup({
-      keepAudioDays: 0,
-      uploadedAt: new Date(NOW - 90 * DAY).toISOString(),
-    });
-    forever.reply(status({ state: 'done' }), { segments: lines });
-    await forever.run();
-    expect(forever.removed).toEqual([]);
+    await t.run();
+
+    const row = await t.row();
+    expect(row).toMatchObject({ stage: 'uploaded', words: 2, serverId: 'srv-1' });
+    expect(row.transcribeOn).toBeUndefined();
+    expect(row.server).toBeUndefined();
+    expect((await t.repo.segments(t.id)).map((s) => s.text)).toEqual(['Hello.', 'World.']);
   });
 
-  it('keep audio: a file that will not go leaves the finished row alone', async () => {
-    const t = await setup({ uploadedAt: new Date(NOW - 31 * DAY).toISOString() });
-    t.reply(status({ state: 'done' }), { segments: lines });
-    const failing = createServerStage({
-      repo: t.repo,
-      recordingsApi: {
-        ...createFakeRecordingsApi(),
-        getRecording: async () => ({
-          ...(await pageTemplate()),
-          segments: lines,
-          transcription: status({ state: 'done' }),
-        }),
-      },
-      uploadSettings: createFakeUploadSettings(),
-      removeFile: async () => {
-        throw new Error('disk');
-      },
-      now: () => NOW,
-    });
+  it('a recording the server had before, without lines, is transcribed by the phone and sent', async () => {
+    const t = await setup();
+    t.reply(status({ state: 'none' }));
 
-    await failing.run(await t.row(), t.ctx);
+    await t.run();
 
-    expect((await t.row()).stage).toBe('uploaded');
+    const row = await t.row();
+    expect(row).toMatchObject({ stage: 'queued', serverId: 'srv-1', transcriptPending: true });
+    expect(row.transcribeOn).toBeUndefined();
+    expect(row.server).toBeUndefined();
   });
 
   it('the app dying after the lines are stored but before the row moves leaves it on_server, and the next run takes them again', async () => {
@@ -339,8 +309,6 @@ describe('serverStage when the person acts during the read', () => {
           };
         },
       },
-      uploadSettings: createFakeUploadSettings(),
-      removeFile: async () => undefined,
       now: () => NOW,
     });
 
@@ -376,8 +344,6 @@ describe('serverStage when the person acts during the read', () => {
             return { ...template, transcription: answer };
           },
         },
-        uploadSettings: createFakeUploadSettings(),
-        removeFile: async () => undefined,
         now: () => NOW,
       });
 

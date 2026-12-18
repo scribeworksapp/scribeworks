@@ -53,7 +53,6 @@ import { createServerTranscriptionSettings } from './serverTranscriptionSettings
 import { createTranscriptionOptions } from './transcriptionOptions';
 import { withTranscribeOnStamp } from '../serverTranscription/withTranscribeOnStamp';
 import { createServerStage } from '../serverTranscription/serverStage';
-import { removeFile } from '../upload/deviceEdges';
 import { createAccount } from './account';
 import { createWebhooks } from './webhooks';
 import { createFileWindowStore } from '../speakers/fileWindowStore';
@@ -123,8 +122,6 @@ export function createServices(): Services {
   const serverStage = createServerStage({
     repo,
     recordingsApi: api,
-    uploadSettings,
-    removeFile,
     now: Date.now,
   });
   const pipeline = createPipeline({

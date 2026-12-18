@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import type { Pipeline } from '../core/pipeline/Pipeline';
+import { serverAccepts, type Pipeline } from '../core/pipeline/Pipeline';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
 import { WORKING_RECHECK_MS } from './serverStage';
 
-// While the app is in the foreground and a row waits on the server, kicks the pipeline on a steady beat, so the server
-// stage asks again as each row's checkAfter passes. The stage itself holds no timer. A kick that finds nothing due does
-// nothing.
+// While the app is in the foreground and a row waits on the server, looks on a steady beat for a row whose checkAfter has
+// passed and kicks the pipeline for it. The stage itself holds no timer. Only a due row kicks, because a kick also tries
+// every row that waits for something else.
 export function useServerCheckKick(
   repo: RecordingsRepo,
   pipeline: Pipeline,
@@ -18,9 +18,17 @@ export function useServerCheckKick(
     let beat: ReturnType<typeof setInterval> | null = null;
     let closed = false;
 
+    const kickWhenDue = () =>
+      void repo
+        .list()
+        .then((rows) => {
+          if (!closed && rows.some((r) => serverAccepts(r, Date.now()))) pipeline.kick();
+        })
+        .catch(() => undefined);
+
     const sync = () => {
       const wanted = foreground && waiting && !closed;
-      if (wanted && !beat) beat = setInterval(() => pipeline.kick(), intervalMs);
+      if (wanted && !beat) beat = setInterval(kickWhenDue, intervalMs);
       else if (!wanted && beat) {
         clearInterval(beat);
         beat = null;

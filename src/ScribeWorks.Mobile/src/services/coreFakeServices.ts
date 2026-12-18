@@ -107,8 +107,6 @@ export function createCoreFakeServices(): Services {
     serverStage: createServerStage({
       repo,
       recordingsApi: api,
-      uploadSettings,
-      removeFile: async () => undefined,
       now: () => Date.now(),
     }),
     diarizeStage: createFakeDiarizeStage(),
