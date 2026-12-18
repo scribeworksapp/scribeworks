@@ -2,8 +2,8 @@ using System.Text.Json.Nodes;
 
 namespace ScribeWorks.WebApi.Features.Webhooks.Delivery;
 
-// summary.ready: the recording, the name of the template the summary was written from and the names of the recording's tags. The summary text is never sent;
-// a receiver reads it from the recording's page.
+// summary.ready: the recording, the name of the template the summary was written from and the names of the recording's
+// tags. The summary text is never sent; a receiver reads it from the recording's page.
 public static class SummaryReadyBody
 {
     public const string TEMPLATE = "template";

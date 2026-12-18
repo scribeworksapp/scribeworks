@@ -194,7 +194,7 @@ public class RunnerTagsTests : RunnerFixture
         var other = await TagKit.AddAsync(person, "Roadmap", "Plans");
         await TagKit.PutOnAsync(person, id, other);
         Engine.TagIds = [tag];
-        _competing.Arm(id, tag);
+        _competing.Arm(person, id, tag);
 
         await RunAsync(id);
 
@@ -221,20 +221,24 @@ public class RunnerTagsTests : RunnerFixture
 
     private sealed class CompetingTagPut
     {
+        public HttpClient? Person { get; private set; }
+
         public Guid? RecordingId { get; private set; }
 
         public Guid? TagId { get; private set; }
 
         public bool Fired { get; set; }
 
-        public void Arm(Guid recordingId, Guid tagId)
+        public void Arm(HttpClient person, Guid recordingId, Guid tagId)
         {
+            Person = person;
             RecordingId = recordingId;
             TagId = tagId;
         }
 
         public void Reset()
         {
+            Person = null;
             RecordingId = null;
             TagId = null;
             Fired = false;
@@ -242,22 +246,19 @@ public class RunnerTagsTests : RunnerFixture
     }
 
     // When armed, the owner puts the tag on by hand just before the job's save, so the unique index refuses the model's row.
-    private sealed class CompetingTagInterceptor(IServiceScopeFactory scopes, CompetingTagPut armed, TimeProvider clock) : SaveChangesInterceptor
+    private sealed class CompetingTagInterceptor(CompetingTagPut armed) : SaveChangesInterceptor
     {
         private static readonly AsyncLocal<bool> Inside = new();
 
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            if (armed.RecordingId is { } recordingId && armed.TagId is { } tagId && !armed.Fired && !Inside.Value && eventData.Context is AppDbContext db
-                && db.ChangeTracker.Entries<RecordingTag>().Any(e => e.State == EntityState.Added && e.Entity.RecordingId == recordingId && e.Entity.TagId == tagId))
+            if (armed.Person is { } person && armed.RecordingId is { } recordingId && armed.TagId is { } tagId && !armed.Fired && !Inside.Value && eventData.Context is AppDbContext db
+                && db.ChangeTracker.Entries<RecordingTag>().Any(e => e.State == EntityState.Added && e.Entity.AddedBy == TagActor.Model && e.Entity.RecordingId == recordingId && e.Entity.TagId == tagId))
             {
                 Inside.Value = true;
                 try
                 {
-                    await using var scope = scopes.CreateAsyncScope();
-                    var other = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                    other.RecordingTags.Add(new RecordingTag { Id = Guid.NewGuid(), RecordingId = recordingId, TagId = tagId, AddedAt = clock.GetUtcNow(), AddedBy = TagActor.Person });
-                    await other.SaveChangesAsync(cancellationToken);
+                    await TagKit.PutOnAsync(person, recordingId, tagId);
                     armed.Fired = true;
                 }
                 finally

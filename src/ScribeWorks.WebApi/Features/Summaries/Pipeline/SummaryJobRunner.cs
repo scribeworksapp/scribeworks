@@ -6,7 +6,6 @@ using ScribeWorks.WebApi.Features.Summaries.Data;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Features.Tags;
-using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Summaries.Pipeline;
 
@@ -30,6 +29,9 @@ public sealed class SummaryJobRunner(
     TimeProvider clock) : ISummaryJobRunner
 {
     private const int RETRIES = 2;
+
+    // How many times the save is tried again when the owner puts the same tag on by hand at the same moment.
+    private const int MAX_TAG_RETRIES = 3;
 
     // D16: how long a job waits for its provider before it is tried again.
     public static readonly TimeSpan WaitBetweenTries = TimeSpan.FromMinutes(5);
@@ -189,7 +191,8 @@ public sealed class SummaryJobRunner(
 
     // The model's choice of tags goes in the same save as the version (C6), so a failed save changes neither. The owner can put the
     // same tag on by hand at this moment and the unique index then refuses the save: every tag row is dropped from the tracker,
-    // the live rows are read again, the changes are worked out again, and the summary, its version and its parts are saved once more.
+    // the live rows are read again, the changes are worked out again, and the summary, its version and its parts are saved once more
+    // (at most MAX_TAG_RETRIES times, then the error escapes).
     private async Task SaveWithTagsAsync(Summary summary, Guid ownerId, IReadOnlyList<Guid>? tagIds, DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (tagIds == null)
@@ -198,16 +201,20 @@ public sealed class SummaryJobRunner(
             return;
         }
 
-        await SummaryTags.ReplaceAsync(db, summary.RecordingId, ownerId, tagIds, now, cancellationToken);
-        try
+        var retries = 0;
+        while (true)
         {
-            await SaveAsync(summary, cancellationToken);
-        }
-        catch (DbUpdateException e) when (e.IsUniqueViolation())
-        {
-            SummaryTags.Forget(db);
             await SummaryTags.ReplaceAsync(db, summary.RecordingId, ownerId, tagIds, now, cancellationToken);
-            await SaveAsync(summary, cancellationToken);
+            try
+            {
+                await SaveAsync(summary, cancellationToken);
+                return;
+            }
+            catch (DbUpdateException e) when (e.IsUniqueViolation() && retries < MAX_TAG_RETRIES)
+            {
+                retries++;
+                SummaryTags.Forget(db);
+            }
         }
     }
 

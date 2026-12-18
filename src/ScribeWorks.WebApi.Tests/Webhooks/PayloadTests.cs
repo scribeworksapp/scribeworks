@@ -130,17 +130,19 @@ public class PayloadTests : WebhooksFixture
     [TestCase(WebhookScope.Server)]
     public async Task SummaryReady_ShouldCarryTheTagNames(WebhookScope scope)
     {
+        // The webhook is the admin's. A server webhook sees a member's recording, and the tags on it are the member's (Q8).
         var webhook = await Kit.WebhookAsync(await Kit.SeedWebhookAsync(ADMIN_EMAIL, w => w.Scope = scope));
-        var recordingId = await CreateAsync(Client, NewRequest($"payload-tags-{scope}"));
-        var roadmap = await TagKit.AddAsync(Client, $"Roadmap {scope}", "Plans");
-        var hiring = await TagKit.AddAsync(Client, $"Hiring {scope}");
-        var removed = await TagKit.AddAsync(Client, $"Removed {scope}");
+        var owner = scope == WebhookScope.Server ? ClientFor(await TestUsers.ApprovedAsync($"tags-{Guid.NewGuid():N}@example.test")) : Client;
+        var recordingId = await CreateAsync(owner, NewRequest($"payload-tags-{scope}"));
+        var roadmap = await TagKit.AddAsync(owner, $"Roadmap {scope}", "Plans");
+        var hiring = await TagKit.AddAsync(owner, $"Hiring {scope}");
+        var removed = await TagKit.AddAsync(owner, $"Removed {scope}");
         foreach (var tag in new[] { roadmap, hiring, removed })
         {
-            await TagKit.PutOnAsync(Client, recordingId, tag);
+            await TagKit.PutOnAsync(owner, recordingId, tag);
         }
 
-        (await Client.DeleteAsync($"/api/recordings/{recordingId}/tags/{removed}")).EnsureSuccessStatusCode();
+        (await owner.DeleteAsync($"/api/recordings/{recordingId}/tags/{removed}")).EnsureSuccessStatusCode();
 
         var body = await BuildAsync(EventTypes.SUMMARY_READY, recordingId, webhook, data: new() { ["template"] = "Meeting notes" });
 
