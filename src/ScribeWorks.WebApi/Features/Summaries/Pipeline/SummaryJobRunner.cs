@@ -23,6 +23,7 @@ public sealed class SummaryJobRunner(
     ITemplateCatalog templates,
     IDetector detector,
     ISummaryEngine engine,
+    ISummaryTitles titles,
     TimeProvider clock) : ISummaryJobRunner
 {
     private const int RETRIES = 2;
@@ -179,6 +180,7 @@ public sealed class SummaryJobRunner(
         summary.CurrentVersionNumber = summary.LatestVersionNumber;
         summary.State = SummaryState.Ready;
         await SaveAsync(summary, cancellationToken);
+        await titles.ApplyAsync(summary.RecordingId, result.SuggestedTitle, cancellationToken);
     }
 
     // What the job in hand uses, and what Detect found when it chose.

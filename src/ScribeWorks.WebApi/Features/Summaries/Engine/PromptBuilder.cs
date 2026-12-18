@@ -83,8 +83,8 @@ public static class PromptBuilder
         system.Append("Format rules:\n");
         if (askTitle)
         {
-            system.Append("- The first line is \"Title: <a short title for the recording, at most ").Append(SuggestedTitleParser.MAX_LENGTH)
-                .Append(" characters, in the transcript's language>\", before the first heading. It is not a section.\n");
+            system.Append("- The first line is \"Title: <a short title that says what the recording is about, at most ").Append(SuggestedTitleParser.MAX_LENGTH)
+                .Append(" characters, in the transcript's language>\", before the first heading. It is not a section. Name the subject, not the device, the date or the time.\n");
         }
         system.Append("- Use only the headings above. Under the first heading write a short paragraph; under the others write bullets.\n");
         system.Append("- Write every bullet in your own words, shorter than the transcript lines it covers. Never copy a transcript line.\n");
