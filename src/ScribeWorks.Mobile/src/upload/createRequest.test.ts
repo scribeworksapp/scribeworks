@@ -126,3 +126,32 @@ describe('transcription details', () => {
     expect(transcriptionDetails(rec as typeof finished)).toEqual(expected);
   });
 });
+
+describe('buildCreateRequest for a row the server transcribes', () => {
+  const transcribeOn = {
+    where: 'server' as const,
+    model: 'local/whisper-large-v3-turbo-int8',
+    modelLabel: 'Whisper large-v3-turbo · int8',
+  };
+
+  it('carries the model, no lines, no language or engine and no speakers, even with stray lines', () => {
+    const rec = { ...row('done'), language: undefined, engine: undefined, transcribeOn };
+    const request = buildCreateRequest(
+      rec,
+      [{ startMs: 0, endMs: 1, text: 'stray' }],
+      'Pixel 9',
+      turnsFourSpeakers,
+    );
+    expect(request.segments).toEqual([]);
+    expect(request.transcribeOn).toEqual({ where: 'server', model: transcribeOn.model });
+    expect(request).not.toHaveProperty('language');
+    expect(request).not.toHaveProperty('engine');
+    expect(request).not.toHaveProperty('speakers');
+    expect(request).not.toHaveProperty('transcription');
+  });
+
+  it('still refuses a phone row with no language or engine', () => {
+    const rec = { ...row('done'), language: undefined, engine: undefined };
+    expect(() => buildCreateRequest(rec, [], 'Pixel 9')).toThrow('no language or engine');
+  });
+});

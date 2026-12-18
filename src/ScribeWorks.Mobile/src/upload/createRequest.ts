@@ -1,4 +1,4 @@
-import type { LocalRecording, Segment, SpeakerTurn } from '../core/recordings/types';
+import type { LocalRecording, Segment, SpeakerTurn, TranscribeOn } from '../core/recordings/types';
 import type { LanguageSpan } from '../core/languages/spans';
 import type {
   CreateRecordingRequest,
@@ -61,6 +61,30 @@ export function transcriptionDetails(rec: LocalRecording): TranscriptionDetails 
   };
 }
 
+// The body of a row the server transcribes: no lines, no speakers, no language or engine (the server fills them in), and
+// the model the person asked for. Marks and the webhook choice go as they do for any row.
+function buildServerCreateRequest(
+  rec: LocalRecording,
+  { where, model }: TranscribeOn,
+  phoneName: string,
+): CreateRecordingRequest {
+  return {
+    sourceKind: rec.sourceKind,
+    sourceName: rec.sourceName,
+    externalId: rec.externalId,
+    title: rec.title,
+    recordedAt: rec.recordedAt,
+    durationMs: rec.durationMs,
+    phoneName,
+    segments: [],
+    sendToWebhooks: rec.sendToWebhooks,
+    transcribeOn: { where, model },
+    ...(rec.bookmarksMs?.length ? { bookmarksMs: rec.bookmarksMs } : {}),
+    ...(rec.startedFrom === 'lockScreen' ? { startedFrom: 'lockScreen' as const } : {}),
+    ...(rec.languages?.length ? { languages: spansWithin(rec.languages, rec.durationMs) } : {}),
+  };
+}
+
 // The C1 body of a row that finished transcribing. With C5 speakers done (and their turns), the body carries the
 // speakers block and each segment's speaker; otherwise neither. A row with spans sends them (K6).
 export function buildCreateRequest(
@@ -70,6 +94,7 @@ export function buildCreateRequest(
   turns?: SpeakerTurn[],
   transcription?: TranscriptionDetails,
 ): CreateRecordingRequest {
+  if (rec.transcribeOn) return buildServerCreateRequest(rec, rec.transcribeOn, phoneName);
   if (!rec.language || !rec.engine) {
     throw new Error('The transcript has no language or engine');
   }
