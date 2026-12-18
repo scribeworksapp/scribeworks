@@ -99,7 +99,7 @@ export function TabNotices({ page }: { page: RecordingPage }) {
     tryAgainOnServer: () => page.tryAgainOnServer(),
     transcribeOnPhone: () => page.transcribeOnPhone(),
   };
-  const [actionFailed, setActionFailed] = useState(false);
+  const [actionFailed, setActionFailed] = useState<string | null>(null);
   // A slow action keeps its button busy until the call returns, so a second tap can't start it again.
   const runAction = async (id: string, action: NoticeAction) => {
     if (busyRef.current) return;
@@ -115,13 +115,13 @@ export function TabNotices({ page }: { page: RecordingPage }) {
   const run = async (notice: RecordingNotice) => {
     if (notice.action) await runAction(notice.id, notice.action);
   };
-  // The server card shows when its own call fails, so the person is never left looking at a button that did nothing.
+  // The server card says why its own call failed, so the person is never left looking at a button that did nothing.
   const runServerAction = async (action: NoticeAction) => {
-    setActionFailed(false);
+    setActionFailed(null);
     try {
       await runAction(action.kind, action);
-    } catch {
-      setActionFailed(true);
+    } catch (error) {
+      setActionFailed(error instanceof Error ? error.message : "That didn't start. Try again.");
     }
   };
 
