@@ -1,5 +1,6 @@
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Features.Tags;
 
 namespace ScribeWorks.WebApi.Tests.Summaries.Engine;
 
@@ -144,5 +145,114 @@ public class SummaryEngineTests
             EngineFixtures.Meeting, transcript, EngineFixtures.Route(8192), EngineFixtures.Run(), [], new EngineFixtures.Recorder(), CancellationToken.None);
 
         result.Markdown.ShouldBe("## Key points\n- The plumber is coming on Thursday to fix the tap [01:00]\n");
+    }
+
+    private static readonly Guid BoardId = Guid.NewGuid();
+
+    private static TranscriptInput Offering(TranscriptInput transcript)
+        => transcript with { Tags = [new(BoardId, "Board", "Board meetings."), new(Guid.NewGuid(), "Hiring", "Interviews.")] };
+
+    private static Task<EngineResult> RunAsync(ScriptedLlmClient client, TranscriptInput transcript, int context = 8192)
+        => new SummaryEngine(client).SummariseAsync(
+            EngineFixtures.Meeting, transcript, EngineFixtures.Route(context), EngineFixtures.Run(), [], new EngineFixtures.Recorder(), CancellationToken.None);
+
+    [Test]
+    public async Task Summarise_WhenTagsChosen_ShouldGiveTheirIdsAndLeaveNoLineInTheMarkdown()
+    {
+        var client = new ScriptedLlmClient((_, _) => "Title: Weekly\nTags: board\n" + Done);
+
+        var result = await RunAsync(client, Offering(EngineFixtures.Transcript(5)));
+
+        result.TagIds.ShouldBe([BoardId]);
+        result.SuggestedTitle.ShouldBe("Weekly");
+        result.Markdown.ShouldNotContain("Tags:");
+        result.Markdown.ShouldStartWith("## Overview");
+    }
+
+    [Test]
+    public async Task Summarise_WhenTagsComeBeforeTheTitleWithBlankLines_ShouldReadBoth()
+    {
+        var client = new ScriptedLlmClient((_, _) => "\nTags: Board\n\n\nTitle: Weekly\n\n" + Done);
+
+        var result = await RunAsync(client, Offering(EngineFixtures.Transcript(5)));
+
+        result.SuggestedTitle.ShouldBe("Weekly");
+        result.TagIds.ShouldBe([BoardId]);
+        result.Markdown.TrimStart().ShouldStartWith("## Overview");
+    }
+
+    [Test]
+    public async Task Summarise_WhenNoTagsLine_ShouldGiveNull()
+    {
+        var client = new ScriptedLlmClient((_, _) => Done);
+
+        var result = await RunAsync(client, Offering(EngineFixtures.Transcript(5)));
+
+        result.TagIds.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Summarise_WhenNoTagsWereOffered_ShouldGiveNullAndLeaveALineAlone()
+    {
+        var client = new ScriptedLlmClient((_, _) => "Tags: Board\n" + Done);
+
+        var result = await RunAsync(client, EngineFixtures.Transcript(5));
+
+        result.TagIds.ShouldBeNull();
+        client.Calls[0][0].Content.ShouldNotContain("Tags");
+    }
+
+    [Test]
+    public async Task Summarise_WhenTagsListIsEmpty_ShouldGiveNull()
+    {
+        var transcript = EngineFixtures.Transcript(60);
+        var plainClient = new ScriptedLlmClient((_, _) => Done);
+        var plain = await RunAsync(plainClient, transcript);
+        var client = new ScriptedLlmClient((_, _) => "Tags: Board\n" + Done);
+
+        var result = await RunAsync(client, transcript with { Tags = [] });
+
+        result.TagIds.ShouldBeNull();
+        client.Calls[0][0].Content.ShouldNotContain("Tags");
+        result.Parts.ShouldBe(plain.Parts);
+    }
+
+    [Test]
+    public async Task Summarise_WhenNoneFit_ShouldGiveAnEmptyList()
+    {
+        var client = new ScriptedLlmClient((_, _) => "Tags: none\n" + Done);
+
+        var result = await RunAsync(client, Offering(EngineFixtures.Transcript(5)));
+
+        result.TagIds.ShouldNotBeNull();
+        result.TagIds.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Summarise_InParts_ShouldAskForTagsOnlyInTheFinalCombine()
+    {
+        var client = new ScriptedLlmClient((_, n) => n <= 2 ? "notes [00:10]" : "Tags: Board\n" + Done);
+
+        var result = await RunAsync(client, Offering(EngineFixtures.Transcript(40)));
+
+        client.Calls.Count.ShouldBeGreaterThan(2);
+        client.Calls.Take(client.Calls.Count - 1).ShouldAllBe(c => !c[0].Content.Contains("Tags"));
+        client.Calls[^1][0].Content.ShouldContain("The second line is \"Tags:");
+        result.TagIds.ShouldBe([BoardId]);
+    }
+
+    [Test]
+    public async Task Summarise_With50LongTagsOnASmallModel_ShouldSplitTheTranscriptMore()
+    {
+        var plain = EngineFixtures.Transcript(60);
+        var tagged = plain with
+        {
+            Tags = Enumerable.Range(0, 50).Select(i => new TagOption(Guid.NewGuid(), "Tag " + i, new string('d', 200))).ToList(),
+        };
+
+        var without = await RunAsync(new ScriptedLlmClient((_, _) => Done), plain);
+        var with = await RunAsync(new ScriptedLlmClient((_, _) => Done), tagged);
+
+        with.Parts.ShouldBeGreaterThan(without.Parts);
     }
 }
