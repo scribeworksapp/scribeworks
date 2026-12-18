@@ -55,7 +55,6 @@ public class ServerTranscriptionJourneyTests : ServerJourneyFixture
         var done = await StatusAsync(phone, id);
         (done["state"]!.GetValue<string>(), done["whereLabel"]!.GetValue<string>()).ShouldBe(("done", "Transcribed on the server · Whisper large-v3-turbo · int8"));
         (await LinesAsync(phone, id)).ShouldBe(SCRIPT.Take(PhraseCount));
-        await WaitForSpeakersAsync(id);
         await WaitAsync(async () => Jobs.Summaries.Count == 1);
         Jobs.Events.Count(e => e.Type == EventTypes.TRANSCRIPT_READY && e.RecordingId == id).ShouldBe(1);
         var usage = (await UsageOfAsync(id)).ShouldHaveSingleItem();
@@ -115,7 +114,6 @@ public class ServerTranscriptionJourneyTests : ServerJourneyFixture
         (await StatusAsync(phone, id))["state"]!.GetValue<string>().ShouldBe("done");
         Jobs.Events.Count(e => e.Type == EventTypes.TRANSCRIPT_READY && e.RecordingId == id).ShouldBe(1);
         (await UsageOfAsync(id)).Count.ShouldBe(1);
-        await WaitForSpeakersAsync(id);
     }
 
     [Test]
@@ -142,7 +140,9 @@ public class ServerTranscriptionJourneyTests : ServerJourneyFixture
         // Whisper models get the phone's thin-phrase retry, which splits a phrase and sends the parts too.
         Speech.Seen.Count.ShouldBeGreaterThanOrEqualTo(PhraseCount);
         Speech.Seen.ShouldAllBe(r => r.Uri.ToString() == $"{PROVIDER_BASE}/audio/transcriptions" && r.Authorization == $"Bearer {KEY}" && r.Field("model") == CLOUD_MODEL);
-        (await LinesAsync(phone, id)).ShouldAllBe(line => line.StartsWith("Cloud line "));
+        var lines = await LinesAsync(phone, id);
+        lines.Length.ShouldBe(PhraseCount);
+        lines.ShouldAllBe(line => line.StartsWith("Cloud line "));
         (await StatusAsync(phone, id))["whereLabel"]!.GetValue<string>().ShouldStartWith("Transcribed on the server");
         var usage = (await UsageOfAsync(id)).ShouldHaveSingleItem();
         (usage.Task, usage.Where, usage.ProviderId, usage.ProviderName).ShouldBe((LlmTask.Transcription, ModelWhere.Cloud, providerId, "Speech host"));
@@ -157,7 +157,7 @@ public class ServerTranscriptionJourneyTests : ServerJourneyFixture
         var (providerId, cloudRef) = await OfferCloudAsync(allowed: false);
         using var phone = await MemberAsync("journey-cloudoff");
         await ConsentAsync(phone, providerId);
-        (await OptionsAsync(phone)).Models.ShouldAllBe(m => m.Where == "server");
+        (await OptionsAsync(phone)).Models.Select(m => m.Ref).ShouldBe([TURBO_REF]);
 
         var id = await RecordedAsync(phone, "journey-cloudoff-1", cloudRef);
         await WaitForDoneAsync(id);

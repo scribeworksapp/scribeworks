@@ -225,8 +225,15 @@ public abstract class ServerJourneyFixture : JobsFixture
 
     protected Task<List<LlmCall>> UsageOfAsync(Guid id) => QueryAsync(db => db.LlmCalls.AsNoTracking().Where(c => c.RecordingId == id).ToListAsync());
 
-    protected async Task WaitForDoneAsync(Guid id) => await WaitForAsync(id, r => r.TranscribeState == Features.Transcription.Data.TranscribeState.Done);
+    // Done is written before the job's follow-ups run. Waiting for them too means a test can read the usage row, and no speakers run is
+    // left for the next test to find.
+    protected async Task WaitForDoneAsync(Guid id)
+    {
+        await WaitForAsync(id, r => r.TranscribeState == Features.Transcription.Data.TranscribeState.Done);
+        await AssertUsageRowsAsync(1, id);
+        await WaitForSpeakersAsync(id);
+    }
 
-    protected async Task WaitForSpeakersAsync(Guid id)
+    private async Task WaitForSpeakersAsync(Guid id)
         => await WaitAsync(async () => (await ReadSpeakersAsync(id)).State == Features.Speakers.Data.SpeakersState.Done);
 }
