@@ -9,16 +9,29 @@ namespace ScribeWorks.WebApi.Features.Transcription.Files;
 internal sealed class ModelDownloadRun(
     LocalSpeechModel model,
     IModelBucket? bucket,
-    HttpClient http,
+    Func<HttpClient> openHuggingFace,
     Func<int, Task> onPercent)
 {
     private const int BUFFER_BYTES = 1 << 20;
     public const string PART_SUFFIX = ".part";
 
+    private HttpClient? _http;
     private long _finishedBytes;
     private int _lastPercent = -1;
 
     public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await FetchMissingAsync(cancellationToken);
+        }
+        finally
+        {
+            _http?.Dispose();
+        }
+    }
+
+    private async Task FetchMissingAsync(CancellationToken cancellationToken)
     {
         var folder = SpeechModelFolder.Of(model);
         Directory.CreateDirectory(folder);
@@ -84,8 +97,9 @@ internal sealed class ModelDownloadRun(
 
     private async Task FromHuggingFaceAsync(string temp, ModelFile file, CancellationToken cancellationToken)
     {
+        _http ??= openHuggingFace();
         using var request = new HttpRequestMessage(HttpMethod.Get, file.Url);
-        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
         await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
         await WriteAndCheckAsync(temp, file, (destination, token) => body.CopyToAsync(destination, BUFFER_BYTES, token), cancellationToken);

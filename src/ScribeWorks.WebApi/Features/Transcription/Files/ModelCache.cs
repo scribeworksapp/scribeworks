@@ -129,10 +129,8 @@ public sealed partial class ModelCache(
         }
 
         RemoveLeftovers(model);
-        using var http = httpClients.CreateClient(HTTP_CLIENT_NAME);
-        http.Timeout = Timeout.InfiniteTimeSpan;
         var lastStep = -1;
-        var run = new ModelDownloadRun(model, buckets.Bucket, http, async percent =>
+        var run = new ModelDownloadRun(model, buckets.Bucket, OpenHuggingFace, async percent =>
         {
             progress?.Report(percent);
             if (percent / LIVE_STEP_PERCENT > lastStep)
@@ -152,6 +150,14 @@ public sealed partial class ModelCache(
             _downloading.TryRemove(model.Id, out _);
             await NotifyAsync();
         }
+    }
+
+    // A download of several gigabytes must not hit the client's default timeout.
+    private HttpClient OpenHuggingFace()
+    {
+        var http = httpClients.CreateClient(HTTP_CLIENT_NAME);
+        http.Timeout = Timeout.InfiniteTimeSpan;
+        return http;
     }
 
     // Temporary files that a stopped run left behind. Nothing else writes in the folder while the lock file is held.

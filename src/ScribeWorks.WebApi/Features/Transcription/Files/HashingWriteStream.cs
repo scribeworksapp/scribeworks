@@ -38,9 +38,12 @@ internal sealed class HashingWriteStream(Stream inner, Func<long, ValueTask> onW
     public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
         => WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
 
+    // Stream makes these two abstract; the sync write is refused so nothing can skip the hash.
+#pragma warning disable AG0022 // Stream's own contract has the sync and async pairs.
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException("Write asynchronously.");
 
     public override void Flush() => inner.Flush();
+#pragma warning restore AG0022
 
     public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
 

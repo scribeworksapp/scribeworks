@@ -21,11 +21,20 @@ public sealed partial class ModelDownloads(IModelCache cache, IHostApplicationLi
 
     public int? Progress(string modelId) => _running.TryGetValue(modelId, out var percent) ? percent : null;
 
+    // Only a download that still runs has a percent, and it never goes back (progress reports can arrive out of order).
+    private void Advance(string modelId, int percent)
+    {
+        if (_running.TryGetValue(modelId, out var current) && percent > current)
+        {
+            _running.TryUpdate(modelId, percent, current);
+        }
+    }
+
     private async Task RunAsync(LocalSpeechModel model)
     {
         try
         {
-            await cache.EnsureLocalAsync(model, new Progress<int>(percent => _running[model.Id] = percent), lifetime.ApplicationStopping);
+            await cache.EnsureLocalAsync(model, new Progress<int>(percent => Advance(model.Id, percent)), lifetime.ApplicationStopping);
         }
         catch (OperationCanceledException) when (lifetime.ApplicationStopping.IsCancellationRequested)
         {

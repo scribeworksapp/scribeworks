@@ -35,7 +35,7 @@ public sealed class S3ModelBucket : IModelBucket, IDisposable
     {
         await using var content = await _store.OpenReadAsync(Key(modelId, file), cancellationToken)
             ?? throw new FileNotFoundException("The bucket does not hold this model file.", Key(modelId, file));
-        await content.Stream.CopyToAsync(destination, 1 << 20, cancellationToken);
+        await content.Content.CopyToAsync(destination, 1 << 20, cancellationToken);
     }
 
     public async Task UploadAsync(string modelId, string file, Stream content, CancellationToken cancellationToken)
