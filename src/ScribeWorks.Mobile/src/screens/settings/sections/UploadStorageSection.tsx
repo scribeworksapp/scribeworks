@@ -35,27 +35,29 @@ function useSaveFailed() {
 const uploadAudioDescription = 'Off keeps audio on this phone; only text is sent';
 const uploadAudioServerNote = 'On for every recording while server transcription is on';
 
-// P5 words the same switch for someone setting up: what it buys them.
+// P5 words the same switch for someone setting up: what it buys them. While the server transcribes, every recording's audio
+// goes to it, so the switch shows on and locked, and the person's own setting is kept for when that ends.
 function UploadAudioRow({ inStep }: { inStep?: boolean }) {
   const uploadSettings = useUploadSettings();
   const turnOff = useUploadAudioSwitch();
   const { inEffect } = useServerTranscription();
-  const showServerNote = inEffect && !inStep;
-  const description = inStep
-    ? 'So you can play it on the web'
-    : showServerNote
-      ? uploadAudioServerNote
+  const description = inEffect
+    ? uploadAudioServerNote
+    : inStep
+      ? 'So you can play it on the web'
       : uploadAudioDescription;
   return (
     <>
       <SettingsRow
         title="Upload audio"
         description={description}
-        wrapDescription={showServerNote}
+        wrapDescription={inEffect}
         right={
           <Toggle
             accessibilityLabel="Upload audio"
-            value={uploadSettings.get().uploadAudio}
+            accessibilityHint={inEffect ? uploadAudioServerNote : undefined}
+            value={inEffect || uploadSettings.get().uploadAudio}
+            disabled={inEffect}
             onChange={turnOff.onChange}
             onError={turnOff.onError}
           />

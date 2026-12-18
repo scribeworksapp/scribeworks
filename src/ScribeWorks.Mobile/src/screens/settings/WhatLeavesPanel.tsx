@@ -97,7 +97,7 @@ export function WhatLeavesPanel() {
         >
           {`Your server sends the audio to ${cloud.providerName ?? 'a cloud provider'}${
             cloud.providerHost ? ` (${cloud.providerHost})` : ''
-          } to be transcribed, because you picked a cloud model.`}
+          }${cloud.passesOn ? ', which passes it to the company that runs the model,' : ''} to be transcribed, because you picked a cloud model.`}
         </Text>
       ) : null}
       <Text style={[type.meta, { color: colors.inkMuted }]}>

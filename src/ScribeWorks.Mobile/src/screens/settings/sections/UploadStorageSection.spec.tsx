@@ -125,12 +125,16 @@ describe('What leaves this phone row', () => {
 
 describe('Upload audio note', () => {
   const note = 'On for every recording while server transcription is on';
-  const renderWith = (on: boolean, options: TranscriptionOptions | null) =>
+  const renderWith = (
+    on: boolean,
+    options: TranscriptionOptions | null,
+    uploadSettings = createFakeUploadSettings(),
+  ) =>
     render(
       <ToastProvider>
         <ServicesProvider
           overrides={{
-            uploadSettings: createFakeUploadSettings(),
+            uploadSettings,
             serverTranscriptionSettings: createFakeServerTranscriptionSettings({ on }),
             transcriptionOptions: {
               get: () => options,
@@ -150,8 +154,19 @@ describe('Upload audio note', () => {
     expect(screen.getByText(note)).toBeOnTheScreen();
   });
 
+  it('UploadAudio_ServerTranscribes_IsOnAndLockedAndKeepsTheOwnSetting', async () => {
+    const uploadSettings = createFakeUploadSettings();
+    await uploadSettings.set({ uploadAudio: false });
+    await renderWith(true, fakeOptions, uploadSettings);
+    const toggle = screen.getByRole('switch', { name: 'Upload audio' });
+    expect(toggle).toBeChecked();
+    expect(toggle).toBeDisabled();
+    expect(uploadSettings.get().uploadAudio).toBe(false);
+  });
+
   it('UploadAudioNote_ServerOffOrNotOffered_KeepsTheUsualNote', async () => {
     await renderWith(false, fakeOptions);
+    expect(screen.getByRole('switch', { name: 'Upload audio' })).toBeEnabled();
     expect(screen.getByText('Off keeps audio on this phone; only text is sent')).toBeOnTheScreen();
   });
 

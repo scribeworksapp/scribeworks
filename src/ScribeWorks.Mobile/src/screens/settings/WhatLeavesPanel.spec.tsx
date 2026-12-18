@@ -74,12 +74,18 @@ describe('WhatLeavesPanel while the server transcribes', () => {
     expect(screen.queryByTestId(whatLeavesTestIds.cloudNotice)).toBeNull();
   });
 
-  it('WhatLeavesPanel_CloudModel_NamesTheProviderFromTheOption', async () => {
-    const agreed = { ...cloud, needsConsent: false, providerName: 'Example Cloud' };
+  it.each([
+    [false, 'Example Cloud (openrouter.ai) to be transcribed'],
+    [
+      true,
+      'Example Cloud (openrouter.ai), which passes it to the company that runs the model, to be transcribed',
+    ],
+  ])('WhatLeavesPanel_CloudModel_NamesWhoGetsTheAudio (passes on: %s)', async (passesOn, who) => {
+    const agreed = { ...cloud, needsConsent: false, providerName: 'Example Cloud', passesOn };
     await renderPanel(withModels([local, agreed], agreed.ref), { on: true, model: agreed.ref });
 
     expect(await screen.findByTestId(whatLeavesTestIds.cloudNotice)).toHaveTextContent(
-      'Your server sends the audio to Example Cloud (openrouter.ai) to be transcribed, because you picked a cloud model.',
+      `Your server sends the audio to ${who}, because you picked a cloud model.`,
     );
   });
 
