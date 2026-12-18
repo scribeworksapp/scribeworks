@@ -47,7 +47,10 @@ public static partial class SuggestedTagsParser
                 continue;
             }
 
-            var tag = offered.FirstOrDefault(o => Clean(o.Name).Equals(name, StringComparison.OrdinalIgnoreCase));
+            // An exact copy wins over a name that only cleans to the same text ("Acme" and "Acme.").
+            var trimmed = piece.Trim();
+            var tag = offered.FirstOrDefault(o => o.Name.Equals(trimmed, StringComparison.OrdinalIgnoreCase))
+                ?? offered.FirstOrDefault(o => Clean(o.Name).Equals(name, StringComparison.OrdinalIgnoreCase));
             if (tag != null && !chosen.Contains(tag.Id) && chosen.Count < MAX_TAGS)
             {
                 chosen.Add(tag.Id);

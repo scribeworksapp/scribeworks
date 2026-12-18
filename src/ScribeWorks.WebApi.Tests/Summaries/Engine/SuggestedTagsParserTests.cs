@@ -81,6 +81,16 @@ public class SuggestedTagsParserTests
     }
 
     [Test]
+    public void Extract_WhenTwoOfferedNamesCleanTheSame_ShouldPreferTheExactCopy()
+    {
+        var plain = new TagOption(Guid.NewGuid(), "Acme", "d");
+        var dotted = new TagOption(Guid.NewGuid(), "Acme.", "d");
+
+        SuggestedTagsParser.Extract("Tags: Acme.\n" + Body, [plain, dotted]).TagIds.ShouldBe([dotted.Id]);
+        SuggestedTagsParser.Extract("Tags: Acme\n" + Body, [dotted, plain]).TagIds.ShouldBe([plain.Id]);
+    }
+
+    [Test]
     public void Extract_WhenNameHasAColon_ShouldMatchIt()
     {
         var (_, ids) = SuggestedTagsParser.Extract("Tags: 1:1\n" + Body, Offered);

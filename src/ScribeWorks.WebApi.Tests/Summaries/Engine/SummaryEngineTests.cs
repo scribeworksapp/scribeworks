@@ -203,6 +203,21 @@ public class SummaryEngineTests
     }
 
     [Test]
+    public async Task Summarise_WhenTagsListIsEmpty_ShouldGiveNull()
+    {
+        var transcript = EngineFixtures.Transcript(60);
+        var plainClient = new ScriptedLlmClient((_, _) => Done);
+        var plain = await RunAsync(plainClient, transcript);
+        var client = new ScriptedLlmClient((_, _) => "Tags: Board\n" + Done);
+
+        var result = await RunAsync(client, transcript with { Tags = [] });
+
+        result.TagIds.ShouldBeNull();
+        client.Calls[0][0].Content.ShouldNotContain("Tags");
+        result.Parts.ShouldBe(plain.Parts);
+    }
+
+    [Test]
     public async Task Summarise_WhenNoneFit_ShouldGiveAnEmptyList()
     {
         var client = new ScriptedLlmClient((_, _) => "Tags: none\n" + Done);
