@@ -88,8 +88,8 @@ async function renderSheet(
       />
     </ServicesProvider>
   );
-  await render(view(store.get()!));
-  return { api, store, onPick, onClose };
+  const { unmount } = await render(view(store.get()!));
+  return { api, store, onPick, onClose, unmount };
 }
 
 const agree = () => fireEvent.press(screen.getByRole('button', { name: 'Send to OpenRouter' }));
@@ -136,6 +136,34 @@ describe('ServerModelSheet', () => {
     expect(screen.queryByText('Best fit')).toBeNull();
     await fireEvent.press(screen.getByRole('radio', { name: 'Cohere Transcribe' }));
     expect(onPick).toHaveBeenCalledWith(cohere);
+  });
+
+  it('reads the badges out with the detail', async () => {
+    await renderSheet([local, cohere, cloud]);
+    expect(screen.getByRole('radio', { name: local.name })).toHaveProp(
+      'accessibilityHint',
+      expect.stringMatching(/Best fit.*Default/),
+    );
+    expect(screen.getByRole('radio', { name: cloud.name })).toHaveProp(
+      'accessibilityHint',
+      expect.stringMatching(/^Cloud · /),
+    );
+  });
+
+  it('picks nothing when the screen goes while the OK is being saved', async () => {
+    const { api, onPick, unmount } = await renderSheet();
+    let saved = () => {};
+    const giveConsent = api.giveConsent.bind(api);
+    api.giveConsent = async (id) => {
+      await new Promise<void>((resolve) => (saved = resolve));
+      return giveConsent(id);
+    };
+    await fireEvent.press(screen.getByRole('radio', { name: cloud.name }));
+    await agree();
+    await unmount();
+    await act(async () => saved());
+    expect(api.consents).toEqual([providerId]);
+    expect(onPick).not.toHaveBeenCalled();
   });
 
   it('picks a server model at once', async () => {

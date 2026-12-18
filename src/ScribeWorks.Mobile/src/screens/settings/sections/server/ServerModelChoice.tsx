@@ -22,7 +22,7 @@ export function ServerModelChoice({
       shape="row"
       accessibilityRole="radio"
       accessibilityLabel={model.name}
-      accessibilityHint={detail}
+      accessibilityHint={[...badges.map((badge) => badge.text), detail].join(' · ')}
       accessibilityState={{ selected, disabled }}
       haptic="selection"
       disabled={disabled}

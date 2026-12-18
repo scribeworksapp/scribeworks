@@ -26,9 +26,8 @@ import {
 export interface CloudConsentSheetProps {
   open: boolean;
   onClose: () => void;
-  // The cloud model the person picked, and the server that sends the audio on.
+  // The cloud model the person picked.
   model: SpeechModelOption;
-  serverHost: string;
   // "Send to <provider>": records consent for that provider. A rejection keeps the sheet open with the reason.
   onAgree: () => Promise<void>;
   // "Use a server model": closes and keeps the person on a model that runs on the server. Left out when the server offers
@@ -82,6 +81,7 @@ export function CloudConsentSheet({
       open={open}
       onClose={onClose}
       title={consentTitle(model)}
+      scroll
       testID="cloud-consent-sheet"
     >
       <View style={styles.body}>

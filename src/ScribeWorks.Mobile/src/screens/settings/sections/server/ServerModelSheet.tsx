@@ -45,7 +45,7 @@ export function ServerModelSheet({
   const { transcriptionApi, transcriptionOptions } = useServices();
   const models = useModelStore();
   const [asking, setAsking] = useState<SpeechModelOption | null>(null);
-  // Bumped by anything that ends the question: a dismissal, a decline, the sheet closing. An answer that arrives after it
+  // Bumped by anything that ends the question: a dismissal, a decline, the sheet closing or leaving the screen. An answer that arrives after it
   // picks nothing.
   const round = useRef(0);
   const cancel = useCallback(() => {
@@ -55,6 +55,12 @@ export function ServerModelSheet({
   useEffect(() => {
     if (!open) cancel();
   }, [open, cancel]);
+  useEffect(
+    () => () => {
+      round.current += 1;
+    },
+    [],
+  );
 
   const on = onCodes(models.languages());
   const groups = pickerGroups(options, on);
@@ -137,7 +143,6 @@ export function ServerModelSheet({
             onClose();
           }}
           model={asking}
-          serverHost={options.serverHost}
           onAgree={() => agree(asking)}
           onUseServerModel={hasServerModel ? cancel : undefined}
         />
