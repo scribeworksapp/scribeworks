@@ -11,12 +11,18 @@ namespace ScribeWorks.WebApi.Tests.Transcription.Admin;
 // The admin page and the answer of every write against the goldens the web page is built on. The server is arranged so that no label
 // the goldens have is empty: a default, two instances and a run this week.
 [TestFixture]
-public class AdminShapeTests : LocalAdminFixture
+public class AdminShapeTests : CloudAdminFixture
 {
     [SetUp]
     public async Task ArrangeABusyServer()
     {
         OnInstance(TURBO, PARAKEET);
+
+        // A provider the goldens name, with a price on its model, and the hosted model added and offered.
+        await OpenRouterAsync(ProviderId);
+        OpenRouterIs(("openai/whisper-1", "Whisper", "0.0001"));
+        await AllowCloudAsync(true);
+        await AddOfferedAsync(ProviderId, "openai/whisper-1");
         (await OfferAsync("local/" + TURBO, true)).EnsureSuccessStatusCode();
         (await DefaultAsync("local/" + TURBO)).EnsureSuccessStatusCode();
         var ids = new[] { await NewRecordingAsync("shape-a"), await NewRecordingAsync("shape-b") };
