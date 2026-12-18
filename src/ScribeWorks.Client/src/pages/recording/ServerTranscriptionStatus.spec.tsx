@@ -174,6 +174,42 @@ test('Retry_FailsAgainBeforeThePageSawItRun_ShowsTheNewFailureAndTryAgain', asyn
   await expect(status.getByRole('button', { name: 'Try again' })).toBeEnabled();
 });
 
+test('Retry_StillOutWhenThePageMovesToAnotherRecording_SaysNothingThere', async ({
+  mount,
+  page,
+}) => {
+  const other = {
+    ...failed,
+    id: '7d2c9b14-3e5f-4a68-8b01-c4d5e6f70819',
+    transcription: { ...failed.transcription, errorLabel: 'The audio could not be read.' },
+  };
+  await serveRecording(page, failed.id, failed);
+  await serveRecording(page, other.id, other);
+  const retry = await serveRetry(
+    page,
+    failed.id,
+    { status: 409, json: { error: 'transcript_busy' } },
+    true,
+  );
+  const component = await mount(<RecordingPageStory />, routeFor(failed));
+  const status = component.getByTestId('server-transcription-status');
+  await status.getByRole('button', { name: 'Try again' }).click();
+  await expect(status.getByRole('button', { name: 'Trying again…' })).toBeVisible();
+
+  await page.evaluate(
+    (to) => (window as unknown as { goTo: (to: string) => void }).goTo(to),
+    `/recordings/${other.id}`,
+  );
+  await expect(status).toContainText('The audio could not be read.');
+  await expect(status.getByRole('button', { name: 'Try again' })).toBeEnabled();
+  const answered = page.waitForResponse(`**/api/recordings/${failed.id}/transcription`);
+  retry.release();
+  await (await answered).finished();
+
+  await expect(status.getByRole('alert')).toHaveCount(0);
+  await expect(status).toContainText('The audio could not be read.');
+});
+
 for (const [code, words] of [
   ['transcript_busy', 'This recording is being worked on right now.'],
   ['no_audio_on_server', 'The server does not have the audio of this recording.'],
@@ -216,6 +252,7 @@ test('Retry_AViewer_SeesNoTryAgain', async ({ mount, page }) => {
   const status = component.getByTestId('server-transcription-status');
 
   await expect(status).toContainText(failed.transcription.errorLabel!);
+  await expect(status).toContainText('The owner can also transcribe it on their phone.');
   await expect(status.getByRole('button')).toHaveCount(0);
 });
 
@@ -250,6 +287,11 @@ test('Status_StateChange_IsAnnouncedPolitelyAndNotOnEveryPercent', async ({ moun
 
   await expect(component.getByTestId('server-status-text')).toContainText('43%');
   await expect(live).toHaveText('Transcribing on the server.');
+
+  served.answer({ ...running, transcription: failed.transcription });
+  await pushLive(page, { type: 'recordingChanged', recordingId: running.id });
+
+  await expect(live).toHaveText(failed.transcription.errorLabel!);
 });
 
 for (const golden of [running, queued, failed]) {

@@ -40,6 +40,8 @@ export async function serveRecording(page: Page, id: string, first: RecordingPag
       held = true;
     },
   };
+  // A player that can't load its audio makes the page read again, which would add to the count.
+  await page.route(`**/api/recordings/${id}/audio**`, () => undefined);
   await page.route(`**/api/recordings/${id}`, (r) => {
     if (r.request().method() !== 'GET') return r.fallback();
     served.count += 1;
