@@ -26,6 +26,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     const component = await mount(
       <CloudModelsStory
+        start="one-added"
         routes={{ [`GET ${admin}/cloud/available`]: 'transcription/cloud-available.json' }}
       />,
     );

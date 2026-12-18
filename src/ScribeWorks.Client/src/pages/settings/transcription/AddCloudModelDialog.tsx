@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { transcriptionApi } from '../../../api/transcription';
-import type { AvailableCloudModelView, SpeechProviderView } from '../../../api/transcriptionTypes';
+import type {
+  AvailableCloudModelView,
+  CloudModelRowView,
+  SpeechProviderView,
+} from '../../../api/transcriptionTypes';
 import { Dialog } from '../../../components/Dialog';
 import { SearchIcon } from '../../../components/icons';
 import { WherePill } from '../ai/section/WherePill';
@@ -8,62 +12,64 @@ import { transcriptionErrorText } from './transcriptionErrors';
 
 type Props = {
   providers: SpeechProviderView[];
+  // The models the page already has.
+  added: CloudModelRowView[];
   busy: boolean;
   error: string | null;
   onAdd: (providerId: string, modelId: string) => void;
   onCancel: () => void;
 };
 
-type Listing =
-  | { state: 'loading' }
-  | { state: 'failed'; text: string }
-  | { state: 'ready'; models: AvailableCloudModelView[] };
+// What one request answered. `ask` names the request, so an answer never shows under another provider.
+type Answer = { ask: string } & (
+  { state: 'failed'; text: string } | { state: 'ready'; models: AvailableCloudModelView[] }
+);
 
 // Adds one hosted speech model from a provider's own list. The providers come with the page view; the list of one
-// provider is the only request the dialog makes. The write belongs to the card, so there is one write at a time.
-export function AddCloudModelDialog({ providers, busy, error, onAdd, onCancel }: Props) {
-  const [providerId, setProviderId] = useState(providers[0]?.id ?? '');
-  const [listing, setListing] = useState<Listing>({ state: 'loading' });
+// provider is the only request the dialog makes. Both can change under the open dialog, when another admin works on the
+// same page: a provider that goes gives way to the first one left, and a model that was added can't be picked. The write belongs to the card, so there is one write at a time.
+export function AddCloudModelDialog({ providers, added, busy, error, onAdd, onCancel }: Props) {
+  const [wanted, setWanted] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<Answer | null>(null);
   const [reload, setReload] = useState(0);
   const [query, setQuery] = useState('');
-  const [chosen, setChosen] = useState<string | null>(null);
-  const provider = providers.find((p) => p.id === providerId);
+  const [chosen, setChosen] = useState<{ providerId: string; modelId: string } | null>(null);
+  const provider = providers.find((p) => p.id === wanted) ?? providers[0];
+  const providerId = provider?.id ?? '';
+  const ask = `${providerId} ${reload}`;
+  const listing = answer?.ask === ask ? answer : null;
 
   useEffect(() => {
     if (providerId === '') return;
     let current = true;
     transcriptionApi.availableCloud(providerId).then(
       (models) => {
-        if (current) setListing({ state: 'ready', models });
+        if (current) setAnswer({ ask, state: 'ready', models });
       },
       (e: unknown) => {
-        if (current) setListing({ state: 'failed', text: transcriptionErrorText(e) });
+        if (current) setAnswer({ ask, state: 'failed', text: transcriptionErrorText(e) });
       },
     );
     return () => {
       current = false;
     };
-  }, [providerId, reload]);
+  }, [providerId, ask]);
 
-  const pick = (id: string) => {
-    setProviderId(id);
-    setListing({ state: 'loading' });
-    setChosen(null);
-  };
-  const retry = () => {
-    setListing({ state: 'loading' });
-    setReload((n) => n + 1);
-  };
+  const isAdded = (m: AvailableCloudModelView) =>
+    m.added || added.some((a) => a.providerId === providerId && a.modelId === m.modelId);
 
   const needle = query.trim().toLowerCase();
   const shown =
-    listing.state === 'ready'
+    listing?.state === 'ready'
       ? listing.models.filter((m) =>
           `${m.label} ${m.modelId} ${m.detailLabel}`.toLowerCase().includes(needle),
         )
       : [];
   // A choice the search has hidden doesn't count, so nobody adds a model they can't see.
-  const picked = shown.find((m) => m.modelId === chosen)?.modelId ?? null;
+  const picked =
+    shown.find(
+      (m) => chosen?.providerId === providerId && chosen.modelId === m.modelId && !isAdded(m),
+    )?.modelId ?? null;
 
   return (
     <Dialog
@@ -83,10 +89,13 @@ export function AddCloudModelDialog({ providers, busy, error, onAdd, onCancel }:
           <label className="grid gap-1 text-sm font-bold text-ink-muted">
             Provider
             <select
-              className="field"
+              className="field w-full min-w-0"
               value={providerId}
               disabled={busy}
-              onChange={(e) => pick(e.target.value)}
+              onChange={(e) => {
+                setWanted(e.target.value);
+                setChosen(null);
+              }}
             >
               {providers.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -109,22 +118,23 @@ export function AddCloudModelDialog({ providers, busy, error, onAdd, onCancel }:
                 className="field w-full pl-9"
                 placeholder="Search this provider's speech models"
                 value={query}
+                disabled={busy}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </span>
           </label>
-          {listing.state === 'loading' && <p className="text-ink-muted">Loading models…</p>}
-          {listing.state === 'failed' && (
+          {listing === null && <p className="text-ink-muted">Loading models…</p>}
+          {listing?.state === 'failed' && (
             <div className="flex flex-wrap items-center gap-3">
               <p role="alert" className="text-meta text-danger">
                 {listing.text}
               </p>
-              <button type="button" className="btn-ghost" onClick={retry}>
+              <button type="button" className="btn-ghost" onClick={() => setReload((n) => n + 1)}>
                 Try again
               </button>
             </div>
           )}
-          {listing.state === 'ready' && (
+          {listing?.state === 'ready' && (
             <div
               role="radiogroup"
               aria-label="Speech models"
@@ -142,28 +152,28 @@ export function AddCloudModelDialog({ providers, busy, error, onAdd, onCancel }:
                 <label
                   key={m.modelId}
                   className={`flex items-start gap-3 border-t border-edge p-3 first:border-t-0 ${
-                    m.added ? 'text-ink-muted' : 'cursor-pointer'
-                  } ${chosen === m.modelId ? 'bg-signal-soft' : ''}`}
+                    isAdded(m) ? 'text-ink-muted' : 'cursor-pointer'
+                  } ${picked === m.modelId ? 'bg-signal-soft' : ''}`}
                 >
                   <input
                     type="radio"
                     name="available-cloud-model"
-                    className="mt-1 size-4 accent-signal"
+                    className="mt-1 size-4 shrink-0 accent-signal"
                     value={m.modelId}
                     aria-label={m.modelId}
-                    checked={chosen === m.modelId}
-                    disabled={m.added || busy}
-                    onChange={() => setChosen(m.modelId)}
+                    checked={picked === m.modelId}
+                    disabled={isAdded(m) || busy}
+                    onChange={() => setChosen({ providerId, modelId: m.modelId })}
                   />
-                  <span className="grid flex-1 gap-0.5">
-                    <span className="flex justify-between gap-3">
-                      <b className="text-ink">{m.modelId}</b>
+                  <span className="grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
+                    <span className="flex flex-wrap justify-between gap-x-3">
+                      <b className="min-w-0 text-ink">{m.modelId}</b>
                       <span className="font-mono text-meta whitespace-nowrap">{m.priceLabel}</span>
                     </span>
                     <span className="text-meta text-ink-muted">
                       {m.label !== m.modelId && `${m.label} · `}
                       {m.detailLabel}
-                      {m.added && ' · Already added'}
+                      {isAdded(m) && ' · Already added'}
                     </span>
                   </span>
                 </label>

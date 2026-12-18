@@ -28,12 +28,14 @@ export function CloudModelsCard({ view, onUpdated }: Props) {
   const [removeError, setRemoveError] = useState<string | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
 
-  // The page can change under the open dialog: another admin removed the model.
+  // The page can change under an open dialog: another admin allowed cloud models, turned them off, or removed the model.
+  if (allowing && view.cloudAllowed) setAllowing(false);
+  if (adding && !view.cloudAllowed) setAdding(false);
   const removing = view.cloudModels.find((m) => m.ref === removingRef) ?? null;
   if (removingRef !== null && removing === null) setRemovingRef(null);
 
-  // The dialog gives focus back to the button that opened it. After a removal that button is gone.
-  const asking = removing !== null;
+  // A dialog gives focus back to the button that opened it. That button can be gone, or can't take it.
+  const asking = allowing || adding || removing !== null;
   const asked = useRef(false);
   useEffect(() => {
     if (asked.current && !asking && document.activeElement === document.body)
@@ -193,6 +195,7 @@ export function CloudModelsCard({ view, onUpdated }: Props) {
       {adding && (
         <AddCloudModelDialog
           providers={view.providers}
+          added={view.cloudModels}
           busy={working?.action === 'add'}
           error={addError}
           onAdd={(providerId, modelId) => {

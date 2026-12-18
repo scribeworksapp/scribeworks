@@ -4,12 +4,18 @@ import { stubContract, type StubRoute } from '../../../test-support/stubContract
 import { CloudModelsCard } from './CloudModelsCard';
 import { transcriptionRoutes } from './TranscriptionSectionStory';
 
-export type CloudStart = 'allowed' | 'off' | 'off-with-models' | 'empty' | 'no-providers';
+export type CloudStart =
+  'allowed' | 'one-added' | 'off' | 'off-with-models' | 'empty' | 'no-providers';
 
 function startView(view: TranscriptionAdminView, start: CloudStart): TranscriptionAdminView {
   switch (start) {
     case 'allowed':
       return view;
+    case 'one-added':
+      return {
+        ...view,
+        cloudModels: view.cloudModels.filter((m) => m.modelId === 'openai/gpt-4o-transcribe'),
+      };
     case 'off':
       return { ...view, cloudAllowed: false, cloudModels: [] };
     case 'off-with-models':
