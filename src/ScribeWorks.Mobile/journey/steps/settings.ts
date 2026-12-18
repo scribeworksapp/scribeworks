@@ -34,7 +34,7 @@ export const summaryStep: Step = {
   async run(context) {
     const id = need(context, 'speakers', 'the speakers recording');
     const card = await context.clients.recordings.getSummary(id);
-    expectCardShape(context.lastReply(), summaryNotSetUp);
+    expectCardShape(context, summaryNotSetUp);
     expectSame('state', card.state, 'notSetUp');
   },
 };
