@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { golden } from '../../upload/goldenShape';
 import { accountOpenValues } from './openValues.account';
 import { recordingsOpenValues } from './openValues.recordings';
+import { transcriptionOpenValues } from './openValues.transcription';
 import { voiceOpenValues } from './openValues.voice';
 import {
   tableProblems,
@@ -21,6 +22,7 @@ const tables: Record<string, OpenValueRow[]> = {
   voice: voiceOpenValues,
   recordings: recordingsOpenValues,
   account: accountOpenValues,
+  transcription: transcriptionOpenValues,
 };
 
 describe('open values', () => {
