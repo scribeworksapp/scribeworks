@@ -18,7 +18,9 @@ public sealed class SummaryEngine(IRoutedCompletion completion) : ISummaryEngine
         IProgress<PartProgress> progress,
         CancellationToken cancellationToken)
     {
-        var budget = TokenEstimate.PartBudgetTokens(route.SmallestContextTokens);
+        // The tag list rides in the final request, so the transcript gets that much less of the window (D4).
+        var tagTokens = TokenEstimate.TokensOf(PromptBuilder.TagsBlock(transcript.Tags).Length);
+        var budget = TokenEstimate.PartBudgetTokens(Math.Max(1, route.SmallestContextTokens - tagTokens));
         var made = new Made(route.Primary);
         var parts = TranscriptSplitter.Split(transcript.Segments, budget);
         var total = parts.Count;
@@ -50,9 +52,15 @@ public sealed class SummaryEngine(IRoutedCompletion completion) : ISummaryEngine
         var markdown = total == 1 ? notes[0] : await CombineAsync(template, transcript, route, run, made, notes, budget, progress, cancellationToken);
         // Garbled times and time-only lines out, then times, so a time the model made up past the end is still dropped by the
         // normaliser and a bullet whose garbled time was removed is timed by the fallback.
+        IReadOnlyList<Guid>? tagIds = null;
+        if (transcript.Tags is { Count: > 0 })
+        {
+            (markdown, tagIds) = SuggestedTagsParser.Extract(markdown, transcript.Tags);
+        }
+
         var (body, suggestedTitle) = SuggestedTitleParser.Extract(markdown);
         var timed = TimeMatcher.FillMissing(SummaryMarkdownNormaliser.Tidy(body), transcript.Segments);
-        return new EngineResult(SummaryMarkdownNormaliser.Normalise(timed, template.Sections, transcript.DurationMs), total, made.Model, made.ByFallback, suggestedTitle);
+        return new EngineResult(SummaryMarkdownNormaliser.Normalise(timed, template.Sections, transcript.DurationMs), total, made.Model, made.ByFallback, suggestedTitle, tagIds);
     }
 
     private async Task<string> CombineAsync(
