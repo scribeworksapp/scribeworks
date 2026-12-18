@@ -2,19 +2,25 @@ using Agoda.IoC.Core;
 
 namespace ScribeWorks.WebApi.Features.Transcription.Cutting;
 
-// Pass-through stand-in: every decoded line comes out as it is.
-// TODO: the C# port of the phone's noise-line and line-joining rules replaces this.
+// The phone's after-decode step, ported: noise lines are dropped, the rest are joined.
 [RegisterSingleton(For = typeof(IAfterDecodes))]
 public sealed class AfterDecodes : IAfterDecodes
 {
-    public IAfterDecode Create(Action<SegmentLine> onLine) => new PassThrough(onLine);
+    public IAfterDecode Create(Action<SegmentLine> onLine) => new JoiningAfterDecode(onLine);
 
-    private sealed class PassThrough(Action<SegmentLine> onLine) : IAfterDecode
+    private sealed class JoiningAfterDecode(Action<SegmentLine> onLine) : IAfterDecode
     {
-        public void Push(DecodedLine line) => onLine(line.Line);
+        private readonly LineJoiner _joiner = new(onLine);
 
-        public void Flush()
+        public void Push(DecodedLine line)
         {
+            if (NoiseLines.IsNoise(line.Line.Text, line.LevelDb))
+            {
+                return;
+            }
+            _joiner.Push(line.Line);
         }
+
+        public void Flush() => _joiner.Flush();
     }
 }
