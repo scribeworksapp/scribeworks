@@ -40,7 +40,7 @@ const views: {
   me: string;
   api: Record<string, string>;
   wait: string;
-  also?: string;
+  waitButton?: string;
 }[] = [
   {
     name: 'w1-recordings',
@@ -55,8 +55,8 @@ const views: {
     me: 'me',
     api: { [`/api/recordings/${recordingId}`]: 'recording-page', '/api/tags': 'tags-page' },
     wait: 'Assume shared, three instances behind a load balancer.',
-    // The tag row has no tags in this recording, so it is the + Tag button, once the list of tags has been read.
-    also: 'Tag',
+    // The tag row is drawn once the list of tags has been read, so the shot waits for its + Tag button.
+    waitButton: 'Tag',
   },
   {
     name: 'w3-sign-in',
@@ -94,8 +94,10 @@ test.describe('design parity: W1–W5 in light and dark', () => {
         await mount(<DesignParityStory />, { hooksConfig: { route: view.route } });
 
         await expect(page.getByText(view.wait).first()).toBeVisible();
-        if (view.also)
-          await expect(page.getByRole('button', { name: view.also, exact: true })).toBeVisible();
+        if (view.waitButton)
+          await expect(
+            page.getByRole('button', { name: view.waitButton, exact: true }),
+          ).toBeVisible();
         if (view.route === '/settings') await settleAdminNav(page);
         await expect(page).toHaveScreenshot(`${view.name}-${scheme}.png`, { fullPage: true });
       });

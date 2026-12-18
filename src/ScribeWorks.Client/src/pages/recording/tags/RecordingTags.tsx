@@ -1,13 +1,15 @@
 import {
   useEffect,
+  useId,
   useRef,
   useState,
+  type CSSProperties,
   type Dispatch,
   type KeyboardEvent,
   type SetStateAction,
 } from 'react';
 import { Link } from 'react-router-dom';
-import { leastUsedTagColour } from '@scribeworks/core';
+import { leastUsedTagColour, tagShades } from '@scribeworks/core';
 import { tagsApi } from '../../../api/tags';
 import type { TagInput, TagRow, TagView } from '../../../api/tagsTypes';
 import type { SummaryCard } from '../../../api/summaryTypes';
@@ -153,11 +155,21 @@ function TagsRow({ recordingId, onCard, tags }: Props & { tags: TagView[] }) {
           }}
           note="It goes on your list and on this recording."
           onSave={create}
-          onClose={() => setCreating(null)}
+          onClose={() => {
+            setCreating(null);
+            setOpen(false);
+            addButton.current?.focus();
+          }}
         />
       )}
     </div>
   );
+}
+
+// The colour dot is the tag's text colour, so it stays visible on any picked colour.
+function dotStyle(colour: string): CSSProperties {
+  const { light, dark } = tagShades(colour);
+  return { '--tag-fg-l': light.text, '--tag-fg-d': dark.text } as CSSProperties;
 }
 
 function Picker({
@@ -181,6 +193,9 @@ function Picker({
 }) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  const uid = useId();
+  const listId = `${uid}-list`;
+  const optionId = (i: number) => `${uid}-option-${i}`;
   const box = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
 
@@ -241,8 +256,9 @@ function Picker({
         aria-label="Find a tag"
         role="combobox"
         aria-expanded
-        aria-controls="tag-picker-list"
-        aria-activedescendant={count > 0 ? `tag-option-${at}` : undefined}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={count > 0 ? optionId(at) : undefined}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -250,9 +266,10 @@ function Picker({
         }}
       />
       <ul
-        id="tag-picker-list"
+        id={listId}
         role="listbox"
         aria-multiselectable
+        onMouseDown={(e) => e.preventDefault()}
         className="max-h-80 overflow-auto"
       >
         {shown.map((row, i) => {
@@ -260,7 +277,7 @@ function Picker({
           return (
             <li
               key={row.id}
-              id={`tag-option-${i}`}
+              id={optionId(i)}
               role="option"
               aria-selected={checked}
               onClick={() => choose(i)}
@@ -279,8 +296,8 @@ function Picker({
                 <span className="flex items-center gap-2 font-semibold text-ink">
                   <span
                     aria-hidden
-                    className="h-2.5 w-2.5 shrink-0 rounded-sm"
-                    style={{ background: row.colour }}
+                    className="h-2.5 w-2.5 shrink-0 rounded-sm bg-[var(--tag-fg-l)] dark:bg-[var(--tag-fg-d)]"
+                    style={dotStyle(row.colour)}
                   />
                   {row.name}
                 </span>
@@ -293,7 +310,7 @@ function Picker({
         })}
         {canNew && (
           <li
-            id={`tag-option-${shown.length}`}
+            id={optionId(shown.length)}
             role="option"
             aria-selected={false}
             onClick={() => choose(shown.length)}

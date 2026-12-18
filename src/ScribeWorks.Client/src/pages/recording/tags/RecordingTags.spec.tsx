@@ -12,17 +12,30 @@ const golden = read('../../../../../contracts/recordings/recording-page.json') a
 const ready = read(
   '../../../../../contracts/summaries/summary-card-ready.json',
 ) as RecordingPage['summary'];
+const running = read(
+  '../../../../../contracts/summaries/summary-card-running.json',
+) as RecordingPage['summary'];
 const id = golden.id;
 const route = { hooksConfig: { route: `/recordings/${id}` } };
 
-const row = (n: number, name: string, description = 'When it applies.'): TagRow => ({
+const row = (
+  n: number,
+  name: string,
+  description = 'When it applies.',
+  colour = '#5562d6',
+): TagRow => ({
   id: `tag-${n}`,
   name,
   description,
-  colour: '#5562d6',
+  colour,
   recordings: 1,
 });
-const rows = [row(1, 'Acme rollout'), row(2, 'Board'), row(3, 'Budget'), row(4, 'Learning', '')];
+const rows = [
+  row(1, 'Acme rollout'),
+  row(2, 'Board'),
+  row(3, 'Budget'),
+  row(4, 'Learning', '', '#f4f4f4'),
+];
 const view = (r: TagRow): TagView => ({ id: r.id, name: r.name, colour: r.colour });
 
 type Options = {
@@ -32,7 +45,8 @@ type Options = {
   fullLabel?: string | null;
   // Answers for PUT and DELETE of a tag on the recording.
   refuse?: { status: number; message: string } | null;
-  delayPutMs?: number;
+  // Putting this tag id on fails after a delay, while any other goes through.
+  slowFail?: { tagId: string; message: string };
 };
 
 type Calls = { list: number; calls: string[] };
@@ -67,7 +81,10 @@ async function setup(page: Page, o: Options = {}): Promise<Calls> {
     const method = r.request().method();
     const tag = r.request().url().split('/').pop();
     seen.calls.push(`${method} ${tag}`);
-    if (method === 'PUT' && o.delayPutMs) await new Promise((x) => setTimeout(x, o.delayPutMs));
+    if (method === 'PUT' && o.slowFail?.tagId === tag) {
+      await new Promise((x) => setTimeout(x, 500));
+      return r.fulfill({ status: 404, json: { error: o.slowFail?.message } });
+    }
     if (o.refuse) return r.fulfill({ status: o.refuse.status, json: { error: o.refuse.message } });
     return r.fulfill({ status: 204, body: '' });
   });
@@ -130,7 +147,7 @@ test('a change the server refuses goes back, with a message', async ({ mount, pa
 });
 
 test('two quick ticks both stay', async ({ mount, page }) => {
-  await setup(page, { delayPutMs: 400 });
+  const seen = await setup(page, { slowFail: { tagId: 'tag-2', message: 'Board was refused.' } });
   await mount(<RecordingPageStory />, route);
   await openPicker(page);
 
@@ -138,10 +155,64 @@ test('two quick ticks both stay', async ({ mount, page }) => {
   await page.getByRole('option', { name: /Budget/ }).click();
   await expect(chip(page, 'Board')).toBeVisible();
   await expect(chip(page, 'Budget')).toBeVisible();
-  await page.waitForTimeout(800);
-  await expect(chip(page, 'Board')).toBeVisible();
+  // Board's refusal arrives after Budget was put on; only Board goes back.
+  await expect(page.getByRole('status')).toContainText('Board was refused.');
+  await expect.poll(() => seen.calls).toEqual(['PUT tag-2', 'PUT tag-3']);
+  await expect(chip(page, 'Board')).toHaveCount(0);
   await expect(chip(page, 'Budget')).toBeVisible();
   await expect(chip(page, 'Acme rollout')).toBeVisible();
+});
+
+test('clicking an option keeps focus in the picker, so Escape goes back to + Tag', async ({
+  mount,
+  page,
+}) => {
+  await setup(page);
+  await mount(<RecordingPageStory />, route);
+  await openPicker(page);
+
+  await page.getByRole('option', { name: /Board/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(tagsRow(page).getByRole('button', { name: 'Tag', exact: true })).toBeFocused();
+});
+
+test('closing the Add a tag dialog closes the picker and focuses + Tag', async ({
+  mount,
+  page,
+}) => {
+  await setup(page);
+  await mount(<RecordingPageStory />, route);
+  await openPicker(page);
+
+  await page.getByRole('combobox').fill('Globex');
+  await page.getByRole('option', { name: 'New tag “Globex”' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(tagsRow(page).getByRole('button', { name: 'Tag', exact: true })).toBeFocused();
+});
+
+test('a new tag the recording refuses stays on the list, with a message', async ({
+  mount,
+  page,
+}) => {
+  const seen = await setup(page, {
+    refuse: { status: 404, message: 'No such recording.' },
+  });
+  await mount(<RecordingPageStory />, route);
+  await openPicker(page);
+
+  await page.getByRole('combobox').fill('Globex');
+  await page.getByRole('option', { name: 'New tag “Globex”' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add tag' }).click();
+
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('couldn’t put it on this recording');
+  await expect(chip(page, 'Globex')).toHaveCount(0);
+  expect(seen.calls).toEqual(['POST Globex', 'PUT tag-new']);
+  expect(seen.list).toBe(2);
 });
 
 test('making a new tag puts it on the list and on the recording', async ({ mount, page }) => {
@@ -241,11 +312,23 @@ test('a list that cannot be read shows the tags with no x and no Tag button', as
 });
 
 test('tags that arrive with a finished summary replace the ones shown', async ({ mount, page }) => {
+  // The summary is still being written; its poll brings the finished card with the model's tags.
+  await setup(page, { state: running });
+  await page.route(`**/api/recordings/${id}/summary`, (r) =>
+    r.fulfill({ json: { ...ready, tags: [view(rows[1])] } }),
+  );
+  await mount(<RecordingPageStory />, route);
+  await expect(chip(page, 'Acme rollout')).toBeVisible();
+
+  await expect(chip(page, 'Board')).toBeVisible({ timeout: 10000 });
+  await expect(chip(page, 'Acme rollout')).toHaveCount(0);
+});
+
+test('a live re-read brings the tags that were saved', async ({ mount, page }) => {
   await setup(page);
   await mount(<RecordingPageStory />, route);
   await expect(chip(page, 'Acme rollout')).toBeVisible();
 
-  // The live re-read brings a card with other tags.
   await page.unroute(`**/api/recordings/${id}`);
   await page.route(`**/api/recordings/${id}`, (r) =>
     r.fulfill({ json: { ...golden, summary: { ...ready, tags: [view(rows[1])] } } }),
