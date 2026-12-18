@@ -206,6 +206,14 @@ test('Remove_Cancel_SendsNothing', async ({ mount, page }) => {
   expect(await writes(page)).toEqual([]);
 });
 
+test('Remove_WhileAModelDownloads_IsNotOnItsRow', async ({ mount }) => {
+  const component = await mount(<TranscriptionSectionStory />);
+
+  await expect(row(component, 'cohere-transcribe-v1-int8').getByRole('progressbar')).toBeVisible();
+  await expect(row(component, 'cohere-transcribe-v1-int8').getByRole('button')).toHaveCount(0);
+  await expect(row(component, parakeet).getByRole('button', { name: /^Remove/ })).toBeVisible();
+});
+
 test('Remove_Confirm_DeletesAndShowsTheServersAnswer', async ({ mount, page }) => {
   const component = await mount(
     <TranscriptionSectionStory

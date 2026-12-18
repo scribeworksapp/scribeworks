@@ -30,7 +30,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`w7-transcription-remove-model (${scheme})`, async ({ mount, page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await mount(<TranscriptionSectionStory />);
-    await page.getByRole('button', { name: 'Remove Cohere Transcribe · int8' }).click();
+    await page.getByRole('button', { name: 'Remove Parakeet TDT 0.6B v3 · int8' }).click();
     await expect(page.getByRole('alertdialog')).toBeVisible();
     await expect(page).toHaveScreenshot(`w7-transcription-remove-model-${scheme}.png`);
   });

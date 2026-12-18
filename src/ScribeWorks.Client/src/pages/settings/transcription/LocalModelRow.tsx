@@ -87,10 +87,10 @@ export function LocalModelRow({ model, busy, error, ...on }: Props) {
         )}
       </th>
       <td className={TD}>{model.languagesLabel}</td>
-      <td className={`${TD} text-right font-mono text-meta whitespace-nowrap`}>
+      <td className={`${TD} text-right font-mono text-meta leading-6 whitespace-nowrap`}>
         {model.sizeLabel}
       </td>
-      <td className={`${TD} text-right font-mono text-meta whitespace-nowrap`}>
+      <td className={`${TD} text-right font-mono text-meta leading-6 whitespace-nowrap`}>
         {model.needsLabel}
       </td>
       <td className={TD}>
@@ -110,7 +110,7 @@ export function LocalModelRow({ model, busy, error, ...on }: Props) {
       <td className={`${TD} text-center`}>
         <input
           type="radio"
-          className="accent-signal"
+          className="mt-1 size-4 accent-signal"
           name="local-default-model"
           aria-label={`Use ${model.name} as the default`}
           aria-describedby={model.greyedReason ? reasonId : undefined}
@@ -120,7 +120,7 @@ export function LocalModelRow({ model, busy, error, ...on }: Props) {
         />
       </td>
       <td className={`${TD} whitespace-nowrap text-right`}>
-        {model.place !== 'not_downloaded' && (
+        {(model.place === 'on_instance' || model.place === 'in_bucket') && (
           <button
             type="button"
             className="btn-ghost"
