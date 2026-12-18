@@ -891,8 +891,8 @@ export const seedSummaryTagged = seedSummaryRecording(
   {
     ...(readyOwnersGolden as SummaryCard),
     tags: [
-      { id: 'tag-acme', name: 'Acme rollout', colour: '#3f51b5' },
-      { id: 'tag-budget', name: 'Budget', colour: '#6b7a1f' },
+      { id: 'tag-acme', name: 'Acme rollout', colour: '#5562d6' },
+      { id: 'tag-budget', name: 'Budget', colour: '#7d8a1f' },
     ],
   },
   'Acme rollout: pilot moves to Monday',
@@ -903,9 +903,10 @@ export const seedSummaryTagged = seedSummaryRecording(
 export const seedTagsNoSummary = seedSummaryRecording(
   {
     ...(noSummaryGolden as SummaryCard),
+    state: 'tooShort',
     stateLabel: 'Too short to summarise',
     stateDetail: 'A recording needs at least 80 words.',
-    tags: [{ id: 'tag-office', name: 'Office move', colour: '#a0522d' }],
+    tags: [{ id: 'tag-office', name: 'Office move', colour: '#a0622d' }],
   },
   'Reminder: call the electrician',
   ['mic', 'Phone mic'],
@@ -914,9 +915,8 @@ export const seedTagsNoSummary = seedSummaryRecording(
 // SCR-1605 P3: a card with no summary opens on the Transcript tab, so the shot taps Summary first.
 export async function openSummaryTab(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 30));
-  const tab = [...document.querySelectorAll<HTMLElement>('[role="tab"], [role="button"]')].find(
-    (el) => el.textContent === 'Summary',
-  );
-  tab?.click();
+  const tab = document.querySelector<HTMLElement>('[data-testid="recording-tab-summary"]');
+  if (!tab) throw new Error('The Summary tab is not on the page');
+  tab.click();
   await new Promise((resolve) => setTimeout(resolve, 150));
 }

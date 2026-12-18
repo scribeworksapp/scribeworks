@@ -73,7 +73,7 @@ describe('SummaryTab tags', () => {
   });
 
   it('tags show when the recording is too short', async () => {
-    await show({ ...ready, state: 'none', stateLabel: 'Too short to summarise', tags });
+    await show({ ...ready, state: 'tooShort', stateLabel: 'Too short to summarise', tags });
     const tree = JSON.stringify(screen.toJSON());
     expect(tree.indexOf('Budget')).toBeLessThan(tree.indexOf('Too short to summarise'));
   });
