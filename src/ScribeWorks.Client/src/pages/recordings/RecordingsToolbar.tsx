@@ -4,7 +4,8 @@ import type {
   SourceCount,
   SummaryFilter,
 } from '../../api/recordingsTypes';
-import { FileIcon, SearchIcon } from '../../components/icons';
+import type { TagRow } from '../../api/tagsTypes';
+import { FileIcon, SearchIcon, TagIcon } from '../../components/icons';
 import { RecordingSourceIcon } from './RecordingSourceIcon';
 
 type Props = {
@@ -21,6 +22,10 @@ type Props = {
   owners: string[];
   ownerName: string;
   onOwnerName: (name: string) => void;
+  // The person's tags; null hides the filter (Shared with me, no tags, or the list couldn't be read).
+  tags: TagRow[] | null;
+  tag: string;
+  onTag: (id: string) => void;
 };
 
 const SUMMARY_OPTIONS: { value: SummaryFilter; label: string }[] = [
@@ -50,6 +55,9 @@ export function RecordingsToolbar({
   owners,
   ownerName,
   onOwnerName,
+  tags,
+  tag,
+  onTag,
 }: Props) {
   const all = sources.reduce((sum, s) => sum + s.count, 0);
   return (
@@ -132,6 +140,24 @@ export function RecordingsToolbar({
           ))}
         </select>
       </label>
+      {tags && (
+        <label className="inline-flex items-center gap-1.5 rounded-[9px] border border-edge-strong bg-panel px-[11px] py-1.5 text-[12.5px] font-semibold text-ink-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-signal">
+          <TagIcon size={14} />
+          Tag:
+          <select
+            className="cursor-pointer bg-transparent font-semibold text-ink focus:outline-none"
+            value={tag}
+            onChange={(e) => onTag(e.target.value)}
+          >
+            <option value="">any</option>
+            {tags.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {owner !== 'mine' && (
         <label className="ml-auto flex items-center gap-1.5 text-meta text-ink-faint">
           Owner:

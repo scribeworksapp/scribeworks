@@ -517,3 +517,214 @@ test('list: each summary kind renders its own pill style, failed is danger-tinte
   await expect(pill(3)).toHaveClass(/border-edge-strong/);
   await expect(pill(4)).not.toHaveClass(/rounded-full/);
 });
+
+// ---- Tags column and filter (W9, W10, S9) ----
+
+const tagA = {
+  id: '5b1f0c3e-7a42-4d8e-9c16-2e8a4f6b0d31',
+  name: 'Acme rollout',
+  colour: '#5562d6',
+};
+const tagB = { id: '9d2e7a14-3c58-4b06-a1f7-6c0e8b5d4a92', name: 'Hiring', colour: '#c23a9b' };
+const tagC = { id: '2c7e1b90-5d34-4a18-8f62-0b9a3e6d1c57', name: 'Budget', colour: '#7d8a1f' };
+const tagPage = {
+  rows: [tagA, tagB, tagC].map((t) => ({ ...t, description: 'x', recordings: 1 })),
+  countLabel: '3 of 50 tags',
+  fullLabel: null,
+};
+const tagged: RecordingRow[] = [
+  { ...golden.rows[1], tags: [tagA, tagB] },
+  {
+    ...golden.rows[2],
+    id: '3f2b9c4e-8a1d-4f6b-9e2a-7c5d1b0a4e90',
+    title: 'Three tags',
+    tags: [tagA, tagB, tagC],
+  },
+  { ...golden.rows[2], id: '3f2b9c4e-8a1d-4f6b-9e2a-7c5d1b0a4e91', title: 'No tags', tags: [] },
+];
+
+// Serves the tag list (or a failure) and a list that answers by the tag asked for: with a tag, only the rows that have it.
+async function serveTagged(page: Page, rows = tagged, tagsStatus = 200) {
+  const asked: string[] = [];
+  await page.route('**/api/tags', (route) =>
+    tagsStatus === 200
+      ? route.fulfill({ json: tagPage })
+      : route.fulfill({ status: tagsStatus, json: { error: 'no' } }),
+  );
+  await page.route(/\/api\/recordings(\?.*)?$/, (route) => {
+    const search = new URL(route.request().url()).search;
+    asked.push(search);
+    const tag = new URLSearchParams(search).get('tag');
+    const out = tag ? rows.filter((r) => r.tags?.some((t) => t.id === tag)) : rows;
+    return route.fulfill({ json: { ...golden, rows: out, total: out.length } });
+  });
+  return asked;
+}
+
+test('picking a tag filters the list and the address keeps it', async ({ mount, page }) => {
+  const asked = await serveTagged(page);
+  const component = await mount(<RecordingsStory />);
+
+  await expect(component.getByRole('row')).toHaveCount(4);
+  await component.getByRole('combobox', { name: /^Tag/ }).selectOption(tagC.id);
+
+  await expect(component.getByTestId('where')).toHaveText(`/?tag=${tagC.id}`);
+  await expect(component.getByRole('row')).toHaveCount(2);
+  await expect(component.getByRole('link', { name: 'Three tags' })).toBeVisible();
+  expect(asked).toContain(`?tag=${tagC.id}`);
+});
+
+test('a click on a tag in a row filters by it, and a second click clears it', async ({
+  mount,
+  page,
+}) => {
+  await serveTagged(page);
+  const component = await mount(<RecordingsStory />);
+
+  const row = component.getByRole('row').filter({ hasText: tagged[0].title });
+  await row.getByRole('button', { name: 'Hiring' }).click();
+
+  await expect(component.getByTestId('where')).toHaveText(`/?tag=${tagB.id}`);
+  await expect(component.getByRole('combobox', { name: /^Tag/ })).toHaveValue(tagB.id);
+  await expect(component.getByRole('row')).toHaveCount(3);
+  await expect(component.getByRole('button', { name: 'Hiring' })).toHaveCount(2);
+  for (const chip of await component.getByRole('button', { name: 'Hiring' }).all()) {
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  }
+  await expect(component.getByRole('link', { name: 'Three tags' })).toBeVisible();
+
+  await component.getByRole('button', { name: 'Hiring' }).first().click();
+  await expect(component.getByTestId('where')).toHaveText('/');
+  await expect(component.getByRole('row')).toHaveCount(4);
+});
+
+test('two tags show and the rest are counted', async ({ mount, page }) => {
+  await serveTagged(page);
+  const component = await mount(<RecordingsStory />);
+
+  const row = component.getByRole('row').filter({ hasText: 'Three tags' });
+  const tagsCell = row.getByRole('cell').nth(1);
+  await expect(tagsCell.getByRole('button')).toHaveCount(2);
+  const more = tagsCell.getByRole('img', { name: 'Budget' });
+  await expect(more).toHaveText('+1');
+  await expect(more).toHaveAttribute('title', 'Budget');
+  await expect(component.getByRole('columnheader', { name: 'Tags' })).toBeVisible();
+  await expect(tagsCell.getByRole('button').first()).toHaveText('Acme rollout');
+  // A row with no tags has an empty cell.
+  await expect(
+    component.getByRole('row').filter({ hasText: 'No tags' }).getByRole('cell').nth(1),
+  ).toBeEmpty();
+});
+
+test('a link with a deleted tag goes back to any', async ({ mount, page }) => {
+  const gone = '7e8f9a0b-1c2d-4e3f-8a4b-5c6d7e8f9a0b';
+  const asked = await serveTagged(page);
+  const component = await mount(<RecordingsStory />, { hooksConfig: { route: `/?tag=${gone}` } });
+
+  await expect(component.getByTestId('where')).toHaveText('/');
+  await expect(component.getByRole('combobox', { name: /^Tag/ })).toHaveValue('');
+  await expect(component.getByRole('row')).toHaveCount(4);
+  expect(asked.at(-1)).toBe('');
+});
+
+test('Shared with me has no Tags column, no filter and sends no tag', async ({ mount, page }) => {
+  const asked = await serveTagged(page);
+  const component = await mount(<RecordingsStory />, {
+    hooksConfig: { route: `/?owner=others&tag=${tagA.id}` },
+  });
+
+  await expect(component.getByRole('columnheader', { name: 'Owner' })).toBeVisible();
+  await expect(component.getByRole('columnheader', { name: 'Tags' })).toHaveCount(0);
+  await expect(component.getByRole('combobox', { name: /^Tag/ })).toHaveCount(0);
+  expect(asked.every((s) => !s.includes('tag='))).toBe(true);
+  // The address keeps the tag for going back to Mine.
+  await expect(component.getByTestId('where')).toHaveText(`/?owner=others&tag=${tagA.id}`);
+  await component
+    .getByRole('group', { name: 'Owner' })
+    .getByRole('button', { name: /^Mine/ })
+    .click();
+  await expect(component.getByRole('combobox', { name: /^Tag/ })).toHaveValue(tagA.id);
+  await expect.poll(() => asked.at(-1)).toContain(`tag=${tagA.id}`);
+});
+
+test("All shows no tags on someone else's recording", async ({ mount, page }) => {
+  const others: RecordingRow = { ...otherOwnedRow, title: 'From Priya', tags: null };
+  await serveTagged(page, [tagged[0], others]);
+  const component = await mount(<RecordingsStory />, { hooksConfig: { route: '/?owner=all' } });
+
+  await expect(component.getByRole('columnheader', { name: 'Tags' })).toBeVisible();
+  await expect(
+    component.getByRole('row').filter({ hasText: 'From Priya' }).getByRole('button'),
+  ).toHaveCount(0);
+  await expect(
+    component.getByRole('row').filter({ hasText: tagged[0].title }).getByRole('button'),
+  ).toHaveCount(2);
+  await expect(component.getByRole('combobox', { name: /^Tag/ })).toBeVisible();
+});
+
+test('with no tags the list looks as it does today', async ({ mount, page }) => {
+  await page.route('**/api/tags', (route) =>
+    route.fulfill({ json: { rows: [], countLabel: '0 of 50 tags', fullLabel: null } }),
+  );
+  await serveOwner(page, golden.rows);
+  const component = await mount(<RecordingsStory />);
+
+  await expect(component.getByRole('columnheader', { name: 'Summary' })).toBeVisible();
+  await expect(component.getByRole('columnheader', { name: 'Tags' })).toHaveCount(0);
+  await expect(component.getByRole('combobox', { name: /^Tag/ })).toHaveCount(0);
+});
+
+test('with a tag list that cannot be read the list looks as it does today', async ({
+  mount,
+  page,
+}) => {
+  await serveTagged(page, tagged, 500);
+  const component = await mount(<RecordingsStory />);
+
+  await expect(component.getByRole('columnheader', { name: 'Summary' })).toBeVisible();
+  await expect(component.getByRole('columnheader', { name: 'Tags' })).toHaveCount(0);
+  await expect(component.getByRole('combobox', { name: /^Tag/ })).toHaveCount(0);
+});
+
+test('tag, search and summary filters work together', async ({ mount, page }) => {
+  const asked = await serveTagged(page);
+  const component = await mount(<RecordingsStory />);
+
+  await component.getByRole('combobox', { name: /^Tag/ }).selectOption(tagA.id);
+  await component.getByRole('combobox', { name: /^Summary/ }).selectOption('has');
+  await component.getByRole('searchbox').fill('voice');
+
+  await expect(component.getByTestId('where')).toHaveText(`/?tag=${tagA.id}&summary=has&q=voice`);
+  await expect.poll(() => asked.at(-1)).toBe(`?q=voice&summary=has&tag=${tagA.id}`);
+});
+
+test('a tag that matches nothing says so', async ({ mount, page }) => {
+  await serveTagged(page, tagged.slice(0, 1));
+  const component = await mount(<RecordingsStory />);
+
+  await component.getByRole('combobox', { name: /^Tag/ }).selectOption(tagC.id);
+  await expect(component.getByText('No recordings match.')).toBeVisible();
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`list: tags column and toolbar (${scheme})`, async ({ mount, page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await serveTagged(page);
+    const component = await mount(<RecordingsStory />, {
+      hooksConfig: { route: `/?tag=${tagA.id}` },
+    });
+
+    await expect(component.getByRole('columnheader', { name: 'Tags' })).toBeVisible();
+    await expect(component).toHaveScreenshot(`recordings-tags-${scheme}.png`);
+  });
+}
+
+test('list: tags toolbar wraps on a narrow width', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 700, height: 600 });
+  await serveTagged(page);
+  const component = await mount(<RecordingsStory />);
+
+  await expect(component.getByRole('combobox', { name: /^Tag/ })).toBeVisible();
+  await expect(component).toHaveScreenshot('recordings-tags-wrapped.png');
+});
