@@ -230,6 +230,9 @@ test('Remove_Confirm_DeletesAndShowsTheServersAnswer', async ({ mount, page }) =
 
   await dialog.getByRole('button', { name: 'Remove' }).click();
   await expect(dialog.getByRole('button', { name: 'Removing…' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Keep it' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
   await release(page);
 
   await expect(dialog).toHaveCount(0);
@@ -239,7 +242,63 @@ test('Remove_Confirm_DeletesAndShowsTheServersAnswer', async ({ mount, page }) =
   await expect(
     component.getByRole('button', { name: 'Download Parakeet TDT 0.6B v3 · int8' }),
   ).toBeVisible();
+  await expect(component.getByRole('heading', { name: 'Models on this server' })).toBeFocused();
   expect(await writes(page)).toEqual([`DELETE ${admin}/local/${parakeet}`]);
+});
+
+test('Remove_AnotherAdminRemovesItFirst_ClosesTheDialog', async ({ mount, page }) => {
+  const component = await mount(<TranscriptionSectionStory />);
+  await component.getByRole('button', { name: 'Remove Parakeet TDT 0.6B v3 · int8' }).click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await intercept(page, {
+    key: `GET ${admin}`,
+    edit: `v => { v.localModels.find(x => x.id === '${parakeet}').place = 'not_downloaded'; return v; }`,
+  });
+
+  await pushLive(page, { type: 'transcriptionChanged' });
+
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(component.getByRole('heading', { name: 'Models on this server' })).toBeFocused();
+  expect(await writes(page)).toEqual([]);
+});
+
+test('Write_OnOneRow_DisablesTheOtherRows', async ({ mount, page }) => {
+  const component = await mount(<TranscriptionSectionStory />);
+  const download = component.getByRole('button', { name: 'Download Whisper large-v3 · int8' });
+  await expect(download).toBeEnabled();
+  await intercept(page, { key: `PUT ${admin}/offer`, hold: true });
+
+  await component.getByRole('checkbox', { name: 'Offer Parakeet TDT 0.6B v3 · int8' }).click();
+  await expect(download).toBeDisabled();
+  await release(page);
+
+  await expect(download).toBeEnabled();
+});
+
+test('OfferedModel_OnAServerNowTooSmall_CanStillBeTakenBack', async ({ mount, page }) => {
+  const component = await mount(<TranscriptionSectionStory />);
+  await intercept(page, {
+    key: `GET ${admin}`,
+    edit: `v => { Object.assign(v.localModels.find(x => x.id === '${parakeet}'), { offered: true, canOffer: false, greyedReason: 'Needs more memory' }); return v; }`,
+  });
+  await pushLive(page, { type: 'transcriptionChanged' });
+  await expect(row(component, parakeet).getByText('Needs more memory')).toBeVisible();
+
+  await component.getByRole('checkbox', { name: 'Offer Parakeet TDT 0.6B v3 · int8' }).click();
+
+  await expect
+    .poll(() => writes(page))
+    .toEqual([`PUT ${admin}/offer {"ref":"local/${parakeet}","offered":false}`]);
+});
+
+test('Card_OnANarrowScreen_ScrollsTheTableNotThePage', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const component = await mount(<TranscriptionSectionStory />);
+  await expect(component.getByTestId('local-models')).toBeVisible();
+
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(360);
+  const table = component.getByTestId('local-models').locator('..');
+  expect(await table.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
 });
 
 test('Remove_ModelInUse_ShowsTheMessageAndLeavesTheRow', async ({ mount, page }) => {

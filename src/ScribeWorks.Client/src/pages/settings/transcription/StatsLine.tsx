@@ -1,6 +1,6 @@
 import type { TranscriptionStatsView } from '../../../api/transcriptionTypes';
 
-// W1: what the server is doing now. Every figure and the last-7-days wording come from the server.
+// What the server is doing now. Every figure and the last-7-days wording come from the server.
 export function StatsLine({ stats }: { stats: TranscriptionStatsView }) {
   return (
     <p

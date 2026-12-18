@@ -1,5 +1,6 @@
 import type { LocalModelRowView } from '../../../api/transcriptionTypes';
 import { CheckIcon, DownloadIcon, TrashIcon } from '../../../components/icons';
+import { canRemove } from './canRemove';
 
 const TD = 'px-3 py-2.5 align-top';
 
@@ -56,7 +57,7 @@ function Where({ model, busy, onDownload }: Pick<Props, 'model' | 'busy' | 'onDo
           type="button"
           className="btn-ghost gap-1.5"
           aria-label={`Download ${model.name}`}
-          disabled={busy === 'download'}
+          disabled={busy !== null}
           onClick={onDownload}
         >
           <DownloadIcon /> {busy === 'download' ? 'Starting…' : 'Download'}
@@ -103,7 +104,8 @@ export function LocalModelRow({ model, busy, error, ...on }: Props) {
           aria-label={`Offer ${model.name}`}
           aria-describedby={model.greyedReason ? reasonId : undefined}
           checked={model.offered}
-          disabled={!model.canOffer || busy !== null}
+          // A model that is offered can always be taken back, even when this server has become too small for it.
+          disabled={(!model.canOffer && !model.offered) || busy !== null}
           onChange={(e) => on.onOffer(e.target.checked)}
         />
       </td>
@@ -120,7 +122,7 @@ export function LocalModelRow({ model, busy, error, ...on }: Props) {
         />
       </td>
       <td className={`${TD} whitespace-nowrap text-right`}>
-        {(model.place === 'on_instance' || model.place === 'in_bucket') && (
+        {canRemove(model) && (
           <button
             type="button"
             className="btn-ghost"

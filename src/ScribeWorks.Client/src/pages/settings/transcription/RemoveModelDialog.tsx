@@ -8,10 +8,16 @@ type Props = {
   onCancel: () => void;
 };
 
-// W7: removing a model asks first. The server doesn't know who picked a model on their phone, so there is no count.
+// Removing a model asks first. While the server removes it the dialog stays, so a refusal is always seen. The server doesn't know who picked a model on their phone, so there is no count.
 export function RemoveModelDialog({ name, busy, error, onConfirm, onCancel }: Props) {
   return (
-    <Dialog title={`Remove ${name}?`} role="alertdialog" onClose={onCancel}>
+    <Dialog
+      title={`Remove ${name}?`}
+      role="alertdialog"
+      onClose={() => {
+        if (!busy) onCancel();
+      }}
+    >
       <p className="text-ink">
         It is deleted from every place this server keeps it. People who picked it get the default
         from their next recording.
@@ -23,7 +29,13 @@ export function RemoveModelDialog({ name, busy, error, onConfirm, onCancel }: Pr
         </p>
       )}
       <div className="flex justify-end gap-2">
-        <button type="button" data-autofocus className="btn-ghost" onClick={onCancel}>
+        <button
+          type="button"
+          data-autofocus
+          disabled={busy}
+          className="btn-ghost"
+          onClick={onCancel}
+        >
           Keep it
         </button>
         <button

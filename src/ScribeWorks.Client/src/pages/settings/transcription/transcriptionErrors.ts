@@ -1,3 +1,5 @@
+import { ApiError } from '../../../api/client';
+
 const FAILED = 'That did not work. Try again.';
 
 // The 409 codes a Settings > Transcription write answers with, in words. The client puts the server's code in
@@ -11,7 +13,8 @@ const WORDS: Record<string, string> = {
 };
 
 export function transcriptionErrorText(error: unknown): string {
-  const code = error instanceof Error ? error.message : '';
+  // Anything else is the browser's own text about the network.
+  const code = error instanceof ApiError ? error.message : '';
   if (code === '' || code.startsWith('Request failed')) return FAILED;
   // A code without words of its own (snake_case) means nothing to a person; a sentence from the server does.
   return WORDS[code] ?? (/^[a-z]+(_[a-z]+)*$/.test(code) ? FAILED : code);

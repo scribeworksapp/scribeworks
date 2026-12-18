@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { ApiError } from '../../../api/client';
 import { transcriptionErrorText } from './transcriptionErrors';
 
 test.each([
@@ -8,5 +9,11 @@ test.each([
   ['Request failed (502)', 'That did not work. Try again.'],
   ['That cloud speech model has not been added.', 'That cloud speech model has not been added.'],
 ])('ErrorText_%s_ReadsAsASentence', (message, expected) => {
-  expect(transcriptionErrorText(new Error(message))).toBe(expected);
+  expect(transcriptionErrorText(new ApiError(message, 409))).toBe(expected);
+});
+
+test('ErrorText_NetworkFailure_IsNotTheBrowsersOwnText', () => {
+  expect(transcriptionErrorText(new TypeError('Failed to fetch'))).toBe(
+    'That did not work. Try again.',
+  );
 });

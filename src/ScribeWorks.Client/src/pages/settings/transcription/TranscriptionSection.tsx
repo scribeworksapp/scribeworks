@@ -33,8 +33,8 @@ export function TranscriptionSection() {
         setView(loaded);
         setError(null);
       },
-      (e: unknown) => {
-        if (mine === latest.current) setError(e instanceof Error ? e.message : LOAD_FAILED);
+      () => {
+        if (mine === latest.current) setError(LOAD_FAILED);
       },
     );
   }, [reRead]);

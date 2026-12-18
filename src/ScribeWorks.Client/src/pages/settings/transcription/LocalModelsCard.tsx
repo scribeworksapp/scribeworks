@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { transcriptionApi } from '../../../api/transcription';
 import type { LocalModelRowView, TranscriptionAdminView } from '../../../api/transcriptionTypes';
+import { canRemove } from './canRemove';
 import { LocalModelRow } from './LocalModelRow';
 import { RemoveModelDialog } from './RemoveModelDialog';
 import { transcriptionErrorText } from './transcriptionErrors';
@@ -10,13 +11,27 @@ type Working = { ref: string; action: string };
 
 const TH = 'px-3 py-2 text-left text-xs font-bold uppercase text-ink-muted';
 
-// W1 to W3 and W7: the models this server runs itself. Every figure and label comes from the server; a write answers
+// The models this server runs itself. Every figure and label comes from the server; a write answers
 // with the whole page view, which goes back up through onUpdated. A refused write leaves the row as it was.
 export function LocalModelsCard({ view, onUpdated }: Props) {
   const [working, setWorking] = useState<Working | null>(null);
   const [rowError, setRowError] = useState<{ ref: string; text: string } | null>(null);
-  const [removing, setRemoving] = useState<LocalModelRowView | null>(null);
+  const [removingRef, setRemovingRef] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+
+  // The page can change under the open dialog: another admin removed the model, or its download started again.
+  const removing = view.localModels.find((m) => m.ref === removingRef && canRemove(m)) ?? null;
+  if (removingRef !== null && removing === null) setRemovingRef(null);
+
+  // The dialog gives focus back to the button that opened it. After a removal that button is gone.
+  const asking = removing !== null;
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current && !asking && document.activeElement === document.body)
+      title.current?.focus();
+    asked.current = asking;
+  }, [asking]);
 
   const run = (
     model: LocalModelRowView,
@@ -49,7 +64,7 @@ export function LocalModelsCard({ view, onUpdated }: Props) {
       'remove',
       () => transcriptionApi.removeLocal(model.id),
       setRemoveError,
-      () => setRemoving(null),
+      () => setRemovingRef(null),
     );
   };
 
@@ -60,14 +75,20 @@ export function LocalModelsCard({ view, onUpdated }: Props) {
       className="panel grid gap-3 p-4"
     >
       <div>
-        <h3 id="local-models-title" className="text-base font-bold text-ink">
+        <h3
+          ref={title}
+          id="local-models-title"
+          tabIndex={-1}
+          className="text-base font-bold text-ink outline-none"
+        >
           Models on this server
         </h3>
         <p className="text-meta text-ink-muted">
           Run here with sherpa-onnx. Download one, then offer it to people.
         </p>
       </div>
-      <div className="overflow-x-auto">
+      {/* relative: without it the hidden "Actions" heading is placed outside this box and widens the whole page. */}
+      <div className="relative overflow-x-auto">
         <table className="w-full" data-testid="local-models">
           <thead>
             <tr>
@@ -113,7 +134,7 @@ export function LocalModelsCard({ view, onUpdated }: Props) {
                   }
                   onRemove={() => {
                     setRemoveError(null);
-                    setRemoving(m);
+                    setRemovingRef(m.ref);
                   }}
                 />
               );
@@ -135,7 +156,7 @@ export function LocalModelsCard({ view, onUpdated }: Props) {
           busy={working?.action === 'remove'}
           error={removeError}
           onConfirm={() => remove(removing)}
-          onCancel={() => setRemoving(null)}
+          onCancel={() => setRemovingRef(null)}
         />
       )}
     </section>

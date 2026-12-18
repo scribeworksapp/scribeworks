@@ -5,7 +5,7 @@ import { transcriptionErrorText } from './transcriptionErrors';
 
 type Props = { view: TranscriptionAdminView; onUpdated: (view: TranscriptionAdminView) => void };
 
-// W1: the server-wide switch. The page shows the new state only after the server has answered.
+// The server-wide switch. The page shows the new state only after the server has answered.
 export function ServerSwitch({ view, onUpdated }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +52,7 @@ export function ServerSwitch({ view, onUpdated }: Props) {
         >
           <span
             aria-hidden="true"
-            className={`absolute top-0.5 size-5 rounded-full bg-white transition-all ${
+            className={`absolute top-0.5 size-5 rounded-full bg-panel transition-all ${
               view.enabled ? 'left-[22px]' : 'left-0.5'
             }`}
           />
