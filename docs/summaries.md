@@ -26,7 +26,7 @@ together with its key ring (the `-keys` folder beside the database file).
 
 ### Where the text goes
 
-The model gets the recording's title, its language, the length and the transcript's lines with their times. When speaker
+The model gets the recording's title, its language, the length and the transcript's lines with their times. If you have tags with a description, it also gets their names and descriptions (see Tags below). When speaker
 identification has found more than one person, each line also carries the speaker's name, so action items can name who
 took them on. It never gets audio, and ScribeWorks's logs name the host, the model and the kind of failure, never the key or any transcript text. If
 the model is a Cloud one, the transcript goes to that provider. Settings › AI shows everyone which model each task uses and whether it is Local or Cloud.
@@ -119,6 +119,18 @@ the template and model that made it, and an earlier one can be restored.
 
 Deleting a template doesn't change the summaries it wrote. They keep their text and the template's name, and anyone whose
 default it was goes back to the server's default.
+
+## Tags
+
+Each person keeps their own list of tags in Settings › Tags: up to 50, each with a name, a colour and a description of up to 200 characters. When a recording is summarised, the names and descriptions of your tags go to the model in the same call, and it picks the ones that fit, at most five. There is no second call.
+
+- A tag with no description is never sent to the model. It is only for adding by hand.
+- A regenerate replaces every tag on the recording with the model's new choice, including the ones you added by hand. If none of your tags has a description, the model is offered nothing and the recording keeps its tags.
+- Adding a tag or changing its description doesn't touch recordings that already have a summary. They pick it up the next time they are summarised, or you add it by hand.
+- A long list leaves less room for the transcript. On a small model that means more recordings are summarised in parts.
+- Only the owner sees a recording's tags. The exception is webhooks: the `summary.ready` body carries the tag names, for personal and server webhooks alike. See [webhooks.md](webhooks.md).
+
+Settings › Summaries says so when you have at least one tag the model is offered: "The summary model also gets the names and descriptions of your tags, except tags with no description."
 
 ## Titles from the summary
 
