@@ -20,13 +20,17 @@ internal sealed class ModelFolderLock : IAsyncDisposable
             {
                 return new ModelFolderLock(new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.None));
             }
-            catch (IOException)
+            catch (IOException e) when (IsHeld(e))
             {
                 // Another process holds it: wait for it to finish, then look at the folder again.
                 await Task.Delay(RETRY, clock, cancellationToken);
             }
         }
     }
+
+    // Only "someone has it open" is worth waiting for. A full or read-only disk is an IOException too, and waiting never ends that.
+    // The codes are EAGAIN on Linux, the same on macOS, and Windows' sharing and lock violations.
+    private static bool IsHeld(IOException e) => e.HResult is 11 or 35 or unchecked((int)0x80070020) or unchecked((int)0x80070021);
 
     public ValueTask DisposeAsync() => _file.DisposeAsync();
 }

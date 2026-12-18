@@ -1,12 +1,13 @@
 using System.Collections.Concurrent;
 using Agoda.IoC.Core;
+using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Transcription.Models;
 
 namespace ScribeWorks.WebApi.Features.Transcription.Files;
 
 // Downloads the admin asked for, which run in the background until they finish, fail, or the server stops.
 [RegisterSingleton(For = typeof(IModelDownloads))]
-public sealed partial class ModelDownloads(IModelCache cache, IHostApplicationLifetime lifetime, ILogger<ModelDownloads> logger) : IModelDownloads
+public sealed partial class ModelDownloads(IModelCache cache, ILiveEvents live, IHostApplicationLifetime lifetime, ILogger<ModelDownloads> logger) : IModelDownloads
 {
     private readonly ConcurrentDictionary<string, int> _running = new();
 
@@ -15,7 +16,11 @@ public sealed partial class ModelDownloads(IModelCache cache, IHostApplicationLi
         var model = SpeechModelCatalog.Find(modelId) ?? throw new ArgumentException($"There is no speech model {modelId}.", nameof(modelId));
         if (_running.TryAdd(modelId, 0))
         {
-            _ = Task.Run(() => RunAsync(model));
+            _ = Task.Run(async () =>
+            {
+                await RunAsync(model);
+                await NotifyAsync();
+            });
         }
     }
 
@@ -49,6 +54,23 @@ public sealed partial class ModelDownloads(IModelCache cache, IHostApplicationLi
             _running.TryRemove(model.Id, out _);
         }
     }
+
+    // The cache tells admins when the files are there, but only now has the percent gone too: a page that read in between would go on
+    // showing a download.
+    private async Task NotifyAsync()
+    {
+        try
+        {
+            await live.ToAdminsAsync(new TranscriptionChanged());
+        }
+        catch (Exception e)
+        {
+            LogNotifyFailed(e);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not tell admins that a speech model download ended")]
+    private partial void LogNotifyFailed(Exception e);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Downloading the speech model {ModelId} failed")]
     private partial void LogFailed(Exception e, string modelId);

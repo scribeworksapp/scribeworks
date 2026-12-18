@@ -10,10 +10,15 @@ internal sealed class ModelDownloadRun(
     LocalSpeechModel model,
     IModelBucket? bucket,
     Func<HttpClient> openHuggingFace,
-    Func<int, Task> onPercent)
+    Func<int, Task> onPercent,
+    Action<Exception> onUploadFailed,
+    TimeProvider clock)
 {
     private const int BUFFER_BYTES = 1 << 20;
     public const string PART_SUFFIX = ".part";
+
+    // Hugging Face sending nothing for this long ends the download: everything else that waits for this run would wait with it.
+    private static readonly TimeSpan STALL_LIMIT = TimeSpan.FromMinutes(2);
 
     private HttpClient? _http;
     private long _finishedBytes;
@@ -59,11 +64,7 @@ internal sealed class ModelDownloadRun(
             if (!fromBucket)
             {
                 await FromHuggingFaceAsync(temp, file, cancellationToken);
-                if (bucket is not null)
-                {
-                    await using var content = new FileStream(temp, FileMode.Open, FileAccess.Read, FileShare.Read, BUFFER_BYTES, FileOptions.Asynchronous | FileOptions.SequentialScan);
-                    await bucket.UploadAsync(model.Id, file.Name, content, cancellationToken);
-                }
+                await ShareAsync(temp, file, cancellationToken);
             }
 
             File.Move(temp, Path.Combine(folder, file.Name), overwrite: true);
@@ -74,13 +75,32 @@ internal sealed class ModelDownloadRun(
         }
     }
 
+    // The checked file goes up for the other instances. When that fails this instance still has a good copy, so the run goes on.
+    private async Task ShareAsync(string temp, ModelFile file, CancellationToken cancellationToken)
+    {
+        if (bucket is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await using var content = new FileStream(temp, FileMode.Open, FileAccess.Read, FileShare.Read, BUFFER_BYTES, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await bucket.UploadAsync(model.Id, file.Name, content, cancellationToken);
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            onUploadFailed(e);
+        }
+    }
+
     // False when the bucket's file is not the file the catalog names (cut short, or damaged): the run then goes to Hugging Face and
     // puts a good copy in its place.
     private async Task<bool> TryFromBucketAsync(string temp, ModelFile file, CancellationToken cancellationToken)
     {
         try
         {
-            await WriteAndCheckAsync(temp, file, (destination, token) => bucket!.DownloadAsync(model.Id, file.Name, destination, token), cancellationToken);
+            await WriteAndCheckAsync(temp, file, (destination, token) => bucket!.DownloadAsync(model.Id, file.Name, destination, token), null, cancellationToken);
             return true;
         }
         catch (SpeechModelUnavailableException)
@@ -98,20 +118,37 @@ internal sealed class ModelDownloadRun(
     private async Task FromHuggingFaceAsync(string temp, ModelFile file, CancellationToken cancellationToken)
     {
         _http ??= openHuggingFace();
-        using var request = new HttpRequestMessage(HttpMethod.Get, file.Url);
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        response.EnsureSuccessStatusCode();
-        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
-        await WriteAndCheckAsync(temp, file, (destination, token) => body.CopyToAsync(destination, BUFFER_BYTES, token), cancellationToken);
+        using var stall = new CancellationTokenSource(STALL_LIMIT, clock);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stall.Token);
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, file.Url);
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, linked.Token);
+            response.EnsureSuccessStatusCode();
+            await using var body = await response.Content.ReadAsStreamAsync(linked.Token);
+            await WriteAndCheckAsync(temp, file, (destination, token) => body.CopyToAsync(destination, BUFFER_BYTES, token), () => stall.CancelAfter(STALL_LIMIT), linked.Token);
+        }
+        catch (OperationCanceledException) when (stall.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw new SpeechModelUnavailableException($"Downloading {file.Name} of the speech model {model.Id} stopped: nothing came for {STALL_LIMIT.TotalMinutes:0} minutes.");
+        }
+        catch (Exception e) when (e is HttpRequestException or HttpIOException)
+        {
+            throw new SpeechModelUnavailableException($"Downloading {file.Name} of the speech model {model.Id} failed: {e.Message}");
+        }
     }
 
-    private async Task WriteAndCheckAsync(string temp, ModelFile file, Func<Stream, CancellationToken, Task> copy, CancellationToken cancellationToken)
+    private async Task WriteAndCheckAsync(string temp, ModelFile file, Func<Stream, CancellationToken, Task> copy, Action? onWritten, CancellationToken cancellationToken)
     {
         string sha256;
         long written;
         await using (var disk = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, BUFFER_BYTES, FileOptions.Asynchronous))
         {
-            await using var hashing = new HashingWriteStream(disk, total => ReportAsync(_finishedBytes + total));
+            await using var hashing = new HashingWriteStream(disk, total =>
+            {
+                onWritten?.Invoke();
+                return ReportAsync(_finishedBytes + total);
+            });
             await copy(hashing, cancellationToken);
             disk.Flush(flushToDisk: true);
             sha256 = hashing.Sha256Hex();

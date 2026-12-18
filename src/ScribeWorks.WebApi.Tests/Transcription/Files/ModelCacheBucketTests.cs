@@ -28,8 +28,9 @@ public sealed class ModelCacheBucketTests : ModelFilesFixture
     {
         _buckets = new S3TestBucketCleanup();
         _connection = await _buckets.CreateAsync();
-        _folderA = Path.Combine(ModelsFolder, "instance-a");
-        _folderB = Path.Combine(ModelsFolder, "instance-b");
+        var test = Guid.NewGuid().ToString("N");
+        _folderA = Path.Combine(ModelsFolder, $"instance-a-{test}");
+        _folderB = Path.Combine(ModelsFolder, $"instance-b-{test}");
         using (OnInstance(_folderA))
         {
             _blobs = new S3BlobStore(_connection);
@@ -80,6 +81,13 @@ public sealed class ModelCacheBucketTests : ModelFilesFixture
         requestsAfterA.ShouldBe(2);
         fake.Model.Files.Sum(f => HuggingFace.Requests(f.Url)).ShouldBe(requestsAfterA);
         _offline.Asked.ShouldBe(0);
+    }
+
+    [Test]
+    public void TheBucket_ShouldNotTouchTheModelsFolderUntilAModelIsAskedFor()
+    {
+        // The source is made when the server starts, also on a server whose models folder can't be written and that runs no model.
+        Directory.Exists(_folderA).ShouldBeFalse();
     }
 
     [Test]

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Transcription.Engine;
 using ScribeWorks.WebApi.Features.Transcription.Files;
@@ -178,6 +179,66 @@ public sealed class ModelCacheDownloadTests : ModelFilesFixture
         await Within.SecondsAsync(waiting);
 
         fake.Model.Files.Sum(f => HuggingFace.Requests(f.Url)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task EnsureLocal_WhenHuggingFaceGoesSilent_ShouldGiveUpAndLeaveNothingBehind()
+    {
+        var fake = FakeSpeechModel.Make(100_000);
+        HuggingFace.Serve(fake);
+        HuggingFace.StallAfter(fake.UrlOf(0), 40_000);
+
+        var running = Cache.EnsureLocalAsync(fake.Model, null, CancellationToken.None);
+        await Within.SecondsAsync(HuggingFace.Stalled);
+        Clock.Advance(TimeSpan.FromMinutes(3));
+
+        await Should.ThrowAsync<SpeechModelUnavailableException>(async () => await Within.SecondsAsync(running));
+        Directory.GetFileSystemEntries(Path.Combine(ModelsFolder, fake.Model.Id)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task EnsureLocal_WhenHuggingFaceRefuses_ShouldSayTheModelIsUnavailable()
+    {
+        var fake = FakeSpeechModel.Make(1000);
+
+        await Should.ThrowAsync<SpeechModelUnavailableException>(async () => await Cache.EnsureLocalAsync(fake.Model, null, CancellationToken.None));
+    }
+
+    [Test]
+    public async Task EnsureLocal_WhenTheLockFileCantBeMade_ShouldFailInsteadOfWaiting()
+    {
+        // A name longer than a file system takes: an IOException, as a full disk is, that no waiting will end.
+        var fake = FakeSpeechModel.Make(1000);
+        var model = fake.Model with { Id = new string('x', 300) };
+
+        await Should.ThrowAsync<IOException>(async () => await Within.SecondsAsync(Cache.EnsureLocalAsync(model, null, CancellationToken.None)));
+    }
+
+    [Test]
+    public async Task EnsureLocal_WhenTheBucketTakesNoUpload_ShouldStillKeepTheDownload()
+    {
+        var fake = FakeSpeechModel.Make(5000, 3000);
+        HuggingFace.Serve(fake);
+        var cache = ActivatorUtilities.CreateInstance<ModelCache>(Factory.Services, new FullBucket());
+
+        await cache.EnsureLocalAsync(fake.Model, null, CancellationToken.None);
+
+        (await cache.PlaceAsync(fake.Model, CancellationToken.None)).ShouldBe(ModelPlace.OnInstance);
+        fake.Model.Files.ShouldAllBe(f => HuggingFace.Requests(f.Url) == 1);
+    }
+
+    // Holds nothing and takes nothing.
+    private sealed class FullBucket : IModelBucketSource, IModelBucket
+    {
+        public IModelBucket Bucket => this;
+
+        public Task<bool> ExistsAsync(string modelId, string file, CancellationToken cancellationToken) => Task.FromResult(false);
+
+        public Task DownloadAsync(string modelId, string file, Stream destination, CancellationToken cancellationToken) => throw new FileNotFoundException();
+
+        public Task UploadAsync(string modelId, string file, Stream content, CancellationToken cancellationToken) => throw new InvalidOperationException("The bucket is full.");
+
+        public Task DeleteAsync(string modelId, string file, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class SyncProgress(List<int> steps) : IProgress<int>

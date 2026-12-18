@@ -4,6 +4,7 @@ using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Transcription.Data;
 using ScribeWorks.WebApi.Features.Transcription.Files;
 using ScribeWorks.WebApi.Features.Transcription.Models;
+using ScribeWorks.WebApi.Tests.Transcription.Fakes;
 
 namespace ScribeWorks.WebApi.Tests.Transcription.Files;
 
@@ -55,6 +56,26 @@ public sealed class ModelCacheRemoveTests : ModelFilesFixture
         await Cache.RemoveAsync(fake.Model, CancellationToken.None);
 
         (await Cache.PlaceAsync(fake.Model, CancellationToken.None)).ShouldBe(ModelPlace.NotDownloaded);
+    }
+
+    [Test]
+    public async Task Remove_WhenARecordingStartsWhileItWaits_ShouldRefuseAndKeepTheFiles()
+    {
+        var fake = FakeSpeechModel.Make(1000);
+        HuggingFace.Serve(fake);
+        await Cache.EnsureLocalAsync(fake.Model, null, CancellationToken.None);
+        var id = await CreateAsync(Client, NewRequest("remove-started-meanwhile"));
+        Task removing;
+        await using (new FileStream(Path.Combine(ModelsFolder, fake.Model.Id + ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            removing = Cache.RemoveAsync(fake.Model, CancellationToken.None);
+            await SetStateAsync(id, TranscribeState.Running, SpeechModelRef.Local(fake.Model.Id).ToString());
+        }
+
+        Clock.Advance(TimeSpan.FromSeconds(2));
+
+        await Should.ThrowAsync<ModelInUseException>(async () => await Within.SecondsAsync(removing));
+        (await Cache.PlaceAsync(fake.Model, CancellationToken.None)).ShouldBe(ModelPlace.OnInstance);
     }
 
     private async Task SetStateAsync(Guid id, TranscribeState state, string model)

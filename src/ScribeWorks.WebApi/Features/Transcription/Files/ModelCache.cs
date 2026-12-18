@@ -14,7 +14,7 @@ namespace ScribeWorks.WebApi.Features.Transcription.Files;
 [RegisterSingleton(For = typeof(IModelCache))]
 public sealed partial class ModelCache(
     IHttpClientFactory httpClients,
-    ModelBucketSource buckets,
+    IModelBucketSource buckets,
     IServiceScopeFactory scopes,
     ILiveEvents live,
     TimeProvider clock,
@@ -96,6 +96,13 @@ public sealed partial class ModelCache(
         try
         {
             await using var folderLock = await ModelFolderLock.AcquireAsync(LockPath(model), clock, cancellationToken);
+
+            // A recording may have started on the model while this waited for a download to end.
+            if (await IsRunningAsync(model, cancellationToken))
+            {
+                throw new ModelInUseException(model.Id);
+            }
+
             var folder = SpeechModelFolder.Of(model);
             if (Directory.Exists(folder))
             {
@@ -138,7 +145,7 @@ public sealed partial class ModelCache(
                 lastStep = percent / LIVE_STEP_PERCENT;
                 await NotifyAsync();
             }
-        });
+        }, e => LogUploadFailed(e, model.Id), clock);
 
         _downloading[model.Id] = true;
         try
@@ -201,4 +208,7 @@ public sealed partial class ModelCache(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not tell admins about a speech model change")]
     private partial void LogNotifyFailed(Exception e);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not put a file of the speech model {ModelId} in the bucket; this instance keeps its copy")]
+    private partial void LogUploadFailed(Exception e, string modelId);
 }

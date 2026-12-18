@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using ScribeWorks.WebApi.Features.Transcription.Files;
 using ScribeWorks.WebApi.Features.Transcription.Models;
+using ScribeWorks.WebApi.Tests.Speakers;
 using ScribeWorks.WebApi.Tests.Transcription.Fakes;
 
 namespace ScribeWorks.WebApi.Tests.Transcription.Files;
@@ -17,7 +18,8 @@ public sealed class ModelDownloadsTests
     public async Task Start_ShouldRunTheDownloadInTheBackgroundAndReportItsPercent()
     {
         var cache = new HoldingModelCache();
-        var downloads = Downloads(cache);
+        var live = new RecordingLiveEvents();
+        var downloads = Downloads(cache, live);
         downloads.Progress(Model.Id).ShouldBeNull();
 
         downloads.Start(Model.Id);
@@ -27,8 +29,12 @@ public sealed class ModelDownloadsTests
         await Within.SecondsAsync(cache.Reported50);
         await WaitUntilAsync(() => downloads.Progress(Model.Id) == 50);
         cache.Asked.ShouldBe(1);
+        live.ToAdmins.ShouldBeEmpty();
         cache.Release();
-        await WaitUntilAsync(() => downloads.Progress(Model.Id) is null);
+
+        // Admins are told after the percent is gone, so a page that reads again on the event sees the download has ended.
+        await WaitUntilAsync(() => live.ToAdmins.Count > 0);
+        downloads.Progress(Model.Id).ShouldBeNull();
     }
 
     [Test]
@@ -54,7 +60,7 @@ public sealed class ModelDownloadsTests
         Should.Throw<ArgumentException>(() => Downloads(new HoldingModelCache()).Start("no-such-model"));
     }
 
-    private static ModelDownloads Downloads(IModelCache cache) => new(cache, new StoppedNever(), NullLogger<ModelDownloads>.Instance);
+    private static ModelDownloads Downloads(IModelCache cache, RecordingLiveEvents? live = null) => new(cache, live ?? new RecordingLiveEvents(), new StoppedNever(), NullLogger<ModelDownloads>.Instance);
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
