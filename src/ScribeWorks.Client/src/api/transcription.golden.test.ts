@@ -99,6 +99,7 @@ const optionKeys: Record<keyof SpeechModelOptionView, true> = {
   isDefault: true,
   needsConsent: true,
   policyUrl: true,
+  passesOn: true,
 };
 const availableKeys: Record<keyof AvailableCloudModelView, true> = {
   modelId: true,

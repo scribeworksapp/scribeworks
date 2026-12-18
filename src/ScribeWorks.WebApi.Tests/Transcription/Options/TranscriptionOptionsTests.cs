@@ -130,8 +130,8 @@ public class TranscriptionOptionsTests : CloudAdminFixture
 
         view.Models.Select(m => m.Where).ShouldBe(["server", "cloud"]);
         var cloud = view.Models[1];
-        (cloud.Ref, cloud.Name, cloud.ProviderName, cloud.ProviderHost, cloud.NeedsConsent, cloud.IsDefault, cloud.PolicyUrl)
-            .ShouldBe((Ref(provider.Id, "openai/whisper-large-v3"), "Whisper large-v3", "OpenRouter", "openrouter.ai", true, false, "https://openrouter.ai/privacy"));
+        (cloud.Ref, cloud.Name, cloud.ProviderName, cloud.ProviderHost, cloud.NeedsConsent, cloud.IsDefault, cloud.PolicyUrl, cloud.PassesOn)
+            .ShouldBe((Ref(provider.Id, "openai/whisper-large-v3"), "Whisper large-v3", "OpenRouter", "openrouter.ai", true, false, "https://openrouter.ai/privacy", true));
         cloud.DetailLabel.ShouldBe("About $0.11 an hour · 99 languages · through OpenRouter");
         cloud.Languages.ShouldBe(SpeechModelCatalog.Find(TURBO)!.Languages);
     }
@@ -146,7 +146,8 @@ public class TranscriptionOptionsTests : CloudAdminFixture
 
         var cloud = (await OptionsAsync(Client)).Models.ShouldHaveSingleItem();
 
-        (cloud.DetailLabel, cloud.PolicyUrl, cloud.ProviderHost).ShouldBe(("Many languages · through Speech host", "https://openai.com/policies/privacy-policy", "api.openai.com"));
+        (cloud.DetailLabel, cloud.PolicyUrl, cloud.ProviderHost, cloud.PassesOn)
+            .ShouldBe(("Many languages · through Speech host", "https://openai.com/policies/privacy-policy", "api.openai.com", false));
         cloud.Languages.ShouldBeEmpty();
     }
 

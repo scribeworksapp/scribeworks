@@ -1,6 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import type { PipelineStage } from '../core/recordings/types';
+import type { PipelineStage, ServerRun } from '../core/recordings/types';
+import { serverPercent } from '../core/pipeline/runProgress';
+import { Icon } from './TabIcon';
 import { useTheme } from './useTheme';
 import { durations, useReduceMotion } from './motion';
 import { LiveText } from './LiveText';
@@ -66,6 +68,33 @@ function toneColors(colors: ThemeColors, tone: Tone) {
 // A recording whose model is not on the phone yet cannot move: say so instead of a stage it is not in.
 const waitsForModel: PipelineStage[] = ['queued', 'transcribing'];
 
+interface ServerPill {
+  text: string;
+  widest: string;
+  tone: Tone;
+  cloud: boolean;
+  // Read out in place of the text, which carries the percent.
+  label: string;
+}
+
+// The server's own word for a row it holds. A state this build doesn't know reads as waiting, never as an empty pill, and
+// a running row with no percent says "Server" alone.
+export function serverPill(server: ServerRun | undefined | null): ServerPill {
+  if (server?.state === 'running') {
+    const pct = serverPercent(server);
+    return {
+      text: pct === null ? 'Server' : `Server ${pct}%`,
+      widest: 'Server 100%',
+      tone: 'info',
+      cloud: true,
+      label:
+        pct === null ? 'Transcribing on the server' : `Transcribing on the server, ${pct} percent`,
+    };
+  }
+  const text = 'Queued on server';
+  return { text, widest: text, tone: 'wait', cloud: false, label: text };
+}
+
 export interface StatePillProps {
   stage: PipelineStage;
   progress?: number;
@@ -73,25 +102,48 @@ export interface StatePillProps {
   waitingForModel?: boolean;
   // The pipeline stage a failed recording failed in: an upload failure says so.
   failedIn?: string;
+  // The server transcribes this row: it never waits for the phone's model, and a queued row waits to upload.
+  forServer?: boolean;
+  // What the server last said, for a row on the server.
+  server?: ServerRun | null;
 }
 
-export function StatePill({ stage, progress = 0, waitingForModel, failedIn }: StatePillProps) {
+export function StatePill({
+  stage,
+  progress = 0,
+  waitingForModel,
+  failedIn,
+  forServer,
+  server,
+}: StatePillProps) {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
-  const waiting = waitingForModel === true && waitsForModel.includes(stage);
-  const { fg, bg } = toneColors(colors, waiting ? 'wait' : stageTones[stage]);
-  const text = waiting
-    ? 'Waiting for model'
-    : stage === 'failed' && failedIn === 'upload'
-      ? 'Upload failed'
-      : stageText(stage, progress);
-  const widest =
-    waiting || (stage === 'failed' && failedIn === 'upload')
-      ? text
-      : widestStageText(stage, progress);
+  // Without a server row (the recording page's header) an on_server stage keeps its plain word.
+  const onServer = stage === 'on_server' && (forServer || server) ? serverPill(server) : null;
+  const waitsToUpload = forServer === true && stage === 'queued';
+  const waiting = waitingForModel === true && !forServer && waitsForModel.includes(stage);
+  const { fg, bg } = toneColors(
+    colors,
+    onServer ? onServer.tone : waiting || waitsToUpload ? 'wait' : stageTones[stage],
+  );
+  const fixed = waiting || waitsToUpload || (stage === 'failed' && failedIn === 'upload');
+  const text = onServer
+    ? onServer.text
+    : waiting
+      ? 'Waiting for model'
+      : waitsToUpload
+        ? 'Waiting to upload'
+        : stage === 'failed' && failedIn === 'upload'
+          ? 'Upload failed'
+          : stageText(stage, progress);
+  const widest = onServer ? onServer.widest : fixed ? text : widestStageText(stage, progress);
   const prefix = stage === 'uploaded' ? '✓ ' : '';
   return (
-    <View style={[styles.pill, { backgroundColor: bg }]} testID={`state-pill-${stage}`}>
+    <View
+      style={[styles.pill, onServer?.cloud && styles.withIcon, { backgroundColor: bg }]}
+      testID={`state-pill-${stage}`}
+    >
+      {onServer?.cloud && <Icon name="cloud" color={fg} size={14} />}
       {/* Keyed by the label: a new label fades in (a plain swap under Reduce Motion). */}
       <Animated.View
         key={text}
@@ -101,6 +153,7 @@ export function StatePill({ stage, progress = 0, waitingForModel, failedIn }: St
         <LiveText
           text={`${prefix}${text}`}
           widest={`${prefix}${widest}`}
+          accessibilityLabel={onServer?.label}
           style={[styles.text, { color: fg }]}
           {...chromeText}
         />
@@ -119,5 +172,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignSelf: 'flex-start',
   },
+  withIcon: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   text: { ...type.caption, flexShrink: 0 },
 });

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import * as Haptics from 'expo-haptics';
 import type { NearbyDevice } from '../../core/devices/NearbyDevicesStore';
 import { createFakeNearbyDevicesStore } from '../../core/devices/fakeNearbyDevicesStore';
+import type { LocalRecording } from '../../core/recordings/types';
 import { createFakeRecordingsRepo } from '../../core/recordings/fakeRecordingsRepo';
 import type { NewRecording, RecordingsRepo } from '../../core/recordings/RecordingsRepo';
 import type { ModelStore } from '../../core/transcribe/ModelStore';
@@ -211,6 +212,89 @@ describe('home', () => {
     await screen.findByText('First');
     expect(screen.getAllByText('Waiting for model')).toHaveLength(2);
     expect(screen.queryByText(/Transcribing|Queued/)).toBeNull();
+  });
+
+  describe('server rows', () => {
+    const missing: ModelStore = {
+      ...createFakeModelStore(),
+      state: () => ({ status: 'missing', progress: 0 }),
+    };
+    const forServer = { where: 'server', model: 'm', modelLabel: 'Model' } as const;
+
+    async function seeded(patch: Partial<LocalRecording>, extra: Partial<LocalRecording> = {}) {
+      const repo = createFakeRecordingsRepo();
+      const { recording } = await repo.add({ ...base, title: 'Srv' });
+      await repo.update(recording.id, { transcribeOn: forServer, ...patch, ...extra });
+      return repo;
+    }
+
+    it('shows the percent while the server runs, with a bar', async () => {
+      const repo = await seeded({
+        stage: 'on_server',
+        server: { state: 'running', progressPct: 62 },
+      });
+
+      await renderHome(repo, [], missing);
+
+      expect(await screen.findByText('Server 62%')).toBeOnTheScreen();
+      expect(screen.getByTestId(`recording-bar-${(await repo.list())[0].id}`)).toBeOnTheScreen();
+    });
+
+    it('draws no bar while the percent is missing', async () => {
+      const repo = await seeded({
+        stage: 'on_server',
+        server: { state: 'running', progressPct: null },
+      });
+
+      await renderHome(repo, [], missing);
+
+      expect(await screen.findByText('Server')).toBeOnTheScreen();
+      expect(screen.queryByTestId(`recording-bar-${(await repo.list())[0].id}`)).toBeNull();
+    });
+
+    it('says Queued on server for a waiting or unknown server state', async () => {
+      const repo = await seeded({
+        stage: 'on_server',
+        server: { state: 'queued', progressPct: null },
+      });
+
+      await renderHome(repo, [], missing);
+
+      expect(await screen.findByText('Queued on server')).toBeOnTheScreen();
+    });
+
+    it('a row waiting to upload is not waiting for the phone model', async () => {
+      const repo = await seeded({ stage: 'queued' });
+
+      await renderHome(repo, [], missing);
+
+      expect(await screen.findByText('Waiting to upload')).toBeOnTheScreen();
+      expect(screen.queryByText('Waiting for model')).toBeNull();
+    });
+
+    it('a row handed back to the phone waits for the model again', async () => {
+      const repo = await seeded(
+        { stage: 'queued' },
+        { transcribeOn: undefined, server: undefined },
+      );
+
+      await renderHome(repo, [], missing);
+
+      expect(await screen.findByText('Waiting for model')).toBeOnTheScreen();
+    });
+
+    it('a failed row shows the failure text and Failed', async () => {
+      const repo = await seeded({
+        stage: 'failed',
+        error: { stage: 'server', message: "Server couldn't transcribe" },
+        server: { state: 'failed', progressPct: null, errorLabel: "Server couldn't transcribe" },
+      });
+
+      await renderHome(repo, [], missing);
+
+      expect(await screen.findByText("Server couldn't transcribe")).toBeOnTheScreen();
+      expect(screen.getByText('Failed')).toBeOnTheScreen();
+    });
   });
 
   it('groups rows under TODAY and THIS WEEK, with the weekday on older rows', async () => {

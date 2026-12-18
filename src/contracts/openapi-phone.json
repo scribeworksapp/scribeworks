@@ -5116,7 +5116,8 @@
           "languages",
           "isDefault",
           "needsConsent",
-          "policyUrl"
+          "policyUrl",
+          "passesOn"
         ],
         "type": "object",
         "properties": {
@@ -5165,6 +5166,9 @@
               "null",
               "string"
             ]
+          },
+          "passesOn": {
+            "type": "boolean"
           }
         }
       },
