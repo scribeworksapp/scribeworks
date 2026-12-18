@@ -58,8 +58,9 @@ def run(model, meeting_id, out):
     def timed_load(*a):
         t = time.perf_counter()
         original(*a)
-        load_s["s"] = time.perf_counter() - t
-        load_s["rss_after_load_mb"] = rss_mb()
+        if "s" not in load_s:  # the first call loads; later calls find the model in place
+            load_s["s"] = time.perf_counter() - t
+            load_s["rss_after_load_mb"] = rss_mb()
 
     runner.decoder.load = timed_load
     wall = time.perf_counter()
