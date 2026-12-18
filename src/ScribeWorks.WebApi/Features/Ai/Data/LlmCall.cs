@@ -33,6 +33,9 @@ public class LlmCall
 
     public int OutputTokens { get; set; }
 
+    // Audio time of a transcription call, in ms. Null for a call that sends text.
+    public long? AudioMs { get; set; }
+
     public decimal? CostUsd { get; set; }
 
     public CostSource CostSource { get; set; }

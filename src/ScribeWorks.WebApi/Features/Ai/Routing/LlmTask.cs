@@ -6,4 +6,5 @@ public enum LlmTask
     Default,
     Summary,
     Cleanup,
+    Transcription,
 }

@@ -13,6 +13,7 @@ using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Summaries.Data;
+using ScribeWorks.WebApi.Features.Transcription.Data;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
 using ScribeWorks.WebApi.Features.Webhooks.Data;
 
@@ -101,6 +102,10 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
     public DbSet<TranscriptionRun> TranscriptionRuns => Set<TranscriptionRun>();
 
     public DbSet<TranscriptCorrection> TranscriptCorrections => Set<TranscriptCorrection>();
+
+    public DbSet<SpeechModelOffer> SpeechModelOffers => Set<SpeechModelOffer>();
+
+    public DbSet<CloudSpeechConsent> CloudSpeechConsents => Set<CloudSpeechConsent>();
 
     // SQLite can't compare or order its default DateTimeOffset text, so every instant is stored as UTC ticks (INTEGER),
     // which it can: expiry filters and sorts then run in SQL.
