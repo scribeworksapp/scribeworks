@@ -13,12 +13,3 @@ public interface IModelCache
     // Removes the files from this instance and the bucket. Throws ModelInUseException while a recording runs the model.
     Task RemoveAsync(LocalSpeechModel model, CancellationToken cancellationToken);
 }
-
-// Background downloads the admin asked for.
-public interface IModelDownloads
-{
-    void Start(string modelId);
-
-    // The percent of a running download, or null when none runs.
-    int? Progress(string modelId);
-}

@@ -7,9 +7,3 @@ public interface IAfterDecode
 
     void Flush();
 }
-
-// Makes the after-decode rules for one file.
-public interface IAfterDecodes
-{
-    IAfterDecode Create(Action<SegmentLine> onLine);
-}
