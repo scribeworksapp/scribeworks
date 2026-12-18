@@ -218,14 +218,36 @@ describe('while the server works', () => {
     expect(screen.getByLabelText(/^Waiting for your server/)).toBeOnTheScreen();
   });
 
-  it('a row handed back to the phone has no server parts', async () => {
-    const page = fakePage(row({ transcribeOn: undefined, stage: 'transcribing', progress: 0.4 }));
+  it('shows the placeholders while the audio is on its way, and does not say the app can close', async () => {
+    const page = fakePage(row({ stage: 'uploading', audioUploaded: false }));
     await render(
       <ServicesProvider>
         <TabNotices page={page} />
         <TranscriptNotices page={page} />
       </ServicesProvider>,
     );
+    expect(screen.getByLabelText(/^Uploading the audio/)).toBeOnTheScreen();
+    expect(
+      screen.getByText('The transcript shows here when your server is done.'),
+    ).toBeOnTheScreen();
+  });
+
+  it('a row handed back to the phone has the phone’s line and no server parts', async () => {
+    const page = fakePage(
+      row({
+        transcribeOn: undefined,
+        transcriptPending: true,
+        stage: 'transcribing',
+        progress: 0.4,
+      }),
+    );
+    await render(
+      <ServicesProvider>
+        <TabNotices page={page} />
+        <TranscriptNotices page={page} />
+      </ServicesProvider>,
+    );
+    expect(screen.getByLabelText(/^Transcribing 40%/)).toBeOnTheScreen();
     expect(screen.queryByTestId('transcript-placeholders')).not.toBeOnTheScreen();
     expect(screen.queryByTestId('server-failed')).not.toBeOnTheScreen();
   });
@@ -251,12 +273,15 @@ describe('the whole page', () => {
   it('drops "No transcript on the phone yet" while the server works', async () => {
     await open(row({ server: { state: 'running', progressPct: 10 } }));
     expect(await screen.findByTestId('transcript-placeholders-note')).toBeOnTheScreen();
+    // The fake server has lines by speaker for it: they don't show next to the placeholders.
+    expect(screen.queryByText('Mara Okafor')).not.toBeOnTheScreen();
     expect(screen.queryByText('No transcript on the phone yet.')).not.toBeOnTheScreen();
   });
 
   it('shows the card in place of the list when it failed', async () => {
     await open(failedRow);
     expect(await screen.findByTestId('server-failed')).toBeOnTheScreen();
+    expect(screen.queryByText('Mara Okafor')).not.toBeOnTheScreen();
     expect(screen.queryByText('No transcript on the phone yet.')).not.toBeOnTheScreen();
   });
 });
