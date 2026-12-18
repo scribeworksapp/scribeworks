@@ -10,6 +10,7 @@ import { LineTag } from './languages/LineTag';
 import type { RecordingPage } from './recordingPage';
 import { SpeakersTranscript } from './speakers/SpeakersTranscript';
 import { transcriptTime } from './transcriptTime';
+import { serverRunInput } from './recordingNotices';
 
 // The Transcript tab's lines: the server's speakers view when it is done, else the plain list.
 export function TranscriptPane({ page }: { page: RecordingPage }) {
@@ -71,6 +72,8 @@ export function TranscriptPane({ page }: { page: RecordingPage }) {
     );
   }
   if (page.phonePanelShowing) return null;
+  // The server's lines are not here yet: the placeholders or the failure card stand in for the list.
+  if (page.rows.length === 0 && serverRunInput(page.rec)) return null;
   return (
     <FlatList
       ref={page.list}
