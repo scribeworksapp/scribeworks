@@ -230,7 +230,8 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
 
     private static string Count(List<UsageCall> calls) => calls.Count.ToString("N0", CultureInfo.InvariantCulture);
 
-    // "1 h 42 min", "6 h 05 min", "42 min": the audio the calls covered, to the minute. A dash when no call carries audio.
+    // "1 h 42 min", "6 h 05 min", "42 min": the audio the calls covered, to the minute, and never "0 min" for
+    // audio there was. A dash when no call carries audio.
     private static string AudioLabel(List<UsageCall> calls)
     {
         if (!calls.Any(c => c.AudioMs != null))
@@ -238,7 +239,8 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
             return NONE;
         }
 
-        var minutes = (long)Math.Round(calls.Sum(c => c.AudioMs ?? 0) / 60_000m, MidpointRounding.AwayFromZero);
+        var audioMs = calls.Sum(c => c.AudioMs ?? 0);
+        var minutes = Math.Max(audioMs > 0 ? 1 : 0, (long)Math.Round(audioMs / 60_000m, MidpointRounding.AwayFromZero));
         return minutes < 60
             ? $"{minutes} min"
             : $"{minutes / 60} h {(minutes % 60).ToString("00", CultureInfo.InvariantCulture)} min";

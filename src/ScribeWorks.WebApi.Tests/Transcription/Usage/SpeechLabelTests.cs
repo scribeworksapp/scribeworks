@@ -70,6 +70,20 @@ public class SpeechLabelTests : AiApiFixture
         view["privacyNote"]!.GetValue<string>().ShouldEndWith(sentence);
     }
 
+    [Test]
+    public async Task PrivacyNote_WhenTheOnlyCloudModelsProviderWasRemoved_ShouldSayAudioNeverGoes()
+    {
+        await ChangeAsync(db => db.SpeechModelOffers.ExecuteDeleteAsync());
+        await ChangeAsync(db => db.ServerSettings.ExecuteUpdateAsync(set => set.SetProperty(s => s.ServerTranscriptionEnabled, true).SetProperty(s => s.CloudSpeechAllowed, true)));
+        var provider = await CloudProviderAsync("Removed provider");
+        await OfferAsync(provider, "speech", offered: true);
+        await ChangeAsync(db => db.LlmProviders.Where(p => p.Id == provider).ExecuteUpdateAsync(set => set.SetProperty(p => p.DeletedAt, DateTimeOffset.UnixEpoch)));
+
+        var view = (await AiApiTestData.JsonOf(await Client.GetAsync("/api/settings/ai")))!;
+
+        view["privacyNote"]!.GetValue<string>().ShouldEndWith("Audio never goes to an LLM.");
+    }
+
     private async Task ChangeAsync(Func<AppDbContext, Task> change)
     {
         using var scope = Factory.Services.CreateScope();

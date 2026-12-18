@@ -96,9 +96,17 @@ public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore
             tasks);
     }
 
+    // An offer whose provider was removed can't be used, so it doesn't count.
     private async Task<bool> OffersCloudSpeechAsync()
-        => await db.ServerSettings.AnyAsync(s => s.ServerTranscriptionEnabled && s.CloudSpeechAllowed)
-            && await db.SpeechModelOffers.AnyAsync(o => o.IsCloud && o.Offered && o.DeletedAt == null);
+    {
+        if (!await db.ServerSettings.AnyAsync(s => s.ServerTranscriptionEnabled && s.CloudSpeechAllowed))
+        {
+            return false;
+        }
+
+        var offers = await SpeechOffers.CountsAsync(db);
+        return offers.Count > 0 && (await providers.ListAsync(CancellationToken.None)).Any(p => offers.ContainsKey(p.Id));
+    }
 
     private static TaskModelView TaskView(LlmTask task, TaskRoute? route, bool hasOwnModel, bool environment, bool isAdmin)
     {

@@ -105,6 +105,20 @@ public class UsageReportTests : AiApiFixture
         view["byPerson"]!.AsArray().Single()!["costLabel"]!.GetValue<string>().ShouldBe("unknown");
     }
 
+    [TestCase(1, 15_000L, "1 min")]
+    [TestCase(2, 59 * 60_000L + 29_000, "59 min")]
+    [TestCase(3, 59 * 60_000L + 30_000, "1 h 00 min")]
+    [TestCase(4, 100 * 3_600_000L, "100 h 00 min")]
+    public async Task Transcription_ShouldRoundItsAudioToTheMinuteAndNeverToNone(int month, long audioMs, string label)
+    {
+        var recording = await RecordingAsync(Client);
+        await TranscriptionCallAsync(recording, UsageTestData.On(2024, month, 3), audioMs, 0.1m, local: false, label: "gpt-transcribe");
+
+        var view = await GetAsync(Client, $"2024-{month:00}");
+
+        Rows(view, "Transcription").Single()["audioLabel"]!.GetValue<string>().ShouldBe(label);
+    }
+
     [Test]
     public async Task Transcription_OfOneRecordingTwice_ShouldCountBothRunsOnce()
     {
