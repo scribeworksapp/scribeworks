@@ -52,6 +52,10 @@ dotnet_naming_style.upper_case.word_separator = _
 # AG0051: fixed dates on FakeTimeProvider are the required pattern; its advice (DateTime.UtcNow) is banned by RS0030.
 dotnet_diagnostic.AG0051.severity = none
 
+[src/ScribeWorks.WebApi/Features/Transcription/**.cs]
+# S1135: the stand-ins that wave 0 ships each carry a plain TODO saying what replaces them. Remove this section once none is left.
+dotnet_diagnostic.S1135.severity = none
+
 [src/ScribeWorks.WebApi.Tests/**.cs]
 # AG0010: fixtures inherit ApiTestFixture on purpose. It owns the app, the temp database and the
 # authenticated client, so each fixture states only what it tests.
