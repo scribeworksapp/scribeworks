@@ -14,6 +14,7 @@ using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Speakers.Engine;
 using ScribeWorks.WebApi.Features.Summaries;
 using ScribeWorks.WebApi.Features.Summaries.Data;
+using ScribeWorks.WebApi.Features.Transcription.Data;
 using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Recordings;
@@ -114,6 +115,18 @@ public class TranscriptApply(
                 var row = await db.Summaries.SingleAsync(s => s.RecordingId == id);
                 row.PartsDone = 0;
                 row.PartsTotal = 0;
+            }
+
+            if (source != TranscriptionRunSource.Server)
+            {
+                // The phone's lines win: a waiting, running or failed server transcription of this recording is over. A run in
+                // flight finds it no longer owns the job and writes nothing.
+                recording.TranscribeState = TranscribeState.None;
+                recording.TranscribeProgress = 0;
+                recording.TranscribeError = null;
+                recording.TranscribeModelNote = null;
+                recording.TranscribeClaimedBy = null;
+                recording.TranscribeLeaseUntil = null;
             }
 
             recording.PhoneName = request.PhoneName;

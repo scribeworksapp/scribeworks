@@ -67,7 +67,7 @@ public class FakesTests
     [Test]
     public async Task SpeechTranscribers_ShouldSendALocalRefToTheLocalHalfAndACloudRefToTheCloudHalf()
     {
-        var real = new SpeechTranscribers(new LocalSpeechSessions(), new CloudHalfStub());
+        var real = new SpeechTranscribers(new LocalSpeechSessions(new FakeModelCache()), new CloudHalfStub());
 
         (await Should.ThrowAsync<SpeechModelUnavailableException>(async () => await real.OpenAsync(Local, CancellationToken.None))).Message.ShouldContain("local speech model");
         (await Should.ThrowAsync<SpeechModelUnavailableException>(async () => await real.OpenAsync(SpeechModelRef.Cloud(Guid.NewGuid(), "openai/whisper-1"), CancellationToken.None)))

@@ -135,7 +135,7 @@ public class TranscriptionJobRunnerTests : JobsFixture
     public async Task LanguagesThatCannotBeRead_ShouldEndAsFailedInsteadOfComingBackForEver()
     {
         var id = await SeedAsync();
-        await QueryAsync(db => db.Database.ExecuteSqlAsync($"UPDATE Recordings SET Languages = '{{broken' WHERE Id = {id}"));
+        await QueryAsync(db => db.Database.ExecuteSqlAsync($"""UPDATE "Recordings" SET "Languages" = '"not a list"' WHERE "Id" = {id}"""));
 
         Wake();
 
