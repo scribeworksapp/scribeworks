@@ -29,7 +29,7 @@ Agents sign in with OAuth. The person doesn't paste a key anywhere.
 2. The agent opens `/oauth/authorize` in the person's browser. ScribeWorks shows a consent page with the agent's name,
    its address and where the person goes afterwards. If they aren't signed in, it asks them to sign in first. A person
    still waiting for approval sees a waiting notice instead.
-3. The consent page always grants reading: recordings, transcripts, summaries and vocabulary. When the agent also asks to
+3. The consent page always grants reading: recordings, transcripts, summaries, tags and vocabulary. When the agent also asks to
    rename, a box for "Rename recordings and speakers, and edit your vocabulary" is ticked, and the person can untick it
    to keep the agent read-only. Deny sends the agent back with an access-denied error and saves nothing.
 4. On Allow, the agent swaps the code for tokens at `/oauth/token`. An access token lasts one hour and the agent renews it
@@ -46,9 +46,9 @@ delete anything or change settings.
 
 | Tool | What it does | Needs |
 |---|---|---|
-| `list_recordings` | Lists recordings, newest first, optionally between two dates or from one source. Paged | Read |
+| `list_recordings` | Lists recordings, newest first, optionally between two dates, from one source or with one tag, and shows each recording's tags. Paged | Read |
 | `search_recordings` | Searches titles and what was said. Each hit has the line, its time, who said it and a link that opens the recording at that moment | Read |
-| `get_recording` | One recording: when, how long, its main language, how many 15-minute transcript pages there are, and its speakers with their ids | Read |
+| `get_recording` | One recording: when, how long, its main language, how many 15-minute transcript pages there are, its speakers with their ids, and its tags | Read |
 | `get_transcript` | The transcript, at most 15 minutes of audio at a time, with each line's time, speaker and link. Paged | Read |
 | `get_audio_link` | A link to the recording's audio, so the file can go straight to disk (`curl -o`) without passing through the model. The link needs no sign-in and stops working after 1 hour. The result has the link, when it expires, the content type, a suggested file name and the duration. A recording with no stored audio gives an error | Read |
 | `get_summary` | The summary: overview, then sections with their items, owners and times | Read |
@@ -60,7 +60,9 @@ delete anything or change settings.
 | `update_vocabulary_word` | Changes a word in the person's own vocabulary. Fields left out stay as they are. Takes `cleanUpAgain` too | Rename |
 
 An agent with read access only gets a "not allowed" answer from the two rename tools and the two vocabulary write tools.
-Agents change only the person's own vocabulary, never the server's list. `get_transcript` takes a `version` of `clean`
+Agents change only the person's own vocabulary, never the server's list. They can read tags but not change them: there is no
+tag tool. `list_recordings` takes the tag's name, and capital letters don't matter. A name that isn't one of the person's tags
+gets an error that lists the ones that are. Activity records that a tag was used, not which one. `get_transcript` takes a `version` of `clean`
 (the default) or `raw`; see the note in [Known limits](#known-limits).
 
 ## Seeing and revoking

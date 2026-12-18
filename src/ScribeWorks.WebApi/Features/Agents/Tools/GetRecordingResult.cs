@@ -14,6 +14,7 @@ public sealed record GetRecordingResult(
     string? Language,
     string? TranscribedLabel,
     string UploadedLabel,
+    IReadOnlyList<string> Tags,
     string Url,
     int Pages,
     IReadOnlyList<ToolSpeaker> Speakers);
