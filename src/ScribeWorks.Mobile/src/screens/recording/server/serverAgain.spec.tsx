@@ -366,6 +366,25 @@ describe('the page actions', () => {
     expect(pipeline.kicks).toBe(0);
   });
 
+  it('leaving the page during the download still transcribes when it is done', async () => {
+    const { repo, pipeline, finish } = await whileDownloading();
+    await screen.unmount();
+    await finish();
+    await waitFor(() => expect(pipeline.kicks).toBe(1));
+    expect(await repo.get('rec-1')).toMatchObject({ stage: 'queued', transcriptPending: true });
+  });
+
+  it('a recording sent to the server during the download stays there', async () => {
+    const { repo, pipeline, finish } = await whileDownloading();
+    await act(async () => {
+      await repo.update('rec-1', { stage: 'on_server', error: undefined });
+    });
+    await finish();
+    expect((await repo.get('rec-1'))?.stage).toBe('on_server');
+    expect((await repo.segments('rec-1')).map((s) => s.text)).toEqual(['Hello there']);
+    expect(pipeline.kicks).toBe(0);
+  });
+
   it('Download and transcribe ensures the model once, then requeues on the phone', async () => {
     const { repo, page, downloaded, pipeline } = await setup({
       render: 'probe',
