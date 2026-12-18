@@ -11,5 +11,9 @@
   "transcribeOn": {
     "where": "server",
     "model": "local/whisper-large-v3-turbo-int8"
-  }
+  },
+  "language": null,
+  "engine": null,
+  "sendToWebhooks": true,
+  "bookmarksMs": null
 }
