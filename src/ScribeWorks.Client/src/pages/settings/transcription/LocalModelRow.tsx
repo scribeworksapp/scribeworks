@@ -87,8 +87,12 @@ export function LocalModelRow({ model, busy, error, ...on }: Props) {
         )}
       </th>
       <td className={TD}>{model.languagesLabel}</td>
-      <td className={`${TD} text-right font-mono text-meta`}>{model.sizeLabel}</td>
-      <td className={`${TD} text-right font-mono text-meta`}>{model.needsLabel}</td>
+      <td className={`${TD} text-right font-mono text-meta whitespace-nowrap`}>
+        {model.sizeLabel}
+      </td>
+      <td className={`${TD} text-right font-mono text-meta whitespace-nowrap`}>
+        {model.needsLabel}
+      </td>
       <td className={TD}>
         <Where model={model} busy={busy} onDownload={on.onDownload} />
       </td>
@@ -106,6 +110,7 @@ export function LocalModelRow({ model, busy, error, ...on }: Props) {
       <td className={`${TD} text-center`}>
         <input
           type="radio"
+          className="accent-signal"
           name="local-default-model"
           aria-label={`Use ${model.name} as the default`}
           aria-describedby={model.greyedReason ? reasonId : undefined}

@@ -30,7 +30,7 @@ export function RemoveModelDialog({ name, busy, error, onConfirm, onCancel }: Pr
           type="button"
           disabled={busy}
           onClick={onConfirm}
-          className="rounded-panel bg-danger px-4 py-2 text-meta font-medium text-white disabled:cursor-not-allowed disabled:opacity-45"
+          className="btn-signal bg-danger text-panel hover:bg-danger/85"
         >
           {busy ? 'Removing…' : 'Remove'}
         </button>
