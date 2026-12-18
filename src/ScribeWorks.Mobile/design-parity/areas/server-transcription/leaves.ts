@@ -56,6 +56,7 @@ const cloudPicked = (
         providerName: 'OpenAI',
         providerHost: 'api.openai.com',
         needsConsent: false,
+        passesOn: false,
       },
     ],
   };
