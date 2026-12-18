@@ -14,7 +14,7 @@ describe('StatePill', () => {
   });
 
   it('covers every pipeline stage', () => {
-    expect(stages).toHaveLength(12);
+    expect(stages).toHaveLength(13);
   });
 
   it('statePill_PausedHot', async () => {
