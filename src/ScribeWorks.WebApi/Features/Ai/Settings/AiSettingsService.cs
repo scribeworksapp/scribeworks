@@ -122,6 +122,7 @@ public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore
     private async Task<IReadOnlyList<ProviderView>> ProviderViewsAsync()
     {
         var models = await db.LlmModels.AsNoTracking().ToListAsync();
+        var speech = await SpeechOffers.CountsAsync(db);
         var views = new List<ProviderView>();
         foreach (var provider in await providers.ListAsync(CancellationToken.None))
         {
@@ -130,11 +131,11 @@ public class AiSettingsService(IAiCaller caller, AppDbContext db, IProviderStore
                 // The environment's one model is not in the table, so it is made here.
                 var endpoint = (await settings.GetAsync(CancellationToken.None)).Endpoint;
                 LlmModel[] own = endpoint == null ? [] : [new LlmModel { ProviderId = provider.Id, ModelId = endpoint.Model, Label = endpoint.Model, ContextTokens = endpoint.ContextTokens }];
-                views.Add(ProviderViews.From(provider, own));
+                views.Add(ProviderViews.From(provider, own, speech.GetValueOrDefault(provider.Id)));
                 continue;
             }
 
-            views.Add(ProviderViews.From(provider, models.Where(m => m.ProviderId == provider.Id).ToList()));
+            views.Add(ProviderViews.From(provider, models.Where(m => m.ProviderId == provider.Id).ToList(), speech.GetValueOrDefault(provider.Id)));
         }
 
         return views;

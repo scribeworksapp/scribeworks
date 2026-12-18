@@ -105,7 +105,7 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
         // A test is whoever ran it, even on someone else's recording.
         var person = c.Kind != LlmCallKind.Test && c.RecordingId is { } recording && owners.TryGetValue(recording, out var owner) ? owner : c.UserId;
         return new UsageCall(c.At, c.RecordingId, person, c.Task, c.Kind, c.ProviderId, c.ProviderName, c.ModelId, c.ModelLabel, c.Where,
-            c.InputTokens, c.OutputTokens, c.CostUsd, c.CostSource, c.ByFallback);
+            c.InputTokens, c.OutputTokens, c.CostUsd, c.CostSource, c.ByFallback, c.AudioMs);
     }
 
     private static DateTime MonthOf(DateTimeOffset at) => new(at.UtcDateTime.Year, at.UtcDateTime.Month, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -178,27 +178,63 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
             : $"{first.ToString("d MMM", CultureInfo.InvariantCulture)} to {last.ToString("d MMM", CultureInfo.InvariantCulture)}";
     }
 
-    // Summary, Clean-up, then Tests and regenerates as a row of their own: a regenerate is not the task's normal run.
+    // Summary, Clean-up, one row per speech model that transcribed, then Tests and regenerates as a row of their own: a regenerate
+    // is not the task's normal run.
     private static List<UsageTaskRowView> ByTask(List<UsageCall> calls)
     {
         var tests = calls.Where(c => c.Kind != LlmCallKind.Run).ToList();
         var runs = calls.Where(c => c.Kind == LlmCallKind.Run).ToList();
-        return
-        [
-            TaskRow("Summary", runs.Where(c => c.Task != LlmTask.Cleanup).ToList(), anyModel: false),
+        var rows = new List<UsageTaskRowView>
+        {
+            TaskRow("Summary", runs.Where(c => c.Task is not (LlmTask.Cleanup or LlmTask.Transcription)).ToList(), anyModel: false),
             TaskRow("Clean-up", runs.Where(c => c.Task == LlmTask.Cleanup).ToList(), anyModel: false),
-            TaskRow("Tests and regenerates", tests, anyModel: true),
-        ];
+        };
+        rows.AddRange(TranscriptionRows(runs.Where(c => c.Task == LlmTask.Transcription)));
+        rows.Add(TaskRow("Tests and regenerates", tests, anyModel: true));
+        return rows;
     }
 
-#pragma warning disable S1135 // The brief asks for plain TODO comments on temporary behaviour.
-    // TODO: the call count and the audio time of the transcription runs replace the null labels here and in ByPerson.
-#pragma warning restore S1135
+    // A model that ran on this server says so, and its cost is not applicable.
+    private static IEnumerable<UsageTaskRowView> TranscriptionRows(IEnumerable<UsageCall> calls)
+        => calls.GroupBy(c => (c.ProviderId, c.ModelId))
+            .Select(g => g.ToList())
+            .OrderByDescending(g => g.Sum(c => c.AudioMs ?? 0))
+            .ThenBy(g => g[0].ModelLabel, StringComparer.OrdinalIgnoreCase)
+            .Select(g =>
+            {
+                var local = g[0].Where == ModelWhere.Local;
+                var latest = g.OrderByDescending(c => c.At).First();
+                return new UsageTaskRowView(
+                    "Transcription",
+                    local ? latest.ModelLabel + ", on this server" : latest.ModelLabel,
+                    local ? "local" : "cloud",
+                    NONE,
+                    local ? NONE : CostLabel(g),
+                    Count(g),
+                    AudioLabel(g));
+            });
+
     private static UsageTaskRowView TaskRow(string label, List<UsageCall> calls, bool anyModel)
     {
         var detail = anyModel ? "Any model" : ModelDetail(calls);
         var where = calls.Count > 0 && calls.All(c => c.Where == ModelWhere.Local) ? "local" : "cloud";
-        return new UsageTaskRowView(label, detail, where, TokenLabels.Count(calls.Sum(c => c.Tokens)), CostLabel(calls), null, null);
+        return new UsageTaskRowView(label, detail, where, TokenLabels.Count(calls.Sum(c => c.Tokens)), CostLabel(calls), Count(calls), AudioLabel(calls));
+    }
+
+    private static string Count(List<UsageCall> calls) => calls.Count.ToString("N0", CultureInfo.InvariantCulture);
+
+    // "1 h 42 min", "6 h 05 min", "42 min": the audio the calls covered, to the minute. A dash when no call carries audio.
+    private static string AudioLabel(List<UsageCall> calls)
+    {
+        if (!calls.Any(c => c.AudioMs != null))
+        {
+            return NONE;
+        }
+
+        var minutes = (long)Math.Round(calls.Sum(c => c.AudioMs ?? 0) / 60_000m, MidpointRounding.AwayFromZero);
+        return minutes < 60
+            ? $"{minutes} min"
+            : $"{minutes / 60} h {(minutes % 60).ToString("00", CultureInfo.InvariantCulture)} min";
     }
 
     // The model that did most of the work, and how many others shared it.
@@ -226,8 +262,8 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
                 p.Calls.Where(c => c.RecordingId != null && c.Kind != LlmCallKind.Test).Select(c => c.RecordingId).Distinct().Count(),
                 TokenLabels.Count(p.Calls.Sum(c => c.Tokens)),
                 CostLabel(p.Calls),
-                null,
-                null))
+                Count(p.Calls),
+                AudioLabel(p.Calls)))
             .ToList();
 
     private static decimal Sum(List<UsageCall> calls) => calls.Sum(c => c.CostUsd ?? 0m);
@@ -241,6 +277,6 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
         }
 
         var sum = Sum(calls);
-        return sum == 0m && calls.Any(c => c.CostUsd == null) ? "unknown" : MoneyLabels.Cost(sum);
+        return sum == 0m && calls.Any(c => !c.CostKnown) ? "unknown" : MoneyLabels.Cost(sum);
     }
 }
