@@ -62,6 +62,8 @@ export function AddCloudModelDialog({ providers, busy, error, onAdd, onCancel }:
           `${m.label} ${m.modelId} ${m.detailLabel}`.toLowerCase().includes(needle),
         )
       : [];
+  // A choice the search has hidden doesn't count, so nobody adds a model they can't see.
+  const picked = shown.find((m) => m.modelId === chosen)?.modelId ?? null;
 
   return (
     <Dialog
@@ -187,8 +189,8 @@ export function AddCloudModelDialog({ providers, busy, error, onAdd, onCancel }:
           <button
             type="button"
             className="btn-signal"
-            disabled={busy || chosen === null}
-            onClick={() => chosen !== null && onAdd(providerId, chosen)}
+            disabled={busy || picked === null}
+            onClick={() => picked !== null && onAdd(providerId, picked)}
           >
             {busy ? 'Adding…' : 'Add model'}
           </button>

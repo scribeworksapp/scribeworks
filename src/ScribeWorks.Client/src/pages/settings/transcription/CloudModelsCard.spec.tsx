@@ -121,6 +121,12 @@ test('Switch_PutFails_TheDialogShowsAReadableErrorAndStaysOpen', async ({ mount,
   await expect(dialog.getByRole('alert')).toHaveText('That did not work. Try again.');
   await expect(dialog.getByRole('button', { name: 'Allow', exact: true })).toBeEnabled();
   await expect(component.getByRole('switch')).not.toBeChecked();
+
+  // The old refusal goes while the next try runs.
+  await intercept(page, { key: `PUT ${admin}/cloud-allowed`, hold: true });
+  await dialog.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Allowing…' })).toBeVisible();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
 });
 
 test('Switch_WhileTheConfirmSaves_CannotBeDismissed', async ({ mount, page }) => {
@@ -210,6 +216,21 @@ test('Add_Search_NarrowsTheList', async ({ mount, page }) => {
   await expect(dialog.getByRole('radio')).toHaveCount(1);
   await dialog.getByRole('searchbox').fill('zzz');
   await expect(dialog.getByText('No model matches that search.')).toBeVisible();
+});
+
+test('Add_AChoiceTheSearchHides_CannotBeAddedUntilItShowsAgain', async ({ mount, page }) => {
+  const component = await mount(<CloudModelsStory routes={slowRoutes} />);
+  await component.getByRole('button', { name: 'Add a cloud speech model' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('radio', { name: 'openai/whisper-1' }).check();
+  await expect(dialog.getByRole('button', { name: 'Add model' })).toBeEnabled();
+
+  await dialog.getByRole('searchbox').fill('gpt');
+  await expect(dialog.getByRole('button', { name: 'Add model' })).toBeDisabled();
+  await dialog.getByRole('searchbox').fill('');
+
+  await expect(dialog.getByRole('radio', { name: 'openai/whisper-1' })).toBeChecked();
+  await expect(dialog.getByRole('button', { name: 'Add model' })).toBeEnabled();
 });
 
 test('Add_PostRefused_ShowsTheErrorAndKeepsTheChoice', async ({ mount, page }) => {

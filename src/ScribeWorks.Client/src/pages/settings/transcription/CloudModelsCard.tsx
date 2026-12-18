@@ -183,7 +183,10 @@ export function CloudModelsCard({ view, onUpdated }: Props) {
         <AllowCloudDialog
           busy={working?.action === 'allowed'}
           error={allowError}
-          onConfirm={() => setAllowed(true, setAllowError, () => setAllowing(false))}
+          onConfirm={() => {
+            setAllowError(null);
+            setAllowed(true, setAllowError, () => setAllowing(false));
+          }}
           onCancel={() => setAllowing(false)}
         />
       )}
