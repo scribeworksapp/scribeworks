@@ -40,7 +40,8 @@ In the ShipLean project **SCR** (ScribeWorks). Each Feature has an SCR key, and 
 | `docs/app-compatibility.md` | The compatibility checks: what they catch and miss, the command, how to read a failure, changing an endpoint safely, accepting a deliberate break, adding a journey step, adding a value to a set |
 | `docs/mobile-release.md` | How a build reaches TestFlight and Play, how the listing is pushed and submitted for review, and the one-time Expo, Apple and Play setup |
 | `docs/setup-and-settings.md` | The phone's first-run setup wizard, the "Finish setting up" card, and the eight Settings groups with the rows in each |
-| `docs/speech-models.md` | Recording languages and the four speech models: how the language list drives the model, Transcribe again, and each model's maker, licence, source, size and languages |
+| `docs/speech-models.md` | Recording languages and the four speech models: how the language list drives the model, Transcribe again, and each model's maker, licence, source, size and languages, with the models that run on the server |
+| `docs/server-transcription.md` | Transcribing on the server: what stays the same, turning it on, the four models with the memory each needs (measured in a test harness) and their agreement figures, giving a container more memory, where model files live and the S3 cache, cloud models and consent, what happens to a recording, usage, and the settings |
 | `docs/lock-screen-card.md` | The lock-screen card while recording: what shows on Android and iPhone, the privacy rule, the widget's one-time Apple and EAS setup, and the device-check script for Android and TestFlight testers |
 | `src/ScribeWorks.Mobile/modules/lock-card` | Local Expo module: our own native recorder (Kotlin service on Android, `AVAudioRecorder` on iOS), the pending-stops file and the lock-screen card |
 | `src/ScribeWorks.Mobile/targets/lock-card` | iOS widget extension (`@bacons/apple-targets`) that draws the Live Activity and its Dynamic Island |
@@ -51,10 +52,10 @@ In the ShipLean project **SCR** (ScribeWorks). Each Feature has an SCR key, and 
 | `docs/live-updates.md` | Live updates: what updates, transports, reverse proxy, `SCRIBEWORKS_PUBLIC_URL` and the origin check, Redis and sticky sessions |
 | `docs/webhooks.md` | Webhooks: personal and server webhooks, events, what a delivery looks like, checking the signature, retries, the delivery log, Zapier and n8n recipes, admin settings |
 | `docs/identity-proxy.md` | Running behind an identity proxy (oauth2-proxy, Cloudflare Access, Pomerium): token and header modes, settings, pass-through paths, the phone |
-| `docs/ai-models.md` | AI models and providers: Settings › AI, the "From environment" provider, per-task models and fallbacks, cost, upgrading from a single endpoint |
+| `docs/ai-models.md` | AI models and providers: Settings › AI, the "From environment" provider, per-task models and fallbacks, cost, speech models per provider, upgrading from a single endpoint |
 | `docs/configuration.md` | Every environment variable the server reads, and the container image |
 | `docs/database.md` | The database: SQLite by default, PostgreSQL through `SCRIBEWORKS_DB_CONNECTION`, migrations |
-| `docs/storage.md` | Audio storage: the folder by default, an S3-compatible bucket through `SCRIBEWORKS_BLOB_S3_CONNECTION` |
+| `docs/storage.md` | Audio storage: the folder by default, an S3-compatible bucket through `SCRIBEWORKS_BLOB_S3_CONNECTION`, and the `models/` prefix that caches speech models |
 | `docs/voice-profiles.md` | Voice profiles for operators: the switch, the voice-print key folder, retention, what is stored, and the four policy templates |
 | `docs/watch-remote.md` | The watch remote: what a Wear OS or Apple Watch shows and does while the phone records, how the parts talk, and the device checks |
 | `docs/summaries.md` | Summaries and the AI model: the endpoint and `SCRIBEWORKS_LLM_*`, a llama.cpp example, no-model behaviour, admin settings, templates |

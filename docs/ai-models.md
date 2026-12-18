@@ -3,7 +3,8 @@
 ScribeWorks sends transcript text to an AI model to write summaries ([docs/summaries.md](summaries.md)) and to clean up
 transcripts ([docs/cleanup.md](cleanup.md)). This page is for whoever runs the server. It covers how an admin adds
 providers, how each task gets a model and a fallback, what happens when a provider is down, and where tokens and cost
-show up. Audio is never sent to a model, only transcript text.
+show up. These models only ever get transcript text; the audio of a recording reaches a provider only through a cloud speech
+model, which is separate and off by default: see [server-transcription.md](server-transcription.md#cloud-models-and-consent).
 
 ## Who configures it
 
@@ -125,6 +126,13 @@ ScribeWorks can't tell where the URL runs. If it points at a model on your own n
 The endpoint form in Settings › Summaries goes away: that page links to Settings › AI instead, and Clean-up settings show
 the model the Clean-up task uses.
 
+## Speech models
+
+Settings › AI shows how many cloud speech models each provider has on offer, such as "2 speech models". They are added, offered and allowed
+in Settings › Transcription, not here, and an admin must switch on Allow cloud speech models there before any audio goes to a provider.
+The OpenRouter switch below also applies to them. A provider marked Local has no speech models to add. A recording queued for a
+model on the server never falls back to a cloud model. See [server-transcription.md](server-transcription.md).
+
 ## Cost and Usage
 
 Every call records its tokens in and out, the model, and whether a fallback made it. Cost comes from what the provider
@@ -144,4 +152,5 @@ it writes is the first-provider setup above.
 ## Where the text goes
 
 Each call sends only the transcript text, with the title, language and timestamps for summaries, and the vocabulary for
-clean-up. The server's logs name the provider, host, model and kind of failure, never a key or transcript text.
+clean-up. The server's logs name the provider, host, model and kind of failure, never a key or transcript text. A cloud speech model is the one case where audio goes out: each phrase of a recording is sent
+to that model's provider, and only for people who agreed to it. See [server-transcription.md](server-transcription.md#cloud-models-and-consent).
