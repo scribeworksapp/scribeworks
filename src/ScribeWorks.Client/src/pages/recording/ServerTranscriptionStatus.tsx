@@ -11,5 +11,5 @@ type Props = {
 // failed. Empty until the page task fills it; it renders nothing for the other states.
 export function ServerTranscriptionStatus(props: Props) {
   void props;
-  return <section aria-label="Server transcription" data-testid="server-transcription-status" />;
+  return <section aria-label="Run on the server" data-testid="server-transcription-status" />;
 }
