@@ -218,11 +218,15 @@ test('Live_TranscriptionChanged_ReadsThePageAgain', async ({ mount, page }) => {
   const served = await serveRecording(page, running.id, running);
   const component = await mount(<RecordingPageStory />, routeFor(running));
   await expect(component.getByTestId('server-transcription-status')).toBeVisible();
+  // The page may read once more as the live connection settles; let that finish before the event under test.
+  await page.waitForTimeout(500);
+  const before = served.count;
   served.answer(serverGolden('done'));
 
   await pushLive(page, { type: 'transcriptionChanged' });
 
   await expect(component.getByRole('region', { name: 'Transcript' })).toBeVisible();
+  expect(served.count).toBe(before + 1);
 });
 
 test('Status_StateChange_IsAnnouncedPolitelyAndNotOnEveryPercent', async ({ mount, page }) => {
