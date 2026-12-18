@@ -1,3 +1,4 @@
+import { isCloudEngine } from '../../../../core/transcribe/ModelStore';
 import { StyleSheet, View } from 'react-native';
 import { radius, useTheme } from '../../../../theme';
 import { settingsSectionTestIds } from '../../../screenTestIds';
@@ -15,7 +16,7 @@ export function ModelRadioList() {
       accessibilityRole="radiogroup"
     >
       {choices
-        .filter((choice) => choice.model.engine !== 'openrouter')
+        .filter((choice) => !isCloudEngine(choice.model.engine))
         .map((choice, i) => (
           <ModelChoiceRow
             key={choice.model.id}

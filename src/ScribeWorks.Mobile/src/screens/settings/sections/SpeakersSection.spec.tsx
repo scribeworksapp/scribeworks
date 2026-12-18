@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import type { ModelState, ModelStore } from '../../../core/transcribe/ModelStore';
 import { createFakeModelStore } from '../../../core/transcribe/fakeTranscribe';
+import { createFakeUploadSettings } from '../../../core/upload/fakeUpload';
 import { createFakeSpeakerSettings } from '../../../core/speakers/fakeSpeakerSettings';
 import { ToastProvider } from '../../../theme';
 import { ServicesProvider } from '../../../services/ServicesProvider';
@@ -82,6 +83,26 @@ describe('speakers on this phone', () => {
 
     expect(await screen.findByText("Couldn't save that setting. Try again.")).toBeOnTheScreen();
     expect(toggle()).toBeChecked();
+  });
+
+  it('says nobody finds speakers when this phone and the server both cannot', async () => {
+    const uploadSettings = createFakeUploadSettings();
+    await uploadSettings.set({ uploadAudio: false });
+    await render(
+      <ToastProvider>
+        <ServicesProvider
+          overrides={{
+            models: createFakeModelStore(),
+            speakerModels: storeWith({ status: 'ready', progress: 1 }),
+            speakerSettings: createFakeSpeakerSettings({ onPhone: false }),
+            uploadSettings,
+          }}
+        >
+          <SpeakersSection />
+        </ServicesProvider>
+      </ToastProvider>,
+    );
+    expect(screen.getByText('Your server needs Upload audio, which is off')).toBeOnTheScreen();
   });
 
   it('speaker models row is missing, then downloads on press', async () => {

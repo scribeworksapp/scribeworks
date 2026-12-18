@@ -60,7 +60,10 @@ export function createServices(): Services {
   const uploadSettings = createUploadSettings();
   const vocabularyStore = createVocabularyStore();
   const cloudKey = createCloudKey();
-  const transcriber = createTranscriber(vocabularyStore, cloudKey);
+  const transcriber = createTranscriber(vocabularyStore, cloudKey, {
+    serverUrl: () => session.get()?.serverUrl ?? null,
+    headers: () => authHeaders.headers(),
+  });
   const decoder = createDecoder();
   const power = createPower();
   const models = createModels();

@@ -25,13 +25,25 @@ function useSpeakerSettings() {
   return speakerSettings;
 }
 
+function useUploadSettings() {
+  const { uploadSettings } = useServices();
+  const [, rerender] = useState(0);
+  useEffect(() => uploadSettings.subscribe(() => rerender((n) => n + 1)), [uploadSettings]);
+  return uploadSettings;
+}
+
 function FindSpeakersRow() {
   const speakerSettings = useSpeakerSettings();
+  const uploadSettings = useUploadSettings();
   const toast = useToast();
+  // The server finds speakers from the uploaded audio, so with both off nobody does.
+  const nobody = !speakerSettings.get().onPhone && !uploadSettings.get().uploadAudio;
   return (
     <SettingsRow
       title="Find speakers on this phone"
-      description="Off: your server finds them"
+      description={
+        nobody ? 'Your server needs Upload audio, which is off' : 'Off: your server finds them'
+      }
       right={
         <Toggle
           accessibilityLabel="Find speakers on this phone"

@@ -1,8 +1,8 @@
 import { allModels } from './cloudCatalog';
 
-const enginePrefixes = ['sherpa-onnx:', 'openrouter:'];
+const enginePrefixes = ['sherpa-onnx:', 'openrouter:', 'server:'];
 
-// The model a recording's `engine` names. It is stored as 'sherpa-onnx:<model id>' or 'openrouter:<model id>'; a bare model id counts as well.
+// The model a recording's `engine` names. It is stored as 'sherpa-onnx:<model id>', 'openrouter:<model id>' or 'server:<model id>'; a bare model id counts as well.
 export function engineModelId(engine: string | null | undefined): string | null {
   if (!engine) return null;
   const prefix = enginePrefixes.find((candidate) => engine.startsWith(candidate));

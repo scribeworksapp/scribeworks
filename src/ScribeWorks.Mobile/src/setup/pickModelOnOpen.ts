@@ -1,5 +1,5 @@
 import type { LanguageList } from '../core/languages/list';
-import type { ModelInfo, ModelStatus } from '../core/transcribe/ModelStore';
+import { isCloudEngine, type ModelInfo, type ModelStatus } from '../core/transcribe/ModelStore';
 import { defaultModelId } from '../models/modelCatalog';
 import { missingDefault, rankModels } from './bestModel';
 
@@ -17,7 +17,7 @@ export function pickModelOnOpen(input: {
   if (hasOutcome || status !== 'missing') return null;
   if (selected.id !== defaultModelId && missingDefault(selected, list) === null) return null;
   const fit = rankModels(catalog, list).find(
-    (choice) => !choice.disabled && choice.model.engine !== 'openrouter',
+    (choice) => !choice.disabled && !isCloudEngine(choice.model.engine),
   );
   return fit && fit.model.id !== selected.id ? fit.model.id : null;
 }

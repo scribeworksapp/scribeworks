@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { languageName } from '../../../core/languages/languages';
-import type { ModelInfo } from '../../../core/transcribe/ModelStore';
+import { isCloudEngine, type ModelInfo } from '../../../core/transcribe/ModelStore';
 import { useServices } from '../../../services/ServicesProvider';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import type { SearchEntry, SectionModule, SectionProps } from '../../../settings/types';
@@ -59,10 +59,12 @@ function ModelRow() {
     return `${model.sizeLabel} · ${kind}`;
   };
 
-  const cloud = selected.engine === 'openrouter';
+  const cloud = isCloudEngine(selected.engine);
   const selectedState = models.state(selected.id);
   // A cloud model has nothing to download; its pill says where the audio goes.
-  const pill = cloud ? { text: 'Cloud', tone: 'info' as const } : statePill(selectedState);
+  const pill = cloud
+    ? { text: selected.engine === 'server' ? 'Server' : 'Cloud', tone: 'info' as const }
+    : statePill(selectedState);
 
   return (
     <View style={styles.stack}>
@@ -114,7 +116,7 @@ function ModelRow() {
                 label="Change model"
                 onPress={() => setPicking(true)}
               />
-              {cloud ? (
+              {selected.engine === 'openrouter' ? (
                 <Button
                   variant="quiet"
                   size="small"
@@ -171,7 +173,7 @@ const search: readonly SearchEntry[] = [
     rowId: 'speech-model.model',
     title: 'Model',
     description:
-      'The speech model that transcribes your recordings, on this phone or through OpenRouter',
+      'The speech model that transcribes your recordings: on this phone, through OpenRouter or on your server',
     keywords: [
       'whisper',
       'parakeet',
@@ -180,6 +182,7 @@ const search: readonly SearchEntry[] = [
       'transcription',
       'offline',
       'openrouter',
+      'server',
       'cloud',
       'key',
     ],

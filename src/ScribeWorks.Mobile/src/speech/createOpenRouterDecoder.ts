@@ -1,5 +1,5 @@
-import { languages, whisperCode } from '../core/languages/languages';
-import type { Decoded, Decoder } from './types';
+import { createCloudDecoder } from './cloudDecoder';
+import type { Decoder } from './types';
 import { encodeWav, toBase64 } from './wav';
 
 export const OPENROUTER_TRANSCRIPTIONS_URL = 'https://openrouter.ai/api/v1/audio/transcriptions';
@@ -29,19 +29,6 @@ export interface OpenRouterDecoderDeps {
   sleep?: (ms: number) => Promise<void>;
 }
 
-const tableCodes = new Set(languages.map((language) => language.code));
-const codeByName = new Map(
-  languages.map((language) => [language.name.toLowerCase(), language.code]),
-);
-
-// Whisper hosts report the language as a code ("th") or an English name ("thai"). Only a language of the table is kept;
-// Chinese counts as Cantonese when Cantonese is on and Chinese isn't, as it does for the on-phone Whisper.
-function heardAs(lang: unknown, codes: readonly string[]): string {
-  const raw = typeof lang === 'string' ? lang.trim().toLowerCase() : '';
-  const code = tableCodes.has(raw) ? raw : (codeByName.get(raw) ?? '');
-  return code === 'zh' && codes.includes('yue') && !codes.includes('zh') ? 'yue' : code;
-}
-
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 async function refusalText(response: Response): Promise<string> {
@@ -54,9 +41,8 @@ async function refusalText(response: Response): Promise<string> {
   }
 }
 
-// A decoder that sends each phrase to OpenRouter's transcription endpoint as a WAV file. The phone has already cut the
-// audio into phrases and knows when each one starts, so only the text and, when the host says so, the language come
-// back. The key never leaves this call except as the Authorization header to openrouter.ai.
+// A decoder that sends each phrase to OpenRouter's transcription endpoint as a WAV file. The key never leaves this call
+// except as the Authorization header to openrouter.ai.
 export function createOpenRouterDecoder({
   key,
   model,
@@ -133,28 +119,11 @@ export function createOpenRouterDecoder({
     );
   }
 
-  return {
+  return createCloudDecoder({
     modelId: model,
-    async decode(samples, codes): Promise<Decoded> {
-      const started = Date.now();
-      const hintOf = (code: string | undefined) =>
-        code === undefined ? '' : (whisperCode(code) ?? '');
-      // One language on is the hint; none or several are detected, as for the on-phone Whisper.
-      let hint = codes.length === 1 ? hintOf(codes[0]) : '';
-      let result = await request(samples, hint);
-      let language = heardAs(result.lang, codes);
-      // A phrase heard in a language that isn't on is decoded again with the first one that is.
-      if (codes.length > 1 && language !== '' && !codes.includes(language)) {
-        hint = hintOf(codes[0]);
-        if (hint !== '') {
-          result = await request(samples, hint);
-          language = heardAs(result.lang, codes) || codes[0]!;
-        }
-      }
-      return { text: result.text, language, ms: Date.now() - started };
-    },
-    async release() {
+    request,
+    release: () => {
       released = true;
     },
-  };
+  });
 }

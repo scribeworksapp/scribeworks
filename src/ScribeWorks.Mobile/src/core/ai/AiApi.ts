@@ -7,7 +7,7 @@ export interface ModelRefView {
 export type AiWhere = 'local' | 'cloud';
 
 export interface AiTaskView {
-  task: 'default' | 'summary' | 'cleanup';
+  task: 'default' | 'summary' | 'cleanup' | 'transcription';
   taskLabel: string;
   usesDefault: boolean;
   model: ModelRefView | null;

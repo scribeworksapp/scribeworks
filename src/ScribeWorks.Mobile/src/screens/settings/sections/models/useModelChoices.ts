@@ -1,3 +1,4 @@
+import { isCloudEngine } from '../../../../core/transcribe/ModelStore';
 import { missingDefault, rankModels, suggestion } from '../../../../setup/bestModel';
 import { useModelStore } from '../modelControls';
 
@@ -18,7 +19,7 @@ export function useModelChoices() {
     missing: missingDefault(selected, list),
     // The model "Use ..." offers: the first one that knows the default language.
     firstFit:
-      choices.find((choice) => !choice.disabled && choice.model.engine !== 'openrouter')?.model ??
+      choices.find((choice) => !choice.disabled && !isCloudEngine(choice.model.engine))?.model ??
       null,
   };
 }

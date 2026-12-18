@@ -10,19 +10,30 @@ import { useModelChoices } from './useModelChoices';
 // The longest of the words stateText gives.
 const widestState = 'Download failed';
 // A cloud model has no download state: its row always says this, so it reserves exactly that.
-const cloudState = 'Sends audio to OpenRouter';
+const cloudStates = {
+  openrouter: 'Sends audio to OpenRouter',
+  server: 'Sends audio to your server',
+} as const;
+
+const noServerModel = 'Your server has no speech model yet. An admin sets one in Settings › AI.';
+const serverUnreachable = "Couldn't ask your server what speech model it has. Try again.";
 
 // M6: the same rows as the wizard, each with where the model is. Picking one selects it and closes the sheet.
 export function ModelSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { colors } = useTheme();
   const { models, selected, choices } = useModelChoices();
-  const { cloudKey } = useServices();
+  const { cloudKey, ai } = useServices();
   const [keying, setKeying] = useState(false);
-  const isCloud = (id: string) =>
-    models.catalog().find((model) => model.id === id)?.engine === 'openrouter';
+  const [notice, setNotice] = useState<string | null>(null);
+  // The words a cloud model's row says instead of a download state, or null for a model that runs on this phone.
+  const cloudStateOf = (id: string) => {
+    const engine = models.catalog().find((model) => model.id === id)?.engine;
+    return engine === 'openrouter' || engine === 'server' ? cloudStates[engine] : null;
+  };
   const stateText = (id: string) => {
     const state = models.state(id);
-    if (isCloud(id)) return cloudState;
+    const cloud = cloudStateOf(id);
+    if (cloud) return cloud;
     if (state.status === 'ready') return 'On this phone';
     return statePill(state).text;
   };
@@ -37,8 +48,24 @@ export function ModelSheet({ open, onClose }: { open: boolean; onClose: () => vo
               selected={choice.model.id === selected.id}
               first={i === 0}
               state={stateText(choice.model.id)}
-              stateWidest={isCloud(choice.model.id) ? cloudState : widestState}
+              stateWidest={cloudStateOf(choice.model.id) ?? widestState}
               onPress={() => {
+                setNotice(null);
+                if (choice.model.engine === 'server') {
+                  // The server's model is chosen only when the server has one: its admin sets it in Settings › AI.
+                  void ai.getAiSettings().then(
+                    (view) => {
+                      if (view.tasks.some((task) => task.task === 'transcription' && task.model)) {
+                        void models.select(choice.model.id);
+                        onClose();
+                      } else {
+                        setNotice(noServerModel);
+                      }
+                    },
+                    () => setNotice(serverUnreachable),
+                  );
+                  return;
+                }
                 if (choice.model.engine === 'openrouter') {
                   // A cloud model is chosen only with a key saved; without one the sheet asks for it first.
                   void cloudKey.load().then((key) => {
@@ -58,6 +85,14 @@ export function ModelSheet({ open, onClose }: { open: boolean; onClose: () => vo
             />
           ))}
         </View>
+        {notice ? (
+          <Text
+            style={[type.body, styles.note, { color: colors.danger }]}
+            testID="model-sheet-notice"
+          >
+            {notice}
+          </Text>
+        ) : null}
         <Text style={[type.body, styles.note, { color: colors.inkMuted }]}>
           A change applies to recordings transcribed from now on.
         </Text>

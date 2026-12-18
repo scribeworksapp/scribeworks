@@ -20,6 +20,7 @@ const ROLES = {
   transducer: ['encoder', 'decoder', 'joiner', 'tokens'],
   sense_voice: ['model', 'tokens'],
   openrouter: [],
+  server: [],
 } as const satisfies Record<Engine, readonly string[]>;
 
 function directoryOf(path: string): string {
@@ -134,7 +135,8 @@ export async function createSherpaDecoder(
       });
       break;
     case 'openrouter':
-      throw new Error('OpenRouter models are not run by sherpa-onnx.');
+    case 'server':
+      throw new Error('Cloud models are not run by sherpa-onnx.');
   }
   // The language last given to Whisper; '' is no hint.
   let whisperSet = '';
@@ -223,7 +225,8 @@ export async function createSherpaDecoder(
           break;
         }
         case 'openrouter':
-          throw new Error('OpenRouter models are not run by sherpa-onnx.');
+        case 'server':
+          throw new Error('Cloud models are not run by sherpa-onnx.');
       }
       return { text, language, ms: Date.now() - started };
     },

@@ -1,7 +1,13 @@
 import type { LanguageList } from '../languages/list';
 
-// The first four run on the phone through sherpa-onnx. 'openrouter' sends the audio to OpenRouter instead.
-export type Engine = 'whisper' | 'nemo_transducer' | 'transducer' | 'sense_voice' | 'openrouter';
+// The first four run on the phone through sherpa-onnx. 'openrouter' sends the audio to OpenRouter instead, and 'server' sends
+// it to the person's ScribeWorks server, which sends it to the speech model an admin picked.
+export type Engine =
+  'whisper' | 'nemo_transducer' | 'transducer' | 'sense_voice' | 'openrouter' | 'server';
+
+// Whether the audio leaves the phone to be transcribed.
+export const isCloudEngine = (engine: Engine): boolean =>
+  engine === 'openrouter' || engine === 'server';
 
 // What a downloadable model shows in a list; the speaker models are only this.
 export interface DownloadInfo {

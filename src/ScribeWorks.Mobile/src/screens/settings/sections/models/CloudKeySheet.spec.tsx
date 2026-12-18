@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { createFakeAiApi } from '../../../../core/ai/fakeAiApi';
 import { languages } from '../../../../core/languages/languages';
 import { createFakeCloudKeyStore } from '../../../../core/transcribe/fakeCloudKeyStore';
 import { createFakeModelStore } from '../../../../core/transcribe/fakeTranscribe';
@@ -16,6 +17,15 @@ const cloudModel: ModelInfo = {
   sizeLabel: 'Cloud',
   engine: 'openrouter',
   remoteModel: 'openai/whisper-large-v3',
+  languages: languages.map((language) => language.code),
+};
+
+const serverModel: ModelInfo = {
+  id: 'server-transcription',
+  name: "Your server's speech model",
+  shortName: 'Your server',
+  sizeLabel: 'Server',
+  engine: 'server',
   languages: languages.map((language) => language.code),
 };
 
@@ -152,5 +162,105 @@ describe('ModelSheet with OpenRouter', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Whisper large v3 on OpenRouter' }));
     await waitFor(() => expect(models.selectedId()).toBe('openrouter-whisper-large-v3'));
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('ModelSheet with the server transcribing', () => {
+  const storeWithServer = (): ModelStore => {
+    const base = createFakeModelStore();
+    return { ...base, catalog: () => [...base.catalog(), cloudModel, serverModel] };
+  };
+  // The fake server's Settings › AI, with a model on the Transcription task or without one.
+  const aiWith = (transcriptionModel: boolean) => {
+    const ai = createFakeAiApi();
+    const real = ai.getAiSettings.bind(ai);
+    ai.getAiSettings = async () => {
+      const view = await real();
+      const [first] = view.tasks;
+      return {
+        ...view,
+        tasks: [
+          ...view.tasks,
+          {
+            ...first,
+            task: 'transcription',
+            taskLabel: 'Transcription',
+            usesDefault: false,
+            model: transcriptionModel ? first.model : null,
+          },
+        ],
+      };
+    };
+    return ai;
+  };
+
+  it('lists the server model with where the audio goes', async () => {
+    await wrap(<ModelSheet open onClose={jest.fn()} />, {
+      models: storeWithServer(),
+      cloudKey: createFakeCloudKeyStore(),
+      ai: aiWith(true),
+    });
+    expect(screen.getByRole('radio', { name: "Your server's speech model" })).toBeOnTheScreen();
+    expect(screen.getByText(/Sends audio to your server · /)).toBeOnTheScreen();
+  });
+
+  it('chooses it, with no key, when the server has a speech model', async () => {
+    const models = storeWithServer();
+    const onClose = jest.fn();
+    await wrap(<ModelSheet open onClose={onClose} />, {
+      models,
+      cloudKey: createFakeCloudKeyStore(),
+      ai: aiWith(true),
+    });
+    await fireEvent.press(screen.getByRole('radio', { name: "Your server's speech model" }));
+    await waitFor(() => expect(models.selectedId()).toBe('server-transcription'));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('stays open and says an admin must pick one when the server has no speech model', async () => {
+    const models = storeWithServer();
+    const onClose = jest.fn();
+    await wrap(<ModelSheet open onClose={onClose} />, {
+      models,
+      cloudKey: createFakeCloudKeyStore(),
+      ai: aiWith(false),
+    });
+    await fireEvent.press(screen.getByRole('radio', { name: "Your server's speech model" }));
+    expect(await screen.findByTestId('model-sheet-notice')).toHaveTextContent(
+      /no speech model yet\. An admin sets one in Settings › AI/,
+    );
+    expect(models.selectedId()).toBe('whisper-small');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('says so, and stays put, when the server cannot be asked', async () => {
+    const models = storeWithServer();
+    const ai = createFakeAiApi();
+    ai.getAiSettings = async () => {
+      throw new Error('offline');
+    };
+    await wrap(<ModelSheet open onClose={jest.fn()} />, {
+      models,
+      cloudKey: createFakeCloudKeyStore(),
+      ai,
+    });
+    await fireEvent.press(screen.getByRole('radio', { name: "Your server's speech model" }));
+    expect(await screen.findByTestId('model-sheet-notice')).toHaveTextContent(
+      /Couldn't ask your server/,
+    );
+    expect(models.selectedId()).toBe('whisper-small');
+  });
+});
+
+describe('Settings › Speech model with the server transcribing', () => {
+  it('shows a Server pill and no key button', async () => {
+    const base = createFakeModelStore();
+    const models: ModelStore = { ...base, catalog: () => [...base.catalog(), serverModel] };
+    void models.select('server-transcription');
+    await wrap(<SpeechModelSection />, { models, cloudKey: createFakeCloudKeyStore() });
+    expect(screen.getByText("Your server's speech model")).toBeOnTheScreen();
+    expect(screen.getByText('Server')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'OpenRouter key' })).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Download model' })).not.toBeOnTheScreen();
   });
 });

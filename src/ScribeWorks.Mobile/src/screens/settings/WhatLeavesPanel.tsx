@@ -5,6 +5,12 @@ import { useModelChoices } from './sections/models/useModelChoices';
 const toServer = ['Transcripts', 'Audio, if on below', 'Title, time, speakers'];
 const staysHere = ['Speech model', 'Transcribing', 'Audio, if off below'];
 const staysHereWithOpenRouter = ['Your OpenRouter key'];
+const toServerWhenItTranscribes = [
+  'Transcripts',
+  'Audio, to be transcribed',
+  'Title, time, speakers',
+];
+const staysHereWhenServerTranscribes = ['Audio files, if off below'];
 
 export const whatLeavesTestIds = { panel: 'what-leaves-panel' } as const;
 
@@ -43,16 +49,24 @@ function Column({
   );
 }
 
-// Whether the selected speech model sends audio to OpenRouter. Read where the panel is placed, not inside it: a bottom
-// sheet draws its content outside the services provider, where this would see a store with no cloud model.
-export function useOpenRouterSelected(): boolean {
+// Where the selected speech model sends audio to be transcribed: OpenRouter, the person's server, or nowhere (it runs on the
+// phone). Read where the panel is placed, not inside it: a bottom sheet draws its content outside the services provider,
+// where this would see a store with no cloud model.
+export type CloudSpeech = 'openrouter' | 'server' | null;
+
+export function useCloudSpeech(): CloudSpeech {
   const { selected } = useModelChoices();
-  return selected.engine === 'openrouter';
+  return selected.engine === 'openrouter' || selected.engine === 'server' ? selected.engine : null;
+}
+
+function stays(cloud: CloudSpeech): readonly string[] {
+  if (cloud === 'openrouter') return staysHereWithOpenRouter;
+  return cloud === 'server' ? staysHereWhenServerTranscribes : staysHere;
 }
 
 // P5: what goes to the server and what stays on the phone, then where clean-up and summaries run. The Upload step and
 // the "What leaves this phone" sheet both draw it.
-export function WhatLeavesPanel({ openRouter }: { openRouter: boolean }) {
+export function WhatLeavesPanel({ cloud }: { cloud: CloudSpeech }) {
   const { colors } = useTheme();
   return (
     <View style={styles.root} testID={whatLeavesTestIds.panel}>
@@ -60,22 +74,29 @@ export function WhatLeavesPanel({ openRouter }: { openRouter: boolean }) {
         <Column
           label="To your server"
           icon="cloud"
-          items={toServer}
+          items={cloud === 'server' ? toServerWhenItTranscribes : toServer}
           background={colors.infoSoft}
           bordered={false}
         />
         <Column
           label="Stays here"
           icon="phone"
-          items={openRouter ? staysHereWithOpenRouter : staysHere}
+          items={stays(cloud)}
           background={colors.panel}
           bordered
         />
       </View>
-      {openRouter ? (
+      {cloud === 'openrouter' ? (
         <Text style={[type.meta, { color: colors.ink }]} testID="what-leaves-openrouter">
           Your speech model is on OpenRouter, so each recording's audio also goes to OpenRouter and
           the speech host it picks, to be transcribed. That happens whatever Upload audio says.
+        </Text>
+      ) : null}
+      {cloud === 'server' ? (
+        <Text style={[type.meta, { color: colors.ink }]} testID="what-leaves-server">
+          Your speech model is on your server, so each recording's audio goes to your server and on
+          to the speech provider your admin picked, to be transcribed. That happens whatever Upload
+          audio says. Your server keeps the audio only if Upload audio is on.
         </Text>
       ) : null}
       <Text style={[type.meta, { color: colors.inkMuted }]}>

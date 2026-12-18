@@ -19,6 +19,10 @@ const sampleAt = (ms: number) => Math.round((ms * TARGET_RATE) / 1000);
 
 // Pulls PCM from the decoder at fromMs, cuts it into phrases, decodes each and reports it as a segment. A signal that
 // aborts ends the run between phrases and resolves with what was done so far; the caller knows why it aborted.
+// What a recording's `engine` calls the way it was transcribed: on this phone, at OpenRouter, or on the server.
+const engineKind = (engine: ModelFiles['engine']) =>
+  engine === 'openrouter' || engine === 'server' ? engine : 'sherpa-onnx';
+
 export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps): Transcriber {
   return {
     async transcribe(
@@ -76,7 +80,7 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
         }
         return {
           language: detected || languages[0]?.codes[0] || UNKNOWN_LANGUAGE,
-          engine: `${model.engine === 'openrouter' ? 'openrouter' : 'sherpa-onnx'}:${model.id}`,
+          engine: `${engineKind(model.engine)}:${model.id}`,
           words,
         };
       } finally {

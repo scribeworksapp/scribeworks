@@ -1,7 +1,7 @@
 import { languageName as nameOf } from '../core/languages/languages';
 import { defaultLanguage, onCodes, type LanguageList } from '../core/languages/list';
 import { knows } from '../core/transcribe/modelLanguages';
-import type { ModelInfo } from '../core/transcribe/ModelStore';
+import { isCloudEngine, type ModelInfo } from '../core/transcribe/ModelStore';
 
 export interface ModelChoice {
   model: ModelInfo;
@@ -98,14 +98,15 @@ export function suggestion(
   selectedId: string,
 ): ModelChoice | null {
   if (onCodes(list).length === 0) return null;
-  if (catalog.find((model) => model.id === selectedId)?.engine === 'openrouter') return null;
+  const chosen = catalog.find((model) => model.id === selectedId);
+  if (chosen && isCloudEngine(chosen.engine)) return null;
   return (
     rankModels(catalog, list).find(
       (choice) =>
         choice.badge !== null &&
         !choice.disabled &&
         choice.model.engine !== 'whisper' &&
-        choice.model.engine !== 'openrouter' &&
+        !isCloudEngine(choice.model.engine) &&
         choice.model.id !== selectedId,
     ) ?? null
   );
