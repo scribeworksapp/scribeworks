@@ -40,6 +40,8 @@ import { SpeakerShell } from './recording/speakers/SpeakerShell';
 import { SpeakersCard } from './recording/speakers/SpeakersCard';
 import { SpeakerTimeline } from './recording/speakers/SpeakerTimeline';
 import { LanguagesMenu } from './recording/languages/LanguagesMenu';
+import { ServerTranscriptionStatus } from './recording/ServerTranscriptionStatus';
+import { ServerWhereLabel } from './recording/ServerWhereLabel';
 import { TranscriptView } from './recording/TranscriptView';
 import { WebhooksBox } from './recording/WebhooksBox';
 
@@ -290,6 +292,11 @@ function RecordingBody({
     }
   }
 
+  // While the server has not produced the lines, its status stands where the transcript would be (W10 to W12).
+  const serverStatusShown = ['waiting_audio', 'queued', 'running', 'failed'].includes(
+    recording.transcription.state,
+  );
+
   // The hint says so only where selecting a word offers Correct (S5 goes back to today's words).
   const correctHint =
     recording.canCorrect && recording.correctWaitLabel === null && view !== 'changes'
@@ -347,6 +354,7 @@ function RecordingBody({
             <span>{recording.recordedLabel}</span>
             <span className="font-mono">{recording.lengthLabel}</span>
             <span className="font-mono">{recording.words.toLocaleString('en-US')} words</span>
+            <ServerWhereLabel transcription={recording.transcription} />
             {recording.languages ? (
               <LanguagesMenu
                 languages={recording.languages}
@@ -425,129 +433,137 @@ function RecordingBody({
                     }
                     onShowChanges={() => setView('changes')}
                   />
-                  <LineSelectionProvider>
-                    <section aria-label="Transcript" className="panel">
-                      <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
-                        <div className="flex items-center">
-                          {/* No Clean or Changes tab while no model is set up (S12). */}
-                          {recording.cleanup.state !== 'notSetUp' && (
-                            <ViewSwitch
-                              view={view}
-                              onChange={setView}
+                  {serverStatusShown ? (
+                    <ServerTranscriptionStatus
+                      recordingId={recording.id}
+                      transcription={recording.transcription}
+                      onChanged={onProbe}
+                    />
+                  ) : (
+                    <LineSelectionProvider>
+                      <section aria-label="Transcript" className="panel">
+                        <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
+                          <div className="flex items-center">
+                            {/* No Clean or Changes tab while no model is set up (S12). */}
+                            {recording.cleanup.state !== 'notSetUp' && (
+                              <ViewSwitch
+                                view={view}
+                                onChange={setView}
+                                cleanup={recording.cleanup}
+                              />
+                            )}
+                            <ModeMenu
                               cleanup={recording.cleanup}
+                              recordingId={recording.id}
+                              variant="header"
+                              canRun={!viewer}
+                            />
+                            <span className="text-meta text-ink-muted">
+                              {linkNote && linkedSecond !== null && recording.audioUrl !== null
+                                ? `Opened at ${formatClock(linkedSecond)} from a link. Press play to listen from here.`
+                                : !viewer &&
+                                    recording.speakers.state === 'done' &&
+                                    recording.speakers.rows.length > 0
+                                  ? `Click a line to play from there · click a name to rename${correctHint}`
+                                  : `Click a line to play from there${correctHint}`}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="relative">
+                              <SearchIcon
+                                size={14}
+                                aria-hidden="true"
+                                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
+                              />
+                              <input
+                                type="search"
+                                aria-label="Find in transcript"
+                                placeholder="Find in transcript"
+                                value={query}
+                                onChange={(e) => {
+                                  setQuery(e.target.value);
+                                  setActiveMatch(0);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
+                                }}
+                                className="rounded-lg border border-edge-strong bg-panel py-1.5 pl-8 pr-3 text-sm text-ink"
+                              />
+                            </span>
+                            {query.trim() !== '' && (
+                              <>
+                                <span aria-live="polite" className="text-meta text-ink-muted">
+                                  {matches.length === 0
+                                    ? 'No matches'
+                                    : `${activeMatch + 1} of ${matches.length}`}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="Previous match"
+                                  onClick={() => step(-1)}
+                                  className="px-1 text-ink"
+                                >
+                                  ↑
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Next match"
+                                  onClick={() => step(1)}
+                                  className="px-1 text-ink"
+                                >
+                                  ↓
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <SelectionBar />
+                        <CorrectWaitNote />
+                        <div ref={transcriptBody}>
+                          {view === 'clean' && (
+                            <CleanupTranscript
+                              cleanup={recording.cleanup}
+                              recordingSegments={recording.segments}
+                              speakers={recording.speakers.rows}
+                              view={view}
+                              playing={playing}
+                              matches={matches}
+                              activeMatch={activeMatch}
+                              onSeek={seek}
                             />
                           )}
-                          <ModeMenu
-                            cleanup={recording.cleanup}
-                            recordingId={recording.id}
-                            variant="header"
-                            canRun={!viewer}
-                          />
-                          <span className="text-meta text-ink-muted">
-                            {linkNote && linkedSecond !== null && recording.audioUrl !== null
-                              ? `Opened at ${formatClock(linkedSecond)} from a link. Press play to listen from here.`
-                              : !viewer &&
-                                  recording.speakers.state === 'done' &&
-                                  recording.speakers.rows.length > 0
-                                ? `Click a line to play from there · click a name to rename${correctHint}`
-                                : `Click a line to play from there${correctHint}`}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="relative">
-                            <SearchIcon
-                              size={14}
-                              aria-hidden="true"
-                              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
+                          {view === 'changes' && (
+                            <ChangesView
+                              recordingId={recording.id}
+                              changesLabel={recording.cleanup.card?.changesLabel ?? null}
+                              onSeek={seek}
                             />
-                            <input
-                              type="search"
-                              aria-label="Find in transcript"
-                              placeholder="Find in transcript"
-                              value={query}
-                              onChange={(e) => {
-                                setQuery(e.target.value);
-                                setActiveMatch(0);
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
-                              }}
-                              className="rounded-lg border border-edge-strong bg-panel py-1.5 pl-8 pr-3 text-sm text-ink"
+                          )}
+                          {view === 'raw' && (
+                            <TranscriptView
+                              segments={recording.segments}
+                              playing={playing}
+                              matches={matches}
+                              activeMatch={activeMatch}
+                              linkedLine={
+                                linkedSecond === null
+                                  ? undefined
+                                  : currentSegment(recording.segments, linkedSecond * 1000)
+                              }
+                              onSeek={seek}
                             />
-                          </span>
-                          {query.trim() !== '' && (
-                            <>
-                              <span aria-live="polite" className="text-meta text-ink-muted">
-                                {matches.length === 0
-                                  ? 'No matches'
-                                  : `${activeMatch + 1} of ${matches.length}`}
-                              </span>
-                              <button
-                                type="button"
-                                aria-label="Previous match"
-                                onClick={() => step(-1)}
-                                className="px-1 text-ink"
-                              >
-                                ↑
-                              </button>
-                              <button
-                                type="button"
-                                aria-label="Next match"
-                                onClick={() => step(1)}
-                                className="px-1 text-ink"
-                              >
-                                ↓
-                              </button>
-                            </>
                           )}
                         </div>
-                      </div>
-                      <SelectionBar />
-                      <CorrectWaitNote />
-                      <div ref={transcriptBody}>
-                        {view === 'clean' && (
-                          <CleanupTranscript
-                            cleanup={recording.cleanup}
-                            recordingSegments={recording.segments}
-                            speakers={recording.speakers.rows}
-                            view={view}
-                            playing={playing}
-                            matches={matches}
-                            activeMatch={activeMatch}
-                            onSeek={seek}
-                          />
-                        )}
-                        {view === 'changes' && (
-                          <ChangesView
+                        {!viewer && (
+                          <SelectionToolbar
                             recordingId={recording.id}
-                            changesLabel={recording.cleanup.card?.changesLabel ?? null}
-                            onSeek={seek}
+                            isAdmin={isAdmin}
+                            containerRef={transcriptBody}
                           />
                         )}
-                        {view === 'raw' && (
-                          <TranscriptView
-                            segments={recording.segments}
-                            playing={playing}
-                            matches={matches}
-                            activeMatch={activeMatch}
-                            linkedLine={
-                              linkedSecond === null
-                                ? undefined
-                                : currentSegment(recording.segments, linkedSecond * 1000)
-                            }
-                            onSeek={seek}
-                          />
-                        )}
-                      </div>
-                      {!viewer && (
-                        <SelectionToolbar
-                          recordingId={recording.id}
-                          isAdmin={isAdmin}
-                          containerRef={transcriptBody}
-                        />
-                      )}
-                    </section>
-                  </LineSelectionProvider>
+                      </section>
+                    </LineSelectionProvider>
+                  )}
                 </div>
                 <div className="grid gap-4">
                   <SpeakersCard />

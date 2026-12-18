@@ -135,6 +135,7 @@ const AI: AiSettingsView = {
       serverLabel: null,
       keyLast4: '3f9a',
       locked: false,
+      speechLabel: null,
       models: [
         {
           modelId: 'anthropic/claude-haiku-5.5',
