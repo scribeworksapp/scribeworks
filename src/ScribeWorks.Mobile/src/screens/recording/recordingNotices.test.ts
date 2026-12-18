@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { CleanupView } from '../../core/cleanup/types';
-import { recordingNotices, type NoticeInput } from './recordingNotices';
+import type { PipelineStage } from '../../core/recordings/types';
+import { recordingNotices, serverRunInput, type NoticeInput } from './recordingNotices';
 
 const golden = (name: string): CleanupView =>
   JSON.parse(
@@ -177,5 +178,232 @@ describe('recordingNotices with a value this build does not know', () => {
     });
     expect(model.notices).toHaveLength(1);
     expect(model.notices[0].action).toBeUndefined();
+  });
+});
+
+describe('a recording the server transcribes', () => {
+  const working = (over: Partial<NonNullable<NoticeInput['serverRun']>> = {}): NoticeInput => ({
+    ...base,
+    onServer: true,
+    stage: 'on_server',
+    progress: 0,
+    serverRun: {
+      phase: 'working',
+      state: 'running',
+      progressPct: 62,
+      modelLabel: 'Whisper large-v3-turbo',
+      ...over,
+    },
+  });
+
+  it('running shows the percent as the bar, with the model and where it runs', () => {
+    const model = recordingNotices(working());
+    expect(model.statusLine).toEqual({
+      text: 'Transcribing 62% · on your server · Whisper large-v3-turbo',
+      progress: 0.62,
+      tone: 'info',
+    });
+    expect(model.notices).toEqual([]);
+    expect(model.serverFailure).toBeUndefined();
+  });
+
+  it('running with no percent says so without a number or a bar', () => {
+    for (const progressPct of [null, undefined, NaN]) {
+      const line = recordingNotices(working({ progressPct })).statusLine;
+      expect(line?.text).toBe('Transcribing · on your server · Whisper large-v3-turbo');
+      expect(line?.progress).toBeUndefined();
+    }
+  });
+
+  it('a percent outside 0 to 100 is held to it', () => {
+    expect(recordingNotices(working({ progressPct: 140 })).statusLine?.progress).toBe(1);
+    expect(recordingNotices(working({ progressPct: -3 })).statusLine?.progress).toBe(0);
+  });
+
+  it('queued and waiting for the audio are waiting lines with no bar', () => {
+    expect(recordingNotices(working({ state: 'queued' })).statusLine).toMatchObject({
+      text: 'Queued · on your server · Whisper large-v3-turbo',
+      tone: 'wait',
+    });
+    expect(recordingNotices(working({ state: 'waiting_audio' })).statusLine).toEqual({
+      text: 'Waiting for your server · Whisper large-v3-turbo',
+      tone: 'wait',
+    });
+  });
+
+  it.each([undefined, 'something-new', 'failed'])('state %s shows the waiting text', (state) => {
+    expect(recordingNotices(working({ state })).statusLine).toEqual({
+      text: 'Waiting for your server · Whisper large-v3-turbo',
+      tone: 'wait',
+    });
+  });
+
+  it('done says the transcript is on its way', () => {
+    expect(recordingNotices(working({ state: 'done' })).statusLine?.text).toBe(
+      'Getting the transcript · from your server',
+    );
+  });
+
+  it.each<[PipelineStage, RegExp]>([
+    ['queued', /^Waiting to upload · your server transcribes next$/],
+    ['transcribed', /^Waiting to upload/],
+    ['uploading', /^Uploading the audio · your server transcribes next$/],
+    ['waiting_network', /^Waiting for Wi-Fi/],
+    ['waiting_approval', /^Waiting for approval/],
+  ])('on its way there at %s it has a line with no phone steps', (stage, text) => {
+    for (const onServer of [false, true]) {
+      const model = recordingNotices({
+        ...base,
+        onServer,
+        stage,
+        waitingForModel: true,
+        serverRun: { phase: 'sending', modelLabel: 'm' },
+      });
+      expect(model.statusLine?.text).toMatch(text);
+      expect(model.statusLine?.steps).toBeUndefined();
+    }
+  });
+
+  it('the status line has no steps sheet to open', () => {
+    expect(recordingNotices(working()).statusLine?.steps).toBeUndefined();
+  });
+
+  const failed = (over: Partial<NoticeInput> = {}): NoticeInput => ({
+    ...base,
+    onServer: true,
+    stage: 'failed',
+    error: { stage: 'server', message: 'The model ran out of memory.' },
+    serverRun: {
+      phase: 'failed',
+      modelLabel: 'Whisper large-v3-turbo',
+      message: 'The model ran out of memory.',
+    },
+    ...over,
+  });
+
+  it('failed offers Try again and Transcribe on this phone, with the row’s own words', () => {
+    const model = recordingNotices(failed());
+    expect(model.serverFailure).toEqual({
+      title: "Your server couldn't transcribe this",
+      detail: 'The model ran out of memory. The audio is still on this phone.',
+      actions: [
+        { kind: 'tryAgainOnServer', label: 'Try again' },
+        { kind: 'transcribeOnPhone', label: 'Transcribe on this phone' },
+      ],
+    });
+    expect(model.notices).toEqual([]);
+    expect(model.statusLine).toBeUndefined();
+  });
+
+  it('failed with no audio on the phone offers only Try again and says why', () => {
+    const model = recordingNotices(failed({ hasAudio: false }));
+    expect(model.serverFailure?.actions).toEqual([
+      { kind: 'tryAgainOnServer', label: 'Try again' },
+    ]);
+    expect(model.serverFailure?.detail).toContain('no longer on this phone');
+  });
+
+  it('a message with no full stop gets one', () => {
+    const model = recordingNotices(
+      failed({ serverRun: { phase: 'failed', modelLabel: 'm', message: 'Out of memory' } }),
+    );
+    expect(model.serverFailure?.detail).toMatch(/^Out of memory\. /);
+  });
+
+  it.each([
+    ['Out of memory. ', /^Out of memory\. The audio/],
+    ['  ', /^The audio/],
+    [undefined, /^The audio/],
+  ])('the message %j leaves no stray full stop', (message, detail) => {
+    const model = recordingNotices(
+      failed({ serverRun: { phase: 'failed', modelLabel: 'm', message } }),
+    );
+    expect(model.serverFailure?.detail).toMatch(detail);
+  });
+
+  it('a failed phone row is unchanged', () => {
+    const model = recordingNotices({
+      ...base,
+      stage: 'failed',
+      error: { stage: 'transcribe', message: 'No space left' },
+    });
+    expect(model.serverFailure).toBeUndefined();
+    expect(model.notices[0]).toMatchObject({
+      id: 'failed',
+      text: 'Transcription failed · No space left',
+      action: { kind: 'retry', label: 'Retry' },
+    });
+  });
+
+  it('an upload that failed for a server row keeps the upload notice', () => {
+    const model = recordingNotices({
+      ...base,
+      stage: 'failed',
+      error: { stage: 'upload', message: 'Offline' },
+    });
+    expect(model.notices[0]).toMatchObject({ text: 'Upload failed · Offline' });
+  });
+});
+
+describe('serverRunInput', () => {
+  const transcribeOn = { where: 'server' as const, model: 'ref', modelLabel: 'Picked model' };
+
+  it('a phone row has none, even with a server answer left on it', () => {
+    expect(
+      serverRunInput({
+        stage: 'on_server',
+        server: { state: 'running', progressPct: 5 },
+      }),
+    ).toBeUndefined();
+    expect(
+      serverRunInput({ stage: 'failed', error: { stage: 'server', message: 'x' } }),
+    ).toBeUndefined();
+  });
+
+  it.each<PipelineStage>([
+    'queued',
+    'transcribed',
+    'uploading',
+    'waiting_network',
+    'waiting_approval',
+  ])('a row for the server at %s is on its way there', (stage) => {
+    expect(serverRunInput({ transcribeOn, stage })).toEqual({
+      phase: 'sending',
+      modelLabel: 'Picked model',
+    });
+    expect(serverRunInput({ stage })).toBeUndefined();
+  });
+
+  it('names the model the server says ran, over the one picked', () => {
+    expect(
+      serverRunInput({
+        transcribeOn,
+        stage: 'on_server',
+        server: { state: 'running', progressPct: 5, modelLabel: 'Ran model' },
+      }),
+    ).toMatchObject({ phase: 'working', modelLabel: 'Ran model', progressPct: 5 });
+    expect(serverRunInput({ transcribeOn, stage: 'on_server' })).toMatchObject({
+      phase: 'working',
+      modelLabel: 'Picked model',
+      state: undefined,
+    });
+  });
+
+  it('a failure other than the server’s, and a finished row, have none', () => {
+    expect(
+      serverRunInput({ transcribeOn, stage: 'failed', error: { stage: 'upload', message: 'x' } }),
+    ).toBeUndefined();
+    expect(serverRunInput({ transcribeOn, stage: 'uploaded' })).toBeUndefined();
+  });
+
+  it('a retried row shows the new failure, not the one before', () => {
+    expect(
+      serverRunInput({
+        transcribeOn,
+        stage: 'failed',
+        error: { stage: 'server', message: 'Second failure' },
+        server: { state: 'failed', progressPct: null, errorLabel: 'First failure' },
+      }),
+    ).toMatchObject({ phase: 'failed', message: 'Second failure' });
   });
 });
