@@ -55,7 +55,10 @@ public class TranscriptionAdmin(
         var bucket = Bucket();
         var instances = await InstancesAsync();
         var defaultRef = offers.FirstOrDefault(o => o.IsDefault && o.Offered)?.Ref;
-        var anyOffered = offers.Any(o => o.Offered);
+        var cloudAllowed = await cloud.AllowedAsync();
+
+        // A hosted model counts only while hosted models are allowed; otherwise phones don't show it.
+        var anyOffered = offers.Any(o => o.Offered && (!o.IsCloud || cloudAllowed));
         return new TranscriptionAdminView(
             settings.ServerTranscriptionEnabled,
             EnabledNote(settings.ServerTranscriptionEnabled, anyOffered),
@@ -67,7 +70,7 @@ public class TranscriptionAdmin(
             bucket is null
                 ? "With one instance that's all you need. Add an S3 connection to share models between instances."
                 : "Downloaded models go to the bucket, so the other instances copy them from there.",
-            await cloud.AllowedAsync(),
+            cloudAllowed,
             CLOUD_NOTE,
             await cloud.RowsAsync(),
             await cloud.ProvidersAsync(),
@@ -99,6 +102,13 @@ public class TranscriptionAdmin(
     public async Task RemoveLocalAsync(string id)
     {
         var model = Find(id);
+
+        // The files go only when the download has ended, and this request would wait for that.
+        if (downloads.Progress(model.Id) != null || await cache.PlaceAsync(model, CancellationToken.None) == ModelPlace.Downloading)
+        {
+            throw new ConflictException(MODEL_IN_USE);
+        }
+
         try
         {
             await cache.RemoveAsync(model, CancellationToken.None);
@@ -246,7 +256,10 @@ public class TranscriptionAdmin(
         int Of(TranscribeState state) => states.FirstOrDefault(s => s.State == state)?.Count ?? 0;
 
         var since = clock.GetUtcNow().AddDays(-7);
-        var calls = await db.LlmCalls.AsNoTracking().Where(c => c.Task == LlmTask.Transcription && c.At >= since).ToListAsync();
+        var calls = await db.LlmCalls.AsNoTracking()
+            .Where(c => c.Task == LlmTask.Transcription && c.At >= since)
+            .Select(c => new RunAudio(c.RecordingId ?? c.RunId, c.AudioMs ?? 0))
+            .ToListAsync();
         var runMs = await db.TranscriptionRuns.AsNoTracking()
             .Where(t => t.Source == TranscriptionRunSource.Server && t.CreatedAt >= since)
             .SumAsync(t => t.TranscribingMs ?? 0);
@@ -254,16 +267,16 @@ public class TranscriptionAdmin(
     }
 
     // "46 recordings, on average 7× faster than they are long": the audio time of the runs against the time they took.
-    private static string? LastWeek(List<LlmCall> calls, long runMs)
+    private static string? LastWeek(List<RunAudio> calls, long runMs)
     {
-        var recordings = calls.Select(c => c.RecordingId ?? c.RunId).Distinct().Count();
+        var recordings = calls.Select(c => c.RecordingId).Distinct().Count();
         if (recordings == 0)
         {
             return null;
         }
 
         var count = string.Create(Culture, $"{recordings} {(recordings == 1 ? "recording" : "recordings")}");
-        var audioMs = calls.Sum(c => c.AudioMs ?? 0);
+        var audioMs = calls.Sum(c => c.AudioMs);
         if (runMs <= 0 || audioMs <= 0)
         {
             return count;
@@ -275,7 +288,8 @@ public class TranscriptionAdmin(
             : string.Create(Culture, $"{count}, on average {1 / speed:0.#}× slower than they are long");
     }
 
-    // The instances that held a job lease in the last day. Each renews its lease while it runs, so the lease end is when it was last seen.
+    // The instances that transcribed something in the last day. Each renews its lease while it runs and the claim stays when it is done,
+    // so the lease end is when it was last seen.
     private async Task<int> InstancesAsync()
     {
         var since = clock.GetUtcNow().AddDays(-1);
@@ -307,4 +321,6 @@ public class TranscriptionAdmin(
     private static LocalSpeechModel Find(string id) => SpeechModelCatalog.Find(id) ?? throw new NotFoundException($"There is no speech model {id}.");
 
     private Task TellAdminsAsync() => live.ToAdminsAsync(new TranscriptionChanged());
+
+    private sealed record RunAudio(Guid RecordingId, long AudioMs);
 }

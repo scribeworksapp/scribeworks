@@ -289,6 +289,19 @@ public class LocalAdminTests : LocalAdminFixture
     }
 
     [Test]
+    public async Task Remove_WhileItDownloads_ShouldAnswer409AtOnceAndLetTheDownloadGoOn()
+    {
+        (await Client.PostAsync($"{ROUTE}/local/{TURBO}/download", null)).EnsureSuccessStatusCode();
+
+        var response = await Client.DeleteAsync($"{ROUTE}/local/{TURBO}");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ErrorOfAsync(response)).ShouldBe("model_in_use");
+        ModelFiles.Removed.ShouldBeEmpty();
+        (await PageAsync()).LocalModels[0].Place.ShouldBe("downloading");
+    }
+
+    [Test]
     public async Task Remove_WhenUnknownModel_ShouldAnswer404()
     {
         (await Client.DeleteAsync($"{ROUTE}/local/no-such-model")).StatusCode.ShouldBe(HttpStatusCode.NotFound);

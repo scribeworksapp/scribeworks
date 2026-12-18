@@ -34,7 +34,7 @@ public class TranscriptionJobRunnerTests : JobsFixture
 
         var done = await WaitForAsync(id, r => r.TranscribeState == TranscribeState.Done);
         done.TranscribeProgress.ShouldBe(100);
-        done.TranscribeClaimedBy.ShouldBeNull();
+        done.TranscribeClaimedBy.ShouldNotBeNull();
         done.TranscribeAttempts.ShouldBe(0);
         FileRuns.Calls.Single().Model.ToString().ShouldBe(MODEL);
         var lines = await QueryAsync(db => db.RecordingSegments.Where(s => s.RecordingId == id).Select(s => s.Text).ToListAsync());
@@ -254,7 +254,7 @@ public class TranscriptionJobRunnerTests : JobsFixture
         Wake();
 
         var done = await WaitForAsync(id, r => r.TranscribeState == TranscribeState.Done);
-        done.TranscribeClaimedBy.ShouldBeNull();
+        done.TranscribeClaimedBy.ShouldNotBeNull();
         FileRuns.Calls.Count.ShouldBe(1);
     }
 
