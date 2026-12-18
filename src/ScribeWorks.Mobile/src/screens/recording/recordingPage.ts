@@ -8,6 +8,8 @@ import type { LanguageSpan } from '../../core/languages/spans';
 import type { LocalRecording, Segment } from '../../core/recordings/types';
 import type { SpeakerNameSuggestion } from '../../core/speakers/SpeakersApi';
 import type { WebhooksSummary } from '../../core/webhooks/WebhooksApi';
+import type { SpeechModelOption } from '../../core/transcription/TranscriptionApi';
+import { onCodes } from '../../core/languages/list';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
 import { useServices } from '../../services/ServicesProvider';
 import { useToast } from '../../theme';
@@ -23,6 +25,7 @@ import { useSummary, type SummaryView } from './summary/useSummary';
 import { readRecordingPreview, type RecordingPreview } from './recordingPreview';
 import type { RecordingTab } from './RecordingTabs';
 import { subscribeWhileShown } from '../subscribeWhileShown';
+import { askServer, requeueOnPhone, serverRefusal } from './server/serverAgain';
 
 export type RecordingSheetName =
   'menu' | 'details' | 'mode' | 'lineActions' | 'writeAs' | 'transcribeAgain';
@@ -100,6 +103,8 @@ export interface RecordingPage {
   tryAgainOnServer: () => Promise<void>;
   // Moves a recording the server could not transcribe to this phone (P7 Transcribe on this phone).
   transcribeOnPhone: () => Promise<void>;
+  // Transcribe again with Where = the server: asks it for `model` and waits for its lines. Rejects with the words to show.
+  transcribeAgainOnServer: (model: SpeechModelOption) => Promise<void>;
   // The "download the model first" dialog (D14) is open.
   downloadFirst: boolean;
   setDownloadFirst: (open: boolean) => void;
@@ -161,6 +166,7 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
     uploadSettings,
     speakerRetry,
     authHeaders,
+    transcriptionApi,
   } = useServices();
   const [rec, setRec] = useState<LocalRecording | undefined>();
   const [retryProgress, setRetryProgress] = useState<number | null>(null);
@@ -171,6 +177,8 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
   useEffect(() => models.subscribe(() => rerender((n) => n + 1)), [models]);
   useEffect(() => uploadSettings.subscribe(() => rerender((n) => n + 1)), [uploadSettings]);
   const [downloadFirst, setDownloadFirst] = useState(false);
+  // One request per tap: set before the first await, so a second tap in the same tick sends nothing.
+  const askingServer = useRef(false);
   const waitingForModel =
     !rec?.transcribeOn && models.state(models.selectedId()).status !== 'ready';
   const [dragFraction, setDragFraction] = useState<number | null>(null);
@@ -341,6 +349,11 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
 
   const transcribeAgain = async (spans: LanguageSpan[] | null) => {
     closeSheet();
+    if (rec.transcribeOn) {
+      await requeueOnPhone(repo, rec, onCodes(models.languages()), spans);
+      pipeline.kick();
+      return;
+    }
     await repo.clearSegments(rec.id);
     // One update, so the pipeline never picks up a queued row that still has the old languages.
     await repo.update(rec.id, {
@@ -357,10 +370,53 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
 
   const retry = async () => {
     await repo.update(rec.id, {
-      stage: retryStage(rec.error?.stage),
+      stage: retryStage(rec.error?.stage, rec),
       progress: 0,
       error: undefined,
     });
+    pipeline.kick();
+  };
+
+  const withServerGuard = async (work: () => Promise<void>) => {
+    if (askingServer.current) return;
+    askingServer.current = true;
+    try {
+      await work();
+    } finally {
+      askingServer.current = false;
+    }
+  };
+
+  const tryAgainOnServer = () =>
+    withServerGuard(async () => {
+      try {
+        await askServer({ repo, api: transcriptionApi, kick: () => pipeline.kick() }, rec);
+      } catch (error) {
+        toast.show(error instanceof ApiFailure ? serverRefusal(error) : message(error));
+      }
+    });
+
+  const transcribeAgainOnServer = (model: SpeechModelOption) =>
+    withServerGuard(async () => {
+      try {
+        await askServer({ repo, api: transcriptionApi, kick: () => pipeline.kick() }, rec, model);
+      } catch (error) {
+        throw new Error(error instanceof ApiFailure ? serverRefusal(error) : message(error));
+      }
+      closeSheet();
+    });
+
+  // The phone's model is downloaded only now (D14): with none, the dialog asks first and runs this again afterwards.
+  const transcribeOnPhone = async () => {
+    if (!rec.audioUri) {
+      toast.show('This phone no longer has the audio, so it can only be transcribed on your server.');
+      return;
+    }
+    if (models.state(models.selectedId()).status !== 'ready') {
+      setDownloadFirst(true);
+      return;
+    }
+    await requeueOnPhone(repo, rec, onCodes(models.languages()));
     pipeline.kick();
   };
 
@@ -495,10 +551,9 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
     startRetry,
     uploadAudioOnce,
     retry,
-    // TODO: ask the server through transcriptionApi.transcribeOnServer and show what it answers.
-    tryAgainOnServer: async () => undefined,
-    // TODO: clear transcribeOn and queue the row for the phone, asking to download the model first when it is missing.
-    transcribeOnPhone: async () => undefined,
+    tryAgainOnServer,
+    transcribeOnPhone,
+    transcribeAgainOnServer,
     downloadFirst,
     setDownloadFirst,
     copied,

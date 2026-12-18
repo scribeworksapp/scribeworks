@@ -15,6 +15,7 @@ import {
   useTheme,
 } from '../../../theme';
 import { engineModelId } from '../../../models/engineModel';
+import { useServerTranscription } from '../../../serverTranscription/useServerTranscription';
 import { LanguageChips } from '../../languages/LanguageChips';
 import { useModelStore } from '../../settings/sections/modelControls';
 import type { RecordingPage } from '../recordingPage';
@@ -39,6 +40,12 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
   const [choice, setChoice] = useState<'recorded' | 'same'>('recorded');
   const [on, setOn] = useState<readonly string[]>(start);
   const [busy, setBusy] = useState(false);
+  // Where (D17): only for a recording whose audio is on the server, while the person has the server on.
+  const server = useServerTranscription();
+  const offered = server.inEffect && server.chosen !== null && !!rec.serverId && rec.audioUploaded;
+  const [where, setWhere] = useState<'server' | 'phone'>('server');
+  const onServer = offered && where === 'server';
+  const [failure, setFailure] = useState<string | null>(null);
 
   // The person's list, then any other language that starts on or was heard, so every code in `on` has a chip.
   const codes = [...new Set([...list.map((item) => item.code), ...start, ...heard])];
@@ -60,8 +67,15 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
   const run = async () => {
     if (busy) return;
     setBusy(true);
+    setFailure(null);
     try {
+      if (onServer && server.chosen) {
+        await page.transcribeAgainOnServer(server.chosen);
+        return;
+      }
       await page.transcribeAgain(choice === 'recorded' ? null : [{ fromMs: 0, codes: [...on] }]);
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : String(error));
     } finally {
       setBusy(false);
     }
@@ -90,10 +104,64 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
     >
       <View style={styles.body}>
         <Text {...chromeText} style={[type.body, { color: colors.inkMuted }]}>
-          {rec.serverId
-            ? 'The summary is made again afterwards. Which languages?'
-            : 'Which languages?'}
+          {offered
+            ? 'The new transcript replaces this one. Your corrections stay in the history.'
+            : rec.serverId
+              ? 'The summary is made again afterwards. Which languages?'
+              : 'Which languages?'}
         </Text>
+
+        {offered && server.chosen ? (
+          <>
+            <Text {...chromeText} style={[type.small, styles.heading, { color: colors.inkMuted }]}>
+              WHERE
+            </Text>
+            <Tappable
+              accessibilityRole="radio"
+              accessibilityLabel="On your server"
+              accessibilityState={{ selected: where === 'server' }}
+              haptic="selection"
+              onPress={() => {
+                setWhere('server');
+                setChoice('recorded');
+              }}
+              style={card(where === 'server')}
+              testID="transcribe-again-where-server"
+            >
+              {radio(where === 'server')}
+              <View style={styles.text}>
+                <Text {...chromeText} style={[type.body, styles.bold, { color: colors.ink }]}>
+                  On your server
+                </Text>
+                <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
+                  {`${server.chosen.name} · the audio is already there`}
+                </Text>
+              </View>
+            </Tappable>
+            <Tappable
+              accessibilityRole="radio"
+              accessibilityLabel="On this phone"
+              accessibilityState={{ selected: where === 'phone' }}
+              haptic="selection"
+              onPress={() => setWhere('phone')}
+              style={card(where === 'phone')}
+              testID="transcribe-again-where-phone"
+            >
+              {radio(where === 'phone')}
+              <View style={styles.text}>
+                <Text {...chromeText} style={[type.body, styles.bold, { color: colors.ink }]}>
+                  On this phone
+                </Text>
+                <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
+                  {`${selected.name} · ${selected.sizeLabel} · uses battery`}
+                </Text>
+              </View>
+            </Tappable>
+            <Text {...chromeText} style={[type.small, styles.heading, { color: colors.inkMuted }]}>
+              LANGUAGES
+            </Text>
+          </>
+        ) : null}
 
         <Tappable
           accessibilityRole="radio"
@@ -114,6 +182,7 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
           </View>
         </Tappable>
 
+        {onServer ? null : (
         <View style={[...card(choice === 'same'), styles.column]}>
           <Tappable
             accessibilityRole="radio"
@@ -144,6 +213,21 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
             />
           </View>
         </View>
+        )}
+        {onServer ? (
+          <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
+            Your server uses the languages the recording was made with.
+          </Text>
+        ) : null}
+        {failure ? (
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            style={[type.body, { color: colors.danger }]}
+          >
+            {failure}
+          </Text>
+        ) : null}
 
         <Button
           variant="primary"
@@ -152,7 +236,7 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
           onPress={() => void run()}
           testID="transcribe-again-go"
         />
-        {newModel ? (
+        {newModel && !onServer ? (
           <Text {...chromeText} style={[type.small, styles.note, { color: colors.inkMuted }]}>
             {`With ${newModel.name} this time.`}
           </Text>
@@ -187,4 +271,5 @@ const styles = StyleSheet.create({
   },
   dot: { width: 12, height: 12, borderRadius: 6 },
   note: { textAlign: 'center' },
+  heading: { fontFamily: fonts.bold, letterSpacing: 1, marginTop: space.s },
 });
