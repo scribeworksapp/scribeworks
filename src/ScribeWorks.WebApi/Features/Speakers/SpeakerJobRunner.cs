@@ -8,6 +8,7 @@ using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Speakers.Engine;
 using ScribeWorks.WebApi.Features.Transcription;
+using ScribeWorks.WebApi.Features.Transcription.Data;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Matching;
 
 namespace ScribeWorks.WebApi.Features.Speakers;
@@ -61,7 +62,7 @@ public sealed partial class SpeakerJobRunner(
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Recordings
-            .Where(r => r.SpeakersState == SpeakersState.Running || (r.SpeakersState == SpeakersState.None && r.AudioBlobKey != null && r.DeletedAt == null))
+            .Where(r => r.SpeakersState == SpeakersState.Running || (r.SpeakersState == SpeakersState.None && r.AudioBlobKey != null && r.DeletedAt == null && (r.TranscribeState == TranscribeState.None || r.TranscribeState == TranscribeState.Done)))
             .ExecuteUpdateAsync(set => set
                 .SetProperty(r => r.SpeakersState, SpeakersState.Queued)
                 .SetProperty(r => r.SpeakersProgress, 0), ct);

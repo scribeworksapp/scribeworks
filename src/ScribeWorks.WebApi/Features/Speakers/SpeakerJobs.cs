@@ -5,6 +5,7 @@ using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Speakers.Contracts;
 using ScribeWorks.WebApi.Features.Speakers.Data;
+using ScribeWorks.WebApi.Features.Transcription.Data;
 
 namespace ScribeWorks.WebApi.Features.Speakers;
 
@@ -26,7 +27,7 @@ public class SpeakerJobs(AppDbContext db, ISpeakerGuard guard, ILiveEvents live,
     public async Task EnqueueAsync(Guid recordingId)
     {
         var recording = await db.Recordings.SingleOrDefaultAsync(r => r.Id == recordingId && r.DeletedAt == null);
-        if (recording is not { AudioBlobKey: not null, SpeakersState: SpeakersState.None })
+        if (recording is not { AudioBlobKey: not null, SpeakersState: SpeakersState.None, TranscribeState: TranscribeState.None or TranscribeState.Done })
         {
             return;
         }

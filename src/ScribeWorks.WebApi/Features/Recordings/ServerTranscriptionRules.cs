@@ -1,5 +1,5 @@
-#pragma warning disable S1135 // The brief asks for plain TODO comments on temporary behaviour.
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
+using ScribeWorks.WebApi.Features.Transcription.Models;
 using ScribeWorks.WebApi.Infrastructure;
 
 namespace ScribeWorks.WebApi.Features.Recordings;
@@ -24,6 +24,9 @@ public static class ServerTranscriptionRules
             throw new BadRequestException("A recording the server transcribes has no speakers.", "speakers");
         }
 
-        // TODO: also refuse a model that is not a speech model reference once the server reads it for real.
+        if (!SpeechModelRef.TryParse(request.TranscribeOn.Model, out _))
+        {
+            throw new BadRequestException("The model is not a speech model reference.", "transcribeOn.model");
+        }
     }
 }
