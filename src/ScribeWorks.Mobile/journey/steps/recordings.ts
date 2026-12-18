@@ -13,7 +13,7 @@ export const overlappingSpeakersStep: Step = {
     const sent = overlappingRecording(randomId('journey-overlap'));
     const id = await createAs(context, 'overlap', sent);
     const page = await context.clients.recordings.getRecording(id);
-    expectPageShape(context.lastReply(), recordingPage);
+    expectPageShape(context, recordingPage);
     expectSame('title', page.title, sent.title);
     expectSame(
       'lines',
@@ -32,7 +32,7 @@ export const awkwardTextStep: Step = {
     const sent = awkwardRecording(randomId('journey-awkward'));
     const id = await createAs(context, 'awkward', sent);
     const page = await context.clients.recordings.getRecording(id);
-    expectPageShape(context.lastReply(), recordingPage);
+    expectPageShape(context, recordingPage);
     expectSame('title', page.title, AWKWARD_TITLE);
     expectSame(
       'lines',

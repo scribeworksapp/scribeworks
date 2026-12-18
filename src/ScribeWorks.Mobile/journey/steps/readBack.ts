@@ -9,7 +9,7 @@ async function readBack(context: JourneyContext): Promise<void> {
   const id = need(context, 'plain', 'the uploaded recording');
   const sent = plainRecording('unused');
   const page = await context.clients.recordings.getRecording(id);
-  expectPageShape(context.lastReply(), recordingPage);
+  expectPageShape(context, recordingPage);
   expectSame('id', page.id, id);
   expectSame('title', page.title, sent.title);
   expectSame('durationMs', page.durationMs, sent.durationMs);
