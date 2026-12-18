@@ -191,6 +191,9 @@ public class UsageReport(AppDbContext db, ICurrentUser currentUser, IAiCaller ca
         ];
     }
 
+#pragma warning disable S1135 // The brief asks for plain TODO comments on temporary behaviour.
+    // TODO: the call count and the audio time of the transcription runs replace the null labels here and in ByPerson.
+#pragma warning restore S1135
     private static UsageTaskRowView TaskRow(string label, List<UsageCall> calls, bool anyModel)
     {
         var detail = anyModel ? "Any model" : ModelDetail(calls);
