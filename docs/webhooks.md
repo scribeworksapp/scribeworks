@@ -61,7 +61,10 @@ audio fetch link answers 404 until the audio arrives. A recording sent with Uplo
 All six events can be picked. `summary.ready`, `cleanup.ready` and `speakers.named` each add one block to the envelope and
 the `recording` block. None of them carries the summary, the clean text or the transcript:
 
-- `summary.ready` adds `summary.template`, the name of the template the summary was written from, or `null` if it has none.
+- `summary.ready` adds `summary.template`, the name of the template the summary was written from, or `null` if it has none,
+  and `summary.tags`, the names of the tags on the recording when the body is built (an empty list when there are none).
+  The tags are the owner's own. A server webhook shows admins the tags on everyone's recordings. Changing a tag by hand
+  sends nothing.
 - `cleanup.ready` adds `cleanup.mode` (`verbatim`, `light` or `polished`) and `cleanup.state` (`ready`, or `partial` when
   some parts failed).
 - `speakers.named` adds `named_by` (who changed the name) and `speaker`: its `id`, its `number` and its new `name`. A
@@ -427,7 +430,8 @@ IPv4-mapped IPv6 address is judged by its IPv4 part.
 Members can't use them because a webhook runs from inside your network: a member who could point one at
 `10.0.0.5` could make the server reach internal systems. An admin who needs one adds it as a server webhook, which
 may use any address and `http`. Server webhooks get every recording, so review the Content column ("IDs and a link" or
-"With the text") when you add one.
+"With the text") when you add one. `summary.ready` also carries the names of each owner's tags, so a server webhook shows
+you the tags on everyone's recordings.
 
 ### More than one server: `SCRIBEWORKS_REDIS_URL`
 
