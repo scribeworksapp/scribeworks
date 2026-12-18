@@ -114,7 +114,9 @@ public class LocalAdminStatsTests : LocalAdminFixture
         // Seen two days ago: no longer counted.
         await SetStateAsync(c, TranscribeState.Done, "instance-three", now.AddDays(-2));
 
-        (await PageAsync()).InstancesLabel.ShouldBe("2 instances");
+        var page = await PageAsync();
+        page.InstancesLabel.ShouldBe("2 instances");
+        page.StorageNote.ShouldBe("Each instance keeps its own models. Add an S3 connection to share them between instances.");
     }
 
     [Test]

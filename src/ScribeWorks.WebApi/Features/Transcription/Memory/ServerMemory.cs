@@ -7,20 +7,9 @@ namespace ScribeWorks.WebApi.Features.Transcription.Memory;
 // "max", or one far beyond any real machine (cgroup v1 writes a huge number for "none"), counts as no limit at that source.
 // A limit above the host's own memory is capped to it.
 [RegisterSingleton(For = typeof(IServerMemory))]
-public sealed class ServerMemory : IServerMemory
+public sealed class ServerMemory(string root = "/") : IServerMemory
 {
     private const long UNREAL_BYTES = 1L << 50;
-
-    private readonly string _root;
-
-    public ServerMemory() : this("/")
-    {
-    }
-
-    private ServerMemory(string root) => _root = root;
-
-    // The root stands for "/", so a test can point at a folder of fake files.
-    public static ServerMemory Under(string root) => new(root);
 
     public long? LimitBytes()
     {
@@ -54,7 +43,7 @@ public sealed class ServerMemory : IServerMemory
     {
         try
         {
-            var path = Path.Combine(_root, relativePath);
+            var path = Path.Combine(root, relativePath);
             return File.Exists(path) ? File.ReadAllText(path) : null;
         }
         catch (IOException)

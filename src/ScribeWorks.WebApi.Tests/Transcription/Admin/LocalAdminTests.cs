@@ -1,8 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Agents.Settings;
+using ScribeWorks.WebApi.Features.Live;
+using ScribeWorks.WebApi.Features.Transcription.Admin;
 using ScribeWorks.WebApi.Features.Transcription.Contracts;
+using ScribeWorks.WebApi.Features.Transcription.Data;
+using ScribeWorks.WebApi.Tests.Live.Journeys;
+using ScribeWorks.WebApi.Tests.Speakers;
 
 namespace ScribeWorks.WebApi.Tests.Transcription.Admin;
 
@@ -175,6 +182,7 @@ public class LocalAdminTests : LocalAdminFixture
     public async Task Offer_WhenUnknownModel_ShouldAnswer404()
     {
         (await OfferAsync("local/no-such-model", true)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await OfferAsync("local/no-such-model", false)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await OfferAsync("nonsense", true)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await OfferAsync(CloudRef, true)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -305,5 +313,81 @@ public class LocalAdminTests : LocalAdminFixture
     public async Task Remove_WhenUnknownModel_ShouldAnswer404()
     {
         (await Client.DeleteAsync($"{ROUTE}/local/no-such-model")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task Offer_WhenAnotherAdminOffersTheSameModelFirst_ShouldLeaveOneOfferedRow()
+    {
+        OnInstance(TURBO);
+        using var scope = Factory.Services.CreateScope();
+        // The memory is read after the row was looked up and before the new one is saved.
+        var admin = ActivatorUtilities.CreateInstance<TranscriptionAdmin>(scope.ServiceProvider, new LocalHookedMemory(OfferTurboElsewhere));
+
+        await admin.OfferAsync("local/" + TURBO, true);
+
+        (await OffersAsync()).Single().Offered.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task EveryChange_WhenTheLiveMessageCannotBeSent_ShouldStillBeSaved()
+    {
+        OnInstance(TURBO);
+        using var scope = Factory.Services.CreateScope();
+        var admin = ActivatorUtilities.CreateInstance<TranscriptionAdmin>(scope.ServiceProvider, new ThrowingLiveEvents());
+
+        await admin.SetEnabledAsync(true);
+        await admin.OfferAsync("local/" + TURBO, true);
+        await admin.SetDefaultAsync("local/" + TURBO);
+
+        var page = await PageAsync();
+        page.Enabled.ShouldBeTrue();
+        page.DefaultRef.ShouldBe("local/" + TURBO);
+    }
+
+    [Test]
+    public async Task EveryChange_WhenItChangesSomething_ShouldTellTheAdminsOnce()
+    {
+        OnInstance(TURBO);
+        using var scope = Factory.Services.CreateScope();
+        var live = new RecordingLiveEvents();
+        var admin = ActivatorUtilities.CreateInstance<TranscriptionAdmin>(scope.ServiceProvider, live);
+
+        await admin.SetEnabledAsync(true);
+        live.ToAdmins.Count.ShouldBe(1);
+        await admin.StartDownloadAsync(PARAKEET);
+        live.ToAdmins.Count.ShouldBe(2);
+        await admin.OfferAsync("local/" + TURBO, true);
+        live.ToAdmins.Count.ShouldBe(3);
+        await admin.SetDefaultAsync("local/" + TURBO);
+        live.ToAdmins.Count.ShouldBe(4);
+        await admin.OfferAsync("local/" + TURBO, false);
+        live.ToAdmins.Count.ShouldBe(5);
+        await admin.RemoveLocalAsync(TURBO);
+        live.ToAdmins.Count.ShouldBe(6);
+        // Nothing changes, so nobody is told.
+        await admin.SetEnabledAsync(true);
+        await admin.OfferAsync("local/" + TURBO, false);
+
+        live.ToAdmins.Count.ShouldBe(6);
+        live.ToAdmins.ShouldAllBe(e => e is TranscriptionChanged);
+    }
+
+    [Test]
+    public async Task Page_WhenTheServerHasJustUnderWhatAModelNeeds_ShouldNotRoundItUp()
+    {
+        Memory.Set(3_960_000_000);
+
+        var page = await PageAsync();
+
+        page.MemoryLabel.ShouldBe("3.9 GB on this server");
+        page.LocalModels.Single(m => m.Id == COHERE).GreyedReason.ShouldBe("Needs 4 GB of memory; this server has 3.9 GB");
+    }
+
+    private void OfferTurboElsewhere()
+    {
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.SpeechModelOffers.Add(new SpeechModelOffer { Ref = "local/" + TURBO, ModelId = TURBO, Label = "Turbo", Offered = true, AddedAt = Clock.GetUtcNow() });
+        db.SaveChanges();
     }
 }

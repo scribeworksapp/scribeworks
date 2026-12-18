@@ -30,7 +30,8 @@ public class TranscriptionAdmin(
     IServerMemory memory,
     ICloudSpeechAdmin cloud,
     ILiveEvents live,
-    IConfiguration configuration) : ITranscriptionAdmin
+    IConfiguration configuration,
+    ILogger<TranscriptionAdmin> logger) : ITranscriptionAdmin
 {
     public const string NOT_DOWNLOADED = "not_downloaded";
     public const string TOO_BIG = "too_big";
@@ -64,12 +65,10 @@ public class TranscriptionAdmin(
             EnabledNote(settings.ServerTranscriptionEnabled, anyOffered),
             await StatsAsync(),
             rows,
-            limit is { } bytes ? $"{SizeLabels.Memory(bytes)} on this server" : "Memory limit unknown",
+            limit is { } bytes ? $"{SizeLabels.Limit(bytes)} on this server" : "Memory limit unknown",
             instances > 1 ? string.Create(Culture, $"{instances} instances") : null,
             bucket is null ? "This instance only" : $"S3 bucket {bucket}, under models/",
-            bucket is null
-                ? "With one instance that's all you need. Add an S3 connection to share models between instances."
-                : "Downloaded models go to the bucket, so the other instances copy them from there.",
+            StorageNote(bucket, instances),
             cloudAllowed,
             CLOUD_NOTE,
             await cloud.RowsAsync(),
@@ -118,14 +117,7 @@ public class TranscriptionAdmin(
             throw new ConflictException(MODEL_IN_USE);
         }
 
-        var offer = await db.SpeechModelOffers.SingleOrDefaultAsync(o => o.Ref == SpeechModelRef.Local(model.Id).ToString());
-        if (offer is { Offered: true } or { IsDefault: true })
-        {
-            offer.Offered = false;
-            offer.IsDefault = false;
-            await db.SaveChangesAsync();
-        }
-
+        await UnofferAsync(SpeechModelRef.Local(model.Id).ToString());
         await TellAdminsAsync();
     }
 
@@ -143,23 +135,38 @@ public class TranscriptionAdmin(
             throw new NotFoundException("That cloud speech model has not been added.");
         }
 
-        if (!parsed.IsCloud && offered)
+        var local = parsed.IsCloud ? null : Find(parsed.ModelId);
+        if (!offered)
         {
-            offer = await UpsertLocalAsync(Find(parsed.ModelId), offer);
+            if (await UnofferAsync(key))
+            {
+                await TellAdminsAsync();
+            }
+
+            return;
         }
 
-        if (offer is null || offer.Offered == offered)
+        if (local is not null)
+        {
+            offer = await UpsertLocalAsync(local, offer);
+        }
+
+        if (offer is null || offer.Offered)
         {
             return;
         }
 
-        offer.Offered = offered;
-        if (!offered)
+        offer.Offered = true;
+        try
         {
-            offer.IsDefault = false;
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException exception) when (exception.IsUniqueViolation())
+        {
+            // Another admin offered this model for the first time at the same moment, so it is offered.
+            return;
         }
 
-        await db.SaveChangesAsync();
         await TellAdminsAsync();
     }
 
@@ -177,16 +184,15 @@ public class TranscriptionAdmin(
             throw new ConflictException(NOT_OFFERED);
         }
 
-        // One save, so the old default and the new one change together.
-        foreach (var other in await db.SpeechModelOffers.Where(o => o.IsDefault && o.Ref != key).ToListAsync())
-        {
-            other.IsDefault = false;
-        }
-
-        target.IsDefault = true;
-        await db.SaveChangesAsync();
+        // One statement over every row: when two admins pick a default at once, the last one wins and there is still one default.
+        await db.SpeechModelOffers.ExecuteUpdateAsync(set => set.SetProperty(o => o.IsDefault, o => o.Ref == key && o.Offered && o.DeletedAt == null));
         await TellAdminsAsync();
     }
+
+    // Written in one statement, whatever this request read before: a model another admin made the default meanwhile loses that too.
+    private async Task<bool> UnofferAsync(string key)
+        => await db.SpeechModelOffers.Where(o => o.Ref == key && (o.Offered || o.IsDefault))
+            .ExecuteUpdateAsync(set => set.SetProperty(o => o.Offered, false).SetProperty(o => o.IsDefault, false)) > 0;
 
     // Offering needs the files on this instance or in the bucket, and a server with enough memory.
     private async Task<SpeechModelOffer> UpsertLocalAsync(LocalSpeechModel model, SpeechModelOffer? existing)
@@ -243,7 +249,7 @@ public class TranscriptionAdmin(
             offer?.Offered ?? false,
             offer is { Offered: true, IsDefault: true },
             !greyed && !downloading,
-            greyed ? $"Needs {SizeLabels.Memory(model.MinMemoryBytes)} of memory; this server has {SizeLabels.Memory(limit!.Value)}" : null);
+            greyed ? $"Needs {SizeLabels.Memory(model.MinMemoryBytes)} of memory; this server has {SizeLabels.Limit(limit!.Value)}" : null);
     }
 
     private async Task<TranscriptionStatsView> StatsAsync()
@@ -306,6 +312,18 @@ public class TranscriptionAdmin(
         return string.IsNullOrWhiteSpace(connection) ? null : S3BlobConnection.Parse(connection).Bucket;
     }
 
+    private static string StorageNote(string? bucket, int instances)
+    {
+        if (bucket is not null)
+        {
+            return "Downloaded models go to the bucket, so the other instances copy them from there.";
+        }
+
+        return instances > 1
+            ? "Each instance keeps its own models. Add an S3 connection to share them between instances."
+            : "With one instance that's all you need. Add an S3 connection to share models between instances.";
+    }
+
     private static string EnabledNote(bool enabled, bool anyOffered)
     {
         if (!enabled)
@@ -320,7 +338,18 @@ public class TranscriptionAdmin(
 
     private static LocalSpeechModel Find(string id) => SpeechModelCatalog.Find(id) ?? throw new NotFoundException($"There is no speech model {id}.");
 
-    private Task TellAdminsAsync() => live.ToAdminsAsync(new TranscriptionChanged());
+    // The change is saved by now, so a live message that can't be sent must not fail the request. Open pages read it on their next load.
+    private async Task TellAdminsAsync()
+    {
+        try
+        {
+            await live.ToAdminsAsync(new TranscriptionChanged());
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Could not tell the open admin pages that the transcription settings changed");
+        }
+    }
 
     private sealed record RunAudio(Guid RecordingId, long AudioMs);
 }

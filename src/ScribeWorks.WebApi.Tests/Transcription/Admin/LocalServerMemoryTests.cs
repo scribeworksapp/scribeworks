@@ -21,7 +21,7 @@ public class LocalServerMemoryTests
         File.WriteAllText(path, text);
     }
 
-    private long? Limit() => ServerMemory.Under(_root).LimitBytes();
+    private long? Limit() => new ServerMemory(_root).LimitBytes();
 
     private void MemInfo(long kb) => Write("proc/meminfo", $"MemTotal:       {kb} kB\nMemFree:         1000 kB\n");
 
