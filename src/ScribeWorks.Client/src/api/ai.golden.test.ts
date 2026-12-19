@@ -31,7 +31,7 @@ const keys = (value: object) => Object.keys(value).sort();
 
 const providerKeys = [
   'address', 'creditLabel', 'id', 'keyLast4', 'kind', 'kindLabel', 'limitLabel', 'locked',
-  'modelCount', 'models', 'name', 'serverLabel', 'status', 'statusLabel', 'statusSince', 'where',
+  'modelCount', 'models', 'name', 'serverLabel', 'speechLabel', 'status', 'statusLabel', 'statusSince', 'where',
 ]; // prettier-ignore
 const taskKeys = [
   'fallback', 'fallbackLabel', 'fallbackProviderName', 'fallbackWhere', 'locked', 'model',
@@ -77,9 +77,13 @@ function expectUsage(view: UsageView) {
     expect(keys(month)).toEqual(['barPct', 'costLabel', 'label', 'month', 'selected']);
   for (const card of view.cards) expect(keys(card)).toEqual(['note', 'title', 'value']);
   for (const row of view.byTask)
-    expect(keys(row)).toEqual(['costLabel', 'detail', 'label', 'tokensLabel', 'where']);
+    expect(keys(row)).toEqual(
+      ['audioLabel', 'callsLabel', 'costLabel', 'detail', 'label', 'tokensLabel', 'where'],
+    ); // prettier-ignore
   for (const row of view.byPerson)
-    expect(keys(row)).toEqual(['costLabel', 'name', 'recordings', 'tokensLabel']);
+    expect(keys(row)).toEqual(
+      ['audioLabel', 'callsLabel', 'costLabel', 'name', 'recordings', 'tokensLabel'],
+    ); // prettier-ignore
 }
 
 // Only the phone calls quick setup; its golden test is the phone's src/core/admin/adminSetupApi.golden.test.ts.
@@ -184,7 +188,7 @@ describe('golden files in src/contracts/ai', () => {
   it('usage.csv starts with the fixed header', () => {
     const header = readFileSync(join(folder, 'usage.csv'), 'utf8').split('\n')[0];
     expect(header).toBe(
-      'at,recording_id,task,kind,person,provider,model,where,input_tokens,output_tokens,cost_usd,cost_source,by_fallback',
+      'at,recording_id,task,kind,person,provider,model,where,input_tokens,output_tokens,cost_usd,cost_source,by_fallback,audio_ms',
     );
   });
 });

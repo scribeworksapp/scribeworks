@@ -42,6 +42,7 @@ import { names as themeChromeAreaNames } from './areas/theme-chrome';
 import { names as themeControlsAreaNames } from './areas/theme-controls';
 import { names as themeFeedbackAreaNames } from './areas/theme-feedback';
 import { names as themeSheetsAreaNames } from './areas/theme-sheets';
+import { names as serverTranscriptionAreaNames } from './areas/server-transcription';
 import { names as vocabularyAreaNames } from './areas/vocabulary';
 import { names as voiceAreaNames } from './areas/voice';
 
@@ -88,6 +89,7 @@ export const screenNames = [
   ...themeControlsAreaNames,
   ...themeFeedbackAreaNames,
   ...themeSheetsAreaNames,
+  ...serverTranscriptionAreaNames,
   ...vocabularyAreaNames,
   ...voiceAreaNames,
   // SCR-861: each parity task owns one file under scr861/.

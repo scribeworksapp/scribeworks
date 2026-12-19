@@ -8,7 +8,9 @@ import type {
   PhoneSpeakers,
   PipelineStage,
   Segment,
+  ServerRun,
   SpeakerTurn,
+  TranscribeOn,
   TranscriptionRun,
 } from '../core/recordings/types';
 import type { LanguageSpan } from '../core/languages/spans';
@@ -51,6 +53,8 @@ interface Row {
   languages: string | null;
   transcript_pending: number | null;
   transcription: string | null;
+  transcribe_on: string | null;
+  server_run: string | null;
 }
 
 function toRecording(row: Row): LocalRecording {
@@ -86,6 +90,8 @@ function toRecording(row: Row): LocalRecording {
   if (row.transcript_pending !== null) rec.transcriptPending = row.transcript_pending === 1;
   if (row.transcription !== null)
     rec.transcription = JSON.parse(row.transcription) as TranscriptionRun;
+  if (row.transcribe_on !== null) rec.transcribeOn = JSON.parse(row.transcribe_on) as TranscribeOn;
+  if (row.server_run !== null) rec.server = JSON.parse(row.server_run) as ServerRun;
   return rec;
 }
 
@@ -120,6 +126,10 @@ const patchColumns: Record<keyof RecordingPatch, (v: never) => Record<string, Sq
   transcription: (v: TranscriptionRun | undefined) => ({
     transcription: v ? JSON.stringify(v) : null,
   }),
+  transcribeOn: (v: TranscribeOn | undefined) => ({
+    transcribe_on: v ? JSON.stringify(v) : null,
+  }),
+  server: (v: ServerRun | undefined) => ({ server_run: v ? JSON.stringify(v) : null }),
 };
 
 const initialSpeakers: PhoneSpeakers = {
@@ -197,8 +207,8 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
         const id = options.newId();
         await db.run(
           `INSERT INTO recordings (id, source_kind, source_name, external_id, title, recorded_at, duration_ms,
-             audio_uri, mime_type, stage, progress, audio_uploaded, created_at, bookmarks_ms, started_from, speakers, languages)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?)`,
+             audio_uri, mime_type, stage, progress, audio_uploaded, created_at, bookmarks_ms, started_from, speakers, languages, transcribe_on)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?)`,
           [
             id,
             input.sourceKind,
@@ -215,6 +225,7 @@ export function createSqliteRepo(db: SqlDb, options: SqliteRepoOptions): Recordi
             input.startedFrom ?? null,
             JSON.stringify(initialSpeakers),
             input.languages ? JSON.stringify(input.languages) : null,
+            input.transcribeOn ? JSON.stringify(input.transcribeOn) : null,
           ],
         );
         const recording = toRecording(await must(id));

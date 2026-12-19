@@ -185,6 +185,7 @@ export const AI_SETTINGS: AiSettingsView = {
       serverLabel: null,
       keyLast4: '3f9a',
       locked: false,
+      speechLabel: null,
       models: [
         {
           modelId: 'anthropic/claude-haiku-5.5',
@@ -220,6 +221,7 @@ export const AI_SETTINGS: AiSettingsView = {
       serverLabel: 'Ollama 0.9',
       keyLast4: null,
       locked: false,
+      speechLabel: null,
       models: [
         {
           modelId: 'qwen3:14b',
@@ -319,6 +321,8 @@ export const USAGE: UsageView = {
       where: 'cloud',
       tokensLabel: '420k',
       costLabel: '$0.98',
+      callsLabel: null,
+      audioLabel: null,
     },
     {
       label: 'Clean-up',
@@ -326,6 +330,8 @@ export const USAGE: UsageView = {
       where: 'local',
       tokensLabel: '1.05M',
       costLabel: 'free',
+      callsLabel: null,
+      audioLabel: null,
     },
     {
       label: 'Tests and regenerates',
@@ -333,12 +339,35 @@ export const USAGE: UsageView = {
       where: 'cloud',
       tokensLabel: '12,000',
       costLabel: '$0.12',
+      callsLabel: null,
+      audioLabel: null,
     },
   ],
   byPerson: [
-    { name: 'Alex Morgan', recordings: 18, tokensLabel: '640k', costLabel: '$0.52' },
-    { name: 'Priya Nair', recordings: 14, tokensLabel: '510k', costLabel: '$0.38' },
-    { name: 'Sam Lee', recordings: 9, tokensLabel: '330k', costLabel: '$0.20' },
+    {
+      name: 'Alex Morgan',
+      recordings: 18,
+      tokensLabel: '640k',
+      costLabel: '$0.52',
+      callsLabel: null,
+      audioLabel: null,
+    },
+    {
+      name: 'Priya Nair',
+      recordings: 14,
+      tokensLabel: '510k',
+      costLabel: '$0.38',
+      callsLabel: null,
+      audioLabel: null,
+    },
+    {
+      name: 'Sam Lee',
+      recordings: 9,
+      tokensLabel: '330k',
+      costLabel: '$0.20',
+      callsLabel: null,
+      audioLabel: null,
+    },
   ],
   footnote:
     'Cost is what each provider reported per call. Local models report tokens only. Custom endpoints show cost only if you entered prices.',
@@ -350,7 +379,10 @@ const EVENTS: [string, string][] = [
     'recording.uploaded',
     'A recording reached the server. Its audio follows if the phone uploads it.',
   ],
-  ['transcript.ready', 'A transcript is ready to read, straight after the recording is uploaded.'],
+  [
+    'transcript.ready',
+    'A transcript is ready to read, straight after the recording is uploaded, or when the server has transcribed it.',
+  ],
   ['cleanup.ready', 'The cleaned-up transcript is ready.'],
   ['summary.ready', 'A summary was written, or written again.'],
   ['speakers.named', 'Someone named or renamed a speaker.'],

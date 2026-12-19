@@ -7,9 +7,13 @@ export function activeSegmentIndex(segments: Segment[], ms: number): number {
 }
 
 // A failed row goes back to the input state of the stage that failed: upload retries from transcribed, anything
-// else (transcribe, copy) from queued.
-export function retryStage(failedStage: string | undefined): PipelineStage {
-  return failedStage === 'upload' ? 'transcribed' : 'queued';
+// else (transcribe, copy) from queued. A row the server transcribes has no lines to be "transcribed", so its upload
+// retries from queued too.
+export function retryStage(
+  failedStage: string | undefined,
+  row?: { transcribeOn?: unknown },
+): PipelineStage {
+  return failedStage === 'upload' && !row?.transcribeOn ? 'transcribed' : 'queued';
 }
 
 export function transcriptText(title: string, segments: Segment[]): string {

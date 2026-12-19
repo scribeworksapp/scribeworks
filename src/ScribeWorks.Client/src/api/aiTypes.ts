@@ -36,6 +36,8 @@ export type ProviderView = {
   serverLabel: string | null;
   keyLast4: string | null;
   locked: boolean;
+  // K8: "2 speech models", "1 speech model", "None"; null until the server fills it.
+  speechLabel: string | null;
   models: ProviderModelView[];
 };
 

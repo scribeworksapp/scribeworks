@@ -1,4 +1,3 @@
-import { engineModelName } from '../../models/engineModel';
 import { LineActions } from './cleanup/LineActions';
 import { ModeSheet } from './cleanup/ModeSheet';
 import { WriteAsSheet } from './cleanup/WriteAsSheet';
@@ -8,11 +7,15 @@ import { RecordingDetailsSheet } from './RecordingDetailsSheet';
 import { RecordingMenuSheet } from './RecordingMenuSheet';
 import type { RecordingPage } from './recordingPage';
 import { whenLabel } from './segmentLogic';
+import { transcribedOn } from './transcribedOn';
+import { useServerAgainModel } from './server/useServerAgainModel';
 
 // Mounts every sheet of the page; `page.sheet` says which one is open.
 export function RecordingSheets({ page }: { page: RecordingPage }) {
   const { rec, sheet, speakersRecording } = page;
   const closeMenu = page.closeSheet;
+  // The server can do it again with the audio it has, also when this phone's copy is gone.
+  const canTranscribeAgain = useServerAgainModel(rec) !== null || page.hasAudio;
   return (
     <>
       <RecordingMenuSheet
@@ -20,7 +23,7 @@ export function RecordingSheets({ page }: { page: RecordingPage }) {
         onClose={closeMenu}
         hasSummary={page.summaryText !== null}
         hasTranscript={page.segments.length > 0}
-        hasAudio={page.hasAudio}
+        canTranscribeAgain={canTranscribeAgain}
         sendToWebhooks={rec.sendToWebhooks}
         webhookSummary={page.webhookSummary}
         webhookError={page.webhookError}
@@ -37,11 +40,7 @@ export function RecordingSheets({ page }: { page: RecordingPage }) {
       {sheet === 'details' && (
         <RecordingDetailsSheet
           serverId={rec.serverId}
-          transcribed={{
-            deviceLabel: 'This phone',
-            modelLabel: engineModelName(rec.engine),
-            whenLabel: whenLabel(rec.uploadedAt ?? rec.createdAt, page.now()),
-          }}
+          transcribed={transcribedOn(rec, whenLabel(rec.uploadedAt ?? rec.createdAt, page.now()))}
           rec={rec}
           segments={page.segments}
           onClose={page.closeSheet}

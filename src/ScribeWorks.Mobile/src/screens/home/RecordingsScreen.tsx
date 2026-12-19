@@ -459,9 +459,14 @@ function RecordingRow({
   const { colors } = useTheme();
   const router = useRouter();
   const meta = rowMeta(item, withDay);
+  // A row the server transcribes never waits for the phone's model.
+  const waitsForModel = waitingForModel && !item.transcribeOn;
   const progressing =
-    (item.stage === 'copying' || item.stage === 'diarizing' || item.stage === 'transcribing') &&
-    !(waitingForModel && item.stage === 'transcribing');
+    (item.stage === 'copying' ||
+      item.stage === 'diarizing' ||
+      item.stage === 'transcribing' ||
+      (item.stage === 'on_server' && runProgress(item).overall > 0)) &&
+    !(waitsForModel && item.stage === 'transcribing');
   const open = () =>
     router.push(
       recordingHref({
@@ -525,13 +530,16 @@ function RecordingRow({
         <StatePill
           stage={item.stage}
           progress={item.progress}
-          waitingForModel={waitingForModel}
+          waitingForModel={waitsForModel}
           failedIn={item.error?.stage}
+          forServer={item.transcribeOn !== undefined}
+          server={item.server}
         />
       </View>
       {progressing && (
         <View style={styles.rowBar}>
           <ProgressBar
+            testID={`recording-bar-${item.id}`}
             value={item.stage === 'copying' ? item.progress : runProgress(item).overall}
           />
         </View>

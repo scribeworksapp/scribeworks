@@ -75,6 +75,7 @@ export async function runJourney(options: JourneyOptions): Promise<JourneyOutcom
     createFakeAuthHeaderSource(session, options.app),
   );
   const closers: (() => Promise<void>)[] = [];
+  const older = options.env.SCRIBEWORKS_JOURNEY_OLDER === '1';
   const context: JourneyContext = {
     signIn: {
       server: options.env.SCRIBEWORKS_JOURNEY_SERVER!,
@@ -87,10 +88,10 @@ export async function runJourney(options: JourneyOptions): Promise<JourneyOutcom
     clients,
     connectLive: liveConnector(session, createLiveConnection),
     lastReply: recording.lastReply,
+    olderServer: older,
     ids: new Map(),
     atEnd: (close) => void closers.push(close),
   };
-  const older = options.env.SCRIBEWORKS_JOURNEY_OLDER === '1';
 
   const reports: StepReport[] = [];
   for (const step of options.steps) {

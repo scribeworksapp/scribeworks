@@ -19,7 +19,11 @@ public sealed record UsageCall(
     int OutputTokens,
     decimal? CostUsd,
     CostSource CostSource,
-    bool ByFallback)
+    bool ByFallback,
+    long? AudioMs)
 {
     public long Tokens => (long)InputTokens + OutputTokens;
+
+    // A call whose provider reported no cost has an unknown cost, which is not the same as a free one.
+    public bool CostKnown => CostUsd != null && CostSource != CostSource.Unknown;
 }

@@ -197,7 +197,7 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     for (const row of rows) {
       if (row.stage !== 'failed' || row.error?.stage !== 'upload') continue;
       await repo.update(row.id, {
-        stage: retryStage(row.error.stage),
+        stage: retryStage(row.error.stage, row),
         progress: 0,
         error: undefined,
       });

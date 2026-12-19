@@ -1,9 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { createFakeImproveTranscription } from '../../../core/account/fakeImproveTranscription';
 import type { ImproveTranscriptionView } from '../../../core/account/ImproveTranscriptionApi';
 import { ApiFailure } from '../../../core/upload/RecordingsApi';
 import { createFakeSessionStore } from '../../../core/session/fakeSessionStore';
+import { createFakeServerTranscriptionSettings } from '../../../core/transcription/fakeServerTranscriptionSettings';
+import { fakeOptions } from '../../../core/transcription/fakeTranscriptionApi';
 import { createFakeUploadSettings } from '../../../core/upload/fakeUpload';
 import { ServicesProvider } from '../../../services/ServicesProvider';
 import { ToastProvider } from '../../../theme';
@@ -25,19 +27,47 @@ const sessionA = {
   },
 } as const;
 
-function setup(seed: Partial<ImproveTranscriptionView> = {}, uploadAudio = true) {
+const transcriptionOptions = {
+  get: () => fakeOptions,
+  ready: async () => undefined,
+  subscribe: () => () => undefined,
+  refresh: async () => undefined,
+};
+
+function setup(
+  seed: Partial<ImproveTranscriptionView> = {},
+  uploadAudio = true,
+  serverTranscribes = false,
+) {
   const session = createFakeSessionStore({ ...sessionA });
   const improveTranscription = createFakeImproveTranscription(seed);
   const uploadSettings = createFakeUploadSettings();
   void uploadSettings.set({ uploadAudio });
+  const serverTranscriptionSettings = createFakeServerTranscriptionSettings({
+    on: serverTranscribes,
+  });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <ToastProvider>
-      <ServicesProvider overrides={{ improveTranscription, uploadSettings, session }}>
+      <ServicesProvider
+        overrides={{
+          improveTranscription,
+          uploadSettings,
+          session,
+          serverTranscriptionSettings,
+          transcriptionOptions,
+        }}
+      >
         {children}
       </ServicesProvider>
     </ToastProvider>
   );
-  return { improveTranscription, uploadSettings, session, wrapper };
+  return {
+    improveTranscription,
+    uploadSettings,
+    session,
+    serverTranscriptionSettings,
+    wrapper,
+  };
 }
 
 const joined = { joined: true, sinceLabel: 'On since 13 Dec 2026' };
@@ -84,6 +114,31 @@ describe('ImproveRow', () => {
 
     expect(await screen.findByRole('switch', { name })).toBeChecked();
     expect(screen.getByText('On for your account. This phone sends no audio')).toBeOnTheScreen();
+  });
+
+  it('ImproveRow_UploadAudioOffButTheServerTranscribes_CanJoinUntilItStops', async () => {
+    const { serverTranscriptionSettings, wrapper } = setup({}, false, true);
+    await render(<UploadStorageSection />, { wrapper });
+
+    expect(await screen.findByRole('switch', { name })).toBeEnabled();
+    expect(screen.getByText('Lets this server learn from your recordings')).toBeOnTheScreen();
+    expect(screen.getByRole('switch', { name: 'Upload audio' })).toBeDisabled();
+
+    await act(async () => serverTranscriptionSettings.set({ on: false }));
+    expect(screen.getByRole('switch', { name })).toBeDisabled();
+    expect(screen.getByText('Needs Upload audio')).toBeOnTheScreen();
+    const upload = screen.getByRole('switch', { name: 'Upload audio' });
+    expect(upload).toBeEnabled();
+    expect(upload).not.toBeChecked();
+  });
+
+  it('ImproveRow_JoinedAndTheServerTranscribes_DoesNotSayNoAudio', async () => {
+    const { wrapper } = setup(joined, false, true);
+    await render(<UploadStorageSection />, { wrapper });
+
+    expect(
+      await screen.findByText('On for your account. Correct words on the web'),
+    ).toBeOnTheScreen();
   });
 
   it('ImproveRow_NoAudioOnServer_ShowsTheServersReasonAndCannotJoin', async () => {

@@ -4,7 +4,8 @@ export type LiveEvent =
   | { type: 'recordingDeleted'; recordingId: string }
   | { type: 'devicesChanged' }
   | { type: 'accountChanged' }
-  | { type: 'peopleChanged' };
+  | { type: 'peopleChanged' }
+  | { type: 'transcriptionChanged' };
 
 const LIVE_EVENT_TYPES: ReadonlySet<string> = new Set<LiveEvent['type']>([
   'recordingChanged',
@@ -12,6 +13,7 @@ const LIVE_EVENT_TYPES: ReadonlySet<string> = new Set<LiveEvent['type']>([
   'devicesChanged',
   'accountChanged',
   'peopleChanged',
+  'transcriptionChanged',
 ]);
 
 // True for a frame whose type this client knows. A newer server may send types this build doesn't, and they're dropped.

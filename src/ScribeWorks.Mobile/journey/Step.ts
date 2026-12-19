@@ -18,6 +18,7 @@ export interface JourneyContext {
   clients: PhoneClients; // K6, built on session and ports
   connectLive(): LiveConnection; // through liveConnector; not started
   lastReply(): unknown; // the last JSON body as the server sent it, before a client reshapes it
+  olderServer: boolean; // the run is against a released server older than this checkout
   ids: Map<string, string>; // what one step leaves for the next
   atEnd(close: () => Promise<void>): void; // runs when the journey ends, passed or failed
 }

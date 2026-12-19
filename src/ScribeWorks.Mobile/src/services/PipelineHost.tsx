@@ -6,6 +6,7 @@ import { checkBluetoothAccess, onBluetoothGranted } from '../plaud/ble/bluetooth
 import { getPlaudDeviceStore } from './deviceSources';
 import { flushPendingNames } from '../speakers/flushPendingNames';
 import { isWindowOpen } from '../lockedSync/host';
+import { useServerCheckKick } from '../serverTranscription/useServerCheckKick';
 import { isHostedPipeline } from './pipeline';
 import { useServices } from './ServicesProvider';
 
@@ -24,6 +25,8 @@ export function PipelineHost() {
     speakers,
     pendingNames,
   } = useServices();
+
+  useServerCheckKick(repo, pipeline);
 
   useEffect(() => {
     const kick = () => {

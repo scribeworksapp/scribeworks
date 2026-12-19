@@ -48,6 +48,11 @@ import { appVersion, versionWithBuild } from '../settings/summaries/about';
 import { createVoicePrintSync } from './voicePrintSync';
 import { createVoiceProfileApi } from './voiceProfileApi';
 import { createImproveTranscription } from './improveTranscription';
+import { createTranscriptionApi } from './transcriptionApi';
+import { createServerTranscriptionSettings } from './serverTranscriptionSettings';
+import { createTranscriptionOptions } from './transcriptionOptions';
+import { withTranscribeOnStamp } from '../serverTranscription/withTranscribeOnStamp';
+import { createServerStage } from '../serverTranscription/serverStage';
 import { createAccount } from './account';
 import { createWebhooks } from './webhooks';
 import { createFileWindowStore } from '../speakers/fileWindowStore';
@@ -91,7 +96,13 @@ export function createServices(): Services {
   const speakerWindows = createFileWindowStore(createExpoWindowFiles());
   const speakerModels = createSpeakerModels();
   const speakerSettings = createSpeakerSettings();
-  const repo = createRepo();
+  const transcriptionApi = createTranscriptionApi(session, authHeaders);
+  const serverTranscriptionSettings = createServerTranscriptionSettings();
+  const transcriptionOptions = createTranscriptionOptions(transcriptionApi, session);
+  const repo = withTranscribeOnStamp(createRepo(), {
+    settings: serverTranscriptionSettings,
+    options: transcriptionOptions,
+  });
   const speakerEngine = createSpeakerEngine();
   const voicePrints = createVoicePrintStore();
   const voiceProfile = createVoiceProfileApi(session, authHeaders);
@@ -108,7 +119,14 @@ export function createServices(): Services {
   };
   const diarizeStage = createDiarizeStage(diarizeDeps);
   const uploadStage = createUploadStage(api, uploadSettings, speakerWindows, mobileDataOnce);
-  const pipeline = createPipeline({ stages: [diarizeStage, transcribeStage, uploadStage] });
+  const serverStage = createServerStage({
+    repo,
+    recordingsApi: api,
+    now: Date.now,
+  });
+  const pipeline = createPipeline({
+    stages: [diarizeStage, transcribeStage, uploadStage, serverStage],
+  });
   const cardPermission = createCardPermission();
   const speakers = createSpeakers(session, authHeaders);
   return {
@@ -118,6 +136,9 @@ export function createServices(): Services {
     pendingNames: createPendingNames(),
     webhooks: createWebhooks(session, authHeaders),
     improveTranscription: createImproveTranscription(session, authHeaders),
+    transcriptionApi,
+    serverTranscriptionSettings,
+    transcriptionOptions,
     agents: createAgents(session, authHeaders),
     account: createAccount(session, authHeaders),
     ai: createAi(session, authHeaders),
@@ -133,7 +154,7 @@ export function createServices(): Services {
     uploadSettings,
     hapticsSettings: createHapticsSettings(),
     nearbyDevices: createNearbyDevices(),
-    deviceSources: createDeviceSources(pipeline),
+    deviceSources: createDeviceSources(pipeline, repo),
     deviceDiscovery: createDeviceDiscovery(),
     sources: createSources(),
     pipeline,
@@ -144,6 +165,7 @@ export function createServices(): Services {
     lockStart: createLockStart(cardPermission),
     transcribeStage,
     uploadStage,
+    serverStage,
     diarizeStage,
     speakerModels,
     speakerSettings,

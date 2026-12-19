@@ -1,0 +1,19 @@
+{
+  "sourceKind": "mic",
+  "sourceName": "Phone mic",
+  "externalId": "mic-1764893701",
+  "title": "1:1 with Mara",
+  "recordedAt": "2026-12-05T07:15:00+07:00",
+  "durationMs": 3723000,
+  "phoneName": "Pixel 9",
+  "startedFrom": "lockScreen",
+  "segments": [],
+  "transcribeOn": {
+    "where": "server",
+    "model": "local/whisper-large-v3-turbo-int8"
+  },
+  "language": null,
+  "engine": null,
+  "sendToWebhooks": true,
+  "bookmarksMs": null
+}

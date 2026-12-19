@@ -26,7 +26,11 @@
       "CleanupModelView.state",
       "SpeakersView.state",
       "SpeakersView.source",
-      "SpeakerRow.match"
+      "SpeakerRow.match",
+      "TranscriptionStatusView.state"
+    ],
+    "transcription": [
+      "SpeechModelOptionView.where"
     ],
     "account": [
       "MeView.state",

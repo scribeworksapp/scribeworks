@@ -1,0 +1,745 @@
+{
+ "levels": [
+  {
+   "name": "quiet speech is raised",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 2000,
+     "amp": 0.01,
+     "seed": 1023
+    }
+   ],
+   "raised": true,
+   "raisedSum": -0.8152670958447743,
+   "raisedFirst": 0.02645115740597248,
+   "levelDb": -44.41925124330173
+  },
+  {
+   "name": "loud speech is left alone",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 2000,
+     "amp": 0.9,
+     "seed": 1024
+    }
+   ],
+   "raised": false,
+   "raisedSum": 105.51923022560368,
+   "raisedFirst": 0.23925898969173431,
+   "levelDb": -5.321678031658273
+  },
+  {
+   "name": "moderate speech under the target is raised a little",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 1500,
+     "amp": 0.08,
+     "seed": 1025
+    }
+   ],
+   "raised": true,
+   "raisedSum": 8.923966280533023,
+   "raisedFirst": 0.026533864438533783,
+   "levelDb": -26.33119541043479
+  },
+  {
+   "name": "very quiet speech is capped by the peak",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.0005,
+     "seed": 1026
+    },
+    {
+     "kind": "hiss",
+     "ms": 20,
+     "amp": 0.9,
+     "seed": 1027
+    }
+   ],
+   "raised": true,
+   "raisedSum": -14.614980191699658,
+   "raisedFirst": 0.00014871916209813207,
+   "levelDb": -70.37585893554014
+  },
+  {
+   "name": "silence",
+   "parts": [
+    {
+     "kind": "zeros",
+     "ms": 1000
+    }
+   ],
+   "raised": false,
+   "raisedSum": 0,
+   "raisedFirst": 0,
+   "levelDb": -120
+  },
+  {
+   "name": "less than a frame",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 10,
+     "amp": 0.01,
+     "seed": 1028
+    }
+   ],
+   "raised": false,
+   "raisedSum": 0.028953794346307404,
+   "raisedFirst": 0.002689437475055456,
+   "levelDb": null
+  },
+  {
+   "name": "exactly one frame",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 20,
+     "amp": 0.01,
+     "seed": 1029
+    }
+   ],
+   "raised": true,
+   "raisedSum": 0.47485419077565894,
+   "raisedFirst": 0.028771718963980675,
+   "levelDb": -44.998070071713045
+  },
+  {
+   "name": "a frame and a bit",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 30,
+     "amp": 0.02,
+     "seed": 1030
+    }
+   ],
+   "raised": true,
+   "raisedSum": -0.09042392892297357,
+   "raisedFirst": 0.02757307142019272,
+   "levelDb": -38.582926079519495
+  },
+  {
+   "name": "pauses inside speech",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 600,
+     "amp": 0.02,
+     "seed": 1031
+    },
+    {
+     "kind": "zeros",
+     "ms": 300
+    },
+    {
+     "kind": "hiss",
+     "ms": 600,
+     "amp": 0.05,
+     "seed": 1032
+    }
+   ],
+   "raised": true,
+   "raisedSum": -8.678791236717643,
+   "raisedFirst": 0.011012437753379345,
+   "levelDb": -30.579911575681233
+  },
+  {
+   "name": "two frames",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 40,
+     "amp": 0.03,
+     "seed": 1033
+    }
+   ],
+   "raised": true,
+   "raisedSum": 0.22223705195938237,
+   "raisedFirst": 0.02662034146487713,
+   "levelDb": -34.64344102165332
+  }
+ ],
+ "noise": [
+  {
+   "text": ".",
+   "levelDb": null,
+   "noise": true
+  },
+  {
+   "text": "...",
+   "levelDb": null,
+   "noise": true
+  },
+  {
+   "text": "  ",
+   "levelDb": null,
+   "noise": true
+  },
+  {
+   "text": "",
+   "levelDb": null,
+   "noise": true
+  },
+  {
+   "text": "♪",
+   "levelDb": null,
+   "noise": true
+  },
+  {
+   "text": "-",
+   "levelDb": -20,
+   "noise": true
+  },
+  {
+   "text": "[static]",
+   "levelDb": null,
+   "noise": true
+  },
+  {
+   "text": "(laughs)",
+   "levelDb": -20,
+   "noise": true
+  },
+  {
+   "text": "[music playing]",
+   "levelDb": null,
+   "noise": true
+  },
+  {
+   "text": "(saw buzzing",
+   "levelDb": null,
+   "noise": true
+  },
+  {
+   "text": "(a b c d",
+   "levelDb": null,
+   "noise": true
+  },
+  {
+   "text": "(a b c d e",
+   "levelDb": null,
+   "noise": false
+  },
+  {
+   "text": "[a] b",
+   "levelDb": null,
+   "noise": false
+  },
+  {
+   "text": "[",
+   "levelDb": null,
+   "noise": true
+  },
+  {
+   "text": "(",
+   "levelDb": null,
+   "noise": true
+  },
+  {
+   "text": "(nested (one))",
+   "levelDb": null,
+   "noise": false
+  },
+  {
+   "text": "Thank you.",
+   "levelDb": null,
+   "noise": false
+  },
+  {
+   "text": "Thank you.",
+   "levelDb": -40,
+   "noise": true
+  },
+  {
+   "text": "Thank you.",
+   "levelDb": -36,
+   "noise": false
+  },
+  {
+   "text": "Thank you.",
+   "levelDb": -35.9,
+   "noise": false
+  },
+  {
+   "text": "Thank you.",
+   "levelDb": -20,
+   "noise": false
+  },
+  {
+   "text": "Thank you so much!",
+   "levelDb": -50,
+   "noise": true
+  },
+  {
+   "text": "Thanks for watching!",
+   "levelDb": -50,
+   "noise": true
+  },
+  {
+   "text": "Bye-bye",
+   "levelDb": -50,
+   "noise": true
+  },
+  {
+   "text": "Bye.",
+   "levelDb": -37,
+   "noise": true
+  },
+  {
+   "text": "Bye bye bye",
+   "levelDb": -50,
+   "noise": false
+  },
+  {
+   "text": "Thank you, I'm fine.",
+   "levelDb": -50,
+   "noise": false
+  },
+  {
+   "text": "THANK YOU",
+   "levelDb": -90,
+   "noise": true
+  },
+  {
+   "text": "Hello there.",
+   "levelDb": null,
+   "noise": false
+  },
+  {
+   "text": "Hello there.",
+   "levelDb": -60,
+   "noise": false
+  },
+  {
+   "text": "123",
+   "levelDb": null,
+   "noise": false
+  },
+  {
+   "text": "ขอบคุณ",
+   "levelDb": -50,
+   "noise": false
+  },
+  {
+   "text": "谢谢",
+   "levelDb": -50,
+   "noise": false
+  },
+  {
+   "text": "Thank you",
+   "levelDb": -1000,
+   "noise": true
+  },
+  {
+   "text": "  [static]  ",
+   "levelDb": null,
+   "noise": true
+  },
+  {
+   "text": "Yes (laughs)",
+   "levelDb": null,
+   "noise": false
+  }
+ ],
+ "retries": [
+  {
+   "name": "thin whisper phrase, the thirds say more",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 4000,
+     "amp": 0.2,
+     "seed": 1034
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1035
+    }
+   ],
+   "modelId": "whisper-small",
+   "longWords": 2,
+   "partWords": 3,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 80000,
+     "first": 0.054718874394893646,
+     "sum": 20.95823514297726
+    },
+    {
+     "length": 30400,
+     "first": 0.054718874394893646,
+     "sum": -8.50118831050969
+    },
+    {
+     "length": 22080,
+     "first": -0.07546022534370422,
+     "sum": 12.723949280882152
+    },
+    {
+     "length": 27520,
+     "first": 0.15940381586551666,
+     "sum": 16.735474172604796
+    }
+   ],
+   "text": "w w w w w w w w w"
+  },
+  {
+   "name": "thin whisper phrase, the thirds say no more",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 4000,
+     "amp": 0.2,
+     "seed": 1036
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1037
+    }
+   ],
+   "modelId": "whisper-small",
+   "longWords": 5,
+   "partWords": 1,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 80000,
+     "first": 0.05502891540527344,
+     "sum": -31.4673906380888
+    }
+   ],
+   "text": "w w w w w"
+  },
+  {
+   "name": "thin whisper phrase, the thirds are a label",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 4000,
+     "amp": 0.2,
+     "seed": 1038
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1039
+    }
+   ],
+   "modelId": "whisper-small",
+   "longWords": 1,
+   "partWords": 0,
+   "partText": "[music playing]",
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 80000,
+     "first": 0.05533895641565323,
+     "sum": 47.92298129875584
+    },
+    {
+     "length": 23680,
+     "first": 0.05533895641565323,
+     "sum": 17.65040508839411
+    },
+    {
+     "length": 24320,
+     "first": 0.14784900844097137,
+     "sum": 27.157438980418192
+    },
+    {
+     "length": 32000,
+     "first": 0.042097367346286774,
+     "sum": 3.1151372299435423
+    }
+   ],
+   "text": "w"
+  },
+  {
+   "name": "thin whisper phrase, the thirds are a silence phrase",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 4000,
+     "amp": 0.2,
+     "seed": 1040
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1041
+    }
+   ],
+   "modelId": "whisper-small",
+   "longWords": 1,
+   "partWords": 0,
+   "partText": "Thank you very much.",
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 80000,
+     "first": 0.05564899742603302,
+     "sum": -52.998646601457494
+    },
+    {
+     "length": 32960,
+     "first": 0.05564899742603302,
+     "sum": -21.196207754000397
+    },
+    {
+     "length": 24320,
+     "first": -0.19558484852313995,
+     "sum": -32.35481759413642
+    },
+    {
+     "length": 22720,
+     "first": 0.0059638964012265205,
+     "sum": 0.5523787466793237
+    }
+   ],
+   "text": "w"
+  },
+  {
+   "name": "thin whisper phrase in a script without spaces",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 4000,
+     "amp": 0.2,
+     "seed": 1042
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1043
+    }
+   ],
+   "modelId": "whisper-small",
+   "longWords": 1,
+   "partWords": 0,
+   "partText": "วันนี้อากาศดีมากเราไปเดินเล่นกัน",
+   "language": "th",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 80000,
+     "first": 0.05595904216170311,
+     "sum": -0.12427316146767486
+    },
+    {
+     "length": 24640,
+     "first": 0.05595904216170311,
+     "sum": -8.643045943970264
+    },
+    {
+     "length": 21760,
+     "first": 0.010551227256655693,
+     "sum": 10.995953459981138
+    },
+    {
+     "length": 33600,
+     "first": -0.0007800212479196489,
+     "sum": -2.477180677478548
+    }
+   ],
+   "text": "วันนี้อากาศดีมากเราไปเดินเล่นกัน"
+  },
+  {
+   "name": "thin phrase on a model that is not whisper",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 4000,
+     "amp": 0.2,
+     "seed": 1044
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1045
+    }
+   ],
+   "modelId": "parakeet-v3",
+   "longWords": 1,
+   "partWords": 4,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 80000,
+     "first": 0.0562690831720829,
+     "sum": 33.44609695771442
+    }
+   ],
+   "text": "w"
+  },
+  {
+   "name": "phrase with enough words is not retried",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 4000,
+     "amp": 0.2,
+     "seed": 1046
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1047
+    }
+   ],
+   "modelId": "whisper-small",
+   "longWords": 6,
+   "partWords": 9,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 80000,
+     "first": 0.05657912418246269,
+     "sum": 2.9764720025110947
+    }
+   ],
+   "text": "w w w w w w"
+  },
+  {
+   "name": "phrase with under two seconds of voice is not retried",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 1500,
+     "amp": 0.2,
+     "seed": 1048
+    },
+    {
+     "kind": "hiss",
+     "ms": 3000,
+     "amp": 0.002,
+     "seed": 1049
+    }
+   ],
+   "modelId": "whisper-small",
+   "longWords": 0,
+   "partWords": 9,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 72000,
+     "first": 0.056889165192842484,
+     "sum": -30.610485624836148
+    }
+   ],
+   "text": ""
+  },
+  {
+   "name": "quiet phrase, decoded after gain",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 3000,
+     "amp": 0.01,
+     "seed": 1050
+    },
+    {
+     "kind": "hiss",
+     "ms": 500,
+     "amp": 0.0001,
+     "seed": 1051
+    }
+   ],
+   "modelId": "whisper-large-v3",
+   "longWords": 1,
+   "partWords": 2,
+   "language": "th",
+   "gainRaised": true,
+   "calls": [
+    {
+     "length": 56000,
+     "first": 0.02872086875140667,
+     "sum": 26.518544656872415
+    },
+    {
+     "length": 13760,
+     "first": 0.02872086875140667,
+     "sum": 11.520791511871721
+    },
+    {
+     "length": 24960,
+     "first": 0.09482020884752274,
+     "sum": 7.662107601954631
+    },
+    {
+     "length": 17280,
+     "first": -0.05587366968393326,
+     "sum": 7.335645543046063
+    }
+   ],
+   "text": "w w w w w w"
+  },
+  {
+   "name": "the thirds are all empty",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 4000,
+     "amp": 0.2,
+     "seed": 1052
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1053
+    }
+   ],
+   "modelId": "whisper-small",
+   "longWords": 1,
+   "partWords": 0,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 80000,
+     "first": 0.057509250938892365,
+     "sum": 27.739586995790944
+    },
+    {
+     "length": 19840,
+     "first": 0.057509250938892365,
+     "sum": -7.090361148193551
+    },
+    {
+     "length": 27520,
+     "first": -0.010879747569561005,
+     "sum": -0.9936784993333276
+    },
+    {
+     "length": 32640,
+     "first": 0.1423681676387787,
+     "sum": 35.82362664331782
+    }
+   ],
+   "text": "w"
+  }
+ ]
+}

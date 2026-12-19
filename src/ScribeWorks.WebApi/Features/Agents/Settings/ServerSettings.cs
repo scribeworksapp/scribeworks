@@ -32,4 +32,14 @@ public class ServerSettings
     public bool ImproveTranscriptionEnabled { get; set; } = true;
 
     public DateTimeOffset? ImproveTranscriptionChangedAt { get; set; }
+
+    // The admin switch for server transcription (off until an admin turns it on) and when an admin last changed it.
+    public bool ServerTranscriptionEnabled { get; set; }
+
+    public DateTimeOffset? ServerTranscriptionChangedAt { get; set; }
+
+    // The admin switch for hosted speech models, separate from the chat providers (off by default), and when it last changed.
+    public bool CloudSpeechAllowed { get; set; }
+
+    public DateTimeOffset? CloudSpeechChangedAt { get; set; }
 }

@@ -13,12 +13,17 @@ export type UsageTaskRowView = {
   where: 'local' | 'cloud';
   tokensLabel: string;
   costLabel: string;
+  // K8 (W8): calls and audio time of server transcription; null for other tasks.
+  callsLabel: string | null;
+  audioLabel: string | null;
 };
 export type UsagePersonRowView = {
   name: string;
   recordings: number;
   tokensLabel: string;
   costLabel: string;
+  callsLabel: string | null;
+  audioLabel: string | null;
 };
 export type UsageView = {
   scope: 'server' | 'mine';

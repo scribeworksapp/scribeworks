@@ -416,6 +416,14 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<bool>("CloudSpeechAllowed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<long?>("CloudSpeechChangedAt")
+                        .HasColumnType("bigint");
+
                     b.Property<long?>("ImproveTranscriptionChangedAt")
                         .HasColumnType("bigint");
 
@@ -423,6 +431,14 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
+
+                    b.Property<long?>("ServerTranscriptionChangedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("ServerTranscriptionEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("SignUpMode")
                         .HasMaxLength(20)
@@ -456,7 +472,9 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         {
                             Id = 1,
                             AgentsEnabled = true,
+                            CloudSpeechAllowed = false,
                             ImproveTranscriptionEnabled = true,
+                            ServerTranscriptionEnabled = false,
                             VoiceProfilesEnabled = false,
                             VoiceUnusedMonths = 12
                         });
@@ -468,6 +486,9 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .HasColumnType("uuid");
 
                     b.Property<long>("At")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("AudioMs")
                         .HasColumnType("bigint");
 
                     b.Property<bool>("ByFallback")
@@ -1194,6 +1215,40 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     b.Property<long?>("TitleChangedAt")
                         .HasColumnType("bigint");
 
+                    b.Property<int>("TranscribeAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TranscribeClaimedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("TranscribeError")
+                        .HasColumnType("text");
+
+                    b.Property<long?>("TranscribeLeaseUntil")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TranscribeModel")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TranscribeModelNote")
+                        .HasColumnType("text");
+
+                    b.Property<int>("TranscribeProgress")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("TranscribeQueuedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("TranscribeRequestedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TranscribeState")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("None");
+
                     b.Property<long?>("TranscribedAt")
                         .HasColumnType("bigint");
 
@@ -1694,91 +1749,69 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     b.ToTable("SummaryVersions");
                 });
 
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Tags.Data.RecordingTag", b =>
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Transcription.Data.CloudSpeechConsent", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
-                    b.Property<long>("AddedAt")
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("At")
                         .HasColumnType("bigint");
 
-                    b.Property<string>("AddedBy")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
+                    b.HasKey("UserId", "ProviderId");
 
-                    b.Property<Guid>("RecordingId")
-                        .HasColumnType("uuid");
-
-                    b.Property<long?>("RemovedAt")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("RemovedBy")
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
-
-                    b.Property<Guid>("TagId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TagId");
-
-                    b.HasIndex("RecordingId", "TagId")
-                        .IsUnique()
-                        .HasFilter("\"RemovedAt\" IS NULL");
-
-                    b.ToTable("RecordingTags", (string)null);
+                    b.ToTable("CloudSpeechConsents", (string)null);
                 });
 
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Tags.Data.Tag", b =>
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Transcription.Data.SpeechModelOffer", b =>
                 {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
+                    b.Property<string>("Ref")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
 
-                    b.Property<string>("Colour")
-                        .IsRequired()
-                        .HasMaxLength(7)
-                        .HasColumnType("character varying(7)");
-
-                    b.Property<long>("CreatedAt")
+                    b.Property<long>("AddedAt")
                         .HasColumnType("bigint");
 
                     b.Property<long?>("DeletedAt")
                         .HasColumnType("bigint");
 
-                    b.Property<string>("Description")
+                    b.Property<bool>("IsCloud")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Label")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<string>("Name")
+                    b.Property<string>("ModelId")
                         .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
-                    b.Property<string>("NameKey")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("character varying(40)");
+                    b.Property<bool>("Offered")
+                        .HasColumnType("boolean");
 
-                    b.Property<long>("UpdatedAt")
-                        .HasColumnType("bigint");
+                    b.Property<string>("PriceLabel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid?>("ProviderId")
                         .HasColumnType("uuid");
 
-                    b.HasKey("Id");
+                    b.HasKey("Ref");
 
-                    b.HasIndex("UserId", "NameKey")
-                        .IsUnique()
-                        .HasFilter("\"DeletedAt\" IS NULL");
-
-                    b.ToTable("Tags", null, t =>
+                    b.ToTable("SpeechModelOffers", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Tags_Description_Length", "length(\"Description\") <= 200");
+                            t.HasCheckConstraint("CK_SpeechModelOffers_Label_Length", "length(\"Label\") <= 200");
 
-                            t.HasCheckConstraint("CK_Tags_Name_Length", "length(\"Name\") <= 40");
+                            t.HasCheckConstraint("CK_SpeechModelOffers_ModelId_Length", "length(\"ModelId\") <= 200");
+
+                            t.HasCheckConstraint("CK_SpeechModelOffers_Ref_Length", "length(\"Ref\") <= 300");
                         });
                 });
 
@@ -2499,22 +2532,7 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Tags.Data.RecordingTag", b =>
-                {
-                    b.HasOne("ScribeWorks.WebApi.Features.Recordings.Data.Recording", null)
-                        .WithMany()
-                        .HasForeignKey("RecordingId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("ScribeWorks.WebApi.Features.Tags.Data.Tag", null)
-                        .WithMany()
-                        .HasForeignKey("TagId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Tags.Data.Tag", b =>
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Transcription.Data.CloudSpeechConsent", b =>
                 {
                     b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
                         .WithMany()

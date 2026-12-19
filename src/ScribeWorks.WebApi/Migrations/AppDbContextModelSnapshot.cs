@@ -394,6 +394,14 @@ namespace ScribeWorks.WebApi.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("CloudSpeechAllowed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
+                    b.Property<long?>("CloudSpeechChangedAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("ImproveTranscriptionChangedAt")
                         .HasColumnType("INTEGER");
 
@@ -401,6 +409,14 @@ namespace ScribeWorks.WebApi.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(true);
+
+                    b.Property<long?>("ServerTranscriptionChangedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ServerTranscriptionEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("SignUpMode")
                         .HasMaxLength(20)
@@ -434,7 +450,9 @@ namespace ScribeWorks.WebApi.Migrations
                         {
                             Id = 1,
                             AgentsEnabled = true,
+                            CloudSpeechAllowed = false,
                             ImproveTranscriptionEnabled = true,
+                            ServerTranscriptionEnabled = false,
                             VoiceProfilesEnabled = false,
                             VoiceUnusedMonths = 12
                         });
@@ -446,6 +464,9 @@ namespace ScribeWorks.WebApi.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<long>("At")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("AudioMs")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("ByFallback")
@@ -1172,6 +1193,40 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<long?>("TitleChangedAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("TranscribeAttempts")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TranscribeClaimedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TranscribeError")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("TranscribeLeaseUntil")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TranscribeModel")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TranscribeModelNote")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TranscribeProgress")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("TranscribeQueuedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("TranscribeRequestedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TranscribeState")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("None");
+
                     b.Property<long?>("TranscribedAt")
                         .HasColumnType("INTEGER");
 
@@ -1672,91 +1727,69 @@ namespace ScribeWorks.WebApi.Migrations
                     b.ToTable("SummaryVersions");
                 });
 
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Tags.Data.RecordingTag", b =>
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Transcription.Data.CloudSpeechConsent", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("At")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("UserId", "ProviderId");
+
+                    b.ToTable("CloudSpeechConsents", (string)null);
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Transcription.Data.SpeechModelOffer", b =>
+                {
+                    b.Property<string>("Ref")
+                        .HasMaxLength(300)
                         .HasColumnType("TEXT");
 
                     b.Property<long>("AddedAt")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("AddedBy")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("RecordingId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<long?>("RemovedAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("RemovedBy")
-                        .HasMaxLength(10)
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("TagId")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TagId");
-
-                    b.HasIndex("RecordingId", "TagId")
-                        .IsUnique()
-                        .HasFilter("\"RemovedAt\" IS NULL");
-
-                    b.ToTable("RecordingTags", (string)null);
-                });
-
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Tags.Data.Tag", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Colour")
-                        .IsRequired()
-                        .HasMaxLength(7)
-                        .HasColumnType("TEXT");
-
-                    b.Property<long>("CreatedAt")
-                        .HasColumnType("INTEGER");
-
                     b.Property<long?>("DeletedAt")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Description")
+                    b.Property<bool>("IsCloud")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Label")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Name")
+                    b.Property<string>("ModelId")
                         .IsRequired()
-                        .HasMaxLength(40)
+                        .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("NameKey")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("TEXT");
-
-                    b.Property<long>("UpdatedAt")
+                    b.Property<bool>("Offered")
                         .HasColumnType("INTEGER");
 
-                    b.Property<Guid>("UserId")
+                    b.Property<string>("PriceLabel")
+                        .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
-                    b.HasKey("Id");
+                    b.Property<Guid?>("ProviderId")
+                        .HasColumnType("TEXT");
 
-                    b.HasIndex("UserId", "NameKey")
-                        .IsUnique()
-                        .HasFilter("\"DeletedAt\" IS NULL");
+                    b.HasKey("Ref");
 
-                    b.ToTable("Tags", null, t =>
+                    b.ToTable("SpeechModelOffers", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Tags_Description_Length", "length(\"Description\") <= 200");
+                            t.HasCheckConstraint("CK_SpeechModelOffers_Label_Length", "length(\"Label\") <= 200");
 
-                            t.HasCheckConstraint("CK_Tags_Name_Length", "length(\"Name\") <= 40");
+                            t.HasCheckConstraint("CK_SpeechModelOffers_ModelId_Length", "length(\"ModelId\") <= 200");
+
+                            t.HasCheckConstraint("CK_SpeechModelOffers_Ref_Length", "length(\"Ref\") <= 300");
                         });
                 });
 
@@ -2477,22 +2510,7 @@ namespace ScribeWorks.WebApi.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Tags.Data.RecordingTag", b =>
-                {
-                    b.HasOne("ScribeWorks.WebApi.Features.Recordings.Data.Recording", null)
-                        .WithMany()
-                        .HasForeignKey("RecordingId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("ScribeWorks.WebApi.Features.Tags.Data.Tag", null)
-                        .WithMany()
-                        .HasForeignKey("TagId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("ScribeWorks.WebApi.Features.Tags.Data.Tag", b =>
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Transcription.Data.CloudSpeechConsent", b =>
                 {
                     b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
                         .WithMany()

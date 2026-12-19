@@ -124,7 +124,7 @@ journeys: step 'upload' failed on image ghcr.io/scribeworksapp/scribeworks:lates
 spec: src/contracts/openapi-phone.json is out of date. Run `dotnet run --project src/ScribeWorks.AppCompat -- spec` and commit the result.
 ```
 
-Shapes on older servers: `journeys --old-servers` also compares each reply with the golden shape, so a field added to a reply since the older image was built makes the step fail there (against build 32's image the recording page lacks several newer fields). The shape check runs on older servers too, so a reply field added since the oldest supported release fails there. Use `olderServer` on a step only for an endpoint that older servers don't have.
+Shapes on older servers: `journeys --old-servers` also compares each reply with the golden shape, so a field added to a reply since the older image was built makes the step fail there (against build 32's image the recording page lacks several newer fields). The shape check runs on older servers too, so a reply field added since the oldest supported release fails there. If the field is on the recording page and the app copes without it, add it to `NEWER_PAGE_FIELDS` in `src/ScribeWorks.Mobile/journey/steps/support.ts`: it may then be missing on an older server, and is still required on this checkout. Use `olderServer` on a step only for an endpoint that older servers don't have.
 
 ## Changing an endpoint safely
 

@@ -9,7 +9,7 @@ import type { JourneyContext } from '../Step';
 
 // Fields of the recording page that the oldest supported server doesn't send yet, as dotted paths from the top of the page.
 // The app reads each as optional. Delete an entry once that server sends it.
-const NEWER_PAGE_FIELDS = ['summary.tags'] as const; // SCR-1605
+const NEWER_PAGE_FIELDS = ['transcription', 'summary.tags'] as const; // SCR-1557, SCR-1605
 
 // The same for a summary card read by itself, where the page's `summary` is the top.
 const NEWER_CARD_FIELDS = ['tags'] as const; // SCR-1605
@@ -35,17 +35,16 @@ function withoutMissing(golden: unknown, reply: unknown, paths: readonly string[
   return copy;
 }
 
-// expectShape for a recording page.
-// Here the fields above may be missing on any server; the transcription branch limits that to an older server.
+// expectShape for a recording page. Only against an older server may the fields above be missing; one that is sent is checked.
 export function expectPageShape(context: JourneyContext, golden: unknown): void {
   const reply = context.lastReply();
-  expectShape(reply, withoutMissing(golden, reply, NEWER_PAGE_FIELDS));
+  expectShape(reply, context.olderServer ? withoutMissing(golden, reply, NEWER_PAGE_FIELDS) : golden);
 }
 
-// expectShape for a summary card read by itself.
+// expectShape for a summary card read by itself, with the same older-server allowance.
 export function expectCardShape(context: JourneyContext, golden: unknown): void {
   const reply = context.lastReply();
-  expectShape(reply, withoutMissing(golden, reply, NEWER_CARD_FIELDS));
+  expectShape(reply, context.olderServer ? withoutMissing(golden, reply, NEWER_CARD_FIELDS) : golden);
 }
 
 // What an earlier step left, or a skipped step when it left nothing.

@@ -28,6 +28,7 @@ const stages: Record<PipelineStage, true> = {
   waiting_network: true,
   waiting_approval: true,
   uploaded: true,
+  on_server: true,
   failed: true,
 };
 

@@ -1,10 +1,10 @@
 # Speech model credits
 
-ScribeWorks turns speech into text on your phone. Recordings never leave the phone to be transcribed: the model runs on the phone, and only the finished transcript is uploaded to your server (and the audio, if you turned Upload audio on).
+ScribeWorks turns speech into text on your phone by default. The model runs on the phone, and only the finished transcript is uploaded to your server (and the audio, if you turned Upload audio on). An admin can also let people have the server transcribe instead, with larger models that run on the server or with cloud speech models. That is off until an admin turns it on, and then the audio goes to the server for each person who chooses it. See [server-transcription.md](server-transcription.md).
 
 The model files do not ship inside the app. The app downloads them once from Hugging Face, from a fixed revision, and checks each file's checksum. The page also explains how the language list and the models work together. It names who made each model, the licence it is under, where the app gets it, how big it is and which languages it knows. Each licence was read from the model's own page on the date given at the end, and the link beside it is where it was read. Where a page doesn't state a licence, this page says so.
 
-The language lists are the languages ScribeWorks lets you turn on for the model. No model here has been measured for accuracy yet, so this page makes no claim about it.
+The language lists are the languages ScribeWorks lets you turn on for the model. The phone models here have not been measured, so this page makes no claim about them. The server models have an agreement figure against reference transcripts of three test meetings, given in [server-transcription.md](server-transcription.md#models).
 
 ## Recording languages and speech models
 
@@ -89,3 +89,32 @@ These find who spoke when, on the phone. They are downloaded together, 34 MB in 
 - Can't do: it turns a stretch of voice into numbers. It doesn't transcribe. The numbers stay on the phone.
 
 Read on 12 December 2026.
+
+## Models that run on the server
+
+These four are used only when an admin turns on server transcription ([server-transcription.md](server-transcription.md)). The server downloads them from Hugging Face from a fixed revision and checks each file's checksum. Sizes are the int8 files.
+
+### Whisper large-v3-turbo
+
+- Made by: OpenAI. The files are the model exported for sherpa-onnx by the sherpa-onnx community (csukuangfj on Hugging Face).
+- Licence: the download page states none. OpenAI's own repository for Whisper carries the MIT licence: [github.com/openai/whisper](https://github.com/openai/whisper/blob/main/LICENSE).
+- Downloaded from: [huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo)
+- Size: 1.0 GB. Languages: 99.
+
+### Whisper large-v3
+
+- Made by: OpenAI, exported the same way.
+- Licence: MIT, as above.
+- Downloaded from: [huggingface.co/csukuangfj/sherpa-onnx-whisper-large-v3](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-large-v3)
+- Size: 1.8 GB. Languages: 99.
+
+### Cohere Transcribe
+
+- Made by: Cohere. The files are the model converted for sherpa-onnx, as its page says, from [huggingface.co/CohereLabs/cohere-transcribe-03-2026](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026).
+- Licence: Apache 2.0, as the original model's page states. The converted files' page states none.
+- Downloaded from: [huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01](https://huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01)
+- Size: 2.9 GB. Languages: 14, namely English, French, German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese (Mandarin), Japanese, Korean, Vietnamese and Arabic.
+
+### Parakeet on the server
+
+The same Parakeet TDT 0.6B v3 files as the phone's, described above (licence CC-BY 4.0). The server offers it as the smallest of its models.

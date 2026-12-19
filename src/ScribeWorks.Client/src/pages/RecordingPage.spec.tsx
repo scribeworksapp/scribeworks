@@ -906,3 +906,47 @@ test('RecordingPage_WhenCleaned_ShouldShowThePillInTheMetaLine', async ({ mount,
   await expect(pill).toBeVisible();
   await expect(pill.locator('xpath=ancestor::p[1]')).toContainText(golden.lengthLabel);
 });
+
+// K12: the server goldens, read from src/contracts/recordings.
+const serverGolden = (state: string) =>
+  JSON.parse(
+    readFileSync(
+      new URL(`../../../contracts/recordings/recording-page-server-${state}.json`, import.meta.url),
+      'utf8',
+    ),
+  ) as RecordingPage;
+
+test('RecordingPage_NoneTranscription_ShowsTranscriptAndNoServerSlots', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
+  const component = await mount(<RecordingPageStory />, route);
+
+  await expect(component.getByRole('region', { name: 'Transcript' })).toBeVisible();
+  await expect(component.getByText(golden.segments[0].text)).toBeVisible();
+  await expect(component.getByTestId('server-transcription-status')).toHaveCount(0);
+});
+
+test('RecordingPage_RunningServerTranscription_ReplacesTranscriptWithStatusSlot', async ({
+  mount,
+  page,
+}) => {
+  const running = serverGolden('running');
+  await page.route(`**/api/recordings/${running.id}`, (r) => r.fulfill({ json: running }));
+  const component = await mount(<RecordingPageStory />, {
+    hooksConfig: { route: `/recordings/${running.id}` },
+  });
+
+  await expect(component.getByRole('heading', { name: running.title })).toBeVisible();
+  await expect(component.getByTestId('server-transcription-status')).toBeAttached();
+  await expect(component.getByRole('region', { name: 'Transcript' })).toHaveCount(0);
+});
+
+test('RecordingPage_DoneServerTranscription_ShowsTranscript', async ({ mount, page }) => {
+  const done = serverGolden('done');
+  await page.route(`**/api/recordings/${done.id}`, (r) => r.fulfill({ json: done }));
+  const component = await mount(<RecordingPageStory />, {
+    hooksConfig: { route: `/recordings/${done.id}` },
+  });
+
+  await expect(component.getByRole('region', { name: 'Transcript' })).toBeVisible();
+  await expect(component.getByTestId('server-transcription-status')).toHaveCount(0);
+});

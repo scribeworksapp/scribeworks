@@ -173,7 +173,18 @@
       "segments": null
     },
     "canCorrect": true,
-    "correctWaitLabel": null
+    "correctWaitLabel": null,
+    "transcription": {
+      "state": "none",
+      "progressPct": null,
+      "queuePosition": null,
+      "statusLabel": null,
+      "errorLabel": null,
+      "modelLabel": null,
+      "whereLabel": null,
+      "modelNote": null,
+      "canRetry": false
+    }
   },
   "writeAs": null
 }

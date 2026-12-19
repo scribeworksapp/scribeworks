@@ -9,7 +9,7 @@ export interface RecordingMenuSheetProps {
   onClose: () => void;
   hasSummary: boolean;
   hasTranscript: boolean;
-  hasAudio: boolean;
+  canTranscribeAgain: boolean;
   sendToWebhooks: boolean;
   webhookSummary: Pick<WebhooksSummary, 'mineOn' | 'serverCount'> | null;
   webhookError: string | null;
@@ -68,7 +68,7 @@ export function RecordingMenuSheet(props: RecordingMenuSheetProps) {
       )}
       {showTop && divider}
       <SheetRow icon="edit" label="Rename" onPress={() => run(props.onRename)} />
-      {props.hasAudio && (
+      {props.canTranscribeAgain && (
         <SheetRow
           icon="refresh"
           label="Transcribe again"
