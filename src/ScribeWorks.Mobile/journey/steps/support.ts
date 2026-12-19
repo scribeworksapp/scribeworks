@@ -8,11 +8,22 @@ import { MissingInput } from '../skipped';
 import type { JourneyContext } from '../Step';
 
 // Fields of the recording page that the oldest supported server doesn't send yet, as dotted paths from the top of the page.
-// The app reads each as optional. Delete an entry once that server sends it.
-const NEWER_PAGE_FIELDS = ['transcription', 'summary.tags'] as const; // SCR-1557, SCR-1605
+// The app reads each as optional. A number is a place in a list: shapes compare a list's items with the golden's first one.
+// Delete an entry once that server sends it.
+const NEWER_PAGE_FIELDS = [
+  'transcription', // SCR-1557
+  'summary.tags', // SCR-1605
+  'speakers.matchNote', // SCR-1630, like the three below
+  'speakers.rows.0.matchTip',
+  'speakers.rows.0.unmatch',
+  'speakers.rows.0.unmatchLabel',
+] as const;
 
 // The same for a summary card read by itself, where the page's `summary` is the top.
 const NEWER_CARD_FIELDS = ['tags'] as const; // SCR-1605
+
+// The same for the voice profile page.
+const NEWER_VOICE_FIELDS = ['shared'] as const; // SCR-1630
 
 // The golden without the listed paths the reply doesn't have. A field that is sent is still checked.
 function withoutMissing(golden: unknown, reply: unknown, paths: readonly string[]): unknown {
@@ -50,6 +61,15 @@ export function expectCardShape(context: JourneyContext, golden: unknown): void 
   expectShape(
     reply,
     context.olderServer ? withoutMissing(golden, reply, NEWER_CARD_FIELDS) : golden,
+  );
+}
+
+// expectShape for the voice profile page, with the same older-server allowance.
+export function expectVoicePageShape(context: JourneyContext, golden: unknown): void {
+  const reply = context.lastReply();
+  expectShape(
+    reply,
+    context.olderServer ? withoutMissing(golden, reply, NEWER_VOICE_FIELDS) : golden,
   );
 }
 

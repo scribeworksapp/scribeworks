@@ -135,7 +135,7 @@ export const adminSharedOff: AdminSharedView = {
     'Someone who signs can be named in recordings made by any of the 14 people here, and by anyone you approve later.',
   turnedOnLabel: null,
   checklistLabel: null,
-  signedLabel: '0 of the 9 people with a voice profile signed for this',
+  signedLabel: 'None of the 9 people with a voice profile signed for this yet',
   signedCount: 0,
   profileCount: 9,
 };
