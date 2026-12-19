@@ -76,7 +76,7 @@ public class SharedVoiceJourneyTests : SharedVoiceJourneyFixture
     public async Task Share_WhenSamSharesWithMaraAndLena_ShouldShowEachTheSameNamesAndLeakNothing()
     {
         var world = await WorldAsync("share");
-        var logFrom = Log.All.Count;
+        var logFrom = Log.Lines.Count;
         var hook = await SamListensAsync(world);
         var id = await SamUploadsAsync(world, "share");
         (await ShareAsync(world.Sam.Client, id, world.Mara.Id, world.Lena.Id)).EnsureSuccessStatusCode();
@@ -129,6 +129,7 @@ public class SharedVoiceJourneyTests : SharedVoiceJourneyFixture
         var types = SentTo(hook).Select(r => JsonNode.Parse(r.Body)!["type"]!.GetValue<string>()).ToList();
         types.ShouldContain(EventTypes.RECORDING_UPLOADED);
         types.ShouldNotContain(EventTypes.SPEAKERS_NAMED);
+        Log.Lines.Count.ShouldBeGreaterThan(logFrom, "the journey's log lines were captured");
         var everything = Everything(logFrom, world.Dana, [.. exports, mcp, JsonSerializer.Serialize(Engine.LastTranscript)]);
         ShouldMentionNothingOf(everything, world);
         var told = Live.Sent.Where(x => x.Event is Features.Live.RecordingChanged changed && changed.RecordingId == id).Select(x => x.UserId).ToList();
@@ -282,18 +283,13 @@ public class SharedVoiceJourneyTests : SharedVoiceJourneyFixture
         var forbidden = new List<string> { world.Dana.Name, world.Dana.Email, world.Dana.Id.ToString(), "score", "modelSha", Features.Speakers.Engine.SpeakerModels.EMBEDDING_SHA };
         forbidden.AddRange(new[] { World.LENA, World.BEN, World.DANA, World.CUSTOMER }.Select(voice => Convert.ToBase64String(PrintBytesOf(voice))));
         forbidden.AddRange(also);
-        var lines = everything.Split('\n').Where(line => !line.Contains("Executed DbCommand", StringComparison.Ordinal) && !IsSql(line)).ToList();
+        var lines = everything.Split('\n');
         foreach (var word in forbidden)
         {
             var hit = lines.FirstOrDefault(line => line.Contains(word, StringComparison.OrdinalIgnoreCase));
             hit.ShouldBeNull($"'{word}' appeared in: {hit?[..Math.Min(hit.Length, 300)]}");
         }
     }
-
-    private static bool IsSql(string line)
-        => line.TrimStart().StartsWith("SELECT ", StringComparison.Ordinal) || line.TrimStart().StartsWith("FROM ", StringComparison.Ordinal) || line.TrimStart().StartsWith("INSERT ", StringComparison.Ordinal)
-            || line.TrimStart().StartsWith("UPDATE ", StringComparison.Ordinal) || line.TrimStart().StartsWith("WHERE ", StringComparison.Ordinal) || line.TrimStart().StartsWith("LIMIT ", StringComparison.Ordinal)
-            || line.TrimStart().StartsWith("VALUES ", StringComparison.Ordinal) || line.TrimStart().StartsWith("RETURNING ", StringComparison.Ordinal) || line.TrimStart().StartsWith("LEFT JOIN ", StringComparison.Ordinal);
 
     private static byte[] PrintBytesOf(float first)
     {

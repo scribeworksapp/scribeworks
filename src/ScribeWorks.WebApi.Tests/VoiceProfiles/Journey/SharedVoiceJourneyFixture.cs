@@ -7,7 +7,9 @@ using ScribeWorks.WebApi.Tests.Ai.Kit;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
+using Serilog;
+using Serilog.Events;
+using ScribeWorks.WebApi.Tests.Identity.Proxy.SignIn;
 using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Speakers.Engine;
@@ -21,7 +23,6 @@ using ScribeWorks.WebApi.Tests.Speakers;
 using ScribeWorks.WebApi.Tests.Summaries;
 using ScribeWorks.WebApi.Tests.Summaries.Pipeline;
 using ScribeWorks.WebApi.Tests.Summaries.Settings;
-using ScribeWorks.WebApi.Tests.VoiceProfiles.Matching;
 using ScribeWorks.WebApi.Tests.Webhooks;
 using static ScribeWorks.WebApi.Tests.VoiceProfiles.Journey.JourneySteps;
 
@@ -41,7 +42,7 @@ public abstract class SharedVoiceJourneyFixture : VoiceJourneyFixture
 
     protected RecordingLiveEvents Live { get; } = new();
 
-    protected LoggedLines Log { get; } = new();
+    protected CapturedLogs Log { get; } = new();
 
     protected WebhookReceiver Receiver { get; } = new();
 
@@ -70,7 +71,7 @@ public abstract class SharedVoiceJourneyFixture : VoiceJourneyFixture
         services.AddSingleton<IRecordingEvents, RecordingEvents>();
         services.Swap<ILiveEvents>(Live);
         services.Swap<IHostAddresses>(new FakeHostAddresses());
-        services.AddLogging(b => b.AddProvider(Log));
+        services.AddSerilog(logger => logger.MinimumLevel.Is(LogEventLevel.Information).MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning).WriteTo.Sink(Log), preserveStaticLogger: true);
         services.RemoveAll<ISummaryQueue>();
         services.AddSingleton<ISummaryQueue>(new RecordingSummaryQueue());
         services.RemoveAll<ILlmSettings>();
@@ -190,7 +191,8 @@ public abstract class SharedVoiceJourneyFixture : VoiceJourneyFixture
             text.AppendLine($"{reply.By} {reply.Request} {reply.Status} {reply.Body}");
         }
 
-        foreach (var line in Log.All.Skip(logFrom))
+        // The database's own command text and change warnings name every column, VoiceScore included, and hold no values.
+        foreach (var line in Log.Lines.Skip(logFrom).Where(l => !l.Contains("CommandType=", StringComparison.Ordinal) && !l.Contains("EnableSensitiveDataLogging", StringComparison.Ordinal)))
         {
             text.AppendLine(line);
         }
