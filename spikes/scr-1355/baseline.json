@@ -1,0 +1,6 @@
+[
+  { "model": ["parakeet", "sensevoice"], "set": ["en-tune", "en-check"] },
+  { "model": "thai", "set": ["th-tune", "th-check"] },
+  { "model": "whisper-small", "set": "th-tune" },
+  { "model": "whisper-small", "set": ["en-tune", "en-check", "th-check"] }
+]

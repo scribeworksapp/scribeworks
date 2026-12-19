@@ -1,0 +1,1 @@
+[ {"set": "th-tune", "model": "thai", "order": ["turns", "overlap", "token"], "cap_s": [15, 28], "window_min": 10, "join_threshold": 0.6} ]

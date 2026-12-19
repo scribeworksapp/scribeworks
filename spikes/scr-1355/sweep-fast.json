@@ -1,0 +1,50 @@
+[
+ {
+  "set": "en-fresh",
+  "model": [
+   "parakeet",
+   "sensevoice"
+  ]
+ },
+ {
+  "set": "en-tune",
+  "model": [
+   "parakeet",
+   "sensevoice"
+  ],
+  "cap_s": [
+   15,
+   20,
+   28
+  ],
+  "order": [
+   "turns",
+   "overlap",
+   "token"
+  ]
+ },
+ {
+  "set": "en-tune",
+  "model": "parakeet",
+  "cap_s": 60,
+  "order": [
+   "turns",
+   "overlap",
+   "token"
+  ]
+ },
+ {
+  "set": "th-tune",
+  "model": "thai",
+  "cap_s": [
+   15,
+   20,
+   28
+  ],
+  "order": [
+   "turns",
+   "overlap",
+   "token"
+  ]
+ }
+]

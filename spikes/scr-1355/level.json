@@ -1,0 +1,8 @@
+[
+  { "model": "parakeet", "set": "en-tune", "cap_s": 15, "order": "token", "phrase_level": 0.06, "gain_limit": [20, 10, 40] },
+  { "model": "parakeet", "set": "en-tune", "cap_s": 28, "order": "token", "phrase_level": 0.06, "gain_limit": [20, 10, 40] },
+  { "model": "sensevoice", "set": "en-tune", "cap_s": [15, 28], "order": "token", "phrase_level": 0.06, "gain_limit": [20, 40] },
+  { "model": "thai", "set": "th-tune", "cap_s": [28, 15], "order": "token", "phrase_level": 0.06, "gain_limit": 20 },
+  { "model": "parakeet", "set": "en-tune", "cap_s": 15, "order": "token", "decode_level": 0.06, "weights": "float" },
+  { "model": "whisper-small", "meeting": ["TS3003a", "Hijack_S012_T073"], "cap_s": 15, "order": "turns", "phrase_level": 0.06, "gain_limit": 20 }
+]

@@ -1,0 +1,98 @@
+[
+ {
+  "set": "en-tune",
+  "model": [
+   "parakeet",
+   "sensevoice"
+  ],
+  "decode_level": 0.06
+ },
+ {
+  "set": "th-tune",
+  "model": "thai",
+  "decode_level": 0.06
+ },
+ {
+  "set": "en-tune",
+  "model": [
+   "parakeet",
+   "sensevoice"
+  ],
+  "cap_s": [
+   15,
+   28
+  ],
+  "cutter": [
+   "floor",
+   "silero"
+  ],
+  "cut_gain": "none",
+  "merge_gap_ms": 1000,
+  "order": [
+   "turns",
+   "overlap",
+   "token"
+  ]
+ },
+ {
+  "set": "en-tune",
+  "model": [
+   "parakeet",
+   "sensevoice"
+  ],
+  "cap_s": 15,
+  "cutter": [
+   "floor",
+   "silero"
+  ],
+  "cut_gain": "none",
+  "order": [
+   "turns",
+   "overlap",
+   "token"
+  ]
+ },
+ {
+  "set": "th-tune",
+  "model": "thai",
+  "cap_s": [
+   15,
+   28
+  ],
+  "cutter": [
+   "floor",
+   "silero"
+  ],
+  "cut_gain": "none",
+  "merge_gap_ms": 1000,
+  "order": [
+   "turns",
+   "overlap",
+   "token"
+  ]
+ },
+ {
+  "set": "th-tune",
+  "model": "thai",
+  "cap_s": 15,
+  "cutter": [
+   "floor",
+   "silero"
+  ],
+  "cut_gain": "none",
+  "order": [
+   "turns",
+   "overlap",
+   "token"
+  ]
+ },
+ {
+  "set": "en-tune",
+  "model": [
+   "parakeet",
+   "sensevoice"
+  ],
+  "cap_s": 15,
+  "cut_gain": "none"
+ }
+]

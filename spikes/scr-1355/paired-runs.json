@@ -1,0 +1,4 @@
+{
+  "baseline": {"cap_s": 15, "pause_ms": 300, "order": "turns", "window_min": 10, "cutter": "app", "cut_gain": "none"},
+  "phone": {"source": "phone"}
+}
