@@ -13,7 +13,7 @@ using ScribeWorks.WebApi.Data;
 namespace ScribeWorks.WebApi.Migrations.Postgres
 {
     [DbContext(typeof(PostgresAppDbContext))]
-    [Migration("20261218161403_RecordingTags")]
+    [Migration("20261219020748_RecordingTags")]
     partial class RecordingTags
     {
         /// <inheritdoc />
@@ -419,6 +419,14 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<bool>("CloudSpeechAllowed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<long?>("CloudSpeechChangedAt")
+                        .HasColumnType("bigint");
+
                     b.Property<long?>("ImproveTranscriptionChangedAt")
                         .HasColumnType("bigint");
 
@@ -426,6 +434,14 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
+
+                    b.Property<long?>("ServerTranscriptionChangedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("ServerTranscriptionEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("SignUpMode")
                         .HasMaxLength(20)
@@ -459,7 +475,9 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         {
                             Id = 1,
                             AgentsEnabled = true,
+                            CloudSpeechAllowed = false,
                             ImproveTranscriptionEnabled = true,
+                            ServerTranscriptionEnabled = false,
                             VoiceProfilesEnabled = false,
                             VoiceUnusedMonths = 12
                         });
@@ -471,6 +489,9 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .HasColumnType("uuid");
 
                     b.Property<long>("At")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("AudioMs")
                         .HasColumnType("bigint");
 
                     b.Property<bool>("ByFallback")
@@ -1197,6 +1218,40 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     b.Property<long?>("TitleChangedAt")
                         .HasColumnType("bigint");
 
+                    b.Property<int>("TranscribeAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TranscribeClaimedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("TranscribeError")
+                        .HasColumnType("text");
+
+                    b.Property<long?>("TranscribeLeaseUntil")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TranscribeModel")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TranscribeModelNote")
+                        .HasColumnType("text");
+
+                    b.Property<int>("TranscribeProgress")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("TranscribeQueuedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("TranscribeRequestedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TranscribeState")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("None");
+
                     b.Property<long?>("TranscribedAt")
                         .HasColumnType("bigint");
 
@@ -1782,6 +1837,72 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                             t.HasCheckConstraint("CK_Tags_Description_Length", "length(\"Description\") <= 200");
 
                             t.HasCheckConstraint("CK_Tags_Name_Length", "length(\"Name\") <= 40");
+                        });
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Transcription.Data.CloudSpeechConsent", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("At")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("UserId", "ProviderId");
+
+                    b.ToTable("CloudSpeechConsents", (string)null);
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Transcription.Data.SpeechModelOffer", b =>
+                {
+                    b.Property<string>("Ref")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<long>("AddedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("DeletedAt")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsCloud")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ModelId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("Offered")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("PriceLabel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("ProviderId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Ref");
+
+                    b.ToTable("SpeechModelOffers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SpeechModelOffers_Label_Length", "length(\"Label\") <= 200");
+
+                            t.HasCheckConstraint("CK_SpeechModelOffers_ModelId_Length", "length(\"ModelId\") <= 200");
+
+                            t.HasCheckConstraint("CK_SpeechModelOffers_Ref_Length", "length(\"Ref\") <= 300");
                         });
                 });
 
@@ -2518,6 +2639,15 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                 });
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.Tags.Data.Tag", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Transcription.Data.CloudSpeechConsent", b =>
                 {
                     b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
                         .WithMany()
