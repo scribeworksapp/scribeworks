@@ -61,6 +61,14 @@ public class RecordingAccess(AppDbContext db, ICurrentUser currentUser, TimeProv
         return new RecordingRead(recording, IsOwner: false);
     }
 
+    // The same read rule as a query that writes nothing: a live recording the person owns, holds an unrevoked share of, or that has a
+    // server-wide link. Hidden shares still open. AccessRuleTests keeps the two in step.
+    public static IQueryable<Recording> OpenableBy(AppDbContext db, Guid userId)
+        => db.Recordings.Where(r => r.DeletedAt == null
+            && (r.UserId == userId
+                || r.LinkScope == LinkScope.Server
+                || db.RecordingShares.Any(s => s.RecordingId == r.Id && s.UserId == userId && s.RevokedAt == null)));
+
     private static void Visit(RecordingShare share, DateTimeOffset now)
     {
         share.LastOpenedAt = now;
