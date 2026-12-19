@@ -8,8 +8,8 @@ using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.Recordings;
 
-// The one rule for who may read a recording (C4). RecordingService (read, audio, transcript, hide) and TranscriptExport call ForReadAsync and nothing else does, because it records a visit.
-// Code that must not write reads the same rule through OpenableBy.
+// The one rule for who may read a recording (C4). ForReadAsync records a visit, so only what a person does with a recording calls it:
+// RecordingService, TranscriptExport and SpeakerUnmatching. Code that must not write reads the same rule through OpenableBy.
 public interface IRecordingAccess
 {
     // The recording for its owner or a viewer (recording the visit); 404 for anyone else and for a deleted recording.
