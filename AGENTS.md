@@ -57,7 +57,7 @@ In the ShipLean project **SCR** (ScribeWorks). Each Feature has an SCR key, and 
 | `docs/configuration.md` | Every environment variable the server reads, and the container image |
 | `docs/database.md` | The database: SQLite by default, PostgreSQL through `SCRIBEWORKS_DB_CONNECTION`, migrations |
 | `docs/storage.md` | Audio storage: the folder by default, an S3-compatible bucket through `SCRIBEWORKS_BLOB_S3_CONNECTION`, and the `models/` prefix that caches speech models |
-| `docs/voice-profiles.md` | Voice profiles for operators: the switch, the voice-print key folder, retention, what is stored, and the four policy templates |
+| `docs/voice-profiles.md` | Voice profiles for operators: the switch, the voice-print key folder, retention, what is stored, shared matching (the second switch, the places, what each person signs, who sees a name, stopping, the measured wrong-name rate and its limits), and the five templates: retention policy, notice, impact assessment with its shared matching addendum, and the two consent texts |
 | `docs/watch-remote.md` | The watch remote: what a Wear OS or Apple Watch shows and does while the phone records, how the parts talk, and the device checks |
 | `docs/summaries.md` | Summaries and the AI model: the endpoint and `SCRIBEWORKS_LLM_*`, a llama.cpp example, no-model behaviour, admin settings, templates |
 | `docs/mcp.md` | Agents and MCP: the `/mcp` endpoint, the OAuth flow and consent, the tools, revoking, the admin switch |
