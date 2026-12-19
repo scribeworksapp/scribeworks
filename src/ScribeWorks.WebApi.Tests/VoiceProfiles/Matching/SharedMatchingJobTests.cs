@@ -1,11 +1,13 @@
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Speakers.Engine;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Matching;
+using ScribeWorks.WebApi.Tests.Identity.Proxy.SignIn;
 using ScribeWorks.WebApi.Tests.Webhooks;
+using Serilog;
+using Serilog.Events;
 
 namespace ScribeWorks.WebApi.Tests.VoiceProfiles.Matching;
 
@@ -21,7 +23,7 @@ public class SharedMatchingJobTests : VoiceJobsFixture
     private static readonly SpeakerTurn[] ThreeVoices = [new(0, 4200, 7), new(4200, 9800, 3), new(3_722_000, 3_723_000, 5)];
 
     private readonly CapturingRecordingEvents _events = new();
-    private readonly LoggedLines _log = new();
+    private readonly CapturedLogs _log = new();
     private readonly List<string> _signed = [];
     private SharedArrange? _arrange;
 
@@ -33,7 +35,7 @@ public class SharedMatchingJobTests : VoiceJobsFixture
     {
         base.ConfigureTestServices!(services);
         services.AddSingleton<IRecordingEvents>(_events);
-        services.AddLogging(b => b.AddProvider(_log));
+        services.AddSerilog(logger => logger.MinimumLevel.Is(LogEventLevel.Debug).MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning).WriteTo.Sink(_log), preserveStaticLogger: true);
     };
 
     [SetUp]
@@ -145,7 +147,8 @@ public class SharedMatchingJobTests : VoiceJobsFixture
         (await Voice.ReadSpeakerMatchesAsync(id)).ShouldAllBe(r => r.Name == null && r.VoiceMatch == VoiceMatch.None && r.VoiceScore == null && r.VoiceModelSha == null);
         (await Voice.ReadVoiceUserIdAsync(id, 2)).ShouldBeNull();
         var lenaId = (await Voice.ReadUserIdAsync(lena)).ToString();
-        _log.All.ShouldNotContain(line => line.Contains(NameOf(lena), StringComparison.OrdinalIgnoreCase) || line.Contains(lenaId, StringComparison.OrdinalIgnoreCase));
+        _log.Lines.ShouldContain(line => line.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase));
+        _log.Lines.ShouldNotContain(line => line.Contains(NameOf(lena), StringComparison.OrdinalIgnoreCase) || line.Contains(lenaId, StringComparison.OrdinalIgnoreCase));
     }
 
     [Test]
