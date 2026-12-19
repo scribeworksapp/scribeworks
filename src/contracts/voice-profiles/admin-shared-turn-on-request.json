@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "places": [
+    "EU and EEA",
+    "United Kingdom",
+    "Switzerland",
+    "Illinois",
+    "Texas",
+    "Washington",
+    "Colorado"
+  ],
+  "checklist": true
+}

@@ -7,6 +7,7 @@ using ScribeWorks.WebApi.Features.Speakers.Engine;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Admin;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Contracts;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Shared;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Infrastructure.Identity.Device;
@@ -22,7 +23,8 @@ public interface IVoiceProfiles
     // The consent-record.txt text (V2) for the caller.
     Task<string> ConsentRecordAsync();
 
-    Task<VoiceProfilePage> DeleteAsync();
+    // removeNames also takes the person's name off the recordings where their voice was matched.
+    Task<VoiceProfilePage> DeleteAsync(bool removeNames = false);
 
     // Hard-deletes a person's profile and parts when their account is rejected, deactivated or removed.
     Task ForgetUserAsync(Guid userId);
@@ -40,7 +42,8 @@ public sealed class VoiceProfiles(
     IVoiceEmbedder embedder,
     VoicePrints prints,
     TimeProvider clock,
-    IVoiceErasure erasure) : IVoiceProfiles
+    IVoiceErasure erasure,
+    ISharedVoicePage shared) : IVoiceProfiles
 {
     private const string WEB_CLIENT = "web";
 
@@ -66,7 +69,8 @@ public sealed class VoiceProfiles(
             profile == null ? null : await SummaryOfAsync(userId, profile, consent!, settings.VoiceUnusedMonths),
             state == VoiceProfileRules.NEEDS_REMAKE ? remakeLabel : null,
             state == VoiceProfileRules.NEEDS_CONSENT ? VoiceLabels.RECONSENT : null,
-            await PlacesOfAsync(userId, profile, state));
+            await PlacesOfAsync(userId, profile, state),
+            await shared.ViewAsync(userId));
     }
 
     public async Task<string> ConsentRecordAsync()
@@ -78,7 +82,7 @@ public sealed class VoiceProfiles(
         return string.Join('\n', lines.Prepend(ConsentRecordLine.Header)) + "\n";
     }
 
-    public async Task<VoiceProfilePage> DeleteAsync()
+    public async Task<VoiceProfilePage> DeleteAsync(bool removeNames = false)
     {
         var userId = currentUser.Id ?? throw new InvalidOperationException("Deleting a voice profile needs a signed-in person.");
         var profile = await db.VoiceProfiles.SingleOrDefaultAsync(p => p.UserId == userId);

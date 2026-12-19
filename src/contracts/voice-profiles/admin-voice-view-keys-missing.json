@@ -13,5 +13,6 @@
   "keyStoreReady": false,
   "keyStoreLabel": "Set SCRIBEWORKS_VOICE_KEYS_DIR to a mounted folder and restart before you turn voice profiles on.",
   "unreadableLabel": null,
-  "lawUrl": "https://docs.scribeworks.app/admin/voice-profiles-law/"
+  "lawUrl": "https://docs.scribeworks.app/admin/voice-profiles-law/",
+  "shared": null
 }

@@ -1,0 +1,378 @@
+{
+  "id": "0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11",
+  "title": "Product sync · 3 Dec 10:12",
+  "sourceKind": "plaud",
+  "sourceLabel": "Plaud",
+  "recordedLabel": "3 Dec 2026, 10:12",
+  "uploadedLabel": null,
+  "copiedLabel": "3 Dec 2026, 10:30 · Pixel 8",
+  "transcribedLabel": "3 Dec 2026, 10:41 · on Pixel 8",
+  "lengthLabel": "31:55",
+  "durationMs": 1915000,
+  "words": 4120,
+  "phoneName": null,
+  "startedFromLockScreen": false,
+  "engine": "whisper-small",
+  "language": "en",
+  "languages": null,
+  "audioUrl": "/api/recordings/0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11/audio",
+  "audioLabel": "opus · 14.6 MB",
+  "segments": [
+    {
+      "index": 6,
+      "startMs": 828000,
+      "endMs": 835000,
+      "timeLabel": "00:13:48",
+      "text": "Next one is the onboarding drop-off. Mara, you had numbers?",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981",
+      "languageTag": null
+    },
+    {
+      "index": 7,
+      "startMs": 835000,
+      "endMs": 843000,
+      "timeLabel": "00:13:55",
+      "text": "Yes. About a third never finish the second screen.",
+      "speakerId": "f81b910d-3bcb-575e-bb2d-256e80e2e266",
+      "languageTag": null
+    },
+    {
+      "index": 8,
+      "startMs": 843000,
+      "endMs": 852000,
+      "timeLabel": "00:14:03",
+      "text": "Most of them leave on the microphone prompt, before we've said why we need it.",
+      "speakerId": "f81b910d-3bcb-575e-bb2d-256e80e2e266",
+      "languageTag": null
+    },
+    {
+      "index": 9,
+      "startMs": 852000,
+      "endMs": 861000,
+      "timeLabel": "00:14:12",
+      "text": "I'd move the prompt to the first time they press record.",
+      "speakerId": "f81b910d-3bcb-575e-bb2d-256e80e2e266",
+      "languageTag": null
+    },
+    {
+      "index": 10,
+      "startMs": 861000,
+      "endMs": 870000,
+      "timeLabel": "00:14:21",
+      "text": "That's a small change on our side. I can do it this sprint.",
+      "speakerId": "9e5f66df-f984-5aae-ad95-da177408ecea",
+      "languageTag": null
+    },
+    {
+      "index": 11,
+      "startMs": 870000,
+      "endMs": 880000,
+      "timeLabel": "00:14:30",
+      "text": "We'd need new copy for the line above the button, though.",
+      "speakerId": "9e5f66df-f984-5aae-ad95-da177408ecea",
+      "languageTag": null
+    },
+    {
+      "index": 12,
+      "startMs": 880000,
+      "endMs": 892000,
+      "timeLabel": "00:14:40",
+      "text": "I can write that. Send me the screen and I'll have two options by Friday.",
+      "speakerId": "4aca6d44-7a3a-5785-9d91-b967b6c08603",
+      "languageTag": null
+    },
+    {
+      "index": 13,
+      "startMs": 892000,
+      "endMs": 901000,
+      "timeLabel": "00:14:52",
+      "text": "Good. Dev makes the change, and we test both lines of copy next week.",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981",
+      "languageTag": null
+    },
+    {
+      "index": 14,
+      "startMs": 901000,
+      "endMs": 906000,
+      "timeLabel": "00:15:01",
+      "text": "Who's booking the sessions?",
+      "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981",
+      "languageTag": null
+    },
+    {
+      "index": 15,
+      "startMs": 906000,
+      "endMs": 914000,
+      "timeLabel": "00:15:06",
+      "text": "I'll book five usability sessions for Tuesday.",
+      "speakerId": "f81b910d-3bcb-575e-bb2d-256e80e2e266",
+      "languageTag": null
+    },
+    {
+      "index": 16,
+      "startMs": 914000,
+      "endMs": 922000,
+      "timeLabel": "00:15:14",
+      "text": "Second thing: the Markdown download drops the timestamps.",
+      "speakerId": "9e5f66df-f984-5aae-ad95-da177408ecea",
+      "languageTag": null
+    },
+    {
+      "index": 17,
+      "startMs": 922000,
+      "endMs": 930000,
+      "timeLabel": "00:15:22",
+      "text": "Someone on the support list noticed it yesterday.",
+      "speakerId": "9e5f66df-f984-5aae-ad95-da177408ecea",
+      "languageTag": null
+    }
+  ],
+  "speakers": {
+    "state": "done",
+    "progressPct": null,
+    "statusLabel": null,
+    "errorLabel": null,
+    "foundLabel": "3 Dec 2026, 10:45 · on server",
+    "engineLabel": "pyannote-seg-3.0",
+    "fixesLabel": null,
+    "shortLabel": null,
+    "source": null,
+    "sourceTag": null,
+    "footerLabel": null,
+    "peopleLabel": null,
+    "peopleCount": null,
+    "rows": [
+      {
+        "id": "4aca6d44-7a3a-5785-9d91-b967b6c08603",
+        "number": 4,
+        "name": null,
+        "label": "Speaker 4",
+        "initials": "4",
+        "tint": 4,
+        "isYou": false,
+        "talkLabel": "11:40",
+        "sharePct": 37,
+        "lines": 6,
+        "isShort": false,
+        "samples": [
+          {
+            "startMs": 880000,
+            "endMs": 892000,
+            "text": "I can write that. Send me the screen and I'll have two options by Friday."
+          }
+        ],
+        "match": null,
+        "matchTip": null,
+        "unmatch": null,
+        "unmatchLabel": null
+      },
+      {
+        "id": "c450b6e8-00c9-5912-bdcc-7d9be81c8981",
+        "number": 1,
+        "name": "Sam Lee",
+        "label": "Sam Lee",
+        "initials": "SL",
+        "tint": 1,
+        "isYou": false,
+        "talkLabel": "9:05",
+        "sharePct": 28,
+        "lines": 5,
+        "isShort": false,
+        "samples": [
+          {
+            "startMs": 828000,
+            "endMs": 835000,
+            "text": "Next one is the onboarding drop-off. Mara, you had numbers?"
+          },
+          {
+            "startMs": 892000,
+            "endMs": 901000,
+            "text": "Good. Dev makes the change, and we test both lines of copy next week."
+          }
+        ],
+        "match": "matched",
+        "matchTip": "Recognised from Sam's voice profile",
+        "unmatch": null,
+        "unmatchLabel": null
+      },
+      {
+        "id": "f81b910d-3bcb-575e-bb2d-256e80e2e266",
+        "number": 2,
+        "name": null,
+        "label": "Speaker 2",
+        "initials": "2",
+        "tint": 2,
+        "isYou": false,
+        "talkLabel": "7:52",
+        "sharePct": 25,
+        "lines": 4,
+        "isShort": false,
+        "samples": [
+          {
+            "startMs": 843000,
+            "endMs": 852000,
+            "text": "Most of them leave on the microphone prompt, before we've said why we need it."
+          },
+          {
+            "startMs": 906000,
+            "endMs": 914000,
+            "text": "I'll book five usability sessions for Tuesday."
+          }
+        ],
+        "match": null,
+        "matchTip": null,
+        "unmatch": null,
+        "unmatchLabel": null
+      },
+      {
+        "id": "9e5f66df-f984-5aae-ad95-da177408ecea",
+        "number": 3,
+        "name": "Lena Fischer",
+        "label": "Lena Fischer",
+        "initials": "LF",
+        "tint": 3,
+        "isYou": true,
+        "talkLabel": "3:18",
+        "sharePct": 10,
+        "lines": 1,
+        "isShort": false,
+        "samples": [
+          {
+            "startMs": 870000,
+            "endMs": 880000,
+            "text": "We'd need new copy for the line above the button, though."
+          },
+          {
+            "startMs": 914000,
+            "endMs": 922000,
+            "text": "Second thing: the Markdown download drops the timestamps."
+          }
+        ],
+        "match": "matched",
+        "matchTip": "Recognised from Lena's voice profile",
+        "unmatch": "me",
+        "unmatchLabel": "Not me"
+      }
+    ],
+    "timeline": [
+      {
+        "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981",
+        "startMs": 828000,
+        "startLabel": "00:13:48",
+        "endMs": 835000
+      },
+      {
+        "speakerId": "f81b910d-3bcb-575e-bb2d-256e80e2e266",
+        "startMs": 835000,
+        "startLabel": "00:13:55",
+        "endMs": 861000
+      },
+      {
+        "speakerId": "9e5f66df-f984-5aae-ad95-da177408ecea",
+        "startMs": 861000,
+        "startLabel": "00:14:21",
+        "endMs": 880000
+      },
+      {
+        "speakerId": "4aca6d44-7a3a-5785-9d91-b967b6c08603",
+        "startMs": 880000,
+        "startLabel": "00:14:40",
+        "endMs": 892000
+      },
+      {
+        "speakerId": "c450b6e8-00c9-5912-bdcc-7d9be81c8981",
+        "startMs": 892000,
+        "startLabel": "00:14:52",
+        "endMs": 906000
+      },
+      {
+        "speakerId": "f81b910d-3bcb-575e-bb2d-256e80e2e266",
+        "startMs": 906000,
+        "startLabel": "00:15:06",
+        "endMs": 914000
+      },
+      {
+        "speakerId": "9e5f66df-f984-5aae-ad95-da177408ecea",
+        "startMs": 914000,
+        "startLabel": "00:15:14",
+        "endMs": 930000
+      }
+    ],
+    "matchNote": "You're named here from your voice profile. Wrong?"
+  },
+  "access": "viewer",
+  "ownerName": "Sam Lee",
+  "sharingLabel": null,
+  "sharedLabel": "Shared 4 Dec",
+  "canDownloadAudio": false,
+  "webhooks": null,
+  "summary": {
+    "state": "none",
+    "stateLabel": "No summary yet",
+    "stateDetail": null,
+    "partsDone": null,
+    "partsTotal": null,
+    "pollAfterMs": null,
+    "template": null,
+    "notSure": null,
+    "regenerating": null,
+    "editedLabel": null,
+    "madeLabel": null,
+    "olderTemplateVersion": false,
+    "error": null,
+    "canSetUp": false,
+    "overview": null,
+    "sections": [],
+    "markdown": null,
+    "copyText": null,
+    "details": null,
+    "suggestedTitle": null,
+    "transcriptChanged": false,
+    "tags": null
+  },
+  "cleanup": {
+    "state": "none",
+    "mode": null,
+    "defaultMode": "light",
+    "openIn": "clean",
+    "pillLabel": "Not cleaned up",
+    "progress": null,
+    "banner": null,
+    "card": null,
+    "failedParts": [],
+    "modes": [
+      {
+        "id": "verbatim",
+        "label": "Verbatim",
+        "description": "Every word kept. Fixes punctuation, casing and vocabulary words.",
+        "isDefault": false
+      },
+      {
+        "id": "light",
+        "label": "Light",
+        "description": "Also removes fillers (um, uh, you know), repeats and false starts. Adds paragraphs.",
+        "isDefault": true
+      },
+      {
+        "id": "polished",
+        "label": "Polished",
+        "description": "Also smooths broken sentences and grammar. Never adds facts or changes what was said.",
+        "isDefault": false
+      }
+    ],
+    "segments": null
+  },
+  "canCorrect": false,
+  "correctWaitLabel": null,
+  "transcription": {
+    "state": "none",
+    "progressPct": null,
+    "queuePosition": null,
+    "statusLabel": null,
+    "errorLabel": null,
+    "modelLabel": null,
+    "whereLabel": null,
+    "modelNote": null,
+    "canRetry": false
+  }
+}
