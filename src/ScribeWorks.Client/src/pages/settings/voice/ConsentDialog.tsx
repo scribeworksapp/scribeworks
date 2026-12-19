@@ -1,13 +1,15 @@
 import { consentParts } from '@scribeworks/core';
 import { useState } from 'react';
 import { giveConsent } from '../../../api/voiceProfile';
-import type { VoiceConsent } from '../../../api/voiceProfileTypes';
+import type { SharedVoiceView, VoiceConsent } from '../../../api/voiceProfileTypes';
 import { Dialog } from '../../../components/Dialog';
 import { ExternalLinkIcon, LockIcon } from '../../../components/icons';
 import { LawLink } from './LawLink';
 
 export type ConsentDialogProps = {
   consent: VoiceConsent;
+  // The choice to be named in colleagues' recordings; null when there is none to offer. Not used here yet.
+  shared: SharedVoiceView | null;
   onAgreed: (consentId: string) => void;
   onClose: () => void;
 };

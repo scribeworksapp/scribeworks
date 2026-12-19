@@ -235,6 +235,7 @@ export function VoiceProfileScreen() {
       {page && consenting ? (
         <ConsentSheet
           consent={page.consent}
+          shared={page.shared}
           onAgreed={(consentId) => {
             setConsenting(false);
             router.push(`/voice-profile-read?consentId=${encodeURIComponent(consentId)}`);

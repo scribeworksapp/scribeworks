@@ -32,6 +32,12 @@ export const voiceOpenValues: OpenValueRow[] = [
     read: (reply) => client(reply).page(),
   },
   {
+    field: 'SharedVoiceView.state',
+    golden: 'voice-profiles/voice-profile-page-ready-shared-everyone.json',
+    path: ['shared', 'state'],
+    read: (reply) => client(reply).page(),
+  },
+  {
     field: 'VoicePlace.kind',
     golden: pageGolden,
     path: ['places', 0, 'kind'],

@@ -9,6 +9,7 @@ import { VoiceNotice } from './states/VoiceNotice';
 
 export type ProfileStatusProps = {
   page: VoiceProfilePage;
+  onPage: (page: VoiceProfilePage) => void;
   onCreate: () => void;
   onTest: () => void;
   onRemake: () => void;
@@ -16,7 +17,15 @@ export type ProfileStatusProps = {
   onDelete: () => void;
 };
 
-function Body({ page, onCreate, onTest, onRemake, onReconsent, onDelete }: ProfileStatusProps) {
+function Body({
+  page,
+  onPage,
+  onCreate,
+  onTest,
+  onRemake,
+  onReconsent,
+  onDelete,
+}: ProfileStatusProps) {
   switch (page.state) {
     case 'off':
       return page.deletedLabel !== null ? (
@@ -35,6 +44,7 @@ function Body({ page, onCreate, onTest, onRemake, onReconsent, onDelete }: Profi
         <ReadyDetails
           page={page}
           profile={page.profile}
+          onPage={onPage}
           onTest={onTest}
           onRemake={onRemake}
           onDelete={onDelete}

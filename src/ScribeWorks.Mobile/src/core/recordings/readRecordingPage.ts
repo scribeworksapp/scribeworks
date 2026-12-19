@@ -2,6 +2,7 @@ import { known } from '../compat/known';
 import { readCleanup } from '../cleanup/readCleanup';
 import {
   speakerMatches,
+  speakerUnmatches,
   speakersSources,
   speakersStates,
   type SpeakersView,
@@ -21,9 +22,13 @@ export function readSpeakersView(view: SpeakersView): SpeakersView {
     ...view,
     state: known(speakersStates, view.state),
     source: view.source === null ? null : known(speakersSources, view.source),
+    matchNote: view.matchNote ?? null,
     rows: view.rows.map((row) => ({
       ...row,
       match: row.match === null ? null : known(speakerMatches, row.match),
+      matchTip: row.matchTip ?? null,
+      unmatch: row.unmatch ? known(speakerUnmatches, row.unmatch) : null,
+      unmatchLabel: row.unmatchLabel ?? null,
     })),
   };
 }
