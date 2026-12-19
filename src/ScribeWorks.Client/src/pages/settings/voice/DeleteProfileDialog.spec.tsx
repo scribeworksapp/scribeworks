@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { VoiceProfilePage } from '../../../api/voiceProfileTypes';
+import { sharedEveryone, sharedOwn } from '../../../test-support/sharedVoiceFixtures';
 import { DeleteProfileDialog } from './DeleteProfileDialog';
 
 const golden = (name: string) =>
@@ -129,4 +130,54 @@ test('Delete_Cancel_ShouldCloseWithoutCalling', async ({ mount, page }) => {
 
   await expect.poll(() => closed).toBe(1);
   expect(requests).toBe(0);
+});
+
+test('Delete_WhenNamed_ShouldOfferTheTickOffAndSendRemoveNamesOnlyWhenTicked', async ({
+  mount,
+  page,
+}) => {
+  const urls: string[] = [];
+  await page.route('**/api/voice-profile**', (route) => {
+    urls.push(route.request().url());
+    return route.fulfill({ json: none });
+  });
+  const named = { ...ready, shared: sharedEveryone };
+  await mount(<DeleteProfileDialog page={named} onDone={noop} onClose={noop} />);
+
+  const tick = page.getByRole('checkbox', { name: /Also take my name off the 14 recordings/ });
+  await expect(tick).not.toBeChecked();
+  await tick.check();
+  await confirmButton(page).click();
+
+  await expect.poll(() => urls.length).toBe(1);
+  expect(new URL(urls[0]).search).toBe('?removeNames=true');
+});
+
+test('Delete_WhenNamedButNotTicked_ShouldSendNoRemoveNames', async ({ mount, page }) => {
+  const urls: string[] = [];
+  await page.route('**/api/voice-profile**', (route) => {
+    urls.push(route.request().url());
+    return route.fulfill({ json: none });
+  });
+  await mount(
+    <DeleteProfileDialog
+      page={{ ...ready, shared: sharedEveryone }}
+      onDone={noop}
+      onClose={noop}
+    />,
+  );
+
+  await confirmButton(page).click();
+
+  await expect.poll(() => urls.length).toBe(1);
+  expect(new URL(urls[0]).search).toBe('');
+});
+
+test('Delete_WhenNobodyNamedThem_ShouldNotOfferTheTick', async ({ mount, page }) => {
+  await mount(
+    <DeleteProfileDialog page={{ ...ready, shared: sharedOwn }} onDone={noop} onClose={noop} />,
+  );
+
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
 });
