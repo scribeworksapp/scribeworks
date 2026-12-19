@@ -118,6 +118,7 @@ export const ConsentSheet: FC<ConsentSheetProps> = ({ consent, shared, onAgreed,
     setFailure(null);
   };
   const sharing = everyone && shared !== null ? shared.consent : null;
+  const shown = sharing ?? consent;
 
   const agree = async () => {
     if (!ready || sending) return;
@@ -202,8 +203,8 @@ export const ConsentSheet: FC<ConsentSheetProps> = ({ consent, shared, onAgreed,
           ))
         )}
         <View style={styles.links}>
-          {link('Voice profiles and the law', consent.lawUrl)}
-          {consent.policyUrl ? link('Retention policy', consent.policyUrl) : null}
+          {link('Voice profiles and the law', shown.lawUrl)}
+          {shown.policyUrl ? link('Retention policy', shown.policyUrl) : null}
         </View>
 
         {sharing ? (

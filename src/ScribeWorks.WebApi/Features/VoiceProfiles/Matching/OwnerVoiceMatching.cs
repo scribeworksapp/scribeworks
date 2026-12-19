@@ -53,17 +53,10 @@ public sealed partial class OwnerVoiceMatching(
         var owner = await OwnerAsync(userId);
         var colleagues = await ColleaguesAsync(recordingId, userId);
         var live = Live(await SpeakersOfAsync(recordingId));
-        var byNumber = ByNumber(numberOfCluster, voices);
+        var byNumber = OfLive(ByNumber(numberOfCluster, voices), live);
         var matchable = colleagues.Select(c => c.UserId).ToHashSet();
-        // Without voices there is nothing to judge a colleague's earlier match by.
-        var decision = byNumber.Count == 0
-            ? new SharedDecision(new OwnerDecision(null, VoiceMatch.None, null), [])
-            : SharedMatcher.Decide(byNumber, owner.Profile?.Print, colleagues, ChangeableNumbers(live, matchable));
-        if (byNumber.Count > 0)
-        {
-            MatchApplier.ApplyColleagues(live, decision.Colleagues, matchable, colleagues.FirstOrDefault()?.ModelSha);
-        }
-
+        var decision = SharedMatcher.Decide(byNumber, owner.Profile?.Print, colleagues, ChangeableNumbers(live, matchable));
+        MatchApplier.ApplyColleagues(live, decision.Colleagues, matchable, colleagues.FirstOrDefault()?.ModelSha);
         ApplyOwner(live, owner, decision.Owner);
         await db.SaveChangesAsync();
     }
@@ -129,7 +122,8 @@ public sealed partial class OwnerVoiceMatching(
             return null;
         }
 
-        var before = Live(await SpeakersOfAsync(recordingId));
+        var allBefore = await SpeakersOfAsync(recordingId);
+        var before = Live(allBefore);
         var turnsBefore = await TurnsOfAsync(recordingId, ct);
         if (before.Count == 0)
         {
@@ -147,22 +141,25 @@ public sealed partial class OwnerVoiceMatching(
             return null;
         }
 
-        var seen = before.ToDictionary(s => s.Id, Fingerprint);
+        var seen = before.ToDictionary(s => s.Id, s => Fingerprint(s, allBefore));
 
         // The reader took a while: read everything again, and leave alone what the person or a replace changed meanwhile.
         db.ChangeTracker.Clear();
-        var live = Live(await SpeakersOfAsync(recordingId));
+        var all = await SpeakersOfAsync(recordingId);
+        var live = Live(all);
         if (await TurnsOfAsync(recordingId, ct) != turnsBefore)
         {
             return null;
         }
 
-        var unchanged = live.Where(s => seen.TryGetValue(s.Id, out var was) && was == Fingerprint(s)).ToList();
+        // Speakers that are no longer live take no part, but one that is live and was changed still counts in the scores.
+        voices = OfLive(voices, live);
+        var unchanged = live.Where(s => seen.TryGetValue(s.Id, out var was) && was == Fingerprint(s, all)).ToList();
         var owner = await OwnerAsync(recording.UserId);
         var colleagues = await ColleaguesAsync(recordingId, recording.UserId, ct);
         var matchable = colleagues.Select(c => c.UserId).ToHashSet();
         var decision = SharedMatcher.Decide(voices, owner.Profile?.Print, colleagues, ChangeableNumbers(unchanged, matchable));
-        var changeBefore = unchanged.ToDictionary(s => s.Id, Fingerprint);
+        var changeBefore = unchanged.ToDictionary(s => s.Id, s => Fingerprint(s, all));
 
         MatchApplier.ApplyColleagues(unchanged, decision.Colleagues, matchable, colleagues.FirstOrDefault()?.ModelSha);
         if (hint != null && unchanged.Any(s => s.Number == hint.Number && s.VoiceUserId == null) && (hint.Kind == VoiceMatch.Suggested || CanJudge(hint, voices, owner)))
@@ -170,7 +167,7 @@ public sealed partial class OwnerVoiceMatching(
             ApplyOwner(unchanged, owner, HintedDecision(hint, voices, owner, decision));
         }
 
-        if (unchanged.All(s => changeBefore[s.Id] == Fingerprint(s)))
+        if (unchanged.All(s => changeBefore[s.Id] == Fingerprint(s, all)))
         {
             return null;
         }
@@ -215,7 +212,15 @@ public sealed partial class OwnerVoiceMatching(
     private static HashSet<int> ChangeableNumbers(IEnumerable<Speaker> live, IReadOnlySet<Guid> matchable)
         => live.Where(s => MatchApplier.MayBeTaken(s, matchable)).Select(s => s.Number).ToHashSet();
 
-    private static string Fingerprint(Speaker s) => $"{s.Id}|{s.Number}|{s.Name}|{s.VoiceMatch}|{s.VoiceScore}|{s.VoiceModelSha}|{s.VoiceUserId}";
+    // A speaker as the check saw it, with the speakers merged into it: a merge changes the target's turns, not its row.
+    private static string Fingerprint(Speaker s, IEnumerable<Speaker> all)
+        => $"{s.Id}|{s.Number}|{s.Name}|{s.VoiceMatch}|{s.VoiceScore}|{s.VoiceModelSha}|{s.VoiceUserId}|{string.Join(',', all.Where(m => m.MergedIntoId == s.Id).Select(m => m.Id).Order())}";
+
+    private static Dictionary<int, ClusterVoice> OfLive(IReadOnlyDictionary<int, ClusterVoice> voices, IEnumerable<Speaker> live)
+    {
+        var numbers = live.Select(s => s.Number).ToHashSet();
+        return voices.Where(v => numbers.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value);
+    }
 
     private async Task<string> TurnsOfAsync(Guid recordingId, CancellationToken ct)
     {

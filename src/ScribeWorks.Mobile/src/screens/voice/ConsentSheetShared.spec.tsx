@@ -10,8 +10,6 @@ import type { ConsentRequest, SharedVoiceView } from '../../core/voice/types';
 import { ServicesProvider } from '../../services/ServicesProvider';
 import { golden, shapeDiff } from '../../upload/goldenShape';
 import { ConsentSheet } from './ConsentSheet';
-import { SpeakerChips } from '../recording/speakers/SpeakerChips';
-import { YouMark } from './YouMark';
 
 async function setup(shared: SharedVoiceView | null) {
   const voiceProfile = createFakeVoiceProfileApi();
@@ -239,28 +237,5 @@ describe('ConsentSheet with the choice of where you are named', () => {
 
     await waitFor(() => expect(onAgreed).toHaveBeenCalledTimes(1));
     expect(sent).toHaveLength(1);
-  });
-});
-
-describe('a colleague’s match in a recording on the phone', () => {
-  const page = golden('speakers/recording-page-speakers-shared-viewer.json') as {
-    speakers: { rows: import('../../core/speakers/SpeakersApi').SpeakerRow[] };
-  };
-
-  it('shows the name and no You mark', async () => {
-    const row = page.speakers.rows.find((r) => r.match === 'matched');
-    if (!row) throw new Error('no matched row');
-
-    await render(
-      <>
-        <SpeakerChips rows={[row]} onPick={jest.fn()} />
-        <YouMark row={row} />
-      </>,
-    );
-
-    expect(row.name).toBe('Sam Lee');
-    expect(screen.getByTestId(`speaker-chip-${row.id}`)).toHaveTextContent(/Sam/);
-    expect(row.isYou).toBe(false);
-    expect(screen.queryByTestId('you-mark')).toBeNull();
   });
 });

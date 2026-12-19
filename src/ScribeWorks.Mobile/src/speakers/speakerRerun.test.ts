@@ -232,12 +232,17 @@ describe('speakerRerun', () => {
     expect(((await repo.get(id)) as LocalRecording).speakers?.owner).toEqual(owner);
   });
   it("a colleague's name on the server's page is never sent as a name typed on the phone", async () => {
-    const { id, rerun, api } = await setup({ serverId: 'server-9' });
-    const page = golden('speakers/recording-page-speakers-shared-viewer.json') as {
-      speakers: { rows: { name: string | null; match: string | null }[] };
+    const { id, rerun, api, speakersApi } = await setup({ serverId: 'server-9' });
+    const page = golden('speakers/recording-page-speakers-shared-owner.json') as {
+      speakers: { rows: { name: string | null; unmatch: string | null }[] };
     };
-    const colleague = page.speakers.rows.find((r) => r.match === 'matched')?.name;
-    expect(colleague).toBe('Sam Lee');
+    const colleague = page.speakers.rows.find((r) => r.unmatch === 'them')?.name;
+    expect(colleague).toBe('Lena Fischer');
+    const asked: string[] = [];
+    speakersApi.get = async (serverId) => {
+      asked.push(serverId);
+      return page as never;
+    };
 
     await rerun.rerun(id, 3);
 
@@ -245,6 +250,8 @@ describe('speakerRerun', () => {
     expect(names).toHaveLength(3);
     expect(names.every((n) => ['Ann', 'Bo', 'Cy', 'Di'].includes(n))).toBe(true);
     expect(names).not.toContain(colleague);
+    expect(asked).toEqual([]);
+    expect(speakersApi.calls).toEqual([]);
   });
 
   it('a server-path rerun sends no names at all', async () => {
