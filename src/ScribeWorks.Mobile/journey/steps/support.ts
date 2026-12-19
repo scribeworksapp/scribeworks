@@ -38,13 +38,19 @@ function withoutMissing(golden: unknown, reply: unknown, paths: readonly string[
 // expectShape for a recording page. Only against an older server may the fields above be missing; one that is sent is checked.
 export function expectPageShape(context: JourneyContext, golden: unknown): void {
   const reply = context.lastReply();
-  expectShape(reply, context.olderServer ? withoutMissing(golden, reply, NEWER_PAGE_FIELDS) : golden);
+  expectShape(
+    reply,
+    context.olderServer ? withoutMissing(golden, reply, NEWER_PAGE_FIELDS) : golden,
+  );
 }
 
 // expectShape for a summary card read by itself, with the same older-server allowance.
 export function expectCardShape(context: JourneyContext, golden: unknown): void {
   const reply = context.lastReply();
-  expectShape(reply, context.olderServer ? withoutMissing(golden, reply, NEWER_CARD_FIELDS) : golden);
+  expectShape(
+    reply,
+    context.olderServer ? withoutMissing(golden, reply, NEWER_CARD_FIELDS) : golden,
+  );
 }
 
 // What an earlier step left, or a skipped step when it left nothing.
