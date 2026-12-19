@@ -41,6 +41,13 @@ public static class MatchApplier
             return;
         }
 
+        // The owner takes the row over from a colleague: their match and the name it gave go.
+        if (speaker.VoiceUserId != null)
+        {
+            DropMatchName(speaker, ownerName);
+            speaker.VoiceUserId = null;
+        }
+
         var kind = target.Kind;
         var mayBeMatched = !confirmedExists && (string.IsNullOrWhiteSpace(speaker.Name) || speaker.VoiceMatch == VoiceMatch.Matched);
         if (kind == VoiceMatch.Matched && !mayBeMatched)
@@ -77,15 +84,13 @@ public static class MatchApplier
             DropMatchName(speaker, ownerName);
         }
 
-        speaker.VoiceMatch = VoiceMatch.None;
-        speaker.VoiceScore = null;
-        speaker.VoiceModelSha = null;
+        speaker.ClearVoice();
     }
 
-    // A match gave the owner's name; it goes with the match. A name that is anything else stays.
+    // A match gave the owner's name, or a colleague's; it goes with the match. A name that is anything else stays.
     private static void DropMatchName(Speaker speaker, string ownerName)
     {
-        if (string.Equals(speaker.Name, ownerName, StringComparison.Ordinal))
+        if (speaker.VoiceUserId != null || string.Equals(speaker.Name, ownerName, StringComparison.Ordinal))
         {
             speaker.Name = null;
         }

@@ -440,6 +440,15 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<bool>("SharedMatchingEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("SharedMatchingPlaces")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
                     b.Property<string>("SignUpMode")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
@@ -462,6 +471,8 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
 
                     b.ToTable("ServerSettings", t =>
                         {
+                            t.HasCheckConstraint("CK_ServerSettings_SharedMatchingPlaces_Length", "length(\"SharedMatchingPlaces\") <= 4000");
+
                             t.HasCheckConstraint("CK_ServerSettings_VoicePolicyUrl_Length", "length(\"VoicePolicyUrl\") <= 500");
 
                             t.HasCheckConstraint("CK_ServerSettings_VoiceUnusedMonths", "\"VoiceUnusedMonths\" BETWEEN 1 AND 24");
@@ -475,6 +486,7 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                             CloudSpeechAllowed = false,
                             ImproveTranscriptionEnabled = true,
                             ServerTranscriptionEnabled = false,
+                            SharedMatchingEnabled = false,
                             VoiceProfilesEnabled = false,
                             VoiceUnusedMonths = 12
                         });
@@ -1410,9 +1422,14 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     b.Property<double?>("VoiceScore")
                         .HasColumnType("double precision");
 
+                    b.Property<Guid?>("VoiceUserId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("MergedIntoId");
+
+                    b.HasIndex("VoiceUserId");
 
                     b.HasIndex("RecordingId", "Number")
                         .IsUnique();
@@ -1920,6 +1937,31 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     b.ToTable("PhoneVoiceCopies");
                 });
 
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.VoiceProfiles.Data.VoiceDecline", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("At")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("RecordingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("RecordingId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("VoiceDeclines");
+                });
+
             modelBuilder.Entity("ScribeWorks.WebApi.Features.VoiceProfiles.Data.VoiceEnrolmentChunk", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1987,9 +2029,21 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .HasMaxLength(35)
                         .HasColumnType("character varying(35)");
 
+                    b.Property<string>("Places")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
                     b.Property<string>("PolicyUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<string>("SharedHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SharedVersion")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<string>("SignedName")
                         .HasMaxLength(200)
@@ -2005,6 +2059,12 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     b.ToTable("VoiceEvents", t =>
                         {
                             t.HasCheckConstraint("CK_VoiceEvents_Client_Length", "length(\"Client\") <= 80");
+
+                            t.HasCheckConstraint("CK_VoiceEvents_Places_Length", "length(\"Places\") <= 4000");
+
+                            t.HasCheckConstraint("CK_VoiceEvents_SharedHash_Length", "length(\"SharedHash\") <= 64");
+
+                            t.HasCheckConstraint("CK_VoiceEvents_SharedVersion_Length", "length(\"SharedVersion\") <= 40");
                         });
                 });
 
@@ -2036,6 +2096,9 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     b.Property<byte[]>("Print")
                         .IsRequired()
                         .HasColumnType("bytea");
+
+                    b.Property<Guid?>("SharedConsentId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("SpeechMs")
                         .HasColumnType("integer");
@@ -2566,6 +2629,11 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                         .HasForeignKey("RecordingId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("VoiceUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.Summaries.Data.LlmSettingsRow", b =>
@@ -2646,6 +2714,21 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.Transcription.Data.CloudSpeechConsent", b =>
                 {
+                    b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.VoiceProfiles.Data.VoiceDecline", b =>
+                {
+                    b.HasOne("ScribeWorks.WebApi.Features.Recordings.Data.Recording", null)
+                        .WithMany()
+                        .HasForeignKey("RecordingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("ScribeWorks.WebApi.Features.Accounts.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
