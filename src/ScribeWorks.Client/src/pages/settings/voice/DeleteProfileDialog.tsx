@@ -4,7 +4,7 @@ import type { VoiceProfilePage } from '../../../api/voiceProfileTypes';
 import { Dialog } from '../../../components/Dialog';
 import { TrashIcon } from '../../../components/icons';
 import { ApiError } from '../../../api/client';
-import { RemoveNamesTick } from './profile/GoBackDialog';
+import { RemoveNamesTick } from './profile/RemoveNamesTick';
 
 export type DeleteProfileDialogProps = {
   page: VoiceProfilePage;

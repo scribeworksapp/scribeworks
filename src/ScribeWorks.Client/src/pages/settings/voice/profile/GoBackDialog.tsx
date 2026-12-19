@@ -1,8 +1,9 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { ownOnly } from '../../../../api/voiceProfile';
 import { ApiError } from '../../../../api/client';
 import type { SharedNamedView, VoiceProfilePage } from '../../../../api/voiceProfileTypes';
 import { Dialog } from '../../../../components/Dialog';
+import { RemoveNamesTick } from './RemoveNamesTick';
 
 export type GoBackDialogProps = {
   named: SharedNamedView | null;
@@ -13,37 +14,6 @@ export type GoBackDialogProps = {
 
 const OFF = 'Voice profiles were turned off on this server.';
 const FAILED = "Couldn't go back to your recordings only. Try again.";
-
-// The tick that takes the person's name off the recordings where they were matched. The label is the server's.
-export function RemoveNamesTick({
-  named,
-  ticked,
-  onChange,
-}: {
-  named: SharedNamedView;
-  ticked: boolean;
-  onChange: (ticked: boolean) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="flex items-start gap-2 text-meta text-ink-dim">
-      <input
-        id={id}
-        type="checkbox"
-        className="brand-checkbox mt-0.5"
-        checked={ticked}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      <label htmlFor={id} className="grid gap-0.5">
-        <span className="text-ink">{named.removeLabel}</span>
-        <span className="text-ink-muted">
-          You become "Speaker 2" there again. Names someone typed by hand stay, and so do summaries
-          already written.
-        </span>
-      </label>
-    </div>
-  );
-}
 
 // W8: asks before the person goes back to My recordings only. The tick is off to begin with and is there only when
 // the server says they have been named.
