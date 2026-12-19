@@ -12,4 +12,9 @@ public enum VoiceEventKind
     RemovedWithAccount,
     SwitchedOn,
     SwitchedOff,
+    SharedConsented,
+    SharedStopped,
+    SharedSwitchedOn,
+    SharedSwitchedOff,
+    SharedPlacesChanged,
 }

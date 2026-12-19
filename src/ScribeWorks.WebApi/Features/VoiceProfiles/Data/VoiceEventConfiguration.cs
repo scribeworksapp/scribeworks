@@ -18,6 +18,15 @@ public sealed class VoiceEventConfiguration : IEntityTypeConfiguration<VoiceEven
         voiceEvent.Property(e => e.ConsentVersion).HasMaxLength(VoiceEvent.CONSENT_VERSION_MAX);
         voiceEvent.Property(e => e.ConsentHash).HasMaxLength(VoiceEvent.CONSENT_HASH_LENGTH);
         voiceEvent.Property(e => e.PolicyUrl).HasMaxLength(VoiceEvent.POLICY_URL_MAX);
-        voiceEvent.ToTable(table => table.HasCheckConstraint("CK_VoiceEvents_Client_Length", $"length(\"Client\") <= {VoiceEvent.CLIENT_MAX}"));
+        voiceEvent.Property(e => e.SharedVersion).HasMaxLength(VoiceEvent.CONSENT_VERSION_MAX);
+        voiceEvent.Property(e => e.SharedHash).HasMaxLength(VoiceEvent.CONSENT_HASH_LENGTH);
+        voiceEvent.Property(e => e.Places).HasMaxLength(VoiceEvent.PLACES_MAX);
+        voiceEvent.ToTable(table =>
+        {
+            table.HasCheckConstraint("CK_VoiceEvents_Client_Length", $"length(\"Client\") <= {VoiceEvent.CLIENT_MAX}");
+            table.HasCheckConstraint("CK_VoiceEvents_SharedVersion_Length", $"length(\"SharedVersion\") <= {VoiceEvent.CONSENT_VERSION_MAX}");
+            table.HasCheckConstraint("CK_VoiceEvents_SharedHash_Length", $"length(\"SharedHash\") <= {VoiceEvent.CONSENT_HASH_LENGTH}");
+            table.HasCheckConstraint("CK_VoiceEvents_Places_Length", $"length(\"Places\") <= {VoiceEvent.PLACES_MAX}");
+        });
     }
 }

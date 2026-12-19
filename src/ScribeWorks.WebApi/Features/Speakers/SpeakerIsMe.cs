@@ -29,12 +29,12 @@ public class SpeakerIsMe(ISpeakerGuard guard, AppDbContext db) : ISpeakerIsMe
             var ownerName = (await db.Users.AsNoTracking().SingleAsync(u => u.Id == recording.UserId)).Name;
             foreach (var other in speakers.Where(s => s.Id != speakerId && s.VoiceMatch is VoiceMatch.Matched or VoiceMatch.Confirmed))
             {
-                if (string.Equals(other.Name?.Trim(), ownerName.Trim(), StringComparison.OrdinalIgnoreCase))
+                if (other.VoiceUserId != null || string.Equals(other.Name?.Trim(), ownerName.Trim(), StringComparison.OrdinalIgnoreCase))
                 {
                     other.Name = null;
                 }
 
-                Clear(other);
+                other.ClearVoice();
             }
 
             speaker.Name = ownerName;
@@ -52,13 +52,7 @@ public class SpeakerIsMe(ISpeakerGuard guard, AppDbContext db) : ISpeakerIsMe
 
         speaker.VoiceScore = null;
         speaker.VoiceModelSha = null;
+        speaker.VoiceUserId = null;
         await db.SaveChangesAsync();
-    }
-
-    private static void Clear(Speaker speaker)
-    {
-        speaker.VoiceMatch = VoiceMatch.None;
-        speaker.VoiceScore = null;
-        speaker.VoiceModelSha = null;
     }
 }
