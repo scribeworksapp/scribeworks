@@ -98,6 +98,7 @@ export function ConsentDialog({ consent, shared, onAgreed, onClose }: ConsentDia
             onAgreed={setSharedAgreed}
             onLivesOutside={setLivesOutside}
             leadTicks={agreeTick}
+            residenceHelp={shared.consent.residenceHelp}
           />
         ) : (
           <>

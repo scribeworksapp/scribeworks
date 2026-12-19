@@ -14,9 +14,11 @@ export type SharedConsentBodyProps = {
   onLivesOutside: (livesOutside: boolean) => void;
   // Ticks that come before the shared ones (W5's "making and keeping my voice print").
   leadTicks?: ReactNode;
+  // The line under the residence tick. Only W5 has one: there the other choice is right above.
+  residenceHelp?: string;
 };
 
-// What W5 (Everyone's recordings) and W6 both show: the words, the links, the ticks and the help line.
+// What W5 (Everyone's recordings) and W6 both show: the words, the links, and the ticks.
 // Shared so the two dialogs can't drift apart.
 export function SharedConsentBody({
   block,
@@ -26,6 +28,7 @@ export function SharedConsentBody({
   onAgreed,
   onLivesOutside,
   leadTicks,
+  residenceHelp,
 }: SharedConsentBodyProps) {
   return (
     <>
@@ -42,7 +45,7 @@ export function SharedConsentBody({
         label={block.residenceLabel}
         checked={livesOutside}
         onChange={onLivesOutside}
-        help={block.residenceHelp}
+        help={residenceHelp}
       />
     </>
   );

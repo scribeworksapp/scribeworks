@@ -45,7 +45,7 @@ test('SharedConsent_ShouldShowTheServersWordsInOrder', async ({ mount, page }) =
   const at = words.map((w) => text.replace(/\s+/g, ' ').indexOf(w.replace(/\s+/g, ' ')));
   expect(at.every((i) => i >= 0)).toBe(true);
   expect(at).toEqual([...at].sort((a, b) => a - b));
-  await expect(page.getByText(sharedConsent.residenceHelp, { exact: true })).toBeVisible();
+  await expect(page.getByText(sharedConsent.residenceHelp, { exact: true })).toHaveCount(0);
   const law = page.getByRole('link', { name: 'Voice profiles and the law', exact: true });
   await expect(law).toHaveAttribute('href', sharedConsent.lawUrl);
   await expect(
