@@ -98,8 +98,16 @@ public class McpGatewayAgentTests : McpGatewayAgentFixture
     [Test]
     public async Task Gateway_WhenMappedPersonIsNotApproved_Should403()
     {
+        await TestUsers.ApprovedAsync(MappedEmail);
+        var (_, bearer, _) = await ConnectAsync(MappedEmail);
         await TestUsers.RejectedAsync(MappedEmail);
-        using var response = await PostInitializeAsync("/mcp", WithAgentHeader(MappedAgent));
+        using var response = await PostInitializeAsync(
+            "/mcp",
+            request =>
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+                WithAgentHeader(MappedAgent)(request);
+            });
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -108,10 +116,17 @@ public class McpGatewayAgentTests : McpGatewayAgentFixture
     public async Task Gateway_WhenAgentAccessIsOff_Should403()
     {
         await TestUsers.ApprovedAsync(MappedEmail);
+        var (_, bearer, _) = await ConnectAsync(MappedEmail);
         await UseAsync<IAgentAccessSwitch>(s => s.SetAsync(false));
         try
         {
-            using var response = await PostInitializeAsync("/mcp", WithAgentHeader(MappedAgent));
+            using var response = await PostInitializeAsync(
+                "/mcp",
+                request =>
+                {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+                    WithAgentHeader(MappedAgent)(request);
+                });
 
             response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         }

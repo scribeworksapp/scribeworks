@@ -56,7 +56,7 @@ public sealed class McpGatewaySettings
             var emailRaw = segment[(equals + 1)..].Trim();
             if (McpGatewayEmail.Parse(emailRaw) is not { } email)
             {
-                throw new InvalidOperationException($"{key} has an unusable email in pair \"{segment}\".");
+                throw new InvalidOperationException($"{key} has an unusable email for agent \"{name}\".");
             }
             if (!map.TryAdd(name, email))
             {

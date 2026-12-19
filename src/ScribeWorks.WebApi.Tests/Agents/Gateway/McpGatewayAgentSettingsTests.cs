@@ -40,6 +40,8 @@ public class McpGatewayAgentSettingsTests
         var error = Should.Throw<InvalidOperationException>(() =>
             new McpGatewaySettings(Config("meeting-router=not-an-email")));
         error.Message.ShouldContain(McpGatewaySettings.AgentsKey);
+        error.Message.ShouldContain("meeting-router");
+        error.Message.ShouldNotContain("not-an-email");
     }
 
     [Test]
