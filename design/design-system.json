@@ -1,0 +1,46 @@
+{
+  "name": "Rubric",
+  "tier": 0,
+  "tokens": "design/brand/tokens.css",
+  "themes": { "default": "system" },
+  "roles": {
+    "background": "--color-ground",
+    "foreground": "--color-ink",
+    "card": "--color-panel",
+    "border": "--color-edge",
+    "muted-foreground": "--color-ink-muted",
+    "primary": "--color-signal",
+    "primary-foreground": "--color-signal-ink",
+    "destructive": "--color-danger",
+    "success": "--color-ok",
+    "warning": "--color-wait",
+    "ring": "--color-signal",
+    "accent": "--color-signal-soft",
+    "accent-foreground": "--color-ink",
+    "font-body": "--font-sans",
+    "font-mono": "--font-mono"
+  },
+  "scales": {
+    "type": ["--text-meta"],
+    "space": [],
+    "radius": ["--radius-panel"],
+    "shadow": []
+  },
+  "logo": {
+    "mark": "design/brand/logo/mark.svg",
+    "mark-dark": "design/brand/logo/mark-dark.svg",
+    "lockup-light": "design/brand/logo/lockup-light.svg",
+    "lockup-dark": "design/brand/logo/lockup-dark.svg",
+    "mono": "design/brand/logo/mark-mono.svg",
+    "favicon": "design/brand/logo/favicon.svg"
+  },
+  "screens": {
+    "phone": ["src/ScribeWorks.Mobile/design-parity/screens.spec.ts-snapshots"],
+    "web": ["src/ScribeWorks.Client/src/design-parity/DesignParity.spec.tsx-snapshots"]
+  },
+  "app": {
+    "web": { "theme": "src/ScribeWorks.Client/src/index.css" },
+    "mobile": { "theme": "src/ScribeWorks.Mobile/src/theme" }
+  },
+  "ci": { "4.1": "mobile-checks", "4.2": "mobile-checks", "4.5": "playwright" }
+}
