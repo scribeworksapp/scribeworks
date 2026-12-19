@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JourneyContext } from '../Step';
-import { expectCardShape, expectPageShape } from './support';
+import { expectCardShape, expectPageShape, expectVoicePageShape } from './support';
 
 const page = { id: 'x', summary: { state: 'ready', tags: [] as unknown[] } };
 const given = (reply: unknown, olderServer = true) =>
@@ -32,6 +32,15 @@ describe('expectPageShape', () => {
     expect(tags('no')).toThrow(/summary\.tags/);
   });
 
+  it('expectPageShape_WhenAnOlderServerSendsNoMatchDetails_ShouldPassOnlyThere', () => {
+    const row = { id: 's1', matchTip: null, unmatch: null, unmatchLabel: null };
+    const golden = { speakers: { rows: [row], matchNote: null } };
+    const old = { speakers: { rows: [{ id: 's1' }, { id: 's2' }] } };
+    expect(() => expectPageShape(given(old), golden)).not.toThrow();
+    expect(() => expectPageShape(given(old, false), golden)).toThrow(/matchTip.*matchNote/);
+    expect(() => expectPageShape(given({ speakers: { rows: [{}] } }), golden)).toThrow(/id/);
+  });
+
   it('expectPageShape_WhenAnotherFieldIsMissing_ShouldFail', () => {
     expect(() => expectPageShape(given({ summary: { state: 'ready' } }), page)).toThrow(/id/);
   });
@@ -54,5 +63,14 @@ describe('expectCardShape', () => {
     expect(() => expectCardShape(given({ tags: [] }), { state: 'ready', tags: [] })).toThrow(
       /state/,
     );
+  });
+});
+
+describe('expectVoicePageShape', () => {
+  it('expectVoicePageShape_WhenTheSharedChoiceIsMissing_ShouldPassOnAnOlderServerOnly', () => {
+    const golden = { state: 'off', shared: null };
+    expect(() => expectVoicePageShape(given({ state: 'off' }), golden)).not.toThrow();
+    expect(() => expectVoicePageShape(given({ state: 'off' }, false), golden)).toThrow(/shared/);
+    expect(() => expectVoicePageShape(given({}), golden)).toThrow(/state/);
   });
 });

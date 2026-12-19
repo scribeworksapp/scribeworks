@@ -5,7 +5,7 @@ import webhooksSummary from '../../../contracts/webhooks/summary.json';
 import { expectShape } from '../shape';
 import { MissingInput } from '../skipped';
 import type { Step } from '../Step';
-import { expectRefused, expectSame } from './support';
+import { expectRefused, expectSame, expectVoicePageShape } from './support';
 
 // A server with the voice profile feature off: the page says so, and the phone's copy has no print.
 export const voiceProfileStep: Step = {
@@ -13,7 +13,7 @@ export const voiceProfileStep: Step = {
   async run(context) {
     if (!context.session.get()) throw new MissingInput('a signed-in session');
     const page = await context.clients.voiceProfile.page();
-    expectShape(context.lastReply(), pageOff);
+    expectVoicePageShape(context, pageOff);
     expectSame('state', page.state, 'off');
     const phone = await context.clients.voiceProfile.phoneProfile(null);
     expectShape(context.lastReply(), phoneOff);
