@@ -121,8 +121,10 @@ public sealed partial class OwnerVoiceMatching(
             return null;
         }
 
-        var hint = await HintOfAsync(recordingId);
-        if (hint == null && (await ColleaguesAsync(recordingId, recording.UserId, ct)).Count == 0)
+        // A replace may have matched the owner from the audio already; with colleagues to compare that is checked again (C5 rule 3).
+        var compared = (await ColleaguesAsync(recordingId, recording.UserId, ct)).Count > 0;
+        var hint = await HintOfAsync(recordingId) ?? (compared ? await MatchedOwnerOfAsync(recordingId) : null);
+        if (hint == null && !compared)
         {
             return null;
         }
@@ -163,7 +165,7 @@ public sealed partial class OwnerVoiceMatching(
         var changeBefore = unchanged.ToDictionary(s => s.Id, Fingerprint);
 
         MatchApplier.ApplyColleagues(unchanged, decision.Colleagues, matchable, colleagues.FirstOrDefault()?.ModelSha);
-        if (hint != null && unchanged.Any(s => s.Number == hint.Number && s.VoiceUserId == null))
+        if (hint != null && unchanged.Any(s => s.Number == hint.Number && s.VoiceUserId == null) && (hint.Kind == VoiceMatch.Suggested || CanJudge(hint, voices, owner)))
         {
             ApplyOwner(unchanged, owner, HintedDecision(hint, voices, owner, decision));
         }
@@ -197,6 +199,10 @@ public sealed partial class OwnerVoiceMatching(
         return new OwnerDecision(hint.Number, matched ? VoiceMatch.Matched : VoiceMatch.Suggested, score);
     }
 
+    // True when the server heard the speaker and has the print it was matched with. Without both, an earlier Matched owner stays.
+    private static bool CanJudge(StoredHint hint, IReadOnlyDictionary<int, ClusterVoice> voices, OwnerInfo owner)
+        => owner.Profile?.ModelSha == hint.ModelSha && voices.TryGetValue(hint.Number, out var voice) && OwnerMatcher.ScoreOf(voice.Print, owner.Profile.Print) != null;
+
     // The owner's own match, on the speakers no colleague holds.
     private static void ApplyOwner(IReadOnlyCollection<Speaker> live, OwnerInfo owner, OwnerDecision decision)
     {
@@ -222,12 +228,16 @@ public sealed partial class OwnerVoiceMatching(
         => (await shared.PrintsForAsync(recordingId, ownerId, ct)).Where(p => p.ModelSha == embedder.ModelSha).ToList();
 
     // The phone's hint, as it was stored: the first live speaker that is Suggested with a model sha.
-    private async Task<StoredHint?> HintOfAsync(Guid recordingId)
+    private Task<StoredHint?> HintOfAsync(Guid recordingId) => OwnersSpeakerAsync(recordingId, VoiceMatch.Suggested);
+
+    private Task<StoredHint?> MatchedOwnerOfAsync(Guid recordingId) => OwnersSpeakerAsync(recordingId, VoiceMatch.Matched);
+
+    private async Task<StoredHint?> OwnersSpeakerAsync(Guid recordingId, VoiceMatch kind)
     {
         var speaker = (await db.Speakers.AsNoTracking()
-            .Where(s => s.RecordingId == recordingId && s.MergedIntoId == null && s.RemovedAt == null && s.VoiceMatch == VoiceMatch.Suggested && s.VoiceModelSha != null)
+            .Where(s => s.RecordingId == recordingId && s.MergedIntoId == null && s.RemovedAt == null && s.VoiceMatch == kind && s.VoiceUserId == null && s.VoiceModelSha != null)
             .ToListAsync()).MinBy(s => s.Number);
-        return speaker is null ? null : new StoredHint(speaker.Number, speaker.VoiceScore ?? 0, speaker.VoiceModelSha!);
+        return speaker is null ? null : new StoredHint(speaker.Number, kind, speaker.VoiceScore ?? 0, speaker.VoiceModelSha!);
     }
 
     // The replace path's re-check: the server's own decision on the stored turns' voices. Matched when it picks the hinted
@@ -311,7 +321,7 @@ public sealed partial class OwnerVoiceMatching(
         return new OwnerInfo(name, VoiceProfileRules.IsUsable(state) && print != null ? new OwnerProfile(profile.ModelSha, print) : null);
     }
 
-    private sealed record StoredHint(int Number, double Score, string ModelSha);
+    private sealed record StoredHint(int Number, VoiceMatch Kind, double Score, string ModelSha);
 
     private sealed record OwnerProfile(string ModelSha, float[] Print);
 

@@ -270,6 +270,56 @@ public class SharedMatchingPhoneTests : VoicePhoneSpeakersFixture
     }
 
     [Test]
+    public async Task Replace_WhenAColleagueIsCloseToTheMatchedOwner_ShouldOnlySuggestTheOwner()
+    {
+        await SignedAsync("lena", LENA);
+        var (_, client, _) = await PersonAsync(withProfile: true);
+        await Voice.SetSharedAsync(false);
+        var id = await CreateAsync(client, "phone-shared-replace-close", hinted: false);
+        (await PutAudioAsync(client, id, new byte[2048])).EnsureSuccessStatusCode();
+        await Voice.SetSharedAsync(true);
+        var body = PutBody();
+        body["speakers"]!["owner"]!["modelSha"] = SpeakerModels.EMBEDDING_SHA;
+        body["speakers"]!["owner"]!["number"] = 3;
+        VoiceReader.Script(id.ToString("N"), (1, Quiet(101)), (2, Quiet(102)), (3, Voice5(SharedShapes.Blend((SAM, Strong), (LENA, Strong - 0.02)))));
+
+        (await PutPhoneSpeakersAsyncFor(client, id, body)).EnsureSuccessStatusCode();
+
+        var row = await WaitForMatchAsync(id, 3, VoiceMatch.Suggested);
+        row.Name.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Replace_WhenTheCheckHearsNoVoiceForTheMatchedOwner_ShouldLeaveThemMatched()
+    {
+        await SignedAsync("lena", LENA);
+        await SignedAsync("bob", BOB);
+        var (sam, client, _) = await PersonAsync(withProfile: true);
+        await Voice.SetSharedAsync(false);
+        var id = await CreateAsync(client, "phone-shared-replace-unheard", hinted: false);
+        (await PutAudioAsync(client, id, new byte[2048])).EnsureSuccessStatusCode();
+        await Voice.SetSharedAsync(true);
+        var body = PutBody();
+        body["speakers"]!["owner"]!["modelSha"] = SpeakerModels.EMBEDDING_SHA;
+        body["speakers"]!["owner"]!["number"] = 3;
+        VoiceReader.Script(id.ToString("N"), (1, Quiet(101)), (2, Quiet(102)), (3, Voice5(SharedShapes.Blend((SAM, Strong)))));
+        // The replace hears the owner; the check that follows hears only the other two.
+        Gate.AfterNextRead(() =>
+        {
+            VoiceReader.Script(id.ToString("N"), (1, Quiet(101)), (2, Quiet(102)));
+            return Task.CompletedTask;
+        });
+
+        (await PutPhoneSpeakersAsyncFor(client, id, body)).EnsureSuccessStatusCode();
+        await WaitForQueueToDrainAsync(client);
+
+        VoiceReader.Asked.Count(asked => asked == id.ToString("N")).ShouldBe(2);
+        var row = (await Voice.ReadSpeakerMatchesAsync(id)).Single(r => r.Number == 3);
+        row.VoiceMatch.ShouldBe(VoiceMatch.Matched);
+        row.Name.ShouldBe(NameOf(sam));
+    }
+
+    [Test]
     public async Task Replace_WithAHint_ShouldNeverChangeAColleaguesMatch()
     {
         var lena = await SignedAsync("lena", LENA);
