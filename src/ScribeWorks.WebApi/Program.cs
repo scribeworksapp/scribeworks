@@ -74,6 +74,7 @@ var app = builder.Build();
 // Read from app.Configuration, which holds every override by now.
 var proxySignIn = app.Services.GetRequiredService<ProxySignInSettings>();
 _ = app.Services.GetRequiredService<EntraProxySettings>();
+_ = app.Services.GetRequiredService<McpGatewaySettings>();
 var trustedProxies = TrustedProxiesSetup.Parse(app.Configuration[TrustedProxiesSetup.CONFIG_KEY]);
 // A bad extra public URL, or a bad advertised MCP address, stops startup the same way a bad trusted-proxy entry does.
 PublicOrigins.Parse(app.Configuration[PublicOrigins.EXTRA_URLS_SETTING]);

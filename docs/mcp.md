@@ -83,6 +83,14 @@ and `SCRIBEWORKS_MCP_GATEWAY_EMAIL_HEADER` to that header's name (for example `x
 exactly one usable email address. On a request whose raw path is exactly `/mcp`, ScribeWorks
 trusts that header and the agent bearer is not needed. When the header name is unset or blank, `/mcp` accepts only OAuth agent bearers as today.
 
+When the gateway forwards a named agent instead of a person (for example a scheduled job with no signed-in user), set
+`SCRIBEWORKS_MCP_GATEWAY_AGENT_HEADER` to the header that carries the agent name and `SCRIBEWORKS_MCP_GATEWAY_AGENTS` to a
+comma-separated list of `name=email` pairs (names are case-sensitive). On an exact `/mcp` request, a mapped agent header acts
+as that person's account with the same approval and agent-access checks as the email header; agent activity records the agent
+name. A usable email header still wins when both are present. An unmapped, blank or repeated agent header is refused with 403 and
+does not fall back to the bearer; a missing agent header falls back to the email header or bearer as usual. When the agent
+header name is unset, blank, or the map is empty, agent headers are ignored.
+
 This setting does not make the header trustworthy by itself. A correct deployment **must**:
 
 - strip or replace any client-supplied copy of the header on every request that reaches `/mcp`;

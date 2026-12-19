@@ -38,6 +38,8 @@ ScribeWorks reads its settings from environment variables. For a first install, 
 | `SCRIBEWORKS_DB_CONNECTION` | An Npgsql connection string. Set, the app uses Postgres for the database and keeps its sign-in keys in it. Unset, SQLite at `SCRIBEWORKS_DB_PATH` as today. See [database.md](database.md) |
 | `SCRIBEWORKS_BLOB_S3_CONNECTION` | Semicolon-separated key=value pairs for an S3-compatible audio store. Keys are case-insensitive; `bucket` is required; `serviceUrl`, `region`, `accessKey`, `secretKey`, optional `prefix`; `forcePathStyle` and `anonymous` are true or false. Unset, the folder at `SCRIBEWORKS_BLOB_PATH` as today. See [storage.md](storage.md) |
 | `SCRIBEWORKS_MCP_GATEWAY_EMAIL_HEADER` | When set, names the request header whose value must be exactly one usable email address on a request whose path is exactly `/mcp`; the agent bearer is not needed. Unset or blank, agents authenticate with OAuth as today. See [mcp.md](mcp.md) |
+| `SCRIBEWORKS_MCP_GATEWAY_AGENT_HEADER` | When set together with `SCRIBEWORKS_MCP_GATEWAY_AGENTS`, names the request header that carries a gateway agent name on exact `/mcp` requests. A mapped name acts as that agent's person without a bearer. Unset or blank, agent headers are ignored. See [mcp.md](mcp.md) |
+| `SCRIBEWORKS_MCP_GATEWAY_AGENTS` | Comma-separated `name=email` pairs for `SCRIBEWORKS_MCP_GATEWAY_AGENT_HEADER`. Names are case-sensitive; each email must be usable (`McpGatewayEmail`). Malformed or repeated names stop startup. Unset or blank, agent mapping is off. See [mcp.md](mcp.md) |
 
 `GET /health` is anonymous and reports the commit the image was built from.
 
