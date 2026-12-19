@@ -21,7 +21,6 @@ export const PART_MS = 12_000;
 export interface UseEnrolment {
   step: number;
   phase: 'ready' | 'recording' | 'sending' | 'creating' | 'retryCreate' | 'done';
-  level: number;
   // The last part's result, for the bar.
   progress: ChunkResult | null;
   // A part the server didn't keep: its title and the server's own reason words.
@@ -130,7 +129,6 @@ export function useEnrolment({
   return {
     step,
     phase,
-    level: clip.level,
     progress,
     notice,
     problem,

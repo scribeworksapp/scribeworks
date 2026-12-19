@@ -4,7 +4,7 @@ const TERMS = ['biometric identifier', 'voice print'];
 // "What it's for:" and the like: a few words and a colon at the start of the paragraph.
 const LEAD_IN = /^[^.:]{1,40}:/;
 
-// Splits a consent paragraph for W2: its lead-in is bold, or, in the opening paragraph, the first mention of each term.
+// Splits a voice profile consent paragraph for the web dialog (W2) and the phone sheet (P2): its lead-in is bold, or, in the opening paragraph, the first mention of each term.
 // The words are the signed text and never change here.
 export function consentParts(paragraph: string, opening: boolean): ConsentPart[] {
   const leadIn = LEAD_IN.exec(paragraph)?.[0];

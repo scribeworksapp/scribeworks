@@ -1,9 +1,9 @@
+import { consentParts } from '@scribeworks/core';
 import { useState } from 'react';
 import { giveConsent } from '../../../api/voiceProfile';
 import type { VoiceConsent } from '../../../api/voiceProfileTypes';
 import { Dialog } from '../../../components/Dialog';
 import { ExternalLinkIcon, LockIcon } from '../../../components/icons';
-import { consentParts } from './consent/consentParts';
 import { LawLink } from './LawLink';
 
 export type ConsentDialogProps = {
