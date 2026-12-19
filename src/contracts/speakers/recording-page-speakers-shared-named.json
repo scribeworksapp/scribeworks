@@ -298,7 +298,7 @@
         "endMs": 930000
       }
     ],
-    "matchNote": "You're named here from your voice profile. Wrong?"
+    "matchNote": "You're named here from your voice profile."
   },
   "access": "viewer",
   "ownerName": "Sam Lee",
