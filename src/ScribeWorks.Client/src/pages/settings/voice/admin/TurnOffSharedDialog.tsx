@@ -36,7 +36,7 @@ export function TurnOffSharedDialog({
         </button>
         <button
           type="button"
-          className="btn-signal bg-danger text-panel hover:bg-danger/85"
+          className="btn-ghost border-danger font-bold text-danger"
           disabled={busy}
           onClick={onConfirm}
         >
