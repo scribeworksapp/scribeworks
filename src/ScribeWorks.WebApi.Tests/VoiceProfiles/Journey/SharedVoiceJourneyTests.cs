@@ -138,6 +138,132 @@ public class SharedVoiceJourneyTests : SharedVoiceJourneyFixture
         told.ShouldNotContain(world.Stranger.Id);
     }
 
+    [Test]
+    public async Task NotMe_WhenLenaPressesIt_ShouldClearHerNameAndIdentifyAgainShouldNotBringItBack()
+    {
+        var world = await WorldAsync("notme");
+        var id = await SamUploadsAsync(world, "notme");
+        (await ShareAsync(world.Sam.Client, id, world.Mara.Id, world.Lena.Id)).EnsureSuccessStatusCode();
+        RowOf(await SpeakersOfAsync(world.Lena.Client, id), 2)["unmatch"]!.GetValue<string>().ShouldBe("me");
+        RowOf(await SpeakersOfAsync(world.Sam.Client, id), 2)["unmatch"]!.GetValue<string>().ShouldBe("them");
+        Live.Clear();
+
+        (await UnmatchAsync(world.Stranger.Client, id, 2)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await UnmatchAsync(world.Lena.Client, id, 2)).EnsureSuccessStatusCode();
+
+        var named = new (int, string?, string?)[] { (1, null, null), (2, null, null), (3, world.Ben.Name, "matched"), (4, null, null), (5, null, null) };
+        foreach (var reader in new[] { world.Sam, world.Mara, world.Lena })
+        {
+            (await RowsAsync(reader.Client, id)).ShouldBe(named, $"as {reader.Name}");
+        }
+
+        (await Voice.ReadVoiceUserIdAsync(id, 2)).ShouldBeNull();
+        Live.Sent.Where(x => x.Event is Features.Live.RecordingChanged changed && changed.RecordingId == id).Select(x => x.UserId).ShouldContain(world.Sam.Id);
+        (await world.Sam.Client.PostAsJsonAsync($"/api/recordings/{id}/speakers/identify", new { keepFixes = true, expectedSpeakers = (int?)null })).EnsureSuccessStatusCode();
+        await WaitUntilDoneAsync(world.Sam.Client, id);
+        (await RowsAsync(world.Sam.Client, id)).ShouldBe(named, "after Identify again");
+        (await Voice.ReadVoiceUserIdAsync(id, 2)).ShouldBeNull();
+    }
+
+    [Test]
+    public async Task OwnOnly_WhenBenTicksRemoveNames_ShouldTakeHisNameOffMatchesAndKeepTheOneTypedByHand()
+    {
+        var world = await WorldAsync("ownonly");
+        var id = await SamUploadsAsync(world, "ownonly");
+        var typed = RowOf(await SpeakersOfAsync(world.Sam.Client, id), 5)["id"]!.GetValue<string>();
+        (await world.Sam.Client.PatchAsJsonAsync($"/api/recordings/{id}/speakers/{typed}", new { name = world.Ben.Name })).EnsureSuccessStatusCode();
+        (await RowsAsync(world.Sam.Client, id)).Single(r => r.Number == 5).ShouldBe((5, world.Ben.Name, null));
+        Live.Clear();
+
+        using var response = await SharedWorld.OwnOnlyAsync(world.Ben.Client, removeNames: true);
+
+        response.EnsureSuccessStatusCode();
+        (await JsonOf(response))!["shared"]!["state"]!.GetValue<string>().ShouldBe("own");
+        (await RowsAsync(world.Sam.Client, id)).ShouldBe([(1, null, null), (2, world.Lena.Name, "matched"), (3, null, null), (4, null, null), (5, world.Ben.Name, null)]);
+        (await Voice.ReadVoiceUserIdAsync(id, 3)).ShouldBeNull();
+        Live.Sent.Where(x => x.Event is Features.Live.RecordingChanged changed && changed.RecordingId == id).Select(x => x.UserId).ShouldContain(world.Sam.Id);
+        (await Voice.ReadSharedConsentIdAsync(world.Ben.Email)).ShouldBeNull();
+        (await world.Sam.Client.PostAsJsonAsync($"/api/recordings/{id}/speakers/identify", new { keepFixes = true, expectedSpeakers = (int?)null })).EnsureSuccessStatusCode();
+        await WaitUntilDoneAsync(world.Sam.Client, id);
+        (await RowsAsync(world.Sam.Client, id)).Single(r => r.Number == 3).ShouldBe((3, null, null), "his print is no longer compared");
+    }
+
+    [Test]
+    public async Task OwnOnly_WhenBenDoesNotTick_ShouldKeepHisNamesWhereTheyAre()
+    {
+        var world = await WorldAsync("ownkeep");
+        var id = await SamUploadsAsync(world, "ownkeep");
+
+        (await SharedWorld.OwnOnlyAsync(world.Ben.Client, removeNames: false)).EnsureSuccessStatusCode();
+
+        (await RowsAsync(world.Sam.Client, id)).Single(r => r.Number == 3).ShouldBe((3, world.Ben.Name, "matched"));
+    }
+
+    [Test]
+    public async Task SharedOffAndOn_WhenMaraTurnsItOffAndOn_ShouldNameLenaAgainWithoutSigning()
+    {
+        var world = await WorldAsync("offon");
+        var first = await SamUploadsAsync(world, "offon-1");
+        var signatures = (await Voice.ReadVoiceAsync(world.Lena.Email)).Events.Count;
+
+        (await world.Mara.Client.PutAsJsonAsync($"{ADMIN}/shared", new { enabled = false })).EnsureSuccessStatusCode();
+
+        (await PageAsync(world.Lena.Client))["shared"]!["state"]!.GetValue<string>().ShouldBe("paused");
+        (await RowsAsync(world.Sam.Client, first)).Single(r => r.Number == 2).ShouldBe((2, world.Lena.Name, "matched"), "names already given stay");
+        var second = await SamUploadsAsync(world, "offon-2");
+        (await RowsAsync(world.Sam.Client, second)).ShouldAllBe(r => r.Name == null, "nobody is named while it is off");
+
+        await SharedWorld.TurnSharedOnAsync(world.Mara);
+
+        (await PageAsync(world.Lena.Client))["shared"]!["state"]!.GetValue<string>().ShouldBe("everyone");
+        (await Voice.ReadVoiceAsync(world.Lena.Email)).Events.Count.ShouldBe(signatures, "she signed nothing new");
+        (await Voice.ReadVoiceAsync(world.Lena.Email)).Events.Count(e => e.Kind is VoiceEventKind.SharedConsented or VoiceEventKind.Consented).ShouldBe(1);
+        var third = await SamUploadsAsync(world, "offon-3");
+        (await RowsAsync(world.Sam.Client, third)).Single(r => r.Number == 2).ShouldBe((2, world.Lena.Name, "matched"));
+        (await world.Sam.Client.PostAsJsonAsync($"/api/recordings/{second}/speakers/identify", new { keepFixes = true, expectedSpeakers = (int?)null })).EnsureSuccessStatusCode();
+        await WaitUntilDoneAsync(world.Sam.Client, second);
+        (await RowsAsync(world.Sam.Client, second)).Single(r => r.Number == 2).ShouldBe((2, world.Lena.Name, "matched"));
+    }
+
+    [Test]
+    public async Task VoiceProfilesOff_WhenMaraTurnsThemOff_ShouldDeleteEveryPrintAndSwitchSharedOff()
+    {
+        var world = await WorldAsync("alloff");
+        var id = await SamUploadsAsync(world, "alloff");
+
+        (await world.Mara.Client.PutAsJsonAsync(ADMIN, new { enabled = false, confirm = "DELETE" })).EnsureSuccessStatusCode();
+
+        foreach (var person in new[] { world.Lena, world.Ben, world.Dana })
+        {
+            var read = await Voice.ReadVoiceAsync(person.Email);
+            read.Profile.ShouldBeNull($"{person.Name}'s print");
+            read.Chunks.ShouldBeEmpty();
+            (await PageAsync(person.Client))["state"]!.GetValue<string>().ShouldBe("off");
+        }
+
+        (await Voice.ReadSharedConsentIdAsync(world.Lena.Email)).ShouldBeNull();
+        (await Voice.ReadSwitchAsync()).Enabled.ShouldBeFalse();
+        var admin = await world.Mara.Client.GetFromJsonAsync<JsonNode>(ADMIN);
+        admin!["shared"].ShouldBeNull();
+        using var again = await world.Mara.Client.PutAsJsonAsync($"{ADMIN}/shared", new { enabled = true, places = new[] { "Singapore" }, checklist = true });
+        again.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await RowsAsync(world.Sam.Client, id)).Single(r => r.Number == 2).ShouldBe((2, world.Lena.Name, "matched"), "names already given stay (D11)");
+
+        // Switched on again, shared is still off and nobody is named in a new recording.
+        (await world.Mara.Client.PutAsJsonAsync(ADMIN, new { enabled = true, policyUrl = SharedWorld.POLICY_URL, checklist = true, unusedMonths = 12 })).EnsureSuccessStatusCode();
+        (await world.Mara.Client.GetFromJsonAsync<JsonNode>(ADMIN))!["shared"]!["enabled"]!.GetValue<bool>().ShouldBeFalse();
+        var next = await SamUploadsAsync(world, "alloff-2");
+        (await RowsAsync(world.Sam.Client, next)).ShouldAllBe(r => r.Name == null);
+        (await PageAsync(world.Lena.Client))["state"]!.GetValue<string>().ShouldBe("none");
+    }
+
+    // The speaker's id is read as Sam sees it, so a person who can't open the recording can still try.
+    private async Task<HttpResponseMessage> UnmatchAsync(HttpClient person, Guid recording, int number)
+    {
+        var speakers = await SpeakersOfAsync(Current!.Sam.Client, recording);
+        return await person.PostAsync($"/api/recordings/{recording}/speakers/{RowOf(speakers, number)["id"]!.GetValue<string>()}/unmatch", null);
+    }
+
     private async Task<bool> Sam_PicksTheMeetingTemplateAsync(World world)
     {
         using var chosen = await world.Sam.Client.PutAsJsonAsync("/api/settings/summaries/mine", new { mode = "fixed", templateId = TemplateIds[BuiltInTemplates.MEETING] });
