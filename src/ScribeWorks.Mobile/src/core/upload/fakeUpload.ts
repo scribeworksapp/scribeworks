@@ -169,6 +169,7 @@ const sharedRecordingPage: ServerRecordingPage = {
     footerLabel: null,
     peopleLabel: null,
     peopleCount: null,
+    matchNote: null,
     rows: [],
     timeline: [],
   },

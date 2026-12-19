@@ -91,6 +91,11 @@ export type SpeakerRow = {
   samples: SpeakerSample[];
   // Whether the owner's voice profile named this speaker. Only the recording's owner sees it.
   match: 'matched' | 'suggested' | null;
+  // Why the name is there, when a colleague's or the owner's voice profile gave it. Null from an older server.
+  matchTip: string | null;
+  // Who "Not me" would take the name from: the owner's own match, a colleague's ("them"), or the viewer's ("me").
+  unmatch: 'own' | 'them' | 'me' | null;
+  unmatchLabel: string | null;
 };
 
 export type TimelineBlock = {
@@ -117,6 +122,8 @@ export type Speakers = {
   footerLabel: string | null;
   peopleLabel: string | null;
   peopleCount: number | null;
+  // The line under the speakers that says where matched names come from. Null from an older server.
+  matchNote: string | null;
 };
 
 // K3 requests

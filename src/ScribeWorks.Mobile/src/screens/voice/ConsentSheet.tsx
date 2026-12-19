@@ -5,7 +5,7 @@ import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { voiceErrorCode } from '../../core/voice/voiceErrorCode';
 import { ApiFailure } from '../../core/upload/RecordingsApi';
-import type { VoiceConsentView } from '../../core/voice/types';
+import type { SharedVoiceView, VoiceConsentView } from '../../core/voice/types';
 import { useServices } from '../../services/ServicesProvider';
 import {
   BottomSheet,
@@ -22,6 +22,8 @@ import {
 
 export interface ConsentSheetProps {
   consent: VoiceConsentView;
+  // The choice to be named in colleagues' recordings; null when there is none to offer. Not used here yet.
+  shared: SharedVoiceView | null;
   onAgreed(consentId: string): void;
   onClose(): void;
 }

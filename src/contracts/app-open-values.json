@@ -2,6 +2,7 @@
   "open": {
     "voice": [
       "VoiceProfilePage.state",
+      "SharedVoiceView.state",
       "VoicePlace.kind",
       "ChunkResult.reason",
       "TestResult.strength",
@@ -27,6 +28,7 @@
       "SpeakersView.state",
       "SpeakersView.source",
       "SpeakerRow.match",
+      "SpeakerRow.unmatch",
       "TranscriptionStatusView.state"
     ],
     "transcription": [

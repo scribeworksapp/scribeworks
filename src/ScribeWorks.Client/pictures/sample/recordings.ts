@@ -228,6 +228,7 @@ const SPEAKERS: Speakers = {
   footerLabel: null,
   peopleLabel: null,
   peopleCount: null,
+  matchNote: null,
   rows: people.map((s, n) => {
     const mine = LINES.filter((l) => l[1] === s.id);
     return {
@@ -248,6 +249,9 @@ const SPEAKERS: Speakers = {
         text: l[3],
       })),
       match: null,
+      matchTip: null,
+      unmatch: null,
+      unmatchLabel: null,
     };
   }),
   timeline: LINES.map((l, i) => ({
@@ -478,6 +482,7 @@ const NO_SPEAKERS: Speakers = {
   footerLabel: null,
   peopleLabel: null,
   peopleCount: null,
+  matchNote: null,
   rows: [],
   timeline: [],
 };

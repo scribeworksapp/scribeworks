@@ -109,6 +109,7 @@ async function seedSupplierCall(): Promise<Partial<Services>> {
       footerLabel: null,
       peopleLabel: null,
       peopleCount: null,
+      matchNote: null,
       rows: [],
       timeline: [],
     },

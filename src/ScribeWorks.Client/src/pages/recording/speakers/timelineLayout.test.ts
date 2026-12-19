@@ -16,6 +16,9 @@ const row = (id: string, number: number): SpeakerRow => ({
   isShort: false,
   samples: [],
   match: null,
+  matchTip: null,
+  unmatch: null,
+  unmatchLabel: null,
 });
 
 const rows = [row('b', 2), row('a', 1)];

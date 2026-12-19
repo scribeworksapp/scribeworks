@@ -8,6 +8,7 @@ import { PlacesList } from './PlacesList';
 type Props = {
   page: VoiceProfilePage;
   profile: NonNullable<VoiceProfilePage['profile']>;
+  onPage: (page: VoiceProfilePage) => void;
   onTest: () => void;
   onRemake: () => void;
   onDelete: () => void;

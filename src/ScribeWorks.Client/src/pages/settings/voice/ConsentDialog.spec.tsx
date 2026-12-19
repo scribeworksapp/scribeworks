@@ -16,7 +16,9 @@ const response = golden('consent-response') as { consentId: string };
 const NAME = 'Lena Fischer';
 
 test('Consent_ShouldShowEveryParagraphAndBothLinks', async ({ mount, page }) => {
-  await mount(<ConsentDialog consent={consent} onAgreed={() => {}} onClose={() => {}} />);
+  await mount(
+    <ConsentDialog consent={consent} shared={null} onAgreed={() => {}} onClose={() => {}} />,
+  );
 
   await expect(page.getByTestId('consent-dialog')).toBeVisible();
   await expect(page.getByRole('dialog', { name: consent.title })).toBeVisible();
@@ -35,6 +37,7 @@ test('Consent_ShouldShowEveryParagraphAndBothLinks', async ({ mount, page }) => 
 test('Consent_WhenPolicyUrlNull_ShouldLeaveThePolicyLinkOut', async ({ mount, page }) => {
   await mount(
     <ConsentDialog
+      shared={null}
       consent={{ ...consent, policyUrl: null }}
       onAgreed={() => {}}
       onClose={() => {}}
@@ -48,7 +51,9 @@ test('Consent_WhenPolicyUrlNull_ShouldLeaveThePolicyLinkOut', async ({ mount, pa
 });
 
 test('Consent_Button_ShouldStayDisabledUntilTickAndName', async ({ mount, page }) => {
-  await mount(<ConsentDialog consent={consent} onAgreed={() => {}} onClose={() => {}} />);
+  await mount(
+    <ConsentDialog consent={consent} shared={null} onAgreed={() => {}} onClose={() => {}} />,
+  );
   const button = page.getByRole('button', { name: consent.agreeLabel, exact: true });
   const tick = page.getByRole('checkbox', { name: consent.tickLabel, exact: true });
   const sign = page.getByLabel(consent.signLabel, { exact: true });
@@ -81,7 +86,9 @@ test('Consent_Agree_ShouldPostVersionAgreedNameLocaleAndClient', async ({ mount,
     body = route.request().postDataJSON();
     return route.fulfill({ json: response });
   });
-  await mount(<ConsentDialog consent={consent} onAgreed={() => {}} onClose={() => {}} />);
+  await mount(
+    <ConsentDialog consent={consent} shared={null} onAgreed={() => {}} onClose={() => {}} />,
+  );
 
   await fillAndSign(page, `  ${NAME}  `);
 
@@ -100,7 +107,12 @@ test('Consent_Agree_ShouldCallOnAgreedWithTheConsentId', async ({ mount, page })
   await page.route('**/api/voice-profile/consent', (route) => route.fulfill({ json: response }));
   const agreed: string[] = [];
   await mount(
-    <ConsentDialog consent={consent} onAgreed={(id) => agreed.push(id)} onClose={() => {}} />,
+    <ConsentDialog
+      consent={consent}
+      shared={null}
+      onAgreed={(id) => agreed.push(id)}
+      onClose={() => {}}
+    />,
   );
 
   await fillAndSign(page);
@@ -132,7 +144,9 @@ const failures: [string, number, object, string][] = [
 for (const [name, status, json, text] of failures) {
   test(name, async ({ mount, page }) => {
     await page.route('**/api/voice-profile/consent', (route) => route.fulfill({ status, json }));
-    await mount(<ConsentDialog consent={consent} onAgreed={() => {}} onClose={() => {}} />);
+    await mount(
+      <ConsentDialog consent={consent} shared={null} onAgreed={() => {}} onClose={() => {}} />,
+    );
 
     await fillAndSign(page);
 
@@ -150,7 +164,12 @@ test('Consent_WhenTheNetworkFails_ShouldStayOpenAndLetItRetry', async ({ mount, 
   });
   const agreed: string[] = [];
   await mount(
-    <ConsentDialog consent={consent} onAgreed={(id) => agreed.push(id)} onClose={() => {}} />,
+    <ConsentDialog
+      consent={consent}
+      shared={null}
+      onAgreed={(id) => agreed.push(id)}
+      onClose={() => {}}
+    />,
   );
 
   await fillAndSign(page);
@@ -172,7 +191,12 @@ test('Consent_NotNow_ShouldCloseAndSendNothing', async ({ mount, page }) => {
   });
   let closed = 0;
   await mount(
-    <ConsentDialog consent={consent} onAgreed={() => {}} onClose={() => (closed += 1)} />,
+    <ConsentDialog
+      consent={consent}
+      shared={null}
+      onAgreed={() => {}}
+      onClose={() => (closed += 1)}
+    />,
   );
 
   await page.getByRole('button', { name: 'Not now', exact: true }).click();

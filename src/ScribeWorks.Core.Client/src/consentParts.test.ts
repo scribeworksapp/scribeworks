@@ -40,3 +40,34 @@ test('consentParts: a paragraph with neither stays plain', () => {
     { text: 'Nothing to mark here.', bold: false },
   ]);
 });
+
+const shared = (
+  JSON.parse(
+    readFileSync(
+      join(process.cwd(), '../contracts/voice-profiles/voice-profile-page-ready-shared-own.json'),
+      'utf8',
+    ),
+  ) as { shared: { consent: { intro: string; createIntro: string; paragraphs: string[] } } }
+).shared.consent;
+
+test('consentParts: the shared paragraphs and their intros read whole, with their lead-ins bold', () => {
+  for (const [index, paragraph] of [
+    shared.intro,
+    shared.createIntro,
+    ...shared.paragraphs,
+  ].entries()) {
+    const text = consentParts(paragraph, index < 2)
+      .map((part) => part.text)
+      .join('');
+    expect(text).toBe(paragraph);
+  }
+  expect(shared.paragraphs.map((paragraph) => bold(paragraph, false))).toEqual([
+    ["What it's for:"],
+    ['Who will know:'],
+    ['Whose recordings:'],
+    ["Where it's kept:"],
+    ['Changing your mind:'],
+  ]);
+  expect(bold(shared.intro, true)).toEqual(['voice print', 'biometric identifier']);
+  expect(bold(shared.createIntro, true)).toEqual(['voice print', 'biometric identifier']);
+});

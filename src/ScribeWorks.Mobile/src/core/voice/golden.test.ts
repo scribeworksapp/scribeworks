@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { golden, shapeDiff } from '../../upload/goldenShape';
 import { createFakeVoiceProfileApi } from './fakeVoiceProfileApi';
+import { sharedEveryone, sharedOwn, sharedPaused } from './sharedVoice.fixture';
 import type { ChunkResult, PhoneVoiceProfile, VoiceProfilePage } from './types';
 
 // The fakes start empty (no profile, no places, no print) and the shape check skips null fields and empty lists, so each
@@ -27,6 +28,7 @@ const none: VoiceProfilePage = {
   remakeLabel: null,
   reconsentLabel: null,
   places: [],
+  shared: null,
 };
 
 const ready: VoiceProfilePage = {
@@ -85,6 +87,10 @@ const pages: [string, VoiceProfilePage][] = [
       ],
     },
   ],
+  ['voice-profile-page-none-shared.json', { ...none, shared: sharedOwn }],
+  ['voice-profile-page-ready-shared-own.json', { ...ready, shared: sharedOwn }],
+  ['voice-profile-page-ready-shared-everyone.json', { ...ready, shared: sharedEveryone }],
+  ['voice-profile-page-ready-shared-paused.json', { ...ready, shared: sharedPaused }],
   [
     'voice-profile-page-needs-consent.json',
     {
@@ -209,6 +215,36 @@ describe('the fake voice profile API against the V2 goldens', () => {
     }
 
     expect(diffs).toEqual([]);
+  });
+
+  it('the shared samples are the shared parts of the goldens', () => {
+    const shared = (file: string) =>
+      (golden(`voice-profiles/${file}`) as { shared: unknown }).shared;
+    expect(sharedOwn).toEqual(shared('voice-profile-page-ready-shared-own.json'));
+    expect(sharedOwn).toEqual(shared('voice-profile-page-none-shared.json'));
+    expect(sharedEveryone).toEqual(shared('voice-profile-page-ready-shared-everyone.json'));
+    expect(sharedPaused).toEqual(shared('voice-profile-page-ready-shared-paused.json'));
+  });
+
+  it('the shared requests match their goldens', () => {
+    const sign = {
+      version: 'shared-1',
+      agreed: true,
+      livesOutside: true,
+      signedName: 'N',
+      locale: 'en-GB',
+      client: 'Pixel 9',
+    };
+    expect(shapeDiff(sign, golden('voice-profiles/shared-consent-request.json'))).toEqual([]);
+    const both = {
+      version: '1',
+      agreed: true,
+      signedName: 'N',
+      locale: 'en-GB',
+      client: 'Pixel 9',
+      shared: { version: 'shared-1', agreed: true, livesOutside: true },
+    };
+    expect(shapeDiff(both, golden('voice-profiles/consent-request-shared.json'))).toEqual([]);
   });
 
   it('the seeded fixtures really have the nested fields the shape check compares', () => {

@@ -19,7 +19,7 @@ async function setup(over: Partial<VoiceConsentView> = {}) {
   const onClose = jest.fn();
   const view = await render(
     <ServicesProvider overrides={{ voiceProfile }}>
-      <ConsentSheet consent={consent} onAgreed={onAgreed} onClose={onClose} />
+      <ConsentSheet consent={consent} shared={null} onAgreed={onAgreed} onClose={onClose} />
     </ServicesProvider>,
   );
   return { voiceProfile, consent, sent, onAgreed, onClose, view };
