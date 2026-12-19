@@ -22,6 +22,11 @@ namespace ScribeWorks.WebApi.Infrastructure.Mcp;
 // that header, it is the person and any bearer is ignored. A blank, repeated or unusable header counts as no header, and the
 // request falls back to the bearer check; a non-exact path ignores the header the same way.
 //
+// When SCRIBEWORKS_MCP_GATEWAY_AGENT_HEADER and SCRIBEWORKS_MCP_GATEWAY_AGENTS are both set, an exact /mcp request whose
+// agent header names a mapped agent is that person and any bearer is ignored. A usable email header still wins. An unmapped,
+// blank or repeated agent header is refused with 403 and never falls back to the bearer; a missing agent header falls back as
+// for email. A non-exact path ignores the agent header.
+//
 // The stores are read in a scope of their own: the request's per-request services are built from the request's principal,
 // and authentication runs before there is one.
 public sealed class AgentBearerHandler(
@@ -42,11 +47,27 @@ public sealed class AgentBearerHandler(
 
     private bool _gatewayConnectionUnavailable;
 
+    private bool _gatewayForbidden;
+
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (gateway.EmailHeader is { } headerName && IsExactMcpRequestPath() && EmailFrom(headerName) is { } email)
+        if (gateway.EmailHeader is { } emailHeaderName && IsExactMcpRequestPath() && EmailFrom(emailHeaderName) is { } email)
         {
-            return await AuthenticateGatewayAsync(email);
+            return await AuthenticateGatewayAsync(email, McpGatewayClient.ClientName, gatewayPersonRefusedIsForbidden: false);
+        }
+
+        if (gateway.AgentMappingEnabled && IsExactMcpRequestPath())
+        {
+            var agentHeader = ResolveAgentHeader(gateway.AgentHeader!);
+            if (agentHeader is AgentHeaderResolution.Mapped(var name, var agentEmail))
+            {
+                return await AuthenticateGatewayAsync(agentEmail, name, gatewayPersonRefusedIsForbidden: true);
+            }
+            if (agentHeader is AgentHeaderResolution.RefusedResolution)
+            {
+                _gatewayForbidden = true;
+                return AuthenticateResult.Fail("The gateway agent is not allowed.");
+            }
         }
 
         var header = Request.Headers.Authorization.ToString();
@@ -81,7 +102,7 @@ public sealed class AgentBearerHandler(
         return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
     }
 
-    private async Task<AuthenticateResult> AuthenticateGatewayAsync(string email)
+    private async Task<AuthenticateResult> AuthenticateGatewayAsync(string email, string clientName, bool gatewayPersonRefusedIsForbidden)
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -93,7 +114,14 @@ public sealed class AgentBearerHandler(
         var outcome = await services.GetRequiredService<IUserAccounts>().SignInThroughProxyAsync(email, null);
         if (outcome.Result != SignInResult.SignedIn || outcome.User is not { State: UserState.Approved } user)
         {
-            Logger.LogInformation("MCP gateway refused user {UserId}: the account is not approved.", outcome.User?.Id);
+            if (gatewayPersonRefusedIsForbidden)
+            {
+                _gatewayForbidden = true;
+            }
+            else
+            {
+                Logger.LogInformation("MCP gateway refused user {UserId}: the account is not approved.", outcome.User?.Id);
+            }
             return AuthenticateResult.Fail("The account cannot use MCP through the gateway.");
         }
         AgentConnectionView connection;
@@ -111,10 +139,42 @@ public sealed class AgentBearerHandler(
         ((ClaimsIdentity)principal.Identity!).AddClaims(
         [
             new Claim(AgentClaims.CONNECTION_ID, connection.Id.ToString()),
-            new Claim(AgentClaims.CLIENT_NAME, McpGatewayClient.ClientName),
+            new Claim(AgentClaims.CLIENT_NAME, clientName),
             new Claim(AgentClaims.SCOPE, McpGatewayClient.Scope),
         ]);
         return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
+    }
+
+    // When agent mapping is on, a present but unmapped, blank or repeated agent header is refused; an absent header is not.
+    private AgentHeaderResolution ResolveAgentHeader(string headerName)
+    {
+        var values = Request.Headers[headerName];
+        if (values.Count == 0)
+        {
+            return AgentHeaderResolution.Absent;
+        }
+        if (values.Count != 1 || values[0]?.Trim() is not { Length: > 0 } trimmed)
+        {
+            Logger.LogWarning("MCP gateway refused the {Header} header: it was blank or sent more than once.", headerName);
+            return new AgentHeaderResolution.RefusedResolution();
+        }
+        if (!gateway.Agents.TryGetValue(trimmed, out var mappedEmail))
+        {
+            Logger.LogWarning("MCP gateway refused agent {AgentName}: it is not mapped.", trimmed);
+            return new AgentHeaderResolution.RefusedResolution();
+        }
+        return new AgentHeaderResolution.Mapped(trimmed, mappedEmail);
+    }
+
+    private abstract record AgentHeaderResolution
+    {
+        public static readonly AgentHeaderResolution Absent = new AbsentResolution();
+
+        private sealed record AbsentResolution : AgentHeaderResolution;
+
+        public sealed record RefusedResolution : AgentHeaderResolution;
+
+        public sealed record Mapped(string AgentName, string Email) : AgentHeaderResolution;
     }
 
     private bool IsExactMcpRequestPath()
@@ -161,6 +221,11 @@ public sealed class AgentBearerHandler(
         {
             Response.StatusCode = StatusCodes.Status403Forbidden;
             await Response.WriteAsJsonAsync(new AgentsOffBody(AgentsOffFilter.ERROR, AgentsOffFilter.MESSAGE));
+            return;
+        }
+        if (_gatewayForbidden)
+        {
+            Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
         }
         if (_gatewayConnectionUnavailable)
