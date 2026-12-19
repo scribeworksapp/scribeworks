@@ -1,8 +1,8 @@
 {
   "name": "Rubric",
-  "tier": 0,
+  "tier": 1,
   "tokens": "design/brand/tokens.css",
-  "themes": { "default": "system" },
+  "themes": { "default": "system", "force": "data-theme" },
   "roles": {
     "background": "--color-ground",
     "foreground": "--color-ink",
@@ -21,8 +21,17 @@
     "font-mono": "--font-mono"
   },
   "scales": {
-    "type": ["--text-meta"],
-    "space": [],
+    "type": [
+      "--text-xs",
+      "--text-meta",
+      "--text-sm",
+      "--text-base",
+      "--text-lg",
+      "--text-xl",
+      "--text-2xl",
+      "--text-3xl"
+    ],
+    "space": ["--space-xs", "--space-s", "--space-m", "--space-l", "--space-xl", "--space-xxl"],
     "radius": ["--radius-panel"],
     "shadow": []
   },

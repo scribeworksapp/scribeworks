@@ -1,6 +1,6 @@
 # ScribeWorks brand
 
-The logo, icons and colours for every ScribeWorks surface: the web app, the phone app, the docs site and the landing page. Start here for any task that adds a colour, an icon or a logo. They were decided on SCR-13 (D1 to D4, 2026-12-05). The options that were turned down are in [`exploration/round-1.html`](exploration/round-1.html).
+The logo, icons and colours for every ScribeWorks surface: the web app, the phone app, the docs site and the landing page. Start here for any task that adds an icon or a logo. For colours and how to use them, read [`design/README.md`](../README.md). They were decided on SCR-13 (D1 to D4, 2026-12-05). The options that were turned down are in [`exploration/round-1.html`](exploration/round-1.html).
 
 ![Overview: lockups, icons and tokens in light and dark](overview.png)
 
@@ -35,8 +35,8 @@ The concept is called Rubric. Medieval scribes painted headings and the first ca
 | `png/app-icon-{48,64,96,120,128,256,500}.png` | The app icon at standard sizes for other sites: 120 for the Google OAuth consent screen, 500 for GitHub, Slack and other avatars, the rest for integrations and extension stores |
 | `png/favicon.ico` | 16, 32 and 48 px in one file, for anything that asks for `/favicon.ico` |
 | `png/social-card-1200x630.png`, `png/social-card-dark-1200x630.png` | Link previews (`og:image`, X, Slack, LinkedIn): the lockup centred on `ground` |
-| `tokens.json` | The source of truth for colour, with light and dark values for every token |
-| `tokens.css` | Generated from `tokens.json`: a Tailwind v4 `@theme` block (light) and a `prefers-color-scheme: dark` override |
+| `tokens.json` | The source of truth for colour, with light and dark values for every token, and for the fonts and sizes both themes share |
+| `tokens.css` | Generated from `tokens.json`: plain CSS custom properties on `:root`, with dark following the system or forced with `data-theme` |
 | `overview.png` | The picture above |
 | `build/` | `build.py` regenerates everything above from `tokens.json` (see Rebuilding) |
 | [`youtube/`](youtube/) | The YouTube channel: profile picture, banner, thumbnails, end screen and channel text, with its own `render.mjs` |
@@ -45,47 +45,7 @@ Every SVG is plain paths with the text outlined, so none of them needs a font in
 
 ## Colour
 
-Token names match the `@theme` block in `src/ScribeWorks.Client/src/index.css` (`--color-<name>`, used as `bg-ground`, `text-ink-muted` and so on). The palette keeps today's names and adds `signal-text`, `signal-soft`, `danger`, `danger-soft`, `ok` and `ok-soft`.
-
-| Token | Light | Dark | What it is for |
-|---|---|---|---|
-| `ground` | `#faf7f2` | `#151210` | Page background (warm paper / warm black) |
-| `panel` | `#ffffff` | `#1e1a17` | Cards, inputs, sheets |
-| `edge`, `edge-strong` | `#e8e1d6`, `#d6ccbe` | `#2f2925`, `#3d3530` | Borders; strong for inputs and hovered borders |
-| `ink` | `#1d1a17` | `#f3eee7` | Headings and primary text |
-| `ink-dim` | `#2f2a26` | `#e2dbd2` | Body text |
-| `ink-muted`, `ink-faint` | `#6b635a`, `#756d64` | `#a89f95`, `#968d83` | Secondary text; placeholders and meta |
-| `signal` | `#c8401e` | `#f0643f` | The brand vermilion: primary buttons, the record button, focus rings, the mark |
-| `signal-ink` | `#ffffff` | `#1a0d08` | Text and icons on `signal` |
-| `signal-text` | `#b23517` | `#f47a58` | Links and signal-coloured text (a shade that passes 4.5:1, which `signal` itself does not) |
-| `signal-soft` | `#fbe7df` | `#3a211a` | Selected rows, chips, highlights |
-| `danger`, `danger-soft` | `#a3123a`, `#fbe4ea` | `#ff7a98`, `#3d1a24` | Errors and destructive actions |
-| `ok`, `ok-soft` | `#18794e`, `#e3f4ea` | `#4cc38a`, `#15302a` | Success |
-
-Contrast (WCAG 2; `build.py` prints this table):
-
-| Pair | Needs | Light | Dark |
-|---|---|---|---|
-| `ink` on `ground` | 4.5 | 16.2 ✓ | 16.2 ✓ |
-| `ink-dim` on `ground` | 4.5 | 13.3 ✓ | 13.6 ✓ |
-| `ink-muted` on `ground` | 4.5 | 5.5 ✓ | 7.2 ✓ |
-| `ink-muted` on `panel` | 4.5 | 5.9 ✓ | 6.6 ✓ |
-| `ink-faint` on `panel` | 4.5 | 5.1 ✓ | 5.3 ✓ |
-| `signal-text` on `ground` | 4.5 | 5.8 ✓ | 6.9 ✓ |
-| `signal-text` on `panel` | 4.5 | 6.2 ✓ | 6.4 ✓ |
-| `signal-ink` on `signal` | 4.5 | 5.0 ✓ | 6.0 ✓ |
-| `signal` on `ground` | 3.0 | 4.7 ✓ | 5.9 ✓ |
-| `danger` on `ground` | 4.5 | 7.3 ✓ | 7.5 ✓ |
-| `danger` on `panel` | 4.5 | 7.8 ✓ | 7.0 ✓ |
-| `ok` on `panel` | 4.5 | 5.4 ✓ | 7.8 ✓ |
-
-### Rules
-
-- Use one signal per screen. Vermilion is for the primary action (New recording, Record/Stop) and the brand mark. Secondary buttons are ghost buttons (`edge-strong` border, `ink-muted` text).
-- Keep signal and danger apart. Vermilion sits close to error red, so destructive actions never use a filled `signal` button. Use `danger` text or an outlined `danger` button, always with a word ("Delete note") and never with colour alone. Errors use `danger`, with an icon.
-- Recording uses signal. The recording dot, the live waveform and the stop button are `signal`, and the "Recording" label says it in words too.
-- Text in the signal colour uses `signal-text`, never `signal`, because `signal` fails 4.5:1 for body-size text on light.
-- Check every new screen in both light and dark. The web app follows `prefers-color-scheme`; there is no in-app toggle yet.
+The palette, the rules for using it and the contrast table are in [`design/README.md`](../README.md). The values come from `tokens.json` in this folder.
 
 ## Logo
 
@@ -97,23 +57,20 @@ Contrast (WCAG 2; `build.py` prints this table):
 
 ## Type
 
-The UI keeps the system sans stack (`--font-sans`). Inter appears only in the wordmark and Fraunces only in the S, both outlined, so no web font ships. The YouTube headlines in [`youtube/`](youtube/) are Inter too, and they are only ever images.
+The apps use Noto Sans, bundled with each one. Inter appears only in the wordmark and Fraunces only in the S, both outlined, so neither ships as a font. The YouTube headlines in [`youtube/`](youtube/) are Inter too, and they are only ever images.
 
 ## Not done yet
 
-This folder is the reference. Applying it to each surface is a separate task:
-
-- Web app: swap the `@theme` colours in `src/ScribeWorks.Client/src/index.css` for `tokens.css` (light default plus the dark media block), replace `public/favicon.svg` with `logo/favicon.svg`, and add the apple-touch icon. Today's UI is dark-only with the template amber, and its Playwright screenshot baselines will change.
-- Phone app: `app.json` has no `icon`, `adaptiveIcon` or splash config yet; point them at `png/`. That is a native change, so the `mobile-android-build` CI job runs.
+- Web app: the apple-touch icon.
 - Docs site (`scribeworksapp/docs`, Starlight): logo, favicon and accent colours.
 
 ## Rebuilding
 
-Change colours in `tokens.json` (and only there), then regenerate:
+Change colours in `tokens.json`, then regenerate:
 
 ```bash
 uv venv /tmp/brand-venv && VIRTUAL_ENV=/tmp/brand-venv uv pip install -r design/brand/build/requirements.txt
 /tmp/brand-venv/bin/python -I design/brand/build/build.py --fonts /tmp/brand-fonts
 ```
 
-The script downloads Fraunces and Inter (both SIL Open Font License 1.1, from github.com/google/fonts) into `--fonts` once, outlines the S and the wordmark, writes `logo/`, `png/`, `tokens.css` and `overview.png`, and prints the contrast table to paste above. The mark's geometry (S size and baseline, the waveform's points) is at the top of `build.py`.
+The script downloads Fraunces and Inter (both SIL Open Font License 1.1, from github.com/google/fonts) into `--fonts` once, outlines the S and the wordmark, writes `logo/`, `png/`, `tokens.css` and `overview.png`, and prints the contrast table to paste into [`design/README.md`](../README.md). The apps keep their own copies of the colours, so change those too: `src/ScribeWorks.Client/src/styles/tokens.css` and `src/ScribeWorks.Mobile/src/theme/tokens.ts`. The mark's geometry (S size and baseline, the waveform's points) is at the top of `build.py`.
