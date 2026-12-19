@@ -66,7 +66,7 @@ export const PassageView: FC<PassageViewProps> = ({ enrolment, passages, onBack 
       {notice ? (
         <VoiceNotice
           testID="read-notice"
-          tone="wait"
+          tone="danger"
           icon="warning"
           title={notice.title}
           line={notice.reason}
