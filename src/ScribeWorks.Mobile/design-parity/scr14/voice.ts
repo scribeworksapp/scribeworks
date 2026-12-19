@@ -1,9 +1,11 @@
 // SCR-1027 / SCR-14 parity slot (voice profile): this file's screen names and scenarios, spread into screenNames.ts and
-// scenarios.ts. Compare with design/scr-14-voice-profile/png/ (p1 to p5, states) and the SCR-861 P3 frame (light and dark).
+// scenarios.ts. Compare with design/scr-14-voice-profile/png/ (p1 to p5, states), design/scr-1027-voice-profile/png/ (p1, p5,
+// states), design/scr-1133-phone-density/png/ (p14, p14b) and the SCR-861 P3 frame (light and dark).
 // screens.spec.ts imports this file in plain Node, so the app's modules load from the seeds, never at the top level.
 import { createElement } from 'react';
 import type { Services } from '../../src/services/Services';
-import type { VoiceProfilePage } from '../../src/core/voice/types';
+import type { ChunkReason, VoiceProfilePage } from '../../src/core/voice/types';
+import type { FakeVoiceProfileApi } from '../../src/core/voice/fakeVoiceProfileApi';
 import { harness } from '../harnessState';
 import type { Scenario } from '../scenarios';
 import { scenarios as speakersScenarios } from '../scr861/speakers';
@@ -18,6 +20,20 @@ export const names = [
   'scr14-s3-make-again',
   'scr14-s7-sign-again',
   'scr14-p3-phone-speakers-you',
+  'scr1027-s1-too-quiet',
+  'scr1027-s1-too-loud',
+  'scr1027-s1-too-noisy',
+  'scr1027-s1-distorted',
+  'scr1027-s1-another-voice',
+  'scr1027-s1-too-little-speech',
+  'scr1027-s1-not-alike',
+  'scr1027-s2-switched-off',
+  'scr1027-s8-make-again',
+  'scr1027-s9-on',
+  'scr1027-s9-not-set-up',
+  'scr1027-s9-off',
+  'scr1027-s9-sign-again',
+  'scr1027-s9-make-it-again',
 ] as const;
 
 type GoldenName = 'none' | 'ready' | 'off' | 'needs-remake' | 'needs-consent';
@@ -159,6 +175,55 @@ export async function scrollToVoiceRow(): Promise<void> {
   await frame(100);
 }
 
+// P2 as drawn: the box ticked and the name typed, so the button is live.
+async function tickAndSign(): Promise<void> {
+  await press(byLabel('Create my voice profile'));
+  await press(byLabel('I agree to ScribeWorks making and keeping my voice print as described'));
+  const input = (await until(byLabel('Type your full name to sign'))) as HTMLInputElement;
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  set.call(input, 'Lena Fischer');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await frame();
+}
+
+// S1: the server keeps part 1 and turns part 2 down for one reason, in its own words (ChunkReasons.LabelOf).
+function partNotKept(reason: ChunkReason, reasonLabel: string): Scenario {
+  return {
+    nav: { title: 'Voice profile' },
+    Screen: () => createElement(ReadPassageScreen, { consentId: 'consent-1' }),
+    seed: async () => {
+      const services = await seedRead('none');
+      const api = services.voiceProfile;
+      let calls = 0;
+      const chunk = api.chunk;
+      api.chunk = async (...args) => {
+        calls++;
+        api.chunkResult =
+          calls === 1
+            ? { ...api.chunkResult, step: 1, accepted: true }
+            : { ...api.chunkResult, step: 2, accepted: false, reason, reasonLabel };
+        return chunk(...args);
+      };
+      return services;
+    },
+    after: rejectPartTwo,
+  };
+}
+
+// S9: the Speakers & voice group with the Voice profile row's value for one page state.
+const group = () => import('../../src/screens/settings/GroupScreen');
+let GroupScreen: Awaited<ReturnType<typeof group>>['GroupScreen'];
+const rowValue = (name: GoldenName): Scenario => ({
+  params: { group: 'speakers' },
+  nav: { title: 'Speakers & voice', back: true },
+  Screen: () => createElement(GroupScreen),
+  seed: async () => {
+    ({ GroupScreen } = await group());
+    return seedPage(name);
+  },
+  after: scrollToVoiceRow,
+});
+
 async function ownerOnSpeakersP3(): Promise<Partial<Services>> {
   const base = speakersScenarios['p3-phone-speakers'];
   const overrides = (await base.seed?.()) ?? {};
@@ -178,7 +243,7 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
   'scr14-p2-consent-sheet': {
     Screen: () => createElement(VoiceProfileScreen),
     seed: () => seedProfileScreen('none'),
-    after: () => press(byLabel('Create my voice profile')),
+    after: tickAndSign,
     sheet: { ready: 'Create your voice profile' },
   },
   'scr14-p3-read-part-2': {
@@ -187,40 +252,13 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     seed: () => seedRead('none'),
     after: recordPartTwo,
   },
-  'scr14-p3-part-not-kept': {
-    nav: { title: 'Voice profile' },
-    Screen: () => createElement(ReadPassageScreen, { consentId: 'consent-1' }),
-    seed: async () => {
-      const services = await seedRead('none');
-      const api =
-        services.voiceProfile as import('../../src/core/voice/fakeVoiceProfileApi').FakeVoiceProfileApi;
-      let calls = 0;
-      const chunk = api.chunk;
-      api.chunk = async (...args) => {
-        calls++;
-        api.chunkResult =
-          calls === 1
-            ? { ...api.chunkResult, step: 1, accepted: true }
-            : {
-                ...api.chunkResult,
-                step: 2,
-                accepted: false,
-                reason: 'too_noisy',
-                reasonLabel: 'Too noisy — find a quieter place',
-              };
-        return chunk(...args);
-      };
-      return services;
-    },
-    after: rejectPartTwo,
-  },
+  'scr14-p3-part-not-kept': partNotKept('too_noisy', 'Too noisy — find a quieter place'),
   'scr14-p4-ready-test-it': {
     nav: { title: 'Voice profile' },
     Screen: () => createElement(ReadPassageScreen, { consentId: 'consent-1' }),
     seed: async () => {
       const services = await seedRead('ready');
-      const api =
-        services.voiceProfile as import('../../src/core/voice/fakeVoiceProfileApi').FakeVoiceProfileApi;
+      const api = services.voiceProfile as FakeVoiceProfileApi;
       const chunk = api.chunk;
       api.chunk = async (...args) => {
         const result = await chunk(...args);
@@ -241,11 +279,11 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     seed: async () => {
       const services = await seedProfileScreen('off');
       // The golden has no deletedLabel; S2 shows the card the person sees after the admin turned profiles off.
-      const api =
-        services.voiceProfile as import('../../src/core/voice/fakeVoiceProfileApi').FakeVoiceProfileApi;
+      const api = services.voiceProfile as FakeVoiceProfileApi;
       api.pageResult = {
         ...api.pageResult,
-        deletedLabel: 'Your voice profile was deleted when profiles were turned off.',
+        deletedLabel:
+          "Your server's admin turned voice profiles off on 8 Dec 2026, which deleted every voice print.",
       };
       return services;
     },
@@ -264,4 +302,43 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     Screen: speakersScenarios['p3-phone-speakers'].Screen,
     seed: ownerOnSpeakersP3,
   },
+  'scr1027-s1-too-quiet': partNotKept('too_quiet', 'Too quiet — move closer'),
+  'scr1027-s1-too-loud': partNotKept('too_loud', 'Too loud — move back a little'),
+  'scr1027-s1-too-noisy': partNotKept('too_noisy', 'Too noisy — find a quieter place'),
+  'scr1027-s1-distorted': partNotKept(
+    'clipped',
+    'Distorted — move a little further from the microphone',
+  ),
+  'scr1027-s1-another-voice': partNotKept('another_voice', 'We heard another voice'),
+  'scr1027-s1-too-little-speech': partNotKept('too_short', 'Too little speech — keep reading'),
+  'scr1027-s1-not-alike': partNotKept(
+    'not_alike',
+    "That part doesn't sound like the rest — read it again",
+  ),
+  'scr1027-s2-switched-off': {
+    nav: { title: 'Voice profile', back: true },
+    Screen: () => createElement(VoiceProfileScreen),
+    seed: () => seedProfileScreen('off'),
+  },
+  'scr1027-s8-make-again': {
+    nav: { title: 'Voice profile', back: true },
+    Screen: () => createElement(VoiceProfileScreen),
+    seed: async () => {
+      const services = await seedPage('needs-remake');
+      ({ VoiceProfileScreen } = await profile());
+      // The server lost the print, so only the phone still holds a copy.
+      const api = services.voiceProfile;
+      api.pageResult = {
+        ...api.pageResult,
+        remakeLabel: "The server can't read your voice profile any more, so make it again.",
+        places: api.pageResult.places.filter((place) => place.kind === 'phone'),
+      };
+      return services;
+    },
+  },
+  'scr1027-s9-on': rowValue('ready'),
+  'scr1027-s9-not-set-up': rowValue('none'),
+  'scr1027-s9-off': rowValue('off'),
+  'scr1027-s9-sign-again': rowValue('needs-consent'),
+  'scr1027-s9-make-it-again': rowValue('needs-remake'),
 };
