@@ -11,7 +11,4 @@ public interface ISharedVoice
 
     // Goes back to My recordings only, with or without taking the names off. Works while the switch is off. 409 voice_profiles_off, no_profile.
     Task<VoiceProfilePage> OwnOnlyAsync(OwnOnlyRequest request);
-
-    // The choice for the person's page; null when voice profiles are off, and when the switch is off for someone who hasn't signed.
-    Task<SharedVoiceView?> ViewAsync(Guid userId);
 }

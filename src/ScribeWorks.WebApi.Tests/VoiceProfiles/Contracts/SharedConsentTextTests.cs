@@ -73,4 +73,33 @@ public class SharedConsentTextTests
 
         SharedConsentText.HashOf(block).ShouldBe(SharedConsentText.HashOf(block with { PolicyUrl = "https://x.example/policy", LawUrl = "https://x.example/law" }));
     }
+
+    [Test]
+    public void Hash_ShouldLeaveOutThePeopleCountThatTheShownTextHolds()
+    {
+        var recorded = SharedConsentText.Hash("scribe.example.com", 12, PHRASE);
+
+        recorded.ShouldMatch("^[0-9a-f]{64}$");
+        recorded.ShouldBe(SharedConsentText.Hash("scribe.example.com", 12, PHRASE));
+        SharedConsentText.For("scribe.example.com", 12, 14, PHRASE).Paragraphs.ShouldContain(p => p.Contains(", 14 people today."));
+        SharedConsentText.HashOf(SharedConsentText.For("scribe.example.com", 12, 14, PHRASE)).ShouldNotBe(recorded);
+        SharedConsentText.HashOf(SharedConsentText.For("scribe.example.com", 12, 14, PHRASE))
+            .ShouldNotBe(SharedConsentText.HashOf(SharedConsentText.For("scribe.example.com", 12, 15, PHRASE)));
+    }
+
+    [Test]
+    public void Hash_WhenPlacesMonthsOrServerChange_ShouldChange()
+    {
+        var hash = SharedConsentText.Hash("scribe.example.com", 12, PHRASE);
+
+        SharedConsentText.Hash("scribe.example.com", 12, "the EU or EEA").ShouldNotBe(hash);
+        SharedConsentText.Hash("scribe.example.com", 6, PHRASE).ShouldNotBe(hash);
+        SharedConsentText.Hash("notes.example.org", 12, PHRASE).ShouldNotBe(hash);
+    }
+
+    [Test]
+    public void Version_ShouldBeTheOneConstant()
+    {
+        SharedConsentText.Version.ShouldBe(SharedConsentVersion.Current);
+    }
 }

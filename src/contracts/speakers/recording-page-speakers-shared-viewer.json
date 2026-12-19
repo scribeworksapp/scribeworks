@@ -4,13 +4,13 @@
   "sourceKind": "plaud",
   "sourceLabel": "Plaud",
   "recordedLabel": "3 Dec 2026, 10:12",
-  "uploadedLabel": "3 Dec 2026, 10:44",
+  "uploadedLabel": null,
   "copiedLabel": "3 Dec 2026, 10:30 · Pixel 8",
   "transcribedLabel": "3 Dec 2026, 10:41 · on Pixel 8",
   "lengthLabel": "31:55",
   "durationMs": 1915000,
   "words": 4120,
-  "phoneName": "Pixel 8",
+  "phoneName": null,
   "startedFromLockScreen": false,
   "engine": "whisper-small",
   "language": "en",
@@ -134,7 +134,7 @@
     "errorLabel": null,
     "foundLabel": "3 Dec 2026, 10:45 · on server",
     "engineLabel": "pyannote-seg-3.0",
-    "fixesLabel": "You named 3 speakers and moved 6 lines by hand.",
+    "fixesLabel": null,
     "shortLabel": null,
     "source": null,
     "sourceTag": null,
@@ -300,15 +300,12 @@
     ],
     "matchNote": "Matched names come from voice profiles."
   },
-  "access": "owner",
-  "ownerName": "Joel",
-  "sharingLabel": "Private",
-  "sharedLabel": null,
-  "canDownloadAudio": true,
-  "webhooks": {
-    "sendToWebhooks": true,
-    "rows": []
-  },
+  "access": "viewer",
+  "ownerName": "Sam Lee",
+  "sharingLabel": null,
+  "sharedLabel": "Shared 4 Dec",
+  "canDownloadAudio": false,
+  "webhooks": null,
   "summary": {
     "state": "none",
     "stateLabel": "No summary yet",
@@ -331,7 +328,7 @@
     "details": null,
     "suggestedTitle": null,
     "transcriptChanged": false,
-    "tags": []
+    "tags": null
   },
   "cleanup": {
     "state": "none",

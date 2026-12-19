@@ -43,7 +43,7 @@ public sealed class VoiceProfiles(
     VoicePrints prints,
     TimeProvider clock,
     IVoiceErasure erasure,
-    ISharedVoice shared) : IVoiceProfiles
+    ISharedVoicePage shared) : IVoiceProfiles
 {
     private const string WEB_CLIENT = "web";
 

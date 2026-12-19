@@ -5,6 +5,7 @@ using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Agents.Settings;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Contracts;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Shared;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -20,7 +21,7 @@ public interface IVoiceAdmin
 
 // Admins see counts only, never who has a profile (D25). A call is one transaction; people are told after it commits.
 [RegisterPerRequest(For = typeof(IVoiceAdmin))]
-public sealed class VoiceAdmin(AppDbContext db, ICurrentUser currentUser, VoicePrints prints, VoiceAccountNotice notice, TimeProvider clock) : IVoiceAdmin
+public sealed class VoiceAdmin(AppDbContext db, ICurrentUser currentUser, VoicePrints prints, VoiceAccountNotice notice, TimeProvider clock, ISharedVoiceAdminCard sharedCard) : IVoiceAdmin
 {
     // The Client on events the server writes itself, as opposed to "web" or a phone's name.
     public const string SERVER_CLIENT = "server";
@@ -75,7 +76,8 @@ public sealed class VoiceAdmin(AppDbContext db, ICurrentUser currentUser, VoiceP
             keyStoreReady,
             keyStoreReady ? null : KEY_STORE_LABEL,
             keyStoreReady ? await UnreadableLabelAsync() : null,
-            VoiceConsentText.LAW_PAGE);
+            VoiceConsentText.LAW_PAGE,
+            await sharedCard.ViewAsync());
     }
 
     public async Task<AdminVoiceView> SetAsync(AdminVoiceRequest request)

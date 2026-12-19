@@ -191,9 +191,9 @@
           }
         ],
         "match": "matched",
-        "matchTip": "Recognised from Sam's voice profile",
-        "unmatch": null,
-        "unmatchLabel": null
+        "matchTip": "Recognised from your voice profile",
+        "unmatch": "own",
+        "unmatchLabel": "Not me"
       },
       {
         "id": "f81b910d-3bcb-575e-bb2d-256e80e2e266",
@@ -301,7 +301,7 @@
     "matchNote": "Matched names come from voice profiles: yours, and those of colleagues who signed for it. Names you give by hand are never changed."
   },
   "access": "owner",
-  "ownerName": "Joel",
+  "ownerName": "Sam Lee",
   "sharingLabel": "Private",
   "sharedLabel": null,
   "canDownloadAudio": true,
