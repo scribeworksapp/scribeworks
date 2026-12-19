@@ -6,7 +6,7 @@ namespace ScribeWorks.WebApi.Features.Speakers.Engine;
 // embedding model find the speakers of each window, a CAM++ centroid stands for each window speaker, and SpeakerJoin joins the
 // centroids across windows. Memory stays at one window whatever the length. Every native call goes through SherpaEngine, one
 // window or one embed at a time. Turns always come out; when asked, so does one voice per speaker, made from the window
-// centroids in memory for this run only and for matching the owner's own profile (D15). Turn clusters are the joined speaker
+// centroids in memory for this run only and for matching the owner's profile and the prints of colleagues who signed for shared matching (D15). Turn clusters are the joined speaker
 // numbers, 1-based by first turn (D25).
 [RegisterSingleton(For = typeof(ISpeakerDiarizer))]
 public class SherpaSpeakerDiarizer : ISpeakerDiarizer

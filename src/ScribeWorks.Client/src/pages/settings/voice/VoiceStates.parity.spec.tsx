@@ -40,6 +40,7 @@ const pageGet = (page: Page, view: Record<string, unknown>) =>
   page.route('**/api/voice-profile', (route) => route.fulfill({ json: view }));
 
 const statusHandlers = {
+  onPage: () => undefined,
   onCreate: () => undefined,
   onTest: () => undefined,
   onRemake: () => undefined,

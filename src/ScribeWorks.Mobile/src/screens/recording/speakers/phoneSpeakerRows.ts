@@ -78,6 +78,9 @@ export function phoneSpeakerRows(
         samples,
         // A name given on the phone wins (SCR-1027 D43), so naming the owner's speaker clears the mark.
         match: number === ownerNumber && !name ? 'suggested' : null,
+        matchTip: null,
+        unmatch: null,
+        unmatchLabel: null,
       };
     });
 

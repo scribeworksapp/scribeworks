@@ -58,3 +58,7 @@ export const names = (prefix: string) =>
 // "Yes, it's me" (true) or "Not me" (false). Resolves to the view; 409 speakers_busy rejects.
 export const setIsMe = (id: string, speakerId: string, isMe: boolean) =>
   api.post<RecordingPage>(`${speaker(id, speakerId)}/me`, { isMe } satisfies IsMeRequest);
+
+// "Not me" or "Not <name>" on a name a colleague's voice profile gave. Resolves to the view; 404 and 409 speakers_busy reject.
+export const unmatchSpeaker = (id: string, speakerId: string) =>
+  api.post<RecordingPage>(`${speaker(id, speakerId)}/unmatch`);

@@ -115,6 +115,16 @@
         "tags": [
           "VoiceProfile"
         ],
+        "parameters": [
+          {
+            "name": "removeNames",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -208,6 +218,94 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice-profile/shared-consent": {
+      "post": {
+        "tags": [
+          "VoiceProfile"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedConsentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceProfilePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice-profile/own-only": {
+      "post": {
+        "tags": [
+          "VoiceProfile"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnOnlyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceProfilePage"
                 }
               }
             }
@@ -2921,6 +3019,16 @@
           },
           "client": {
             "type": "string"
+          },
+          "shared": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SharedConsentPart"
+              }
+            ]
           }
         }
       },
@@ -3441,6 +3549,17 @@
           "all": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "OwnOnlyRequest": {
+        "required": [
+          "removeNames"
+        ],
+        "type": "object",
+        "properties": {
+          "removeNames": {
+            "type": "boolean"
           }
         }
       },
@@ -4796,6 +4915,208 @@
           }
         }
       },
+      "SharedConsentBlock": {
+        "required": [
+          "version",
+          "title",
+          "intro",
+          "paragraphs",
+          "createIntro",
+          "tickLabel",
+          "residenceLabel",
+          "residenceHelp",
+          "signLabel",
+          "agreeLabel",
+          "policyUrl",
+          "lawUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "intro": {
+            "type": "string"
+          },
+          "paragraphs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createIntro": {
+            "type": "string"
+          },
+          "tickLabel": {
+            "type": "string"
+          },
+          "residenceLabel": {
+            "type": "string"
+          },
+          "residenceHelp": {
+            "type": "string"
+          },
+          "signLabel": {
+            "type": "string"
+          },
+          "agreeLabel": {
+            "type": "string"
+          },
+          "policyUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lawUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "SharedConsentPart": {
+        "required": [
+          "version",
+          "agreed",
+          "livesOutside"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "agreed": {
+            "type": "boolean"
+          },
+          "livesOutside": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SharedConsentRequest": {
+        "required": [
+          "version",
+          "agreed",
+          "livesOutside",
+          "signedName",
+          "client"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "agreed": {
+            "type": "boolean"
+          },
+          "livesOutside": {
+            "type": "boolean"
+          },
+          "signedName": {
+            "type": "string"
+          },
+          "locale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "client": {
+            "type": "string"
+          }
+        }
+      },
+      "SharedNamedRecording": {
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "SharedNamedView": {
+        "required": [
+          "label",
+          "detailLabel",
+          "removeLabel",
+          "recordings"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "detailLabel": {
+            "type": "string"
+          },
+          "removeLabel": {
+            "type": "string"
+          },
+          "recordings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedNamedRecording"
+            }
+          }
+        }
+      },
+      "SharedVoiceView": {
+        "required": [
+          "state",
+          "ownLabel",
+          "everyoneLabel",
+          "noticeLabel",
+          "named",
+          "consent"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "own",
+              "everyone",
+              "paused",
+              "needs_consent"
+            ],
+            "type": "string"
+          },
+          "ownLabel": {
+            "type": "string"
+          },
+          "everyoneLabel": {
+            "type": "string"
+          },
+          "noticeLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "named": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SharedNamedView"
+              }
+            ]
+          },
+          "consent": {
+            "$ref": "#/components/schemas/SharedConsentBlock"
+          }
+        }
+      },
       "SignUpSettingsRequest": {
         "type": "object",
         "properties": {
@@ -4979,6 +5300,30 @@
               "null",
               "string"
             ]
+          },
+          "matchTip": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unmatch": {
+            "enum": [
+              "own",
+              "them",
+              "me",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unmatchLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -5119,6 +5464,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "matchNote": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -6191,6 +6542,16 @@
             "items": {
               "$ref": "#/components/schemas/VoicePlace"
             }
+          },
+          "shared": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SharedVoiceView"
+              }
+            ]
           }
         }
       },

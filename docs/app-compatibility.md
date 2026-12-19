@@ -32,7 +32,7 @@ CI runs the same command in the `app-compat` job, followed by `journeys --old-se
 
 ## What is checked
 
-The document holds every action marked with the `phone` group, 40 operations today. For each one the check knows the route, the parameters, the request and reply fields, which fields are required, lengths and ranges, and the closed sets of strings (such as a recording's source kind).
+The document holds every action marked with the `phone` group, 47 operations today. For each one the check knows the route, the parameters, the request and reply fields, which fields are required, lengths and ranges, and the closed sets of strings (such as a recording's source kind).
 
 These fail the pull request:
 

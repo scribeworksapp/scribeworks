@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAdminVoice, setAdminVoice } from '../../../api/adminVoiceProfiles';
 import type { AdminVoiceRequest, AdminVoiceView } from '../../../api/voiceProfileTypes';
 import { AlertIcon, LockIcon, TrashIcon, UsersIcon } from '../../../components/icons';
+import { AdminSharedCard } from './admin/AdminSharedCard';
 import { ChecklistTicks } from './admin/ChecklistTicks';
 import { KEYS_DIR, KeyBox } from './admin/KeyBox';
 import { KEYS_MISSING, errorCode, errorLine, profileCount } from './admin/adminErrors';
@@ -162,7 +163,7 @@ export function AdminVoiceSection() {
       ? 'A new link asks everyone with a profile to sign again. Tick the checklist again to save it.'
       : "Shown on everyone's consent screen. Changing it asks everyone to sign again.";
 
-  return (
+  const card = (
     <div data-testid="admin-voice-section" className="panel grid gap-3.5 px-6 py-[22px]">
       <h2 className="text-lg font-bold text-ink">Voice profiles</h2>
       <p className="text-meta text-ink-muted">
@@ -312,6 +313,14 @@ export function AdminVoiceSection() {
           onClose={() => setDialog(null)}
         />
       )}
+    </div>
+  );
+
+  if (!view.shared) return card;
+  return (
+    <div className="grid gap-6">
+      {card}
+      <AdminSharedCard view={view} onView={setView} />
     </div>
   );
 }

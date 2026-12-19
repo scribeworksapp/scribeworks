@@ -153,6 +153,12 @@ export const recordingsOpenValues: OpenValueRow[] = [
     read: (reply) => client(reply).getRecording('r1'),
   },
   {
+    field: 'SpeakerRow.unmatch',
+    golden: 'speakers/recording-page-speakers-shared-owner.json',
+    path: ['speakers', 'rows', 1, 'unmatch'],
+    read: (reply) => client(reply).getRecording('r1'),
+  },
+  {
     field: 'TranscriptionStatusView.state',
     golden: 'recordings/recording-page-server-running.json',
     path: ['transcription', 'state'],

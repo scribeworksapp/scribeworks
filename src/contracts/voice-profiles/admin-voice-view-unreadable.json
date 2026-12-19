@@ -13,5 +13,6 @@
   "keyStoreReady": true,
   "keyStoreLabel": null,
   "unreadableLabel": "2 voice prints can't be read",
-  "lawUrl": "https://docs.scribeworks.app/admin/voice-profiles-law/"
+  "lawUrl": "https://docs.scribeworks.app/admin/voice-profiles-law/",
+  "shared": null
 }

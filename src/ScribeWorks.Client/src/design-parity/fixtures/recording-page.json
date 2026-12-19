@@ -187,7 +187,8 @@
     "sourceTag": null,
     "footerLabel": null,
     "peopleLabel": null,
-    "peopleCount": null
+    "peopleCount": null,
+    "matchNote": null
   },
   "access": "owner",
   "ownerName": "Joel",
