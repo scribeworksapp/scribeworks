@@ -14,6 +14,9 @@ import {
   useTheme,
 } from '../../theme';
 import { ConsentSheet } from './ConsentSheet';
+import { GoBackSheet } from './GoBackSheet';
+import { SharedConsentSheet } from './SharedConsentSheet';
+import { WhereNamed } from './WhereNamed';
 import { WhereItIs } from './profile/WhereItIs';
 import { useVoiceProfile } from './useVoiceProfile';
 import { VoiceNotice } from './VoiceNotice';
@@ -37,9 +40,11 @@ const expiryLine = (label: string) => label.replace(/ · Voice profiles and the 
 export function VoiceProfileScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { page, state, error, reload, remove } = useVoiceProfile();
+  const { page, state, error, reload, remove, signShared, ownOnly, removeOrThrow } =
+    useVoiceProfile();
   const [consenting, setConsenting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [sheet, setSheet] = useState<'sign' | 'own-only' | 'delete' | null>(null);
   const deletingNow = useRef(false);
 
   const deleteProfile = async () => {
@@ -54,11 +59,14 @@ export function VoiceProfileScreen() {
     }
   };
 
+  // With a match standing, the question needs the remove-my-name tick, which the native alert can't draw.
   const confirmDelete = (current: VoiceProfilePage) =>
-    Alert.alert('Delete your voice profile?', deleteQuestion(current), [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void deleteProfile() },
-    ]);
+    current.shared?.named
+      ? setSheet('delete')
+      : Alert.alert('Delete your voice profile?', deleteQuestion(current), [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Delete', style: 'destructive', onPress: () => void deleteProfile() },
+        ]);
 
   const section = (text: string) => (
     <Text
@@ -118,6 +126,13 @@ export function VoiceProfileScreen() {
               ) : null}
             </View>
             {current.profile ? meta(current.profile.consentLabel) : null}
+            {current.shared ? (
+              <WhereNamed
+                shared={current.shared}
+                onEveryone={() => setSheet('sign')}
+                onOwnOnly={() => setSheet('own-only')}
+              />
+            ) : null}
             {whereItIs(current)}
             {section('Actions')}
             <View
@@ -241,6 +256,39 @@ export function VoiceProfileScreen() {
             router.push(`/voice-profile-read?consentId=${encodeURIComponent(consentId)}`);
           }}
           onClose={() => setConsenting(false)}
+        />
+      ) : null}
+      {page?.shared && sheet === 'sign' ? (
+        <SharedConsentSheet
+          consent={page.shared.consent}
+          onSign={async (request) => {
+            await signShared(request);
+            setSheet(null);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+      {page && sheet === 'own-only' ? (
+        <GoBackSheet
+          kind="own-only"
+          named={page.shared?.named ?? null}
+          onConfirm={async (removeNames) => {
+            await ownOnly(removeNames);
+            setSheet(null);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+      {page && sheet === 'delete' ? (
+        <GoBackSheet
+          kind="delete"
+          named={page.shared?.named ?? null}
+          deleteLine={deleteQuestion(page)}
+          onConfirm={async (removeNames) => {
+            await removeOrThrow(removeNames);
+            setSheet(null);
+          }}
+          onClose={() => setSheet(null)}
         />
       ) : null}
     </View>
