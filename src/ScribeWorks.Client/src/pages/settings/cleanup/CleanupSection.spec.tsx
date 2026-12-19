@@ -44,7 +44,8 @@ test('a failed save puts the control back and shows the error', async ({ mount }
     />,
   );
 
-  await component.getByRole('radio', { name: 'Polished' }).check({ force: true });
+  // click, not check: as above, the failed save can put Light back before check looks at it.
+  await component.getByRole('radio', { name: 'Polished' }).click();
 
   await expect(component.getByRole('alert')).toHaveText('Choose Verbatim, Light or Polished.');
   await expect(component.getByRole('radio', { name: 'Light' })).toBeChecked();
