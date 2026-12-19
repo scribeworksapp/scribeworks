@@ -17,27 +17,27 @@ public class ColleagueMatchClearTests : IsMeFixture
     }
 
     [Test]
-    public async Task IsMe_OnAnotherSpeaker_ShouldClearTheColleaguesMatchAndName()
+    public async Task IsMe_OnAnotherSpeaker_ShouldLeaveTheColleaguesMatchAndName()
     {
         var (id, colleague) = await MatchedAsync("colleague-isme", "colleague-isme@example.test");
         (await Voice.ReadVoiceUserIdAsync(id, 2)).ShouldBe(colleague);
 
         (await Client.PostAsJsonAsync($"/api/recordings/{id}/speakers/{await SpeakerIdAsync(id, 3)}/me", new { isMe = true })).EnsureSuccessStatusCode();
 
-        (await Voice.ReadVoiceUserIdAsync(id, 2)).ShouldBeNull();
+        (await Voice.ReadVoiceUserIdAsync(id, 2)).ShouldBe(colleague);
         (await Voice.ReadVoiceUserIdAsync(id, 3)).ShouldBeNull();
-        (await Voice.ReadSpeakerMatchesAsync(id)).Single(m => m.Number == 2).ShouldBe(new(2, null, VoiceMatch.None, null, null));
+        (await Voice.ReadSpeakerMatchesAsync(id)).Single(m => m.Number == 2).VoiceMatch.ShouldBe(VoiceMatch.Matched);
     }
 
     [Test]
-    public async Task IsMe_WhenNotMeOnAColleaguesMatch_ShouldDropTheName()
+    public async Task IsMe_WhenNotMeOnAColleaguesMatch_ShouldBe404AndKeepTheName()
     {
-        var (id, _) = await MatchedAsync("colleague-notme", "colleague-notme@example.test");
+        var (id, colleague) = await MatchedAsync("colleague-notme", "colleague-notme@example.test");
 
-        (await Client.PostAsJsonAsync($"/api/recordings/{id}/speakers/{await SpeakerIdAsync(id, 2)}/me", new { isMe = false })).EnsureSuccessStatusCode();
+        var response = await Client.PostAsJsonAsync($"/api/recordings/{id}/speakers/{await SpeakerIdAsync(id, 2)}/me", new { isMe = false });
 
-        (await Voice.ReadVoiceUserIdAsync(id, 2)).ShouldBeNull();
-        (await Voice.ReadSpeakerMatchesAsync(id)).Single(m => m.Number == 2).ShouldBe(new(2, null, VoiceMatch.Declined, null, null));
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.NotFound);
+        (await Voice.ReadVoiceUserIdAsync(id, 2)).ShouldBe(colleague);
     }
 
     [Test]
