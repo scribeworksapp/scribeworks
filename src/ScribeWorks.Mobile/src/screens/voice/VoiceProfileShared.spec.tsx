@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { createFakeVoiceProfileApi } from '../../core/voice/fakeVoiceProfileApi';
 import type { FakeVoiceProfileApi } from '../../core/voice/fakeVoiceProfileApi';
 import {
@@ -15,6 +15,7 @@ import type {
   VoiceProfilePage,
 } from '../../core/voice/types';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { fonts } from '../../theme';
 import { golden } from '../../upload/goldenShape';
 import { VoiceProfileScreen } from './VoiceProfileScreen';
 
@@ -167,6 +168,41 @@ describe('P2: signing', () => {
     expect(screen.getByRole('checkbox', { name: consent.residenceLabel })).toBeOnTheScreen();
     expect(screen.getByLabelText(consent.signLabel)).toBeOnTheScreen();
     expect(signButton()).toBeDisabled();
+  });
+
+  it('bolds voice print and biometric identifier in the intro and only the lead-ins in the paragraphs', async () => {
+    await open();
+    const bold: string[] = [];
+    const walk = (node: unknown) => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (typeof node !== 'object' || node === null) return;
+      const { props, children } = node as {
+        props?: { style?: unknown };
+        children?: unknown[] | null;
+      };
+      if (
+        StyleSheet.flatten(props?.style as never)?.fontFamily === fonts.bold &&
+        typeof children?.[0] === 'string'
+      ) {
+        bold.push(children[0]);
+      }
+      walk(children);
+    };
+    walk(screen.toJSON());
+    const { intro, paragraphs } = sharedOwn.consent;
+    const inConsentText = bold.filter((text) =>
+      [intro, ...paragraphs].some((t) => t.includes(text)),
+    );
+
+    expect(inConsentText).toEqual([
+      'voice print',
+      'biometric identifier',
+      "What it's for:",
+      'Who will know:',
+      'Whose recordings:',
+      "Where it's kept:",
+      'Changing your mind:',
+    ]);
   });
 
   it('keeps Sign disabled until both ticks and a name', async () => {

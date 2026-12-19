@@ -10,6 +10,7 @@ export const names = [
   'p14b-reading-a-part-scr1133',
   'p1-where-named-scr1630',
   'p2-signing-on-the-phone-scr1630',
+  'p2b-signing-ticks-scr1630',
   'w8b-paused-scr1630',
 ] as const;
 
@@ -50,6 +51,32 @@ async function seedShared(which: SharedGolden) {
   return services;
 }
 
+// The harness's sheet has no height limit, so a long one runs off the top of the phone. This gives its scroller the limit
+// the app's sheet has (90% of the screen less the handle) and scrolls it to its top or its end.
+async function limitSheet(end: boolean): Promise<void> {
+  const title = await until(
+    () =>
+      Array.from(document.querySelectorAll<HTMLElement>('[role="heading"]')).find(
+        (e) => e.textContent === "Be named in your colleagues' recordings",
+      ) ?? null,
+  );
+  let scroller: HTMLElement | null = title;
+  while (scroller && !['auto', 'scroll'].includes(getComputedStyle(scroller).overflowY)) {
+    scroller = scroller.parentElement;
+  }
+  if (!scroller) throw new Error('the sheet has no scroller');
+  scroller.style.maxHeight = `${Math.round(892 * 0.9) - 30}px`;
+  await frame();
+  scroller.scrollTop = end ? scroller.scrollHeight : 0;
+  await frame();
+}
+
+// P2's top: the sheet opened with a press on the screen behind it, then scrolled to its start.
+async function openSheet(): Promise<void> {
+  await press(byLabel("Everyone's recordings"));
+  await limitSheet(false);
+}
+
 // P2 as drawn: both boxes ticked and the name typed, so Sign is live.
 async function tickAndSign(): Promise<void> {
   await press(byLabel("Everyone's recordings"));
@@ -64,6 +91,7 @@ async function tickAndSign(): Promise<void> {
   set.call(input, 'Lena Fischer');
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await frame();
+  await limitSheet(true);
 }
 
 export const scenarios: Record<(typeof names)[number], Scenario> = {
@@ -76,6 +104,13 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     fontScale13: true,
   },
   'p2-signing-on-the-phone-scr1630': {
+    nav: { title: 'Your voice profile', back: true },
+    Screen: () => createElement(VoiceProfileScreen),
+    seed: () => seedShared('own'),
+    after: openSheet,
+    sheet: { ready: "Be named in your colleagues' recordings" },
+  },
+  'p2b-signing-ticks-scr1630': {
     nav: { title: 'Your voice profile', back: true },
     Screen: () => createElement(VoiceProfileScreen),
     seed: () => seedShared('own'),

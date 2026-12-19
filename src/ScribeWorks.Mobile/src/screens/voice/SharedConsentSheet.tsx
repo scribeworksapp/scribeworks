@@ -113,10 +113,10 @@ export const SharedConsentSheet: FC<SharedConsentSheetProps> = ({ consent, onSig
       testID="shared-consent-sheet"
     >
       <View style={styles.content}>
-        <Text style={[type.body, { color: colors.ink }]}>{bolded(consent.intro, false)}</Text>
+        <Text style={[type.body, { color: colors.ink }]}>{bolded(consent.intro, true)}</Text>
         {consent.paragraphs.map((paragraph) => (
           <Text key={paragraph} style={[type.body, { color: colors.ink }]}>
-            {bolded(paragraph, true)}
+            {bolded(paragraph, false)}
           </Text>
         ))}
         <View style={styles.links}>
