@@ -41,8 +41,9 @@ export function PlacesList({ page }: { page: VoiceProfilePage }) {
         ))}
       </ul>
       <p className="text-meta text-ink-muted">
-        A phone drops its copy when it signs out, or after 30 days without a sync. Phones are listed
-        in <span className="font-bold text-signal-text">Phones</span>.
+        A phone drops its copy when it signs out, after 30 days without a sync, or when the app is
+        reinstalled. Phones are listed in <span className="font-bold text-signal-text">Phones</span>
+        .
       </p>
     </section>
   );

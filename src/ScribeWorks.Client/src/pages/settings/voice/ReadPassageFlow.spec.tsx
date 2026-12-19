@@ -228,3 +228,25 @@ test('Read_Cancel_ShouldCallOnClose', async ({ mount, page }) => {
 
   await expect(calls(page)).toContainText('onClose');
 });
+
+test('Read_MicrophonePicker_ShouldListInputsAndStartThePartAgainOnTheOneChosen', async ({
+  mount,
+  page,
+}) => {
+  await page.clock.install();
+  const { sent } = await serve(page);
+  await mount(<ReadStory panel="read" />);
+
+  const picker = page.getByLabel('Microphone', { exact: true });
+  await expect(picker).toHaveValue('mic-1');
+  await expect(picker.getByRole('option')).toHaveText(['MacBook Pro Microphone', 'USB Microphone']);
+
+  await picker.selectOption('USB Microphone');
+
+  await expect(picker).toHaveValue('mic-2');
+  await expect(page.getByTestId('passage')).toHaveText(ready.passages[0]);
+  expect(sent).toHaveLength(0);
+  await readPart(page);
+  await expect(page.getByText('Part 1 kept · 9 s')).toBeVisible();
+  expect(sent).toHaveLength(1);
+});

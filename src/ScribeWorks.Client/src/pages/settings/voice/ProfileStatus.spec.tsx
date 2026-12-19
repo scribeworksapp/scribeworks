@@ -54,6 +54,9 @@ test('Status_WhenReady_ShouldShowMadeHowConsentAndEveryPlace', async ({ mount, p
   await expect(page.getByTestId('state-pill')).toHaveText('On');
   await expect(page.getByText(ready.profile?.madeLabel ?? '', { exact: true })).toBeVisible();
   await expect(page.getByText(ready.profile?.howLabel ?? '', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Labelling you as You in your own recordings', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText(ready.profile?.consentLabel ?? '', { exact: true })).toBeVisible();
   await expect(page.getByText(ready.profile?.expiresLabel ?? '', { exact: true })).toBeVisible();
   await expect(page.getByText('Voice profiles and the law')).toHaveCount(1);
@@ -74,7 +77,9 @@ test('Status_WhenReady_ShouldShowMadeHowConsentAndEveryPlace', async ({ mount, p
   await expect(places.nth(3)).toContainText('iPhone 15');
   await expect(places.nth(3)).toContainText('Removes it at next sync');
   await expect(
-    page.getByText('A phone drops its copy when it signs out, or after 30 days without a sync.'),
+    page.getByText(
+      'A phone drops its copy when it signs out, after 30 days without a sync, or when the app is reinstalled.',
+    ),
   ).toBeVisible();
 });
 

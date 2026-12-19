@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { createProfile, sendChunk } from '../../../api/voiceProfile';
 import type { ChunkResult, VoiceProfilePage } from '../../../api/voiceProfileTypes';
-import { CheckIcon } from '../../../components/icons/CheckIcon';
+import { CheckIcon, StopIcon } from '../../../components/icons';
+import { LevelMeter } from './read/LevelMeter';
 import { MicNotice } from './read/MicNotice';
+import { MicrophonePicker } from './read/MicrophonePicker';
 import {
   PART_COUNT,
   PART_MS,
@@ -17,8 +19,9 @@ import {
   type Problem,
   type ReadPhase,
 } from './read/readSteps';
+import { useMicrophones } from './read/useMicrophones';
 import { PartWarning } from './states/PartWarning';
-import { useMicChunk } from './useMicChunk';
+import { LEVEL_SAMPLE_MS, useMicChunk } from './useMicChunk';
 
 export type ReadPassageFlowProps = {
   page: VoiceProfilePage;
@@ -36,6 +39,8 @@ type Retry = { kind: 'send'; step: number; blob: Blob } | { kind: 'create' };
 // then forgotten; after part 3 the profile is made.
 export function ReadPassageFlow({ page, consentId, onDone, onClose }: ReadPassageFlowProps) {
   const mic = useMicChunk();
+  const microphones = useMicrophones(mic.state === 'recording');
+  const [picked, setPicked] = useState<string | undefined>(undefined);
   const [step, setStep] = useState(1);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<ReadPhase | null>(null);
@@ -105,7 +110,7 @@ export function ReadPassageFlow({ page, consentId, onDone, onClose }: ReadPassag
 
   // Starts (or restarts) the microphone for the current part.
   useEffect(() => {
-    void mic.start();
+    void mic.start(picked);
   }, [mic.start, step, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const finish = useCallback(async () => {
@@ -144,6 +149,12 @@ export function ReadPassageFlow({ page, consentId, onDone, onClose }: ReadPassag
     readAgain();
   };
 
+  // Another microphone starts the part again: one part is never two recordings.
+  const pickMicrophone = (deviceId: string) => {
+    setPicked(deviceId);
+    void stopAndReadAgain();
+  };
+
   const act = (found: Problem & { retry: Retry | null }) => {
     if (found.action === 'restart') onClose();
     else if (found.action === 'again') readAgain();
@@ -168,29 +179,33 @@ export function ReadPassageFlow({ page, consentId, onDone, onClose }: ReadPassag
     <div data-testid="read-passage-flow" className="panel grid gap-4 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-bold text-ink">Read this aloud</h2>
-        <ol className="flex items-center gap-3 text-meta">
+        <ol className="flex items-center gap-2 text-meta font-semibold">
           {Array.from({ length: PART_COUNT }, (_, index) => {
             const part = index + 1;
             const status = stepStatus(part, step);
             return (
-              <li
-                key={part}
-                aria-current={status === 'current' ? 'step' : undefined}
-                className={`flex items-center gap-1.5 ${status === 'todo' ? 'text-ink-muted' : 'font-bold text-ink'}`}
-              >
-                <span
-                  className={`inline-flex size-5.5 items-center justify-center rounded-full border-[1.5px] text-xs ${status === 'done' ? 'border-ok bg-ok text-panel' : status === 'current' ? 'border-ink text-ink' : 'border-edge-strong text-ink-muted'}`}
+              <Fragment key={part}>
+                {index > 0 && (
+                  <li role="presentation" className="w-6.5 border-t-[1.5px] border-edge-strong" />
+                )}
+                <li
+                  aria-current={status === 'current' ? 'step' : undefined}
+                  className={`flex items-center gap-1.5 ${status === 'current' ? 'text-ink' : 'text-ink-muted'}`}
                 >
-                  {status === 'done' ? <CheckIcon size={12} /> : part}
-                </span>
-                Part {part}
-                {status === 'done' && <span className="sr-only"> done</span>}
-              </li>
+                  <span
+                    className={`inline-flex size-5.5 items-center justify-center rounded-full border-[1.5px] text-xs ${status === 'done' ? 'border-ok bg-ok text-panel' : status === 'current' ? 'border-ink text-ink' : 'border-edge-strong text-ink-muted'}`}
+                  >
+                    {status === 'done' ? <CheckIcon size={12} /> : part}
+                  </span>
+                  Part {part}
+                  {status === 'done' && <span className="sr-only"> done</span>}
+                </li>
+              </Fragment>
             );
           })}
         </ol>
       </div>
-      <p className="text-ink-muted">
+      <p className="-mt-2 text-meta text-ink-muted">
         Read at your normal pace, as you would in a meeting. It moves on by itself after about 10
         seconds of speech.
       </p>
@@ -203,18 +218,17 @@ export function ReadPassageFlow({ page, consentId, onDone, onClose }: ReadPassag
 
       {waiting && mic.state === 'asking' && <p role="status">Waiting for the microphone…</p>}
       {waiting && mic.state === 'recording' && (
-        <div className="flex items-center gap-4">
-          <span className="inline-flex items-center gap-2 font-bold tracking-wider text-signal-text uppercase">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-2 text-meta font-bold tracking-wider text-signal-text uppercase">
             <span aria-hidden="true" className="size-2.5 rounded-full bg-signal" />
             Listening
           </span>
-          <span
-            aria-hidden="true"
-            className="h-2 w-40 overflow-hidden rounded-full bg-edge"
-            data-testid="mic-level"
-          >
-            <span className="block h-full bg-ok" style={{ width: `${mic.levelPct}%` }} />
-          </span>
+          <LevelMeter levels={mic.levels} sampleMs={LEVEL_SAMPLE_MS} />
+          <MicrophonePicker
+            microphones={microphones}
+            deviceId={mic.deviceId}
+            onPick={pickMicrophone}
+          />
         </div>
       )}
       {busy && (
@@ -239,7 +253,7 @@ export function ReadPassageFlow({ page, consentId, onDone, onClose }: ReadPassag
       )}
 
       <div className="grid gap-1.5">
-        <div className="flex justify-between text-ink-muted">
+        <div className="flex justify-between text-meta text-ink-muted">
           <span>Speech so far</span>
           <b className="text-ink">{speechSoFarLabel(totals?.total ?? 0, totals?.needed ?? null)}</b>
         </div>
@@ -284,7 +298,12 @@ export function ReadPassageFlow({ page, consentId, onDone, onClose }: ReadPassag
           Cancel
         </button>
         {mic.state === 'recording' && (
-          <button type="button" className="btn-ghost" onClick={() => void stopAndReadAgain()}>
+          <button
+            type="button"
+            className="btn-ghost gap-1.5"
+            onClick={() => void stopAndReadAgain()}
+          >
+            <StopIcon className="size-3.5" />
             Stop and read again
           </button>
         )}

@@ -117,7 +117,7 @@ describe('speakers on this phone', () => {
     expect(await screen.findByText('Checksum did not match')).toBeOnTheScreen();
   });
 
-  it('voice-profile-row sits after the Find speakers switch', async () => {
+  it('voice-profile-row sits last, after Find speakers and Speaker models', async () => {
     await renderSection(createFakeModelStore());
     const section = screen.getByTestId('section-settings-speakers');
     const names = (node: unknown): string[] => {
@@ -132,5 +132,7 @@ describe('speakers on this phone', () => {
     expect(order.indexOf('voice-profile-row')).toBeGreaterThan(
       order.indexOf('Find speakers on this phone'),
     );
+    expect(order).toContain('speaker-models-row');
+    expect(order.indexOf('voice-profile-row')).toBeGreaterThan(order.indexOf('speaker-models-row'));
   });
 });

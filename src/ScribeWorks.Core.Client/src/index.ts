@@ -15,3 +15,4 @@ export {
   tagShades,
   type TagShade,
 } from './tagColours';
+export { consentParts, type ConsentPart } from './consentParts';

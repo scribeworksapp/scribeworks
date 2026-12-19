@@ -2,10 +2,21 @@ import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { VoiceProfilePage } from '../../core/voice/types';
-import { Button, chromeText, fonts, space, Tappable, type, useTheme } from '../../theme';
+import {
+  Button,
+  chromeText,
+  fonts,
+  ListRow,
+  radius,
+  space,
+  Tappable,
+  type,
+  useTheme,
+} from '../../theme';
 import { ConsentSheet } from './ConsentSheet';
 import { WhereItIs } from './profile/WhereItIs';
 import { useVoiceProfile } from './useVoiceProfile';
+import { VoiceNotice } from './VoiceNotice';
 
 // W6's question, with N the phones that hold a copy now.
 function deleteQuestion(page: VoiceProfilePage): string {
@@ -19,7 +30,10 @@ function deleteQuestion(page: VoiceProfilePage): string {
   return `Deletes it from the server now${where}. Names already in transcripts stay.`;
 }
 
-// P5 and its states: one view per `VoiceProfilePage.state`. The words come from the server as given.
+// The server's expiry label ends with the law page's name, which the web links and P5 leaves out.
+const expiryLine = (label: string) => label.replace(/ · Voice profiles and the law$/, '.');
+
+// P5 (laid out as P14) and its states: one view per `VoiceProfilePage.state`. The words come from the server as given.
 export function VoiceProfileScreen() {
   const { colors } = useTheme();
   const router = useRouter();
@@ -46,11 +60,6 @@ export function VoiceProfileScreen() {
       { text: 'Delete', style: 'destructive', onPress: () => void deleteProfile() },
     ]);
 
-  const heading = (text: string) => (
-    <Text accessibilityRole="header" style={[type.title, { color: colors.ink }]}>
-      {text}
-    </Text>
-  );
   const section = (text: string) => (
     <Text
       {...chromeText}
@@ -64,12 +73,9 @@ export function VoiceProfileScreen() {
   const note = (text: string) => (
     <Text style={[type.small, styles.note, { color: colors.inkMuted }]}>{text}</Text>
   );
-  const button = (
-    label: string,
-    onPress: () => void,
-    variant: 'secondary' | 'danger' = 'secondary',
-    busy = false,
-  ) => <Button label={label} variant={variant} busy={busy} onPress={onPress} />;
+  const meta = (text: string) => (
+    <Text style={[type.small, { color: colors.inkMuted }]}>{text}</Text>
+  );
   const link = (label: string, url: string) => (
     <Tappable
       shape="row"
@@ -82,7 +88,15 @@ export function VoiceProfileScreen() {
       </Text>
     </Tappable>
   );
-  const startConsent = (label: string) => button(label, () => setConsenting(true));
+  const startConsent = () => setConsenting(true);
+  const divider = { borderTopWidth: 1, borderTopColor: colors.edge };
+  const whereItIs = (current: VoiceProfilePage) =>
+    current.places.length > 0 ? (
+      <>
+        {section('Where it is')}
+        <WhereItIs places={current.places} serverName={current.serverName} />
+      </>
+    ) : null;
 
   const content = (current: VoiceProfilePage) => {
     switch (current.state) {
@@ -95,21 +109,52 @@ export function VoiceProfileScreen() {
                   On
                 </Text>
               </View>
-              {current.profile ? body(current.profile.madeLabel) : null}
+              {current.profile ? (
+                <>
+                  {meta(current.profile.madeLabel)}
+                  {meta('·')}
+                  {meta(current.profile.howLabel)}
+                </>
+              ) : null}
             </View>
-            {current.profile ? (
-              <View style={styles.facts}>
-                {body(current.profile.howLabel)}
-                {body(current.profile.consentLabel)}
+            {current.profile ? meta(current.profile.consentLabel) : null}
+            {whereItIs(current)}
+            {section('Actions')}
+            <View
+              style={[styles.card, { backgroundColor: colors.panel, borderColor: colors.edge }]}
+            >
+              <ListRow
+                title="Test it"
+                detail="Say a sentence and see the match"
+                chevron
+                onPress={() => router.push('/voice-profile-read')}
+              />
+              <View style={divider}>
+                <ListRow
+                  title="Make it again"
+                  detail="Read the three parts again"
+                  chevron
+                  onPress={startConsent}
+                />
               </View>
-            ) : null}
-            {section('Where it is')}
-            <WhereItIs places={current.places} serverName={current.serverName} />
-            {button('Test it', () => router.push('/voice-profile-read'))}
-            {startConsent('Make it again')}
-            {button('Delete my voice profile', () => confirmDelete(current), 'danger', deleting)}
-            {current.profile ? note(current.profile.expiresLabel) : null}
-            {note("Kept in this phone's secure storage, not in backups.")}
+              <View style={divider}>
+                <ListRow
+                  title="Delete my voice profile"
+                  detail="From the server now, phones at next sync"
+                  tone="danger"
+                  busy={deleting}
+                  onPress={() => confirmDelete(current)}
+                />
+              </View>
+            </View>
+            {note(
+              [
+                current.profile ? expiryLine(current.profile.expiresLabel) : null,
+                "Kept in this phone's secure storage, and removed when you sign out, after 30 days without a sync, or if you reinstall the app.",
+              ]
+                .filter(Boolean)
+                .join(' '),
+            )}
           </>
         );
       case 'none':
@@ -119,7 +164,7 @@ export function VoiceProfileScreen() {
             {body(
               "It isn't a recording of you. It's never used to sign you in, and it never labels anyone else.",
             )}
-            {startConsent('Create my voice profile')}
+            <Button variant="secondary" label="Create my voice profile" onPress={startConsent} />
             {note(current.retentionLabel)}
             {link('Voice profiles and the law', current.consent.lawUrl)}
             {current.consent.policyUrl
@@ -128,37 +173,39 @@ export function VoiceProfileScreen() {
           </>
         );
       case 'off':
-        return (
-          <>
-            {heading('Voice profiles are off on this server')}
-            {current.offLabel ? body(current.offLabel) : null}
-            {current.deletedLabel ? (
-              <View
-                style={[
-                  styles.card,
-                  { backgroundColor: colors.dangerSoft, borderColor: colors.edge },
-                ]}
-              >
-                <Text style={[type.title, { color: colors.danger }]}>
-                  Your voice profile was deleted
-                </Text>
-                {body(current.deletedLabel)}
-              </View>
-            ) : null}
-          </>
+        return current.deletedLabel ? (
+          <VoiceNotice
+            tone="neutral"
+            icon="lock"
+            title="Your voice profile was deleted"
+            line={current.deletedLabel}
+          />
+        ) : (
+          <VoiceNotice tone="neutral" icon="lock" title={current.offLabel ?? ''} />
         );
       case 'needs_remake':
         return (
           <>
-            {current.remakeLabel ? body(current.remakeLabel) : null}
-            {startConsent('Make it again')}
+            <VoiceNotice
+              tone="wait"
+              icon="refresh"
+              title="Make your profile again"
+              line={current.remakeLabel}
+              action={{ label: 'Make it again', onPress: startConsent }}
+            />
+            {whereItIs(current)}
           </>
         );
       case 'needs_consent':
         return (
           <>
-            {current.reconsentLabel ? body(current.reconsentLabel) : null}
-            {startConsent('Review and sign again')}
+            <VoiceNotice
+              tone="wait"
+              icon="warning"
+              title={current.reconsentLabel ?? ''}
+              action={{ label: 'Review and sign again', onPress: startConsent }}
+            />
+            {whereItIs(current)}
           </>
         );
       case 'unknown':
@@ -177,7 +224,7 @@ export function VoiceProfileScreen() {
         {page === null && state === 'error' ? (
           <>
             <Text style={[type.body, { color: colors.danger }]}>{error}</Text>
-            {button('Try again', () => void reload())}
+            <Button variant="secondary" label="Try again" onPress={() => void reload()} />
           </>
         ) : null}
         {page && state === 'error' ? (
@@ -202,8 +249,7 @@ export function VoiceProfileScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { padding: space.edge, gap: space.m },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.m },
-  facts: { gap: space.xs },
+  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s },
   note: { paddingHorizontal: space.xs },
   section: {
     paddingHorizontal: space.xs,
@@ -211,6 +257,6 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   link: { minHeight: 44, justifyContent: 'center' },
-  pill: { borderRadius: 999, paddingHorizontal: space.m, paddingVertical: space.xs },
-  card: { borderWidth: 1, borderRadius: 12, padding: space.l, gap: space.xs },
+  pill: { borderRadius: radius.pill, paddingHorizontal: space.s, paddingVertical: space.xs },
+  card: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
 });

@@ -122,6 +122,8 @@ export const type = {
   small: { fontSize: 13, lineHeight: 18, fontFamily: fonts.regular },
   body: { fontSize: 15, lineHeight: 20, fontFamily: fonts.regular },
   transcript: { fontSize: 16, lineHeight: 22, fontFamily: fonts.regular },
+  // A passage read aloud with the phone at arm's length (P14b).
+  reading: { fontSize: 18, lineHeight: 28, fontFamily: fonts.regular },
   title: { fontSize: 18, lineHeight: 24, fontFamily: fonts.bold },
   screen: { fontSize: 22, lineHeight: 28, fontFamily: fonts.bold },
   display: { fontSize: 44, lineHeight: 52, fontFamily: mono },

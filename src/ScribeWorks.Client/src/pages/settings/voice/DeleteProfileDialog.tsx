@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { deleteVoiceProfile } from '../../../api/voiceProfile';
 import type { VoiceProfilePage } from '../../../api/voiceProfileTypes';
 import { Dialog } from '../../../components/Dialog';
+import { TrashIcon } from '../../../components/icons';
 import { ApiError } from '../../../api/client';
 
 export type DeleteProfileDialogProps = {
@@ -35,15 +36,20 @@ export function DeleteProfileDialog({ page, onDone, onClose }: DeleteProfileDial
   };
 
   return (
-    <Dialog title="Delete your voice profile?" role="alertdialog" onClose={onClose}>
+    <Dialog
+      title="Delete your voice profile?"
+      titleIcon={<TrashIcon className="size-4.5 text-danger" />}
+      role="alertdialog"
+      onClose={onClose}
+    >
       <div data-testid="delete-profile-dialog" className="grid gap-3">
-        <p className="text-ink-muted">
+        <p className="text-meta text-ink-muted">
           {phones === 0
             ? 'Deletes it from the server now. '
             : `Deletes it from the server now and from ${phonesLabel(phones)} at their next sync. `}
           Names already in transcripts stay.
         </p>
-        <p className="text-ink-muted">
+        <p className="text-meta text-ink-muted">
           ScribeWorks stops labelling you in new recordings. The record that you agreed is kept,
           without the voice print. You can make a new profile any time.
         </p>
@@ -58,7 +64,7 @@ export function DeleteProfileDialog({ page, onDone, onClose }: DeleteProfileDial
           </button>
           <button
             type="button"
-            className="btn-signal bg-danger hover:bg-danger/85"
+            className="btn-signal bg-danger text-panel hover:bg-danger/85"
             disabled={busy}
             onClick={() => void confirm()}
           >

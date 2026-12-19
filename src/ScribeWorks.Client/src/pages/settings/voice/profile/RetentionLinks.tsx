@@ -1,5 +1,5 @@
-import { FileIcon } from '../../../../components/icons';
 import type { VoiceProfilePage } from '../../../../api/voiceProfileTypes';
+import { LawLink } from '../LawLink';
 
 // The line none, needs_remake and needs_consent end with: how long it is kept, the law page and the server's own
 // policy. Ready ends with the dated ExpiryLine instead.
@@ -11,15 +11,7 @@ export function RetentionLinks({ page }: { page: VoiceProfilePage }) {
     >
       <span>{page.retentionLabel}</span>
       <span aria-hidden="true">·</span>
-      <a
-        href={page.consent.lawUrl}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1 font-bold text-signal-text"
-      >
-        <FileIcon className="size-4" />
-        Voice profiles and the law
-      </a>
+      <LawLink href={page.consent.lawUrl} icon />
       {page.consent.policyUrl !== null && (
         <>
           <span aria-hidden="true">·</span>
@@ -27,7 +19,7 @@ export function RetentionLinks({ page }: { page: VoiceProfilePage }) {
             href={page.consent.policyUrl}
             target="_blank"
             rel="noreferrer"
-            className="font-bold text-signal-text"
+            className="font-semibold text-signal-text"
           >
             This server's retention policy
           </a>

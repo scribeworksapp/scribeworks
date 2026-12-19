@@ -1,6 +1,8 @@
 import type { VoiceProfilePage } from '../../../../api/voiceProfileTypes';
+import { CheckIcon } from '../../../../components/icons';
 
-const PILL = 'inline-block rounded-full border px-2.5 py-0.5 text-xs font-bold whitespace-nowrap';
+const PILL =
+  'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold whitespace-nowrap';
 
 const WORDS: Record<VoiceProfilePage['state'], { label: string; className: string }> = {
   none: { label: 'Not set up', className: `${PILL} border-edge-strong text-ink-muted` },
@@ -21,6 +23,7 @@ export function StatePill({ state }: { state: VoiceProfilePage['state'] }) {
   const { label, className } = WORDS[state];
   return (
     <span data-testid="state-pill" className={className}>
+      {state === 'ready' && <CheckIcon className="size-3.5" />}
       {label}
     </span>
   );

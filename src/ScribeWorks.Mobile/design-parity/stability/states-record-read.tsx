@@ -43,7 +43,6 @@ function enrolment(live: string): UseEnrolment {
   return {
     step,
     phase: phase ?? 'ready',
-    level: 0.6,
     // Part 3's result stays once it is sent and the profile is being made.
     progress:
       phase === 'creating' || phase === 'retryCreate'

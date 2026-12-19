@@ -1,3 +1,4 @@
+import { consentParts } from '@scribeworks/core';
 import * as Device from 'expo-device';
 import { useState, type FC } from 'react';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
@@ -95,9 +96,17 @@ export const ConsentSheet: FC<ConsentSheetProps> = ({ consent, onAgreed, onClose
       testID="consent-sheet"
     >
       <View style={styles.content}>
-        {consent.paragraphs.map((paragraph) => (
+        {consent.paragraphs.map((paragraph, index) => (
           <Text key={paragraph} style={[type.body, { color: colors.ink }]}>
-            {paragraph}
+            {consentParts(paragraph, index === 0).map(({ text, bold }) =>
+              bold ? (
+                <Text key={text} style={styles.bold}>
+                  {text}
+                </Text>
+              ) : (
+                text
+              ),
+            )}
           </Text>
         ))}
         <View style={styles.links}>
@@ -118,12 +127,12 @@ export const ConsentSheet: FC<ConsentSheetProps> = ({ consent, onAgreed, onClose
             style={[
               styles.box,
               {
-                borderColor: colors.edgeStrong,
-                backgroundColor: ticked ? colors.signal : 'transparent',
+                borderColor: ticked ? colors.ink : colors.edgeStrong,
+                backgroundColor: ticked ? colors.ink : 'transparent',
               },
             ]}
           >
-            {ticked ? <Icon name="check" color={colors.signalInk} size={16} /> : null}
+            {ticked ? <Icon name="check" color={colors.ground} size={16} /> : null}
           </View>
           <Text style={[type.body, styles.tickText, { color: colors.ink }]}>
             {consent.tickLabel}
@@ -155,7 +164,7 @@ export const ConsentSheet: FC<ConsentSheetProps> = ({ consent, onAgreed, onClose
           disabled={!ready}
           onPress={() => void agree()}
         />
-        <Button variant="quiet" label="Not now" onPress={onClose} />
+        <Button variant="secondary" label="Not now" onPress={onClose} />
       </View>
     </BottomSheet>
   );
@@ -163,7 +172,8 @@ export const ConsentSheet: FC<ConsentSheetProps> = ({ consent, onAgreed, onClose
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: space.edge, gap: space.m },
-  links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.l },
+  bold: { fontFamily: fonts.bold },
+  links: { alignItems: 'flex-start' },
   link: { minHeight: 44, justifyContent: 'center' },
   linkText: { fontFamily: fonts.semibold },
   tick: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 48 },

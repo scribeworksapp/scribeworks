@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAdminVoice, setAdminVoice } from '../../../api/adminVoiceProfiles';
 import type { AdminVoiceRequest, AdminVoiceView } from '../../../api/voiceProfileTypes';
+import { AlertIcon, LockIcon, TrashIcon, UsersIcon } from '../../../components/icons';
 import { ChecklistTicks } from './admin/ChecklistTicks';
+import { KEYS_DIR, KeyBox } from './admin/KeyBox';
 import { KEYS_MISSING, errorCode, errorLine, profileCount } from './admin/adminErrors';
 import { PolicyChangeDialog } from './admin/PolicyChangeDialog';
+import { SwitchPill } from './admin/SwitchPill';
 import { TurnOffDialog } from './admin/TurnOffDialog';
+import { LawLink } from './LawLink';
 
 type Dialogs = 'off' | 'url' | null;
+
+const FIELD_LABEL = 'text-xs font-semibold text-ink-muted';
 
 // Settings > This server > Voice profiles (W8, W9). Off, it is the form to turn voice profiles on; on, the policy link,
 // the checklist as ticked, the months, the count and the way to turn off and delete every print. Every answer replaces
@@ -128,14 +134,14 @@ export function AdminVoiceSection() {
   };
 
   const monthsField = (
-    <div className="flex flex-wrap items-center gap-2 text-ink">
+    <div className="flex flex-wrap items-center gap-2 text-meta text-ink-dim">
       <label htmlFor="voice-unused-months">Delete a profile after</label>
       <input
         id="voice-unused-months"
         type="number"
         min={1}
         max={24}
-        className="field w-20"
+        className="field w-16 py-1.5 text-center tabular-nums"
         value={months}
         onChange={(event) => setMonths(event.target.value)}
       />
@@ -149,44 +155,59 @@ export function AdminVoiceSection() {
     </p>
   );
 
+  const keysOff = !view.enabled && !view.keyStoreReady && view.keyStoreLabel;
+  const linkHelp = !view.enabled
+    ? "Shown on everyone's consent screen. Publish it where people here can read it."
+    : urlChanged
+      ? 'A new link asks everyone with a profile to sign again. Tick the checklist again to save it.'
+      : "Shown on everyone's consent screen. Changing it asks everyone to sign again.";
+
   return (
-    <div data-testid="admin-voice-section" className="panel grid gap-4 p-6">
+    <div data-testid="admin-voice-section" className="panel grid gap-3.5 px-6 py-[22px]">
+      <h2 className="text-lg font-bold text-ink">Voice profiles</h2>
       <p className="text-meta text-ink-muted">
         Lets each person on this server make a voice profile of their own voice, so they're labelled
         You in their own recordings. Only they can make it, see it or delete it.
       </p>
 
-      <div className="flex items-center justify-between gap-3 border-t border-edge pt-4">
-        <div>
-          <div id="voice-switch-label" className="font-bold text-ink">
+      {keysOff && (
+        <KeyBox
+          testId="voice-keys-off"
+          icon={<LockIcon className="size-3.5" />}
+          title="Voice prints need their own key folder"
+          line={keysOff}
+        />
+      )}
+      {view.unreadableLabel && (
+        <KeyBox
+          testId="voice-unreadable"
+          icon={<AlertIcon className="size-3.5" />}
+          title={view.unreadableLabel}
+          line={`Check that ${KEYS_DIR} is the same folder on every instance. People with an unreadable print are asked to make it again.`}
+        />
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-edge pt-3.5">
+        <div className="grid gap-0.5">
+          <div id="voice-switch-label" className="text-sm font-bold text-ink">
             Voice profiles
           </div>
           <div className="text-meta text-ink-muted">
-            {view.enabled
-              ? `On · ${view.turnedOnLabel ?? ''}`
-              : 'Off · Nobody can make or use a voice profile.'}
+            <SwitchPill on={view.enabled} />
+            <span>
+              {view.enabled ? view.turnedOnLabel : 'Nobody can make or use a voice profile.'}
+            </span>
           </div>
         </div>
         {view.enabled ? (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              role="switch"
-              aria-checked
-              aria-labelledby="voice-switch-label"
-              className="btn-ghost"
-              onClick={() => openDialog('off')}
-            >
-              On
-            </button>
-            <button
-              type="button"
-              className="btn-ghost text-danger"
-              onClick={() => openDialog('off')}
-            >
-              Turn off and delete all voice prints
-            </button>
-          </div>
+          <button
+            type="button"
+            className="btn-ghost gap-1.5 border-danger text-danger"
+            onClick={() => openDialog('off')}
+          >
+            <TrashIcon className="size-3.5" />
+            Turn off and delete all voice prints
+          </button>
         ) : (
           <button
             type="button"
@@ -202,77 +223,43 @@ export function AdminVoiceSection() {
         )}
       </div>
 
-      {!view.enabled && !view.keyStoreReady && view.keyStoreLabel && (
-        <p
-          role="status"
-          data-testid="voice-keys-off"
-          className="rounded-panel border border-edge-strong bg-ground p-3 text-meta text-ink"
-        >
-          {view.keyStoreLabel}
-        </p>
-      )}
-
-      {view.unreadableLabel && (
-        <p
-          role="status"
-          data-testid="voice-unreadable"
-          className="rounded-panel border border-edge-strong bg-ground p-3 text-meta text-ink"
-        >
-          <b>{view.unreadableLabel}</b> Check that SCRIBEWORKS_VOICE_KEYS_DIR is the same folder on
-          every instance. People with an unreadable print are asked to make it again.
-        </p>
-      )}
-
       <div className="grid gap-1.5">
-        <label htmlFor="voice-policy-url" className="text-meta font-bold text-ink">
+        <label htmlFor="voice-policy-url" className={FIELD_LABEL}>
           Retention policy link (required)
         </label>
         <input
           id="voice-policy-url"
           type="url"
-          className="field max-w-xl"
+          className="field max-w-[560px]"
           value={url}
           onChange={(event) => setUrl(event.target.value)}
         />
-        <span className="text-meta text-ink-muted">
-          {view.enabled
-            ? 'Changing it asks everyone to sign again.'
-            : "Shown on everyone's consent screen. Publish it where people here can read it."}
-        </span>
+        <span className="text-meta text-ink-muted">{linkHelp}</span>
       </div>
 
-      {view.enabled ? (
-        <div className="grid gap-1.5">
-          <div className="text-meta font-bold text-ink">
-            Operator checklist · {view.checklistLabel}
-          </div>
-          {urlChanged ? (
-            <p className="text-meta text-ink-muted">
-              You'll tick the checklist again when you save.
-            </p>
-          ) : (
-            <ChecklistTicks
-              labels={view.checklist}
-              ticks={view.checklist.map(() => true)}
-              disabled
-            />
-          )}
-        </div>
-      ) : (
+      <div className="grid gap-2">
+        <span className={FIELD_LABEL}>
+          {view.enabled
+            ? `Operator checklist · ${view.checklistLabel ?? ''}`
+            : 'Before you turn it on'}
+        </span>
         <ChecklistTicks
           labels={view.checklist}
-          ticks={ticks}
+          lawUrl={view.lawUrl}
+          ticks={view.enabled ? view.checklist.map(() => true) : ticks}
+          disabled={view.enabled}
           onChange={(index, ticked) =>
             setTicks((current) => current.map((value, i) => (i === index ? ticked : value)))
           }
         />
-      )}
+      </div>
 
       {monthsField}
       {!view.enabled && (
         <p className="text-meta text-ink-muted">
-          Turn on stays dimmed until the link is filled in and all three are ticked. Turning on is
-          logged with your name, the link and the ticks.
+          {keysOff
+            ? 'Turn on stays dimmed while the key folder is missing, even with the link and the three ticks.'
+            : 'Turn on stays dimmed until the link is filled in and all three are ticked. Turning on is logged with your name, the link and the ticks.'}
         </p>
       )}
       {errorNote}
@@ -289,23 +276,19 @@ export function AdminVoiceSection() {
               Save
             </button>
           </div>
-          <div className="flex items-start gap-3 rounded-panel border border-edge bg-ground p-3">
-            <div className="grid gap-0.5">
-              <b className="text-ink">{view.profilesLabel}</b>
-              <span className="text-meta text-ink-muted">
-                You can't see who. Only each person can see or delete their own.
-              </span>
-            </div>
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 rounded-[10px] border border-edge bg-ground px-3 py-2.5">
+            <UsersIcon className="row-span-2 size-4.5 text-ink-muted" />
+            <b className="text-sm text-ink">{view.profilesLabel}</b>
+            <span className="text-meta text-ink-muted">
+              You can't see who. Only each person can see or delete their own.
+            </span>
           </div>
+          <p className="flex flex-wrap items-center gap-1.5 text-meta text-ink-muted">
+            <span>You run this server, so you're responsible for this data.</span>
+            <LawLink href={view.lawUrl} icon />
+          </p>
         </>
       )}
-
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-edge pt-3 text-meta text-ink-muted">
-        <span>You run this server, so you're responsible for this data.</span>
-        <a href={view.lawUrl} target="_blank" rel="noreferrer" className="font-bold text-signal">
-          Voice profiles and the law
-        </a>
-      </div>
 
       {dialog === 'off' && (
         <TurnOffDialog
@@ -322,6 +305,7 @@ export function AdminVoiceSection() {
         <PolicyChangeDialog
           count={count}
           labels={view.checklist}
+          lawUrl={view.lawUrl}
           busy={busy}
           error={error}
           onConfirm={() => void save()}
