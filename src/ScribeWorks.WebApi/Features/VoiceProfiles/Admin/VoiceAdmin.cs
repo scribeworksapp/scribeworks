@@ -196,6 +196,12 @@ public sealed class VoiceAdmin(AppDbContext db, ICurrentUser currentUser, VoiceP
         }
 
         settings.VoiceProfilesEnabled = false;
+        if (settings.SharedMatchingEnabled)
+        {
+            settings.SharedMatchingEnabled = false;
+            AddAdminEvent(VoiceEventKind.SharedSwitchedOff, null);
+        }
+
         var lost = new List<Guid>();
         foreach (var profile in await db.VoiceProfiles.AsNoTracking().Select(p => new { p.Id, p.UserId }).ToListAsync())
         {
