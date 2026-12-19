@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Features.Speakers.Engine;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Contracts;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Page;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Shared;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -63,8 +64,20 @@ public sealed class VoiceEnrolment(
             throw new BadRequestException(VoiceErrors.INVALID_REQUEST);
         }
 
+        if (request.Shared is { } shared)
+        {
+            SharedSigning.RequireSigned(shared.Version, shared.Agreed, shared.LivesOutside);
+        }
+
         var userId = currentUser.Id!.Value;
         var settings = await ReadSettingsAsync();
+        var serverName = new Uri(urls.Base).Host;
+        if (request.Shared != null)
+        {
+            var hasSigned = await db.VoiceProfiles.AsNoTracking().AnyAsync(p => p.UserId == userId && p.SharedConsentId != null);
+            SharedSigning.RequireMaySign(settings, hasSigned);
+        }
+
         var consent = new VoiceEvent
         {
             Id = Guid.CreateVersion7(clock.GetUtcNow()),
@@ -75,9 +88,13 @@ public sealed class VoiceEnrolment(
             SignedName = signedName,
             Locale = locale,
             ConsentVersion = VoiceConsentText.Version,
-            ConsentHash = VoiceConsentText.Hash(new Uri(urls.Base).Host, settings.VoiceUnusedMonths),
+            ConsentHash = VoiceConsentText.Hash(serverName, settings.VoiceUnusedMonths),
             PolicyUrl = settings.VoicePolicyUrl,
         };
+        if (request.Shared != null)
+        {
+            SharedSigning.Stamp(consent, settings, serverName);
+        }
 
         await using var transaction = await db.Database.BeginTransactionAsync();
         await db.VoiceEnrolmentChunks.Where(c => c.UserId == userId).ExecuteDeleteAsync();
@@ -137,7 +154,10 @@ public sealed class VoiceEnrolment(
         var now = clock.GetUtcNow();
         var print = VoicePrints.MeanNormalised(parts.Select(p => p.Print).ToList());
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var remade = await db.VoiceProfiles.Where(p => p.UserId == userId).ExecuteDeleteAsync() > 0;
+        var earlier = await db.VoiceProfiles.AsNoTracking().Where(p => p.UserId == userId).Select(p => new { p.SharedConsentId }).SingleOrDefaultAsync();
+        var remade = earlier != null;
+        await db.VoiceProfiles.Where(p => p.UserId == userId).ExecuteDeleteAsync();
+        var signedShared = consent.SharedVersion != null && !await EndedSinceAsync(userId, consent);
         await db.VoiceEnrolmentChunks.Where(c => c.UserId == userId).ExecuteDeleteAsync();
         db.VoiceProfiles.Add(new VoiceProfile
         {
@@ -149,8 +169,14 @@ public sealed class VoiceEnrolment(
             SpeechMs = speechMs,
             ConsentId = consent.Id,
             ConsentVersion = VoiceConsentText.Version,
+            SharedConsentId = signedShared ? consent.Id : null,
             CreatedAt = now,
         });
+        if (earlier?.SharedConsentId != null && !signedShared)
+        {
+            db.VoiceEvents.Add(new VoiceEvent { Id = Guid.NewGuid(), UserId = userId, Kind = VoiceEventKind.SharedStopped, At = now, Client = consent.Client });
+        }
+
         db.VoiceEvents.Add(new VoiceEvent
         {
             Id = Guid.NewGuid(),
@@ -174,6 +200,15 @@ public sealed class VoiceEnrolment(
         var samples = await DecodeAsync(body, contentType!, ct);
         var print = await embedder.EmbedAsync(samples, ct);
         return TestBands.Of(VoicePrints.Cosine(print, stored));
+    }
+
+    // True when the person has stopped, deleted or lost their profile since they signed this consent, so its shared signature is spent
+    // and only a new signature brings shared matching back.
+    private async Task<bool> EndedSinceAsync(Guid userId, VoiceEvent consent)
+    {
+        var endings = new[] { VoiceEventKind.SharedStopped, VoiceEventKind.Deleted, VoiceEventKind.DeletedBySwitchOff, VoiceEventKind.Expired, VoiceEventKind.RemovedWithAccount };
+        var later = await db.VoiceEvents.AsNoTracking().Where(e => e.UserId == userId && endings.Contains(e.Kind)).Select(e => e.At).ToListAsync();
+        return later.Any(at => at > consent.At);
     }
 
     private Task<ServerSettings> ReadSettingsAsync()
