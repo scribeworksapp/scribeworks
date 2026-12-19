@@ -2,23 +2,29 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using Agoda.IoC.Core;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Recordings.Blobs;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.VoiceProfiles.Data;
 
 // Protects voice prints at rest, in a key ring of its own (D12). Never the app's default Data Protection provider: on Postgres
-// that one keeps its keys in the database, beside the data it would protect. This ring is a folder: SCRIBEWORKS_VOICE_KEYS_DIR
-// when it is set (a mounted volume), otherwise on SQLite the "voice-prints" sub-folder of the cookie keys folder. On Postgres
-// without the setting there is no key ring, so IsKeyStoreReady is false and Protect refuses. Nothing falls back.
+// that one keeps its keys in the database, beside the data it would protect. This ring is in the SCRIBEWORKS_VOICE_KEYS_DIR
+// folder (a mounted volume) when that is set. Otherwise SQLite uses the "voice-prints" sub-folder of the cookie keys folder,
+// with or without a bucket, so prints made there stay readable. Postgres uses the bucket named by
+// SCRIBEWORKS_BLOB_S3_CONNECTION, through S3KeyRepository.
 //
-// Every instance of one server must read the same SCRIBEWORKS_VOICE_KEYS_DIR (D36), or a print one instance made is unreadable
-// to another. TryUnprotect then answers null rather than throwing. Nothing here ever logs a print or its bytes.
+// On Postgres with neither setting there is no key ring, so IsKeyStoreReady is false and Protect refuses. A store that is chosen
+// but can't be used is not ready either: it never falls through to the next one.
+//
+// Every instance of one server must read the same ring (D36), or a print one instance made is unreadable to another.
+// TryUnprotect then answers null rather than throwing. Nothing here ever logs a print or its bytes.
 // AG0018 and AG0020 want collections instead of arrays and never null, but a print is a float[] and a stored print a byte[] by
 // contract, and "unreadable" is a null print.
 #pragma warning disable AG0018, AG0020
 [RegisterSingleton]
-public sealed partial class VoicePrints(IConfiguration configuration, ILogger<VoicePrints> logger)
+public sealed partial class VoicePrints(IConfiguration configuration, ILogger<VoicePrints> logger) : IDisposable
 {
     public const string KEYS_DIR_SETTING = "SCRIBEWORKS_VOICE_KEYS_DIR";
 
@@ -31,7 +37,16 @@ public sealed partial class VoicePrints(IConfiguration configuration, ILogger<Vo
     // One protector per folder; the folder itself is read from the configuration every time.
     private readonly ConcurrentDictionary<string, IDataProtector> _protectors = new(StringComparer.Ordinal);
 
+    private readonly Lock _bucketLock = new();
+
+    private S3KeyRepository? _bucketKeys;
+
+    private IDataProtector? _bucketProtector;
+
     public bool IsKeyStoreReady => TryGetProtector() is not null;
+
+    // True when the ring belongs in the S3 bucket, whether or not the bucket can be used.
+    public bool UsesBucket => ChooseFolder() is null && !string.IsNullOrWhiteSpace(configuration[BlobStoreSetup.S3_CONNECTION_SETTING]);
 
     public byte[] Protect(float[] print)
     {
@@ -141,14 +156,55 @@ public sealed partial class VoicePrints(IConfiguration configuration, ILogger<Vo
         return mean;
     }
 
+    public void Dispose() => _bucketKeys?.Dispose();
+
     private IDataProtector? TryGetProtector()
     {
-        var folder = ChooseFolder();
-        if (folder is null)
+        if (ChooseFolder() is { } folder)
         {
-            return null;
+            return TryGetFolderProtector(folder);
         }
 
+        return UsesBucket ? TryGetBucketProtector() : null;
+    }
+
+    // Protecting nothing reads the ring and, when it is empty, writes its first key, so it proves the bucket can be used. A
+    // failure isn't remembered: the next call tries again.
+    private IDataProtector? TryGetBucketProtector()
+    {
+        lock (_bucketLock)
+        {
+            if (_bucketProtector is not null)
+            {
+                return _bucketProtector;
+            }
+
+            _bucketKeys ??= new S3KeyRepository(S3BlobConnection.Parse(configuration[BlobStoreSetup.S3_CONNECTION_SETTING]!));
+            var services = new ServiceCollection();
+            services.AddDataProtection().SetApplicationName(APPLICATION_NAME);
+            services.Configure<KeyManagementOptions>(options => options.XmlRepository = _bucketKeys);
+
+            // A small container of its own, as DataProtectionProvider.Create makes for a folder, so the app's ring is never touched.
+#pragma warning disable AG0043
+            var protector = services.BuildServiceProvider().GetRequiredService<IDataProtectionProvider>().CreateProtector(PURPOSE);
+#pragma warning restore AG0043
+            try
+            {
+                protector.Protect([]);
+            }
+            catch (CryptographicException exception)
+            {
+                var cause = exception.InnerException ?? exception;
+                LogBucketUnusable(cause.GetType().Name, cause.Message);
+                return null;
+            }
+
+            return _bucketProtector = protector;
+        }
+    }
+
+    private IDataProtector? TryGetFolderProtector(string folder)
+    {
         if (_protectors.TryGetValue(folder, out var known) && Directory.Exists(folder))
         {
             return known;
@@ -188,11 +244,14 @@ public sealed partial class VoicePrints(IConfiguration configuration, ILogger<Vo
     }
 
     private static InvalidOperationException NotReady()
-        => new($"The voice print key store is not ready. Set {KEYS_DIR_SETTING} to a folder that can be written.");
+        => new($"The voice print key store is not ready. Set {BlobStoreSetup.S3_CONNECTION_SETTING} to a bucket, or {KEYS_DIR_SETTING} to a folder, that can be written.");
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A stored voice print can't be read: {Reason}")]
     private partial void LogUnreadable(string reason);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The voice print key folder can't be used ({ErrorType})")]
     private partial void LogFolderUnusable(string errorType);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The voice print keys can't be kept in the S3 bucket ({ErrorType}: {Reason})")]
+    private partial void LogBucketUnusable(string errorType, string reason);
 }

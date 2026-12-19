@@ -11,7 +11,7 @@
   "turnedOnLabel": null,
   "checklistLabel": null,
   "keyStoreReady": false,
-  "keyStoreLabel": "Set SCRIBEWORKS_VOICE_KEYS_DIR to a mounted folder and restart before you turn voice profiles on.",
+  "keyStoreLabel": "Set SCRIBEWORKS_BLOB_S3_CONNECTION to an S3 bucket, or SCRIBEWORKS_VOICE_KEYS_DIR to a mounted folder, and restart before you turn voice profiles on.",
   "unreadableLabel": null,
   "lawUrl": "https://docs.scribeworks.app/admin/voice-profiles-law/"
 }
