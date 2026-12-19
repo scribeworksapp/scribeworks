@@ -19,8 +19,8 @@ three short passages. It is not a recording. ScribeWorks uses it for two things 
 
 - **Server matching.** After a recording's speakers are found, the server compares each speaker with the recording
   owner's own print. A close match names the unnamed speaker with the owner's name and marks it Matched. A weaker one
-  shows "Is this you?". "Is this you?" is only ever shown to the owner. Whether other people who can open the recording
-  see the Matched mark depends on shared matching: with it off, or when the owner has not signed for it, they never do.
+  shows "Is this you?", which only the owner ever sees. Other people who can open the recording see the Matched mark
+  only on someone who signed for [shared matching](#shared-matching).
 - **The owner's own phones.** A phone signed in as that person downloads their print and uses it to mark which of the
   speakers it found is probably them, as a dashed You mark.
 
@@ -255,6 +255,8 @@ first and signs both consents in one go.
 - **They don't see the mark on a person who has not signed.** That includes a recording's owner who picked My
   recordings only, and a person who went back to My recordings only after being named. That person still sees their own
   mark. The consent for My recordings only doesn't say others will know a profile exists.
+- **Turning the switch off doesn't hide marks already given.** A signature still stands while shared matching is off, so
+  others keep seeing the mark on people who signed, until those people go back or delete their profile.
 - **"Is this you?" is shown only to the recording's owner.**
 - **A person sees a count of the recordings they are named in, and the ones they can open** (the latest ten). Recordings
   they can't open are only counted.
