@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Dialog } from '../../../../components/Dialog';
+import { TrashIcon } from '../../../../components/icons';
 
 // W9: turning voice profiles off deletes every voice print, so it asks for DELETE, typed.
 export function TurnOffDialog({
@@ -17,8 +18,13 @@ export function TurnOffDialog({
 }) {
   const [typed, setTyped] = useState('');
   return (
-    <Dialog title="Turn off and delete all voice prints?" role="alertdialog" onClose={onClose}>
-      <p className="text-ink-muted">
+    <Dialog
+      title="Turn off and delete all voice prints?"
+      titleIcon={<TrashIcon className="size-4.5 text-danger" />}
+      role="alertdialog"
+      onClose={onClose}
+    >
+      <p className="text-meta text-ink-muted">
         Deletes{' '}
         {count === null
           ? 'all voice prints'
@@ -32,7 +38,7 @@ export function TurnOffDialog({
         prints.
       </p>
       <label className="grid gap-1.5">
-        <span className="text-xs font-bold tracking-wider text-ink-muted uppercase">
+        <span className="text-[11px] font-bold tracking-wider text-ink-faint uppercase">
           Type DELETE to confirm
         </span>
         <input
@@ -58,7 +64,7 @@ export function TurnOffDialog({
           disabled={typed !== 'DELETE' || busy}
           onClick={onConfirm}
         >
-          Turn off and delete
+          Turn off and delete all voice prints
         </button>
       </div>
     </Dialog>
