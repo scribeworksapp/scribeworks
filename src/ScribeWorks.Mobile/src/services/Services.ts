@@ -30,6 +30,9 @@ import type { MobileDataOnce } from '../core/upload/MobileDataOnce';
 import type { LockedSyncNative } from '../../modules/lock-card';
 import type { VocabularyStore } from '../core/vocabulary/VocabularyStore';
 import type { ImproveTranscriptionApi } from '../core/account/ImproveTranscriptionApi';
+import type { ServerTranscriptionSettingsStore } from '../core/transcription/ServerTranscriptionSettings';
+import type { TranscriptionApi } from '../core/transcription/TranscriptionApi';
+import type { TranscriptionOptionsStore } from '../core/transcription/TranscriptionOptionsStore';
 import type { AdminSetupApi } from '../core/admin/AdminSetupApi';
 import type { AiApi } from '../core/ai/AiApi';
 import type { AccountApi } from '../account/httpAccountApi';
@@ -50,6 +53,10 @@ export interface Services {
   webhooks: WebhooksApi;
   // The account's Help improve transcription switch (SCR-1425 C2).
   improveTranscription: ImproveTranscriptionApi;
+  // Server transcription (SCR-1557): the server's calls, this person's own choice, and what the server offers them.
+  transcriptionApi: TranscriptionApi;
+  serverTranscriptionSettings: ServerTranscriptionSettingsStore;
+  transcriptionOptions: TranscriptionOptionsStore;
   agents: AgentsApi;
   // The Settings account section's calls: how this phone signed in, its own row, and ending its session.
   account: AccountApi;
@@ -83,6 +90,8 @@ export interface Services {
   lockStart: LockStartSetup;
   transcribeStage: Stage;
   uploadStage: Stage;
+  // After upload: waits for the server's lines of a row it transcribes (SCR-1557).
+  serverStage: Stage;
   // Finding speakers on the phone: the diarize stage (before transcription), its models, the on/off setting, the saved
   // window results and the People re-run.
   diarizeStage: Stage;

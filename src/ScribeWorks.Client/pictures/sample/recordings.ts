@@ -389,6 +389,19 @@ const SUMMARY: SummaryCard = {
   transcriptChanged: false,
 };
 
+// Every sample recording was transcribed on the phone.
+const NO_SERVER_TRANSCRIPTION: RecordingPage['transcription'] = {
+  state: 'none',
+  progressPct: null,
+  queuePosition: null,
+  statusLabel: null,
+  errorLabel: null,
+  modelLabel: null,
+  whereLabel: null,
+  modelNote: null,
+  canRetry: false,
+};
+
 export const WEEKLY_PLANNING: RecordingPage = {
   id: WEEKLY_PLANNING_ID,
   title: 'Weekly planning',
@@ -446,6 +459,7 @@ export const WEEKLY_PLANNING: RecordingPage = {
   cleanup: CLEANUP,
   canCorrect: false,
   correctWaitLabel: null,
+  transcription: NO_SERVER_TRANSCRIPTION,
 };
 
 const NO_SPEAKERS: Speakers = {

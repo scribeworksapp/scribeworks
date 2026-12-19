@@ -1,4 +1,5 @@
 using ScribeWorks.WebApi.Features.Speakers.Data;
+using ScribeWorks.WebApi.Features.Transcription.Data;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Data;
 
@@ -93,4 +94,30 @@ public class Recording
 
     // The phone's name when it found the speakers.
     public string? SpeakersPhoneName { get; set; }
+
+    // Server transcription. None for a recording the phone transcribed.
+    public TranscribeState TranscribeState { get; set; }
+
+    // The speech model reference (local/<id> or cloud/<provider>/<model>) the run uses, and why it was replaced, if it was.
+    public string? TranscribeModel { get; set; }
+
+    public string? TranscribeModelNote { get; set; }
+
+    // 0-100 while a run is queued or running.
+    public int TranscribeProgress { get; set; }
+
+    // Words for a person, when the last run failed.
+    public string? TranscribeError { get; set; }
+
+    public int TranscribeAttempts { get; set; }
+
+    public DateTimeOffset? TranscribeQueuedAt { get; set; }
+
+    // The instance that holds the claim, and when the claim runs out unless it is renewed.
+    public string? TranscribeClaimedBy { get; set; }
+
+    public DateTimeOffset? TranscribeLeaseUntil { get; set; }
+
+    // Who asked for the run, for the usage row.
+    public Guid? TranscribeRequestedBy { get; set; }
 }

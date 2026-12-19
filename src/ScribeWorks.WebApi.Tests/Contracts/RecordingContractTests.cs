@@ -130,7 +130,8 @@ public class RecordingContractTests : RecordingsFixture
             Golden.Load("summaries/summary-card-ready.json").Deserialize<SummaryCardView>(JsonSerializerOptions.Web)! with { Details = null, CanSetUp = false, PollAfterMs = null, SuggestedTitle = null },
             Golden.Load("cleanup/cleanup-page.json").Deserialize<CleanupView>(JsonSerializerOptions.Web)!,
             false,
-            null);
+            null,
+            TranscriptionStatusView.None);
 
         RoundTrip<RecordingPageView>("recordings/recording-page-viewer.json").ShouldNotBeNull();
         var actual = JsonSerializer.SerializeToNode(viewer, JsonSerializerOptions.Web);

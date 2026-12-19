@@ -2,7 +2,7 @@ import { usePathname, useRouter } from 'expo-router';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { SignInScreen } from '../screens/signIn/SignInScreen';
-import { liveConnector, startLive } from '../live/startLive';
+import { liveConnector, serverRowKicker, startLive } from '../live/startLive';
 import { onServerSignedOut, refreshMe, refreshMeOnForeground } from '../session/refreshMe';
 import { Banner } from '../theme';
 import { startVoicePrintSync } from '../voice/startVoicePrintSync';
@@ -25,7 +25,7 @@ export const gateTestIds = {
 // In the foreground a live connection brings both at once: accountChanged, each move into live and a refused connection
 // re-read `me`.
 export function SessionGate({ children }: { children: ReactNode }) {
-  const { session, api, live, syncVoicePrint } = useServices();
+  const { session, api, live, syncVoicePrint, repo, pipeline } = useServices();
   const current = useSyncExternalStore(session.subscribe, session.get);
   const signedIn = current !== null;
   const router = useRouter();
@@ -51,13 +51,14 @@ export function SessionGate({ children }: { children: ReactNode }) {
         voice.accountChanged();
       },
       refresh,
+      serverRowKicker(repo, pipeline),
     );
     return () => {
       stopRefresh();
       stopLive();
       voice.stop();
     };
-  }, [signedIn, session, api, live, syncVoicePrint]);
+  }, [signedIn, session, api, live, syncVoicePrint, repo, pipeline]);
 
   // Signed out: sign-in. At /sign-in itself the navigator stays mounted, so a server sign-out that navigated there (S13) keeps
   // its route and its notice param.

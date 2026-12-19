@@ -44,6 +44,7 @@ const pageKeys: Record<keyof RecordingPage, true> = {
   cleanup: true,
   canCorrect: true,
   correctWaitLabel: true,
+  transcription: true,
 };
 const resultKeys: Record<keyof CorrectionResultView, true> = {
   correctionId: true,

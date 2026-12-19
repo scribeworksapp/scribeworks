@@ -1,6 +1,6 @@
 import type { LanguageSpan } from '../languages/spans';
 import type { SourceKind } from '../sources/types';
-import type { LocalRecording, PipelineStage, Segment, SpeakerTurn } from './types';
+import type { LocalRecording, PipelineStage, Segment, SpeakerTurn, TranscribeOn } from './types';
 
 export interface NewRecording {
   sourceKind: SourceKind;
@@ -16,6 +16,8 @@ export interface NewRecording {
   bookmarksMs?: number[];
   startedFrom?: 'lockScreen';
   languages?: LanguageSpan[];
+  // The server transcribes this one (SCR-1557).
+  transcribeOn?: TranscribeOn;
 }
 
 export type RecordingPatch = Partial<

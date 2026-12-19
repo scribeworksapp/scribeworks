@@ -43,4 +43,5 @@ public record RecordingPageView(
     SummaryCardView Summary,
     CleanupView Cleanup,
     bool CanCorrect,
-    string? CorrectWaitLabel);
+    string? CorrectWaitLabel,
+    TranscriptionStatusView Transcription);

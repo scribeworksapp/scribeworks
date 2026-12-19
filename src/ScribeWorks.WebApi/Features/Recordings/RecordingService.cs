@@ -14,6 +14,9 @@ using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
 using ScribeWorks.WebApi.Features.Speakers;
 using ScribeWorks.WebApi.Features.Summaries;
 using ScribeWorks.WebApi.Features.Summaries.Contracts;
+using ScribeWorks.WebApi.Features.Transcription;
+using ScribeWorks.WebApi.Features.Transcription.Data;
+using ScribeWorks.WebApi.Features.Transcription.Requests;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Matching;
 using ScribeWorks.WebApi.Features.Webhooks;
 using ScribeWorks.WebApi.Infrastructure;
@@ -41,7 +44,7 @@ public interface IRecordingService
 }
 
 [RegisterPerRequest(For = typeof(IRecordingService))]
-public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecordingAccess access, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, IRecordingWebhooks webhooks, ILiveEvents live, ISpeakerJobs speakerJobs, IOwnerVoiceMatching voiceMatching, IPhoneSpeakers phoneSpeakers, ISpeakersView speakersView, ILogger<RecordingService> logger, ISummaryQueue summaryQueue, ISummaryViews summaryViews, ICleanupQueue cleanupQueue, ICleanupViews cleanupViews, ITranscriptionRuns transcriptionRuns, IImproveTranscription improveTranscription)
+public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecordingAccess access, IBlobStore blobs, TimeProvider clock, IRecordingEvents events, IRecordingWebhooks webhooks, ILiveEvents live, ISpeakerJobs speakerJobs, IOwnerVoiceMatching voiceMatching, IPhoneSpeakers phoneSpeakers, ISpeakersView speakersView, ILogger<RecordingService> logger, ISummaryQueue summaryQueue, ISummaryViews summaryViews, ICleanupQueue cleanupQueue, ICleanupViews cleanupViews, ITranscriptionRuns transcriptionRuns, IImproveTranscription improveTranscription, ISpeechModelChoice modelChoice, ITranscriptionStatusViews transcriptionViews, TranscriptionSignal transcriptionSignal)
     : IRecordingService
 {
     private const int MaxBookmarks = 1000;
@@ -54,6 +57,7 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         var bookmarks = ValidBookmarks(request);
         var languages = LanguagesRules.Validate(request.Languages, request.DurationMs);
         var lineLanguages = request.Segments.Select(s => LanguagesRules.ValidLineLanguage(s.Language)).ToList();
+        ServerTranscriptionRules.Validate(request);
         var existing = await db.Recordings.AsNoTracking()
             .SingleOrDefaultAsync(r => r.UserId == UserId && r.SourceKind == kind && r.ExternalId == request.ExternalId);
         if (existing != null)
@@ -61,6 +65,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             return new CreateRecordingResult(new CreateRecordingResponse(existing.Id, existing.AudioBlobKey != null), false);
         }
 
+        // A create for the server has no lines yet: the model is chosen first, so a server that can't do it answers before anything is saved.
+        var serverModel = request.TranscribeOn == null ? null : await modelChoice.ChooseAsync(request.TranscribeOn.Model);
         var recording = new Recording
         {
             Id = Guid.NewGuid(),
@@ -84,6 +90,14 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             Languages = languages,
             StartedFrom = request.StartedFrom == "lockScreen" ? RecordingStartedFrom.LockScreen : RecordingStartedFrom.App,
         };
+        if (serverModel != null)
+        {
+            recording.TranscribeState = TranscribeState.WaitingAudio;
+            recording.TranscribeModel = serverModel.Ref;
+            recording.TranscribeModelNote = serverModel.Note;
+            recording.TranscribeRequestedBy = UserId;
+        }
+
         var segments = request.Segments.Select((s, index) => new RecordingSegment
         {
             RecordingId = recording.Id,
@@ -96,11 +110,20 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         await phoneSpeakers.ApplyOnCreateAsync(request, recording, segments);
         db.Recordings.Add(recording);
         db.RecordingSegments.AddRange(segments);
-        await transcriptionRuns.RecordAsync(recording, request.Transcription, TranscriptionRunSource.Upload);
+        if (serverModel == null)
+        {
+            await transcriptionRuns.RecordAsync(recording, request.Transcription, TranscriptionRunSource.Upload);
+        }
+
         await db.SaveChangesAsync();
-        await summaryQueue.EnqueueAsync(new SummaryJob(recording.Id, SummaryJobReason.AfterUpload));
-        await cleanupQueue.EnqueueAsync(new CleanupJob(recording.Id, CleanupJobReason.AfterUpload));
-        await events.RaiseAsync(EventTypes.TRANSCRIPT_READY, recording.Id, recording.UserId);
+        if (serverModel == null)
+        {
+            // The summary, clean-up and transcript.ready wait for the server's lines (D9).
+            await summaryQueue.EnqueueAsync(new SummaryJob(recording.Id, SummaryJobReason.AfterUpload));
+            await cleanupQueue.EnqueueAsync(new CleanupJob(recording.Id, CleanupJobReason.AfterUpload));
+            await events.RaiseAsync(EventTypes.TRANSCRIPT_READY, recording.Id, recording.UserId);
+        }
+
         await events.RaiseAsync(EventTypes.RECORDING_UPLOADED, recording.Id, recording.UserId);
         return new CreateRecordingResult(new CreateRecordingResponse(recording.Id, false), true);
     }
@@ -136,12 +159,29 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
         recording.AudioBlobKey = key;
         recording.AudioContentType = mediaType;
         await db.SaveChangesAsync(cancellationToken);
+        // Only now, with the audio saved, and only from waiting: an upload takes a while, and a second one that ends after the runner
+        // took the job must not put it back in the queue.
+        var now = clock.GetUtcNow();
+        var queuedForServer = await db.Recordings
+            .Where(r => r.Id == id && r.TranscribeState == TranscribeState.WaitingAudio)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(r => r.TranscribeState, TranscribeState.Queued)
+                .SetProperty(r => r.TranscribeQueuedAt, now), cancellationToken) == 1;
         if (firstAudio)
         {
             // No bus event: recording.uploaded was raised when the recording was created. Open pages just reload.
             await SendLiveAsync(recording.UserId, new RecordingChanged(recording.Id));
         }
-        await speakerJobs.EnqueueAsync(recording.Id);
+        if (queuedForServer)
+        {
+            transcriptionSignal.Wake();
+        }
+        else
+        {
+            // Does nothing while the server still has to transcribe the recording.
+            await speakerJobs.EnqueueAsync(recording.Id);
+        }
+
         await voiceMatching.AudioArrivedAsync(recording.Id);
     }
 
@@ -263,7 +303,8 @@ public class RecordingService(AppDbContext db, ICurrentUser currentUser, IRecord
             read.IsOwner ? await summaryViews.CardAsync(r.Id) : (await summaryViews.CardAsync(r.Id)) with { Details = null, CanSetUp = false, PollAfterMs = null, SuggestedTitle = null },
             await cleanupViews.ViewAsync(r.Id),
             canCorrect && !correctionWaits,
-            canCorrect && correctionWaits ? CorrectionWaits.Label : null);
+            canCorrect && correctionWaits ? CorrectionWaits.Label : null,
+            await transcriptionViews.BuildAsync(r, read.IsOwner));
     }
 
     private static string TrimmedTitle(string title)

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { languageName } from '../../../core/languages/languages';
 import type { ModelInfo } from '../../../core/transcribe/ModelStore';
+import { useServerTranscription } from '../../../serverTranscription/useServerTranscription';
 import { useServices } from '../../../services/ServicesProvider';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import type { SearchEntry, SectionModule, SectionProps } from '../../../settings/types';
@@ -45,6 +46,7 @@ function ModelRow() {
   const { download, error, speakerError } = useModelDownload();
   const [picking, setPicking] = useState(false);
   const { models, selected, suggested, missing, firstFit } = useModelChoices();
+  const { inEffect: serverInEffect } = useServerTranscription();
 
   const detail = (model: ModelInfo) => {
     const state = models.state(model.id);
@@ -59,6 +61,13 @@ function ModelRow() {
 
   const selectedState = models.state(selected.id);
   const pill = statePill(selectedState);
+  // While the server transcribes new recordings this model only serves Transcribe on this phone. A download still shows its
+  // progress.
+  const phoneOnly = serverInEffect && selectedState.status !== 'downloading';
+  const title = phoneOnly ? `On this phone: ${selected.name}` : selected.name;
+  const description = phoneOnly
+    ? 'Used only when you choose Transcribe on this phone'
+    : detail(selected);
 
   return (
     <View style={styles.stack}>
@@ -68,14 +77,15 @@ function ModelRow() {
       >
         <SettingsAnchor rowId="speech-model.model">
           <SettingsRow
-            title={selected.name}
-            description={detail(selected)}
+            title={title}
+            description={description}
+            wrapDescription={phoneOnly}
             descriptionWidest={
               selectedState.status === 'downloading'
                 ? downloadedOfWidest(selected.sizeLabel)
                 : undefined
             }
-            accessibilityLabel={`${selected.name}, ${pill.text}, ${detail(selected)}`}
+            accessibilityLabel={`${title}, ${pill.text}, ${description}`}
             testID="speech-model-row"
             right={<Pill {...pill} />}
             chevron
@@ -83,7 +93,9 @@ function ModelRow() {
           />
         </SettingsAnchor>
 
-        {suggested ? <SuggestionRow choice={suggested} onSee={() => setPicking(true)} /> : null}
+        {suggested && !serverInEffect ? (
+          <SuggestionRow choice={suggested} onSee={() => setPicking(true)} />
+        ) : null}
 
         <View style={styles.actions} testID="speech-model-actions">
           {selectedState.status === 'downloading' ? (
@@ -113,7 +125,8 @@ function ModelRow() {
             </View>
           ) : (
             <Button
-              variant="primary"
+              // Nobody needs it while the server transcribes, so it isn't pushed.
+              variant={phoneOnly ? 'quiet' : 'primary'}
               size="small"
               label="Download model"
               busyLabel="Downloading…"
@@ -139,7 +152,7 @@ function ModelRow() {
         ) : null}
       </View>
 
-      {missing ? (
+      {missing && !serverInEffect ? (
         <MissingDefaultNotice
           model={selected}
           missing={missing}

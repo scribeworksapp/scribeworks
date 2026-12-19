@@ -5,7 +5,9 @@ import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import type { Session } from '../core/session/SessionStore';
 import type { Me } from '../core/upload/RecordingsApi';
 import { refreshMe } from '../session/refreshMe';
-import { liveConnector, startLive, type AppStateNow } from './startLive';
+import { createFakePipeline } from '../core/pipeline/fakePipeline';
+import { createMemoryRepo } from '../core/recordings/memoryRepo';
+import { liveConnector, serverRowKicker, startLive, type AppStateNow } from './startLive';
 
 const approved: Me = {
   signedIn: true,
@@ -326,5 +328,73 @@ describe('liveConnector', () => {
     expect(seen[0].hubPath).toBe('/api/app/hubs/live');
     expect(first).toBe('swd_x');
     expect(token()).toBeNull();
+  });
+});
+
+describe('recordingChanged for a row waiting on the server', () => {
+  async function wired() {
+    const repo = createMemoryRepo();
+    const pipeline = createFakePipeline();
+    const store = createFakeSessionStore(signedIn);
+    const app = fakeAppState();
+    const connections: FakeLiveConnection[] = [];
+    startLive(
+      store,
+      app,
+      () => {
+        const c = createFakeLiveConnection();
+        connections.push(c);
+        return c;
+      },
+      () => undefined,
+      () => undefined,
+      serverRowKicker(repo, pipeline),
+    );
+    const add = async (externalId: string, serverId: string, stage: 'on_server' | 'uploaded') => {
+      const { recording } = await repo.add({
+        sourceKind: 'mic',
+        sourceName: 'Phone mic',
+        externalId,
+        title: externalId,
+        recordedAt: '2026-12-18T07:00:00+07:00',
+        durationMs: 1000,
+        audioUri: null,
+        mimeType: 'audio/mp4',
+        stage,
+      });
+      return repo.update(recording.id, {
+        serverId,
+        server: { state: 'running', progressPct: 10, checkAfter: Date.now() + 60_000 },
+      });
+    };
+    return {
+      repo,
+      pipeline,
+      add,
+      event: (id: string) => connections[0].deliver({ type: 'recordingChanged', recordingId: id }),
+    };
+  }
+
+  it('startLive_WhenRecordingChangedForAServerRow_ShouldKickAndLiftItsWait', async () => {
+    const { repo, pipeline, add, event } = await wired();
+    const row = await add('a', 'srv-a', 'on_server');
+
+    event('srv-a');
+    await flush();
+
+    expect(pipeline.kicks).toBe(1);
+    expect((await repo.get(row.id))?.server?.checkAfter).toBeUndefined();
+  });
+
+  it('startLive_WhenRecordingChangedForAnotherRow_ShouldNotKick', async () => {
+    const { pipeline, add, event } = await wired();
+    await add('a', 'srv-a', 'on_server');
+    await add('b', 'srv-b', 'uploaded');
+
+    event('srv-b');
+    event('srv-unknown');
+    await flush();
+
+    expect(pipeline.kicks).toBe(0);
   });
 });

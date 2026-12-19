@@ -636,6 +636,64 @@
         }
       }
     },
+    "/api/settings/transcription": {
+      "get": {
+        "tags": [
+          "TranscriptionOptions"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionOptionsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/transcription/consent": {
+      "put": {
+        "tags": [
+          "TranscriptionOptions"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloudSpeechConsentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionOptionsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/recordings/{id}/summary": {
       "get": {
         "tags": [
@@ -1094,6 +1152,66 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recordings/{id}/transcription": {
+      "post": {
+        "tags": [
+          "Recordings"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranscribeOnServerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionStatusView"
                 }
               }
             }
@@ -2758,6 +2876,18 @@
           }
         }
       },
+      "CloudSpeechConsentRequest": {
+        "required": [
+          "providerId"
+        ],
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "ConsentRequest": {
         "required": [
           "version",
@@ -2946,6 +3076,16 @@
               },
               {
                 "$ref": "#/components/schemas/TranscriptionDetailsInput"
+              }
+            ]
+          },
+          "transcribeOn": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TranscribeOnInput"
               }
             ]
           }
@@ -3698,7 +3838,8 @@
           "serverLabel",
           "keyLast4",
           "locked",
-          "models"
+          "models",
+          "speechLabel"
         ],
         "type": "object",
         "properties": {
@@ -3769,6 +3910,12 @@
             "items": {
               "$ref": "#/components/schemas/ProviderModelView"
             }
+          },
+          "speechLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4047,7 +4194,8 @@
           "summary",
           "cleanup",
           "canCorrect",
-          "correctWaitLabel"
+          "correctWaitLabel",
+          "transcription"
         ],
         "type": "object",
         "properties": {
@@ -4202,6 +4350,9 @@
               "null",
               "string"
             ]
+          },
+          "transcription": {
+            "$ref": "#/components/schemas/TranscriptionStatusView"
           }
         }
       },
@@ -4954,6 +5105,73 @@
           }
         }
       },
+      "SpeechModelOptionView": {
+        "required": [
+          "ref",
+          "name",
+          "where",
+          "providerName",
+          "providerHost",
+          "detailLabel",
+          "languages",
+          "isDefault",
+          "needsConsent",
+          "policyUrl",
+          "passesOn"
+        ],
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "where": {
+            "enum": [
+              "server",
+              "cloud"
+            ],
+            "type": "string"
+          },
+          "providerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providerHost": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "detailLabel": {
+            "type": "string"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "needsConsent": {
+            "type": "boolean"
+          },
+          "policyUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "passesOn": {
+            "type": "boolean"
+          }
+        }
+      },
       "SummaryCardView": {
         "required": [
           "state",
@@ -5492,6 +5710,35 @@
           }
         }
       },
+      "TranscribeOnInput": {
+        "required": [
+          "where",
+          "model"
+        ],
+        "type": "object",
+        "properties": {
+          "where": {
+            "enum": [
+              "server"
+            ],
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
+      },
+      "TranscribeOnServerRequest": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "TranscriptionDetailsInput": {
         "type": "object",
         "properties": {
@@ -5555,6 +5802,116 @@
               "null",
               "boolean"
             ]
+          }
+        }
+      },
+      "TranscriptionOptionsView": {
+        "required": [
+          "shown",
+          "offLabel",
+          "serverHost",
+          "defaultRef",
+          "models"
+        ],
+        "type": "object",
+        "properties": {
+          "shown": {
+            "type": "boolean"
+          },
+          "offLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serverHost": {
+            "type": "string"
+          },
+          "defaultRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpeechModelOptionView"
+            }
+          }
+        }
+      },
+      "TranscriptionStatusView": {
+        "required": [
+          "state",
+          "progressPct",
+          "queuePosition",
+          "statusLabel",
+          "errorLabel",
+          "modelLabel",
+          "whereLabel",
+          "modelNote",
+          "canRetry"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "none",
+              "waiting_audio",
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "progressPct": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "queuePosition": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "statusLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errorLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "modelLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "whereLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "modelNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canRetry": {
+            "type": "boolean"
           }
         }
       },
@@ -5880,6 +6237,9 @@
     },
     {
       "name": "Vocabulary"
+    },
+    {
+      "name": "TranscriptionOptions"
     },
     {
       "name": "Summary"

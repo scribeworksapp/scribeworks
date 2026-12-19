@@ -15,6 +15,7 @@ import { ServerWebhooksSection } from './settings/ServerWebhooksSection';
 import { StorageSection } from './settings/StorageSection';
 import { SummariesSection } from './settings/summaries/SummariesSection';
 import { TemplatesSection } from './settings/summaries/TemplatesSection';
+import { TranscriptionSection } from './settings/transcription/TranscriptionSection';
 import { UsageSection } from './settings/usage/UsageSection';
 import { VocabularySection } from './settings/vocabulary/VocabularySection';
 import { AdminVoiceSection } from './settings/voice/AdminVoiceSection';
@@ -50,6 +51,12 @@ const corrections: SectionEntry = {
   id: 'corrections',
   label: 'Corrections',
   Section: CorrectionsSection,
+};
+// Transcription sits between Storage and Server webhooks, for admins only.
+const transcription: SectionEntry = {
+  id: 'transcription',
+  label: 'Transcription',
+  Section: TranscriptionSection,
 };
 const server: SectionEntry[] = [
   { id: 'people', label: 'People', Section: PeopleSection },
@@ -91,7 +98,14 @@ export function SettingsPage() {
   // The "This server" group is for admins; it hides once /api/me says the person is not one.
   const showServer = me?.isAdmin !== false;
   const youEntries = improveShown ? [...you, improve] : you;
-  const serverEntries = isAdmin ? [...server, corrections] : server;
+  const serverEntries = isAdmin
+    ? [
+        ...server.slice(0, server.findIndex((s) => s.id === 'storage') + 1),
+        transcription,
+        ...server.slice(server.findIndex((s) => s.id === 'storage') + 1),
+        corrections,
+      ]
+    : server;
   const visible = showServer ? [...youEntries, ...serverEntries] : youEntries;
   const active = visible.find((s) => s.id === chosen) ?? visible[0];
   const { Section } = active;

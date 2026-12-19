@@ -1,0 +1,16 @@
+[
+  {
+    "modelId": "openai/whisper-1",
+    "label": "Whisper",
+    "detailLabel": "99 languages",
+    "priceLabel": null,
+    "added": false
+  },
+  {
+    "modelId": "openai/gpt-4o-transcribe",
+    "label": "GPT-4o Transcribe",
+    "detailLabel": "99 languages",
+    "priceLabel": "$0.36 per hour",
+    "added": true
+  }
+]

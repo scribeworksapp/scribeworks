@@ -140,7 +140,7 @@ public sealed class S3BlobStore : IBlobStore, IDisposable
         TryDeleteTree(_uploadScratch);
     }
 
-    private static AmazonS3Client CreateClient(S3BlobConnection connection)
+    public static AmazonS3Client CreateClient(S3BlobConnection connection)
     {
         var config = new AmazonS3Config
         {

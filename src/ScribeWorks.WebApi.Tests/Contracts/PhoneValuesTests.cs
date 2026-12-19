@@ -15,6 +15,8 @@ public class PhoneValuesTests
     [
         ("recordings", "recording-page", typeof(Features.Recordings.Contracts.RecordingPageView)),
         ("speakers", "recording-page", typeof(Features.Recordings.Contracts.RecordingPageView)),
+        ("recordings", "create-request-server", typeof(Features.Recordings.Contracts.CreateRecordingRequest)),
+        ("transcription", "options", typeof(Features.Transcription.Contracts.TranscriptionOptionsView)),
         ("recordings", "recordings-page", typeof(Features.Recordings.Contracts.RecordingsPageView)),
         ("identity", "me", typeof(Features.Accounts.MeView)),
         ("identity", "auth-options", typeof(Infrastructure.Identity.Google.AuthOptionsView)),

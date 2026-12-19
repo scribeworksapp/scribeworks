@@ -11,4 +11,7 @@ public enum TranscriptionRunSource
 
     // Made by the migration for a recording that was there before runs were kept.
     Backfill,
+
+    // Made by the server's own transcription of the uploaded audio.
+    Server,
 }

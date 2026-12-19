@@ -28,4 +28,12 @@ export const settingsSectionTestIds = {
   recording: 'section-settings-recording',
   integrations: 'section-settings-integrations',
   agents: 'section-settings-agents',
+  serverTranscription: 'section-settings-server-transcription',
+} as const;
+
+// SCR-1557: the sheets and dialogs of server transcription, by the id their root view carries.
+export const serverTranscriptionTestIds = {
+  modelSheet: 'sheet-server-model',
+  cloudConsentSheet: 'sheet-cloud-consent',
+  downloadFirstDialog: 'dialog-download-first',
 } as const;

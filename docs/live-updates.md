@@ -11,6 +11,7 @@ Open ScribeWorks screens update when something changes on the server, without a 
 | `devicesChanged` | the person | a phone signs in, or a phone's session ends for any reason |
 | `accountChanged` | the person | an admin approves or rejects them |
 | `peopleChanged` | every admin | someone new signs up and waits for approval, or a person is approved or rejected |
+| `transcriptionChanged` | every admin | the server transcription settings, a model download or a transcription on the server changes |
 
 A person waiting for approval can connect, and the only event they get is `accountChanged`, which moves the Pending page on by itself. When a phone's session is ended from the web, the server closes that phone's connection at once, and the phone signs out.
 

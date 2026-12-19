@@ -1,0 +1,7 @@
+{
+  "shown": false,
+  "offLabel": "Your admin hasn't turned on server transcription.",
+  "serverHost": "scribe.example.test",
+  "defaultRef": null,
+  "models": []
+}

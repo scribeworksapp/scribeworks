@@ -53,21 +53,27 @@
       "detail": "Haiku 5.5",
       "where": "cloud",
       "tokensLabel": "1.31M",
-      "costLabel": "$2.41"
+      "costLabel": "$2.41",
+      "callsLabel": null,
+      "audioLabel": null
     },
     {
       "label": "Clean-up",
       "detail": "qwen3:14b",
       "where": "local",
       "tokensLabel": "2.64M",
-      "costLabel": "free"
+      "costLabel": "free",
+      "callsLabel": null,
+      "audioLabel": null
     },
     {
       "label": "Tests and regenerates",
       "detail": "Any model",
       "where": "cloud",
       "tokensLabel": "40,000",
-      "costLabel": "$0.12"
+      "costLabel": "$0.12",
+      "callsLabel": null,
+      "audioLabel": null
     }
   ],
   "byPerson": [
@@ -75,13 +81,17 @@
       "name": "Joel",
       "recordings": 96,
       "tokensLabel": "2.08M",
-      "costLabel": "$1.74"
+      "costLabel": "$1.74",
+      "callsLabel": null,
+      "audioLabel": null
     },
     {
       "name": "Sam Lee",
       "recordings": 61,
       "tokensLabel": "1.33M",
-      "costLabel": "$1.19"
+      "costLabel": "$1.19",
+      "callsLabel": null,
+      "audioLabel": null
     }
   ],
   "footnote": "Cost is what each provider reported per call. Local models report tokens only. Custom endpoints show cost only if you entered prices."

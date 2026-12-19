@@ -5,6 +5,7 @@ import { IconButton, space, type, useTheme } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
 import { hasCleanText } from './cleanup/cleanSegments';
 import { CleanupTabAccessory } from './CleanupTabAccessory';
+import { DownloadFirstDialog } from './server/DownloadFirstDialog';
 import { RecordingHeader, RecordingPreviewHeader } from './RecordingHeader';
 import { RecordingNotices, TabNotices, TranscriptNotices } from './RecordingNotices';
 import { RecordingPlayer } from './RecordingPlayer';
@@ -132,6 +133,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         <RecordingPlayer page={page} />
       </View>
       <RecordingSheets page={page} />
+      <DownloadFirstDialog page={page} />
     </View>
   );
 }

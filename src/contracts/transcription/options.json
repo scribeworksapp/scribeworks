@@ -1,0 +1,42 @@
+{
+  "shown": true,
+  "offLabel": null,
+  "serverHost": "scribe.example.test",
+  "defaultRef": "local/whisper-large-v3-turbo-int8",
+  "models": [
+    {
+      "ref": "local/whisper-large-v3-turbo-int8",
+      "name": "Whisper large-v3-turbo · int8",
+      "where": "server",
+      "providerName": null,
+      "providerHost": null,
+      "detailLabel": "99 languages · runs on this server",
+      "languages": [
+        "en",
+        "th",
+        "de"
+      ],
+      "isDefault": true,
+      "needsConsent": false,
+      "policyUrl": null,
+      "passesOn": false
+    },
+    {
+      "ref": "cloud/6f1d3c52a8e44b0f9a7d2b6c1e5f4a30/openai/whisper-1",
+      "name": "Whisper",
+      "where": "cloud",
+      "providerName": "OpenRouter",
+      "providerHost": "openrouter.ai",
+      "detailLabel": "Sent to OpenRouter · 99 languages",
+      "languages": [
+        "en",
+        "th",
+        "de"
+      ],
+      "isDefault": false,
+      "needsConsent": true,
+      "policyUrl": "https://openrouter.ai/privacy",
+      "passesOn": true
+    }
+  ]
+}

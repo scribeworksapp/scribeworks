@@ -3,6 +3,7 @@ import type { LanguageSpan } from '../core/languages/spans';
 import type { LocalRecording, Segment, SpeakerTurn } from '../core/recordings/types';
 import { rowWithSpeakers, turnsFourSpeakers } from '../core/recordings/speakerRows.fixture';
 import type {
+  CreateRecordingRequest,
   Me,
   PhoneOwnerHint,
   ServerRecordingPage,
@@ -300,5 +301,46 @@ describe('contracts: C4 types', () => {
         golden('recordings/recording-page-viewer.json'),
       ),
     ).toEqual([]);
+  });
+});
+
+describe('contracts: server transcription (K3, K5)', () => {
+  const states = ['running', 'queued', 'failed', 'done'] as const;
+
+  it.each(states)('the %s page golden parses with its transcription block', (state) => {
+    const page = golden(`recordings/recording-page-server-${state}.json`) as ServerRecordingPage;
+    expect(page.transcription?.state).toBe(state);
+    expect(
+      shapeDiff(
+        page.transcription,
+        (golden('recordings/recording-page.json') as ServerRecordingPage).transcription,
+      ),
+    ).toEqual([]);
+  });
+
+  it('every page golden carries the transcription block, none for a phone transcript', () => {
+    const page = golden('recordings/recording-page.json') as ServerRecordingPage;
+    expect(page.transcription?.state).toBe('none');
+  });
+
+  it('a server create request has the golden shape', () => {
+    const request: CreateRecordingRequest = {
+      sourceKind: 'mic',
+      sourceName: 'Phone mic',
+      externalId: 'mic-1764893701',
+      title: '1:1 with Mara',
+      recordedAt: '2026-12-05T07:15:00+07:00',
+      durationMs: 3723000,
+      phoneName: 'Pixel 9',
+      startedFrom: 'lockScreen',
+      segments: [],
+      transcribeOn: { where: 'server', model: 'local/whisper-large-v3-turbo-int8' },
+      sendToWebhooks: true,
+    };
+    const expected = golden('recordings/create-request-server.json') as Record<string, unknown>;
+    // The golden spells out the three fields the phone leaves out as null.
+    const { language, engine, bookmarksMs, ...rest } = expected;
+    expect([language, engine, bookmarksMs]).toEqual([null, null, null]);
+    expect(request).toEqual(rest);
   });
 });

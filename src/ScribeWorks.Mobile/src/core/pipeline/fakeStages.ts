@@ -16,7 +16,7 @@ export function createFakeDiarizeStage(): Stage {
 export function createFakeTranscribeStage(): Stage {
   return {
     name: 'transcribe',
-    accepts: (rec) => transcribeAccepts.includes(rec.stage),
+    accepts: transcribeAccepts,
     run: async (rec, { repo }) => {
       await repo.update(rec.id, { stage: 'transcribed', progress: 1 });
     },
@@ -26,7 +26,7 @@ export function createFakeTranscribeStage(): Stage {
 export function createFakeUploadStage(): Stage {
   return {
     name: 'upload',
-    accepts: (rec) => uploadAccepts.includes(rec.stage),
+    accepts: uploadAccepts,
     run: async (rec, { repo }) => {
       await repo.update(rec.id, { stage: 'uploaded', progress: 1 });
     },

@@ -26,7 +26,8 @@ public static class UsageCsvWriter
                 call.OutputTokens.ToString(CultureInfo.InvariantCulture),
                 call.CostUsd?.ToString("0.########", CultureInfo.InvariantCulture) ?? string.Empty,
                 Lower(call.CostSource),
-                call.ByFallback ? "true" : "false").Append('\n');
+                call.ByFallback ? "true" : "false",
+                call.AudioMs?.ToString(CultureInfo.InvariantCulture) ?? string.Empty).Append('\n');
         }
 
         return text.ToString();

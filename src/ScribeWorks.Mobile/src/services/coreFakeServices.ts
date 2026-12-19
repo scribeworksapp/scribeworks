@@ -49,6 +49,13 @@ import { createFakeWebhooksApi } from '../core/webhooks/fakeWebhooksApi';
 import { createFakeAuthHeaderSource } from '../auth/fakeAuthHeaderSource';
 import { createFakeEntraSignIn } from '../signIn/entra/fakeEntraSignIn';
 import { createFakeEntraTokenStore } from '../signIn/entra/fakeEntraTokenStore';
+import { createFakeServerTranscriptionSettings } from '../core/transcription/fakeServerTranscriptionSettings';
+import {
+  createFakeTranscriptionApi,
+  fakeOptionsOff,
+} from '../core/transcription/fakeTranscriptionApi';
+import { createTranscriptionOptionsStore } from '../core/transcription/TranscriptionOptionsStore';
+import { createServerStage } from '../serverTranscription/serverStage';
 import type { Services } from './Services';
 
 // A set built straight from the core fakes (never from the service factories), for a screen rendered without the root
@@ -56,13 +63,21 @@ import type { Services } from './Services';
 export function createCoreFakeServices(): Services {
   const session = createFakeSessionStore();
   const authHeaders = createFakeAuthHeaderSource(session);
+  const repo = createFakeRecordingsRepo();
+  const api = createFakeRecordingsApi();
+  const uploadSettings = createFakeUploadSettings();
+  // Off, as on a server whose admin has not turned it on: a test or picture about something else shows no server row.
+  const transcriptionApi = createFakeTranscriptionApi(fakeOptionsOff);
   return {
-    repo: createFakeRecordingsRepo(),
-    api: createFakeRecordingsApi(),
+    repo,
+    api,
     speakers: createFakeSpeakersApi(),
     pendingNames: createFakePendingNames(),
     webhooks: createFakeWebhooksApi(),
     improveTranscription: createFakeImproveTranscription(),
+    transcriptionApi,
+    serverTranscriptionSettings: createFakeServerTranscriptionSettings(),
+    transcriptionOptions: createTranscriptionOptionsStore(transcriptionApi, session),
     agents: createFakeAgentsApi(),
     account: createFakeAccountApi(session, authHeaders),
     ai: createFakeAiApi(),
@@ -75,7 +90,7 @@ export function createCoreFakeServices(): Services {
     decoder: createFakeAudioDecoder(),
     power: createFakePowerPolicy(),
     models: createFakeModelStore(),
-    uploadSettings: createFakeUploadSettings(),
+    uploadSettings,
     hapticsSettings: createFakeHapticsSettings(),
     nearbyDevices: createFakeNearbyDevicesStore(),
     deviceSources: createFakeDeviceSources(),
@@ -89,6 +104,11 @@ export function createCoreFakeServices(): Services {
     lockStart: createFakeLockStartSetup(),
     transcribeStage: createFakeTranscribeStage(),
     uploadStage: createFakeUploadStage(),
+    serverStage: createServerStage({
+      repo,
+      recordingsApi: api,
+      now: () => Date.now(),
+    }),
     diarizeStage: createFakeDiarizeStage(),
     speakerModels: createFakeModelStore(),
     speakerSettings: createFakeSpeakerSettings(),

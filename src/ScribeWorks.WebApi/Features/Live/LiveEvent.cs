@@ -10,4 +10,5 @@ namespace ScribeWorks.WebApi.Features.Live;
 [JsonDerivedType(typeof(DevicesChanged), "devicesChanged")]
 [JsonDerivedType(typeof(AccountChanged), "accountChanged")]
 [JsonDerivedType(typeof(PeopleChanged), "peopleChanged")]
+[JsonDerivedType(typeof(TranscriptionChanged), "transcriptionChanged")]
 public abstract record LiveEvent;
