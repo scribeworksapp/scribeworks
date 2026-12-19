@@ -23,8 +23,9 @@ public class Speaker
 
     public DateTimeOffset CreatedAt { get; set; }
 
-    // How this speaker relates to the recording owner's voice profile. Only the owner's own profile is ever compared, and
-    // per-speaker voices are never stored. The score is the owner's (or, for a phone hint, the phone's).
+    // How this speaker relates to a voice profile: the recording owner's, or with VoiceUserId set a colleague's who signed for
+    // shared matching. Only those prints are ever compared, and per-speaker voices are never stored. The score is that person's
+    // (or, for a phone hint, the phone's).
     public VoiceMatch VoiceMatch { get; set; }
 
     public double? VoiceScore { get; set; }
