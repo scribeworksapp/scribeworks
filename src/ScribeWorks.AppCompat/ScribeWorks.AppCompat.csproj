@@ -7,7 +7,7 @@
 
   <ItemGroup>
     <!-- This package lives here only: the production server doesn't get it. -->
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
