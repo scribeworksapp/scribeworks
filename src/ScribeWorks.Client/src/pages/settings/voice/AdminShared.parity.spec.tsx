@@ -33,7 +33,10 @@ for (const scheme of ['light', 'dark'] as const) {
     test(`scr1630-w1-turning-it-on (${scheme})`, async ({ mount, page }) => {
       await serve(page, off);
       await mount(<AdminVoiceStory />);
-      for (const box of await card(page).getByRole('checkbox').all()) await box.check();
+      const boxes = card(page).getByRole('checkbox');
+      // all() doesn't wait, so wait for the card to load first.
+      await expect(boxes).toHaveCount(4);
+      for (const box of await boxes.all()) await box.check();
       await expect(card(page).getByRole('switch', { name: 'Shared matching' })).toBeEnabled();
       await expect(card(page)).toHaveScreenshot(`scr1630-w1-turning-it-on-${scheme}.png`);
     });

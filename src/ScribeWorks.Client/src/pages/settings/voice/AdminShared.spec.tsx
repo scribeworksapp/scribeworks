@@ -51,6 +51,8 @@ const removeBtn = (page: Page, place: string) =>
   card(page).getByRole('button', { name: `Remove ${place}`, exact: true });
 
 async function tickAll(page: Page, count = 4) {
+  // all() doesn't wait, so wait for the card to load first.
+  await expect(ticks(page)).toHaveCount(4);
   const boxes = await ticks(page).all();
   for (const box of boxes.slice(0, count)) await box.check();
 }
