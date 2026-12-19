@@ -100,6 +100,8 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
 
     public DbSet<PhoneVoiceCopy> PhoneVoiceCopies => Set<PhoneVoiceCopy>();
 
+    public DbSet<VoiceDecline> VoiceDeclines => Set<VoiceDecline>();
+
     public DbSet<TranscriptionRun> TranscriptionRuns => Set<TranscriptionRun>();
 
     public DbSet<TranscriptCorrection> TranscriptCorrections => Set<TranscriptCorrection>();

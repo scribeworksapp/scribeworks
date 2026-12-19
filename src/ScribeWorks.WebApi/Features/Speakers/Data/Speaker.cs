@@ -30,4 +30,15 @@ public class Speaker
     public double? VoiceScore { get; set; }
 
     public string? VoiceModelSha { get; set; }
+
+    // Set only for a match with a colleague who signed for shared matching. Null with Matched means the owner.
+    public Guid? VoiceUserId { get; set; }
+
+    public void ClearVoice()
+    {
+        VoiceMatch = VoiceMatch.None;
+        VoiceScore = null;
+        VoiceModelSha = null;
+        VoiceUserId = null;
+    }
 }

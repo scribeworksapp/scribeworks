@@ -134,7 +134,7 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
                 speaker.Name = null;
                 if (speaker.VoiceMatch is VoiceMatch.Matched or VoiceMatch.Suggested)
                 {
-                    ClearMatch(speaker);
+                    speaker.ClearVoice();
                 }
             }
         }
@@ -149,7 +149,7 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
             && !string.Equals(s.Name?.Trim(), nameOf[number], StringComparison.OrdinalIgnoreCase)))
         {
             speaker.Name = nameOf[wanted[speaker.Id]];
-            ClearMatch(speaker);
+            speaker.ClearVoice();
         }
 
         var next = SpeakerNumbers.Next(speakers);
@@ -173,13 +173,6 @@ public class PhoneSpeakers(ISpeakerGuard guard, ISpeakerResults results, AppDbCo
         }
 
         await db.SaveChangesAsync();
-    }
-
-    private static void ClearMatch(Speaker speaker)
-    {
-        speaker.VoiceMatch = VoiceMatch.None;
-        speaker.VoiceScore = null;
-        speaker.VoiceModelSha = null;
     }
 
     private void Stamp(Recording recording, PhoneSpeakersInput block, string? phoneName)

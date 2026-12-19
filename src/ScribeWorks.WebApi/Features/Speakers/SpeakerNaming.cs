@@ -30,9 +30,7 @@ public class SpeakerNaming(ISpeakerGuard guard, AppDbContext db, IRecordingEvent
         if (!string.Equals(speaker.Name?.Trim(), name, StringComparison.OrdinalIgnoreCase))
         {
             // A hand rename to another name ends the match: a Matched or Confirmed chip is never shown on someone else's name (D29).
-            speaker.VoiceMatch = VoiceMatch.None;
-            speaker.VoiceScore = null;
-            speaker.VoiceModelSha = null;
+            speaker.ClearVoice();
         }
 
         speaker.Name = name;
