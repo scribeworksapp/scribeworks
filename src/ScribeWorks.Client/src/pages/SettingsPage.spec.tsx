@@ -354,6 +354,7 @@ test('settings: an admin sees Transcription between Storage and Server webhooks'
     'Clean-up',
     'Summaries',
     'Summary templates',
+    'Tags',
     'Agents',
     'Webhooks',
     'AI',
