@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { SpeakerRow } from '../../../api/recordingsTypes';
 import { identify } from '../../../api/speakers';
 import { MoreIcon, PencilIcon, PlayIcon, RotateIcon, WarnIcon } from '../../../components/icons';
@@ -18,6 +18,9 @@ export function SpeakersCard() {
   const [asking, setAsking] = useState<{ expected: number | null } | null>(null);
   const [retryError, setRetryError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // An undo removes the control that was pressed, so focus goes to the card's heading.
+  const focusHeading = () => headingRef.current?.focus();
 
   const retry = async () => {
     setRetrying(true);
@@ -45,7 +48,13 @@ export function SpeakersCard() {
       className="panel p-4"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xs font-bold tracking-widest text-ink-muted uppercase">{heading}</h2>
+        <h2
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-xs font-bold outline-none tracking-widest text-ink-muted uppercase"
+        >
+          {heading}
+        </h2>
         {owner && speakers.state === 'done' && !oneSpeaker && speakers.rows.length > 0 && (
           <button
             type="button"
@@ -141,7 +150,12 @@ export function SpeakersCard() {
       {speakers.rows.length > 0 && (
         <ul className="mt-3 grid gap-1">
           {speakers.rows.map((row) => (
-            <SpeakerListRow key={row.id} row={row} onlyOne={speakers.rows.length === 1} />
+            <SpeakerListRow
+              key={row.id}
+              row={row}
+              onlyOne={speakers.rows.length === 1}
+              onUndone={focusHeading}
+            />
           ))}
         </ul>
       )}
@@ -172,7 +186,7 @@ export function SpeakersCard() {
               {speakers.footerLabel}
             </p>
           )}
-          <MatchNote speakers={speakers} />
+          <MatchNote speakers={speakers} onUndone={focusHeading} />
           {speakers.shortLabel && (
             <p className="mt-3 rounded-lg border border-edge px-3 py-2 text-meta text-ink">
               {speakers.shortLabel}
@@ -188,7 +202,15 @@ export function SpeakersCard() {
   );
 }
 
-function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean }) {
+function SpeakerListRow({
+  row,
+  onlyOne,
+  onUndone,
+}: {
+  row: SpeakerRow;
+  onlyOne: boolean;
+  onUndone: () => void;
+}) {
   const { recording, openName, openMerge, playClip } = useSpeakerActions();
   const owner = recording.access === 'owner';
   const [open, setOpen] = useState(false);
@@ -290,7 +312,7 @@ function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean })
                   Merge into…
                 </button>
               )}
-              <NotMeMenuItem row={row} onClose={() => setOpen(false)} />
+              <NotMeMenuItem row={row} onClose={() => setOpen(false)} onUndone={onUndone} />
             </div>
           )}
         </span>
