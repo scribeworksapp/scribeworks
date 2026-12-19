@@ -39,13 +39,22 @@ public sealed class SharedArrange(IServiceProvider services)
 public sealed class GatedSpeakerVoiceReader(ISpeakerVoiceReader inner) : ISpeakerVoiceReader
 {
     private Func<Task>? _afterRead;
+    private string? _failingKey;
 
     // Runs once, after the next read, before its voices are returned.
     public void AfterNextRead(Func<Task> change) => Interlocked.Exchange(ref _afterRead, change);
 
+    // Every later read of this recording's audio fails, so a test can tell what an earlier read did from what a later one would undo.
+    public void FailReadsOf(string audioBlobKey) => _failingKey = audioBlobKey;
+
     public async Task<IReadOnlyDictionary<int, ClusterVoice>> VoicesAsync(
         string audioBlobKey, IReadOnlyDictionary<int, IReadOnlyList<SpeakerTurn>> turnsBySpeaker, CancellationToken ct)
     {
+        if (_failingKey == audioBlobKey)
+        {
+            throw new InvalidOperationException("The voice reader failed.");
+        }
+
         var voices = await inner.VoicesAsync(audioBlobKey, turnsBySpeaker, ct);
         if (Interlocked.Exchange(ref _afterRead, null) is { } change)
         {
