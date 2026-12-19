@@ -22,7 +22,21 @@ test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 async function fakeMic(page: Page) {
   await page.evaluate(() => {
     const win = window as unknown as Record<string, unknown>;
-    win.AudioContext = undefined;
+    // A fixed run of loud and quiet levels, so the waveform is the same on every run.
+    let reads = 0;
+    win.AudioContext = class {
+      createAnalyser = () => ({
+        fftSize: 0,
+        getByteTimeDomainData: (samples: Uint8Array) => {
+          reads += 1;
+          samples.fill(
+            128 + Math.round(Math.abs(Math.sin(reads * 0.35) * Math.cos(reads * 0.1)) * 120),
+          );
+        },
+      });
+      createMediaStreamSource = () => ({ connect: () => undefined });
+      close = async () => undefined;
+    };
     win.MediaRecorder = class {
       static isTypeSupported = () => true;
       state = 'inactive';
@@ -40,7 +54,14 @@ async function fakeMic(page: Page) {
     };
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,
-      value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => undefined }] }) },
+      value: {
+        getUserMedia: async () => ({
+          getTracks: () => [{ stop: () => undefined, getSettings: () => ({ deviceId: 'mic-1' }) }],
+        }),
+        enumerateDevices: async () => [
+          { kind: 'audioinput', deviceId: 'mic-1', label: 'MacBook Pro Microphone' },
+        ],
+      },
     });
   });
 }
@@ -105,9 +126,11 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test(`scr14-w3-read-step-2 (${scheme})`, async ({ mount, page }) => {
-      await page.clock.install();
+      await page.clock.install({ time: 0 });
       await serve(page);
       await mount(<VoiceStory />);
+      // From here time moves only with runFor, so the waveform always has the same bars.
+      await page.clock.pauseAt(60_000);
       await fakeMic(page);
       await openConsent(page);
       await page.getByRole('checkbox').check();
@@ -117,6 +140,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.clock.runFor(12_000);
       await expect(page.getByText('Part 1 kept · 9 s')).toBeVisible();
       await expect(page.getByText('Listening', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Microphone', { exact: true })).toHaveValue('mic-1');
+      await page.clock.runFor(10_000);
       await narrow(page);
       await expect(page.getByTestId('voice-profile-section')).toHaveScreenshot(
         `scr14-w3-read-step-2-${scheme}.png`,

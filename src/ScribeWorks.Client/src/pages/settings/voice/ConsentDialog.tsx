@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { giveConsent } from '../../../api/voiceProfile';
 import type { VoiceConsent } from '../../../api/voiceProfileTypes';
-import { FileIcon } from '../../../components/icons';
 import { Dialog } from '../../../components/Dialog';
+import { ExternalLinkIcon, LockIcon } from '../../../components/icons';
+import { consentParts } from './consent/consentParts';
+import { LawLink } from './LawLink';
 
 export type ConsentDialogProps = {
   consent: VoiceConsent;
@@ -49,7 +51,12 @@ export function ConsentDialog({ consent, onAgreed, onClose }: ConsentDialogProps
   };
 
   return (
-    <Dialog title={consent.title} onClose={onClose}>
+    <Dialog
+      title={consent.title}
+      titleIcon={<LockIcon className="size-4.5" />}
+      className="max-w-[600px]!"
+      onClose={onClose}
+    >
       <form
         className="grid gap-3"
         data-testid="consent-dialog"
@@ -58,43 +65,42 @@ export function ConsentDialog({ consent, onAgreed, onClose }: ConsentDialogProps
           if (ready && !busy) void submit();
         }}
       >
-        <div className="grid gap-2 text-meta text-ink-muted">
-          {consent.paragraphs.map((p) => (
-            <p key={p}>{p}</p>
+        <div className="grid gap-2 text-meta text-ink-dim">
+          {consent.paragraphs.map((p, index) => (
+            <p key={p}>
+              {consentParts(p, index === 0).map(({ text, bold }) =>
+                bold ? <b key={text}>{text}</b> : text,
+              )}
+            </p>
           ))}
           <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
-            <a
-              className="inline-flex items-center gap-1 font-bold text-signal-text"
-              href={consent.lawUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <FileIcon className="size-4" />
-              Voice profiles and the law
-            </a>
+            <LawLink href={consent.lawUrl} icon />
             {consent.policyUrl && (
               <a
-                className="font-bold text-signal-text"
+                className="inline-flex items-center gap-1 font-semibold text-signal-text"
                 href={consent.policyUrl}
                 target="_blank"
                 rel="noopener noreferrer"
               >
+                <ExternalLinkIcon className="size-3.5" />
                 This server&apos;s retention policy
               </a>
             )}
           </p>
         </div>
-        <label className="flex items-start gap-2 text-ink">
+        <label className="flex items-start gap-2 text-meta text-ink-dim">
           <input
             type="checkbox"
-            className="mt-1"
+            className="brand-checkbox"
             checked={ticked}
             onChange={(e) => setTicked(e.target.checked)}
           />
           <span>{consent.tickLabel}</span>
         </label>
         <label className="grid gap-1.5 text-ink-muted">
-          <span className="text-xs font-bold tracking-wider uppercase">{consent.signLabel}</span>
+          <span className="text-[11px] font-bold tracking-wider text-ink-faint uppercase">
+            {consent.signLabel}
+          </span>
           <input
             className="field"
             value={name}
@@ -107,14 +113,14 @@ export function ConsentDialog({ consent, onAgreed, onClose }: ConsentDialogProps
             {error}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="grow text-meta text-ink-faint">
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap">
+          <span className="basis-full text-xs text-ink-muted sm:flex-1 sm:basis-0">
             You can download what you signed from Settings.
           </span>
-          <button type="button" className="btn-ghost" onClick={onClose}>
+          <button type="button" className="btn-ghost shrink-0" onClick={onClose}>
             Not now
           </button>
-          <button type="submit" className="btn-signal" disabled={!ready || busy}>
+          <button type="submit" className="btn-signal shrink-0" disabled={!ready || busy}>
             {consent.agreeLabel}
           </button>
         </div>
