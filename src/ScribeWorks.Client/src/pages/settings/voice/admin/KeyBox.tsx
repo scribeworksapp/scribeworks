@@ -1,23 +1,19 @@
 import type { ReactNode } from 'react';
 
-export const KEYS_DIR = 'SCRIBEWORKS_VOICE_KEYS_DIR';
-
-// The server's line, with the setting it names drawn as code.
+// The server's line, with each setting it names drawn as code.
 function withCode(line: string) {
-  const at = line.indexOf(KEYS_DIR);
-  if (at < 0) return line;
-  return (
-    <>
-      {line.slice(0, at)}
-      <code className="rounded bg-panel px-1 py-px font-mono text-[11.5px] text-ink">
-        {KEYS_DIR}
+  return line.split(/(SCRIBEWORKS_[A-Z0-9_]+)/).map((part, index) =>
+    index % 2 === 1 ? (
+      <code key={part} className="rounded bg-panel px-1 py-px font-mono text-[11.5px] text-ink">
+        {part}
       </code>
-      {line.slice(at + KEYS_DIR.length)}
-    </>
+    ) : (
+      part
+    ),
   );
 }
 
-// A problem with the voice-key folder: there is none yet (W8c), or some prints can't be read with it (S8).
+// A problem with the voice keys: there is nowhere to keep them yet (W8c), or some prints can't be read with it (S8).
 export function KeyBox({
   icon,
   title,

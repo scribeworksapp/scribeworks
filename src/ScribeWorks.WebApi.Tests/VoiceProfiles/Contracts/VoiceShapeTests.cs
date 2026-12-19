@@ -218,7 +218,7 @@ public class VoiceShapeTests
     {
         RoundTripOf(
             "voice-profiles/admin-voice-view-keys-missing.json",
-            Admin(keysReady: false, keysLabel: "Set SCRIBEWORKS_VOICE_KEYS_DIR to a mounted folder and restart before you turn voice profiles on.")).ShouldNotBeNull();
+            Admin(keysReady: false, keysLabel: "Set SCRIBEWORKS_BLOB_S3_CONNECTION to an S3 bucket, or SCRIBEWORKS_VOICE_KEYS_DIR to a mounted folder, and restart before you turn voice profiles on.")).ShouldNotBeNull();
     }
 
     [Test]
