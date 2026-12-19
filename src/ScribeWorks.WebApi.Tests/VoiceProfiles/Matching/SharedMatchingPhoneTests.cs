@@ -194,7 +194,7 @@ public class SharedMatchingPhoneTests : VoicePhoneSpeakersFixture
     }
 
     [Test]
-    public async Task AudioArrives_WhenTheSpeakerIsMergedWhileTheAudioIsRead_ShouldNameNobody()
+    public async Task AudioArrives_WhenAnotherSpeakerIsMergedIntoTheOneWithTheirVoiceWhileTheAudioIsRead_ShouldLeaveItUnnamed()
     {
         await SignedAsync("lena", LENA);
         var (_, sam, _) = await PersonAsync(withProfile: false);
@@ -203,9 +203,12 @@ public class SharedMatchingPhoneTests : VoicePhoneSpeakersFixture
             var recording = await LastIdAsync();
             var speakers = (await ReadSpeakersAsync(recording)).Speakers;
             (await sam.PostAsJsonAsync($"/api/recordings/{recording}/speakers/{speakers.Single(s => s.Number == 4).Id}/merge", new { intoSpeakerId = speakers.Single(s => s.Number == 2).Id })).EnsureSuccessStatusCode();
-        });
+        }, lenaOn: 2);
 
-        (await Voice.ReadSpeakerMatchesAsync(id)).ShouldAllBe(r => r.VoiceMatch == VoiceMatch.None);
+        var survivor = (await Voice.ReadSpeakerMatchesAsync(id)).Single(r => r.Number == 2);
+        survivor.VoiceMatch.ShouldBe(VoiceMatch.None);
+        survivor.Name.ShouldBeNull();
+        (await Voice.ReadVoiceUserIdAsync(id, 2)).ShouldBeNull();
     }
 
     [Test]
@@ -216,6 +219,17 @@ public class SharedMatchingPhoneTests : VoicePhoneSpeakersFixture
         var id = await RunWithChangeAsync(sam, "phone-shared-removed", async () => await Arrange.RemoveSpeakerAsync(await LastIdAsync(), 4));
 
         (await Voice.ReadSpeakerMatchesAsync(id)).ShouldAllBe(r => r.VoiceMatch == VoiceMatch.None);
+        (await Voice.ReadVoiceUserIdAsync(id, 4)).ShouldBeNull();
+    }
+
+    [Test]
+    public async Task AudioArrives_WhenAnotherSpeakerWithTheirVoiceIsRemovedWhileTheAudioIsRead_ShouldStillNameTheLiveOne()
+    {
+        var lena = await SignedAsync("lena", LENA);
+        var (_, sam, _) = await PersonAsync(withProfile: false);
+        var id = await RunWithChangeAsync(sam, "phone-shared-removed-rival", async () => await Arrange.RemoveSpeakerAsync(await LastIdAsync(), 4), lenaOn: 2, alsoOn: (4, Heard(Strong - 0.02)));
+
+        (await Voice.ReadSpeakerMatchesAsync(id)).Single(r => r.Number == 2).Name.ShouldBe(NameOf(lena));
     }
 
     [Test]
@@ -366,13 +380,13 @@ public class SharedMatchingPhoneTests : VoicePhoneSpeakersFixture
 
     // A recording with Lena's voice on speaker 4 whose audio is read once; change() runs after the read, then a fence recording
     // for Bob is checked, which shows that the first check is over.
-    private async Task<Guid> RunWithChangeAsync(HttpClient sam, string externalId, Func<Task> change, int lenaOn = 4)
+    private async Task<Guid> RunWithChangeAsync(HttpClient sam, string externalId, Func<Task> change, int lenaOn = 4, (int Speaker, ClusterVoice Voice)? alsoOn = null)
     {
         await SignedAsync("bob", BOB);
         var id = await CreateAsync(sam, externalId, hinted: false);
         var fence = await CreateAsync(sam, externalId + "-fence", hinted: false);
         _last = id;
-        VoiceReader.Script(id.ToString("N"), Others(4, (lenaOn, Heard(Strong))));
+        VoiceReader.Script(id.ToString("N"), alsoOn is { } also ? Others(4, (lenaOn, Heard(Strong)), also) : Others(4, (lenaOn, Heard(Strong))));
         VoiceReader.Script(fence.ToString("N"), Others(4, (4, Voice5(SharedShapes.Blend((BOB, Strong))))));
         Gate.AfterNextRead(change);
 

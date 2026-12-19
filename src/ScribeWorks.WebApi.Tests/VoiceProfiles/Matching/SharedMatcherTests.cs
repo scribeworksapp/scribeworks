@@ -195,7 +195,7 @@ public class SharedMatcherTests
         var voices = new Dictionary<int, ClusterVoice>
         {
             [1] = Elsewhere(),
-            [2] = SharedShapes.Voice(Mixed(LENA, Strong, SAM, Strong - (MatchRules.PersonMargin / 2))),
+            [2] = SharedShapes.Voice(SharedShapes.Blend((LENA, Strong), (SAM, Strong - (MatchRules.PersonMargin / 2)))),
         };
 
         SharedMatcher.Decide(voices, SharedShapes.Print(SAM), [Lena]).Colleagues.ShouldBeEmpty();
@@ -205,7 +205,7 @@ public class SharedMatcherTests
     public void Decide_WhenColleagueWinsTheSpeakerTheOwnerPicked_ShouldGiveTheOwnerNothing()
     {
         var ownerScore = Math.Max(MatchRules.SuggestAt + 0.01, Strong - MatchRules.PersonMargin - 0.05);
-        var voices = new Dictionary<int, ClusterVoice> { [1] = Elsewhere(), [2] = SharedShapes.Voice(Mixed(LENA, Strong, SAM, ownerScore)) };
+        var voices = new Dictionary<int, ClusterVoice> { [1] = Elsewhere(), [2] = SharedShapes.Voice(SharedShapes.Blend((LENA, Strong), (SAM, ownerScore))) };
 
         var decision = SharedMatcher.Decide(voices, SharedShapes.Print(SAM), [Lena]);
 
@@ -220,7 +220,7 @@ public class SharedMatcherTests
         var voices = new Dictionary<int, ClusterVoice>
         {
             [1] = Elsewhere(),
-            [2] = SharedShapes.Voice(Mixed(SAM, ownerScore, LENA, MatchRules.SharedMatchAt + 1e-6)),
+            [2] = SharedShapes.Voice(SharedShapes.Blend((SAM, ownerScore), (LENA, MatchRules.SharedMatchAt + 1e-6))),
         };
 
         var decision = SharedMatcher.Decide(voices, SharedShapes.Print(SAM), [Lena]);
@@ -237,7 +237,7 @@ public class SharedMatcherTests
         var voices = new Dictionary<int, ClusterVoice>
         {
             [1] = Elsewhere(),
-            [2] = SharedShapes.Voice(Mixed(SAM, ownerScore, LENA, MatchRules.SharedMatchAt - 0.01)),
+            [2] = SharedShapes.Voice(SharedShapes.Blend((SAM, ownerScore), (LENA, MatchRules.SharedMatchAt - 0.01))),
         };
 
         var decision = SharedMatcher.Decide(voices, SharedShapes.Print(SAM), [Lena]);
@@ -255,7 +255,7 @@ public class SharedMatcherTests
         var voices = new Dictionary<int, ClusterVoice>
         {
             [1] = Elsewhere(),
-            [2] = SharedShapes.Voice(Mixed(SAM, ownerScore, LENA, ownerScore - MatchRules.PersonMargin - 0.05)),
+            [2] = SharedShapes.Voice(SharedShapes.Blend((SAM, ownerScore), (LENA, ownerScore - MatchRules.PersonMargin - 0.05))),
         };
 
         var decision = SharedMatcher.Decide(voices, owner, [Lena]);
@@ -302,15 +302,4 @@ public class SharedMatcherTests
         clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(1));
         decision.Colleagues.ShouldNotBeNull();
     }
-
-    // A voice that scores the first number with the print of one person and the second with another's.
-#pragma warning disable AG0018 // a print is a float[] by contract
-    private static float[] Mixed(int first, double firstScore, int second, double secondScore)
-    {
-        var voice = new float[FakeVoiceEmbedder.DIM];
-        voice[first] = (float)(firstScore / 0.8);
-        voice[second] = (float)(secondScore / 0.8);
-        return voice;
-    }
-#pragma warning restore AG0018
 }

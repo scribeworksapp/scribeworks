@@ -4,12 +4,6 @@ using ScribeWorks.WebApi.Features.VoiceProfiles.Shared;
 
 namespace ScribeWorks.WebApi.Features.VoiceProfiles.Matching;
 
-// A colleague who won a speaker, by the speaker's Number, with the cosine to store for it.
-public record ColleagueMatch(Guid UserId, string Name, int Number, double Score);
-
-// The owner's decision and the colleagues who won a speaker. At most one speaker per colleague and one colleague per speaker.
-public record SharedDecision(OwnerDecision Owner, IReadOnlyList<ColleagueMatch> Colleagues);
-
 // Names colleagues among a recording's speakers from their voices, next to the owner (C5 rules 1 to 3). Pure. Only speakers with
 // enough speech take part in colleague matching; the owner is decided over all of them, as OwnerMatcher does.
 public static class SharedMatcher

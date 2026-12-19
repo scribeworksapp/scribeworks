@@ -370,6 +370,58 @@ public class SharedMatchingJobTests : VoiceJobsFixture
     }
 
     [Test]
+    public async Task IdentifyAgain_WhenNoVoicesAreFoundAndColleagueCanStillMatch_ShouldTakeTheNameOff()
+    {
+        var lena = await SignedAsync("lena", LENA);
+        var (_, sam) = await PersonAsync();
+        ScriptVoices((7, Away()), (3, Heard(Strong)), (5, Away(101)));
+        var id = await RunAsync(sam, "shared-job-no-voices");
+        (await Voice.ReadSpeakerMatchesAsync(id)).Single(r => r.Number == 2).Name.ShouldBe(NameOf(lena));
+        ScriptVoices();
+
+        await IdentifyAgainAsync(sam, id);
+
+        var row = (await Voice.ReadSpeakerMatchesAsync(id)).Single(r => r.Number == 2);
+        row.Name.ShouldBeNull();
+        row.VoiceMatch.ShouldBe(VoiceMatch.None);
+        (await Voice.ReadVoiceUserIdAsync(id, 2)).ShouldBeNull();
+    }
+
+    [Test]
+    public async Task IdentifyAgain_WhenNoVoicesAreFoundAndColleagueStopped_ShouldKeepTheName()
+    {
+        var lena = await SignedAsync("lena", LENA);
+        await SignedAsync("bob", BOB);
+        var (_, sam) = await PersonAsync();
+        ScriptVoices((7, Away()), (3, Heard(Strong)), (5, Away(101)));
+        var id = await RunAsync(sam, "shared-job-no-voices-stopped");
+        await Arrange.StopAsync(lena);
+        ScriptVoices();
+
+        await IdentifyAgainAsync(sam, id);
+
+        var row = (await Voice.ReadSpeakerMatchesAsync(id)).Single(r => r.Number == 2);
+        row.Name.ShouldBe(NameOf(lena));
+        (await Voice.ReadVoiceUserIdAsync(id, 2)).ShouldBe(await Voice.ReadUserIdAsync(lena));
+    }
+
+    [Test]
+    public async Task IdentifyAgain_WhenASpeakerWithTheirVoiceWasMergedAway_ShouldStillNameTheLiveOne()
+    {
+        var lena = await SignedAsync("lena", LENA);
+        var (_, sam) = await PersonAsync();
+        ScriptVoices();
+        var id = await RunAsync(sam, "shared-job-merged-rival");
+        var speakers = (await ReadSpeakersAsync(id)).Speakers;
+        (await sam.PostAsJsonAsync($"/api/recordings/{id}/speakers/{speakers.Single(s => s.Number == 1).Id}/merge", new { intoSpeakerId = speakers.Single(s => s.Number == 3).Id })).EnsureSuccessStatusCode();
+        ScriptVoices((7, Heard(Strong - 0.02)), (3, Heard(Strong)), (5, Away(101)));
+
+        await IdentifyAgainAsync(sam, id);
+
+        (await Voice.ReadSpeakerMatchesAsync(id)).Single(r => r.Number == 2).Name.ShouldBe(NameOf(lena));
+    }
+
+    [Test]
     public async Task Job_WhenAColleagueIsNamed_ShouldRaiseNoSpeakersNamed()
     {
         await SignedAsync("lena", LENA);
