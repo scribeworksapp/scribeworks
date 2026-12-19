@@ -38,7 +38,7 @@ async function serve(page: Page, view: RecordingPage) {
 
 async function assertMatchCopy(card: Locator, view: RecordingPage) {
   await expect(card.getByTestId(testIds.matchNote)).toHaveText(matchNoteText);
-  const named = view.speakers.rows.filter((row) => row.name !== null && row.match !== 'suggested');
+  const named = view.speakers.rows.filter((row) => row.name !== null);
   for (const row of named) {
     await expect(card.locator(`[data-speaker-id="${row.id}"]`)).not.toContainText('Is this you?');
   }
@@ -136,12 +136,20 @@ test.describe('design parity: SCR-1027 W7b–e card variants in light and dark',
       view: w7cSharedViewer,
       expectNote: false,
       async setup(card) {
+        await expect(card.getByRole('listitem', { name: 'Mara Okafor' })).toContainText('You');
+        await expect(card.getByText('You', { exact: true })).toHaveCount(1);
         await expect(card.getByTestId(testIds.matchChip)).toHaveCount(0);
         await expect(card.getByTestId(testIds.isThisYou)).toHaveCount(0);
         await expect(card.getByTestId(testIds.matchNote)).toHaveCount(0);
       },
     },
-    { name: 'scr1027-w7d-not-me-cleared', view: w7dNotMeCleared },
+    {
+      name: 'scr1027-w7d-not-me-cleared',
+      view: w7dNotMeCleared,
+      async setup(card) {
+        await expect(card.getByText('You', { exact: true })).toHaveCount(0);
+      },
+    },
     { name: 'scr1027-w7e-hand-rename', view: w7eHandRename },
   ];
 
@@ -154,9 +162,7 @@ test.describe('design parity: SCR-1027 W7b–e card variants in light and dark',
         const component = await mount(<SpeakersStory />, route);
         const card = component.getByTestId(testIds.speakersCard);
         if (variant.setup) await variant.setup(card);
-        if (variant.expectNote !== false) {
-          await expect(card.getByTestId(testIds.matchNote)).toHaveText(matchNoteText);
-        }
+        if (variant.expectNote !== false) await assertMatchCopy(card, view);
         await expect(card).toHaveScreenshot(`${variant.name}-${scheme}.png`);
       });
     }
@@ -175,6 +181,9 @@ test.describe('design parity: SCR-1027 W10 phone owner hint in light and dark', 
       await expect(card.getByTestId(testIds.isThisYou)).toHaveCount(1);
       await expect(card.getByTestId(testIds.matchChip)).toHaveCount(0);
       await expect(card.getByTestId(testIds.matchNote)).toHaveText(matchNoteText);
+      await expect(
+        card.getByRole('button', { name: 'Identify again', exact: true }),
+      ).toBeDisabled();
       await expect(card).toHaveScreenshot(`scr1027-w10-hint-no-audio-${scheme}.png`);
     });
   }
@@ -187,13 +196,13 @@ test.describe('design parity: Matched chip tooltip in light and dark', () => {
       await page.emulateMedia({ colorScheme: scheme });
       await serve(page, view);
       const component = await mount(<SpeakersStory />, route);
-      const chip = component.getByTestId(testIds.matchChip).first();
+      // As drawn: on the matched speaker's first turn in the transcript.
+      const turn = component.getByTestId(testIds.turnHeader).filter({ hasText: 'Matched' }).first();
+      const chip = turn.getByTestId(testIds.matchChip);
 
       await chip.focus();
       await expect(page.getByRole('tooltip')).toHaveText('Recognised from your voice profile');
-      await expect(component.getByTestId(testIds.speakersCard)).toHaveScreenshot(
-        `scr1027-w7-matched-tooltip-${scheme}.png`,
-      );
+      await expect(turn).toHaveScreenshot(`scr1027-w7-matched-tooltip-${scheme}.png`);
     });
   }
 });

@@ -34,6 +34,8 @@ export function SpeakersCard() {
   const heading = speakers.rows.length > 0 ? `Speakers · ${speakers.rows.length}` : 'Speakers';
   const oneSpeaker = speakers.state === 'done' && speakers.rows.length === 1;
   const owner = recording.access === 'owner';
+  // The server finds speakers from the audio, so it refuses a recording whose audio stayed on the phone (W10).
+  const noAudio = recording.audioUrl === null;
 
   return (
     <section
@@ -47,7 +49,8 @@ export function SpeakersCard() {
         {owner && speakers.state === 'done' && !oneSpeaker && speakers.rows.length > 0 && (
           <button
             type="button"
-            className="text-meta font-semibold text-ink-muted underline"
+            className="text-meta font-semibold text-ink-muted underline disabled:no-underline disabled:opacity-60"
+            disabled={noAudio}
             onClick={() => setAsking({ expected: null })}
           >
             Identify again
@@ -150,7 +153,8 @@ export function SpeakersCard() {
               One speaker. Wrong?{' '}
               <button
                 type="button"
-                className="font-semibold underline"
+                className="font-semibold underline disabled:no-underline disabled:opacity-60"
+                disabled={noAudio}
                 onClick={() => setAsking({ expected: 2 })}
               >
                 Identify again with 2 or more speakers
@@ -224,7 +228,7 @@ function SpeakerListRow({ row, onlyOne }: { row: SpeakerRow; onlyOne: boolean })
             You
           </span>
         )}
-        <MatchChip row={row} />
+        <MatchChip row={row} tip="below" />
         {onlyOne && (
           <span className="rounded-full bg-info-soft px-1.5 text-[10.5px] font-semibold text-info">
             One speaker
