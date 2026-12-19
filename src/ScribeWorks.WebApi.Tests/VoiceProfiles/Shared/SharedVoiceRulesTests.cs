@@ -9,7 +9,7 @@ public class SharedVoiceRulesTests
 {
     private const string POLICY = "https://example.com/voice-policy";
 
-    private static VoiceEvent Consent(string version = SharedConsentVersion.Current, string? policy = POLICY)
+    private static VoiceEvent Consent(string version = SharedConsentText.Version, string? policy = POLICY)
         => new() { Id = Guid.NewGuid(), Kind = VoiceEventKind.SharedConsented, Client = "web", SharedVersion = version, PolicyUrl = policy };
 
     [Test]

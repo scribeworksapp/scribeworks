@@ -64,7 +64,7 @@ public sealed class VoiceKit(IServiceProvider services)
                 SignedName = user.Name,
                 Locale = "en-GB",
                 PolicyUrl = policyUrl ?? settings.VoicePolicyUrl,
-                SharedVersion = sharedVersion ?? SharedConsentVersion.Current,
+                SharedVersion = sharedVersion ?? SharedConsentText.Version,
                 SharedHash = new string('0', 64),
                 Places = SharedPlaces.Join(SharedPlaces.Parse(settings.SharedMatchingPlaces)),
             });

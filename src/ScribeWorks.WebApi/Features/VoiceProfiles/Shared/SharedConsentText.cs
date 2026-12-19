@@ -11,7 +11,7 @@ namespace ScribeWorks.WebApi.Features.VoiceProfiles.Shared;
 /// </summary>
 public static class SharedConsentText
 {
-    public const string Version = SharedConsentVersion.Current;
+    public const string Version = "shared-1";
 
     private const string TITLE = "Be named in your colleagues' recordings";
     private const string INTRO = "Your voice profile names you in your own recordings. Sign here to let ScribeWorks use the same voice print, a biometric identifier, in your colleagues' recordings too. You don't need to read the passages again.";

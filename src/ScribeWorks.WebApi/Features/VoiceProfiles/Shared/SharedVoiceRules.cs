@@ -22,7 +22,7 @@ public static class SharedVoiceRules
             return OWN;
         }
 
-        if (consent.SharedVersion != SharedConsentVersion.Current || consent.PolicyUrl != currentPolicyUrl)
+        if (consent.SharedVersion != SharedConsentText.Version || consent.PolicyUrl != currentPolicyUrl)
         {
             return NEEDS_CONSENT;
         }

@@ -100,6 +100,6 @@ public class SharedConsentTextTests
     [Test]
     public void Version_ShouldBeTheOneConstant()
     {
-        SharedConsentText.Version.ShouldBe(SharedConsentVersion.Current);
+        SharedConsentText.Version.ShouldBe("shared-1");
     }
 }
