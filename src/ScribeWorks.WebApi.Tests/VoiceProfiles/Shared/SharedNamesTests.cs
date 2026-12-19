@@ -65,6 +65,26 @@ public class SharedNamesTests : VoiceFixture
         await scope.ServiceProvider.GetRequiredService<ISharedNames>().RemoveAsync(userId);
     }
 
+    // The own consent is 2 Jan (the clock when the profile is seeded); these add shared signatures and a stop on later days.
+    private async Task SignSharedAsync(Guid userId, DateTimeOffset at)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var id = Guid.NewGuid();
+        db.VoiceEvents.Add(new VoiceEvent { Id = id, UserId = userId, Kind = VoiceEventKind.SharedConsented, At = at, Client = "web", SharedVersion = "shared-test", SharedHash = new string('0', 64) });
+        (await db.VoiceProfiles.SingleAsync(p => p.UserId == userId)).SharedConsentId = id;
+        await db.SaveChangesAsync();
+    }
+
+    private async Task StopSharedAsync(Guid userId, DateTimeOffset at)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.VoiceEvents.Add(new VoiceEvent { Id = Guid.NewGuid(), UserId = userId, Kind = VoiceEventKind.SharedStopped, At = at, Client = "web" });
+        (await db.VoiceProfiles.SingleAsync(p => p.UserId == userId)).SharedConsentId = null;
+        await db.SaveChangesAsync();
+    }
+
     private async Task<int> ShareRowsAsync(params Guid[] recordings)
     {
         using var scope = Factory.Services.CreateScope();
@@ -145,6 +165,17 @@ public class SharedNamesTests : VoiceFixture
     }
 
     [Test]
+    public async Task NamedAsync_WhenOneRecordingCanBeOpened_ShouldSayYouCanOpenIt()
+    {
+        var s = await SetUpAsync("openit");
+        var sam = await OwnerAsync(s, "sam");
+        var id = await NamedAsync(s, sam, "Only one");
+        (await ShareAsync(sam, id, s.Lena)).EnsureSuccessStatusCode();
+
+        (await ViewAsync(s.Lena))!.DetailLabel.ShouldBe("Made by 1 person since 2 Jan 2026. You can open it:");
+    }
+
+    [Test]
     public async Task NamedAsync_WhenNoneCanBeOpenedAmongMany_ShouldSayTheyCantOpenAny()
     {
         var s = await SetUpAsync("noneof");
@@ -213,14 +244,19 @@ public class SharedNamesTests : VoiceFixture
     }
 
     [Test]
-    public async Task NamedAsync_WhenTheyStoppedSharing_ShouldStillDateFromTheLatestSignature()
+    public async Task NamedAsync_WhenTheyStoppedSharing_ShouldStillDateFromTheLatestSharedSignature()
     {
-        var s = await SetUpAsync("stopped");
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var email = await TestUsers.ApprovedAsync($"lena-stopped-{tag}@example.test");
+        await Voice.SeedSharedProfileAsync(email, Print, SpeakerModels.EMBEDDING_SHA);
+        var lena = await Voice.ReadUserIdAsync(email);
+        var s = new Setup(tag, email, lena, ClientFor(email));
         await NamedAsync(s, await OwnerAsync(s, "sam"), "Sam's weekly");
-        Clock.Advance(TimeSpan.FromDays(30));
-        await Voice.SeedEventAsync(s.LenaEmail, VoiceEventKind.SharedStopped, Clock.GetUtcNow());
+        await SignSharedAsync(lena, new DateTimeOffset(2026, 1, 5, 9, 0, 0, TimeSpan.Zero));
+        await SignSharedAsync(lena, new DateTimeOffset(2026, 1, 15, 9, 0, 0, TimeSpan.Zero));
+        await StopSharedAsync(lena, new DateTimeOffset(2026, 2, 1, 9, 0, 0, TimeSpan.Zero));
 
-        (await ViewAsync(s.Lena))!.DetailLabel.ShouldStartWith("Made by 1 person since 2 Jan 2026.");
+        (await ViewAsync(lena))!.DetailLabel.ShouldStartWith("Made by 1 person since 15 Jan 2026.");
     }
 
     [Test]
@@ -279,9 +315,10 @@ public class SharedNamesTests : VoiceFixture
 
         await RemoveAsync(s.Lena);
 
-        var told = _live.Sent.Where(x => x.Event is RecordingChanged r && new[] { a, b, c }.Contains(r.RecordingId)).Select(x => ((RecordingChanged)x.Event).RecordingId).ToList();
-        told.ShouldBe([a, b, c], ignoreOrder: true);
-        _live.Sent.Count(x => x.Event is RecordingChanged r && r.RecordingId == a).ShouldBe(1);
+        var samId = await Voice.ReadUserIdAsync($"sam-{s.Tag}@example.test");
+        var maraId = await Voice.ReadUserIdAsync($"mara-{s.Tag}@example.test");
+        var told = _live.Sent.Where(x => x.Event is RecordingChanged).Select(x => (x.UserId, ((RecordingChanged)x.Event).RecordingId)).ToList();
+        told.ShouldBe([(samId, a), (samId, b), (maraId, c)], ignoreOrder: true);
     }
 
     [Test]

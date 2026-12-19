@@ -8,7 +8,8 @@ using ScribeWorks.WebApi.Infrastructure.Identity;
 
 namespace ScribeWorks.WebApi.Features.Recordings;
 
-// The one rule for who may read a recording (C4). RecordingService (read, audio, transcript, hide) and nothing else calls it.
+// The one rule for who may read a recording (C4). RecordingService (read, audio, transcript, hide) and TranscriptExport call ForReadAsync and nothing else does, because it records a visit.
+// Code that must not write reads the same rule through OpenableBy.
 public interface IRecordingAccess
 {
     // The recording for its owner or a viewer (recording the visit); 404 for anyone else and for a deleted recording.
@@ -62,7 +63,7 @@ public class RecordingAccess(AppDbContext db, ICurrentUser currentUser, TimeProv
     }
 
     // The same read rule as a query that writes nothing: a live recording the person owns, holds an unrevoked share of, or that has a
-    // server-wide link. Hidden shares still open. AccessRuleTests keeps the two in step.
+    // server-wide link. Hidden shares still open. SharedNamesTests.OpenableBy_WhenCompared_ShouldAgreeWithTheRecordingApiForEveryCase keeps it in step with ForReadAsync.
     public static IQueryable<Recording> OpenableBy(AppDbContext db, Guid userId)
         => db.Recordings.Where(r => r.DeletedAt == null
             && (r.UserId == userId
