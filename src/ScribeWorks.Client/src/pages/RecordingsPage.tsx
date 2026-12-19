@@ -6,6 +6,7 @@ import type {
   RecordingsPage as RecordingsData,
   SummaryFilter,
 } from '../api/recordingsTypes';
+import { useTags } from '../components/tags/useTags';
 import { useLiveEvent, useReReadOnLive } from '../realtime/hooks';
 import { formatClock } from './recording/formatClock';
 import { EmptyRecordings } from './recordings/EmptyRecordings';
@@ -23,8 +24,11 @@ export function RecordingsPage() {
   const q = params.get('q') ?? '';
   const source = params.get('source') ?? '';
   const summary = toSummaryFilter(params.get('summary'));
+  const tag = params.get('tag') ?? '';
   const ownerParam = params.get('owner');
   const owner: OwnerFilter = ownerParam === 'others' || ownerParam === 'all' ? ownerParam : 'mine';
+  const { page: tagsPage } = useTags();
+  const tagRows = tagsPage?.rows ?? [];
   const [ownerName, setOwnerName] = useState('');
   const [search, setSearch] = useState(q);
   const [data, setData] = useState<RecordingsData | null>(null);
@@ -40,7 +44,7 @@ export function RecordingsPage() {
   useReReadOnLive(reReadNow);
 
   const update = useCallback(
-    (next: { q?: string; source?: string; owner?: string; summary?: string }) => {
+    (next: { q?: string; source?: string; owner?: string; summary?: string; tag?: string }) => {
       setFailed(false);
       setParams(
         (current) => {
@@ -64,15 +68,32 @@ export function RecordingsPage() {
     return () => clearTimeout(timer);
   }, [search, q, update]);
 
-  // One request per screen, refetched when the URL's q, source, owner or summary changes or a live change arrives.
+  // An old link with a tag that is gone: once the tag list is read, the id leaves the address and the list is read again.
+  const tagGone = tagsPage !== null && tag !== '' && !tagRows.some((t) => t.id === tag);
+  useEffect(() => {
+    if (!tagGone) return;
+    setParams(
+      (current) => {
+        const merged = new URLSearchParams(current);
+        merged.delete('tag');
+        return merged;
+      },
+      { replace: true },
+    );
+  }, [tagGone, setParams]);
+
+  // Shared with me has no tags: no tag is sent, and the address keeps it for going back to Mine.
+  const tagSent = owner === 'others' ? '' : tag;
+
+  // One request per screen, refetched when the URL's q, source, owner, summary or tag changes or a live change arrives.
   // Latest wins: the cleanup marks an older request stale, so its late answer never overwrites a newer one.
   // A failed re-read of the query already shown keeps its rows (the next change or reconnect reads again); a failed
   // read of a new query or a first load says so.
   const shownQuery = useRef<string | null>(null);
   useEffect(() => {
     let current = true;
-    const query = `${q}&${source}&${owner}&${summary}`;
-    getRecordings(q, source, owner === 'mine' ? undefined : owner, summary).then(
+    const query = `${q}&${source}&${owner}&${summary}&${tagSent}`;
+    getRecordings(q, source, owner === 'mine' ? undefined : owner, summary, tagSent).then(
       (page) => {
         if (!current) return;
         shownQuery.current = query;
@@ -84,7 +105,7 @@ export function RecordingsPage() {
     return () => {
       current = false;
     };
-  }, [q, source, owner, summary, attempt, reRead]);
+  }, [q, source, owner, summary, tagSent, attempt, reRead]);
 
   // The Owner: anyone choice is dropped when the rows now loaded no longer include that owner.
   const owners = [...new Set((data?.rows ?? []).map((r) => r.ownerName))].sort();
@@ -127,6 +148,8 @@ export function RecordingsPage() {
         ? 'Nothing has been shared with you yet.'
         : 'You have no recordings of your own yet.';
 
+  const showTags = owner !== 'others' && tagRows.length > 0;
+
   return (
     <div className="space-y-4">
       <h1 className="page-title">
@@ -150,8 +173,18 @@ export function RecordingsPage() {
         owners={owners}
         ownerName={ownerGone ? '' : ownerName}
         onOwnerName={setOwnerName}
+        tags={showTags ? tagRows : null}
+        tag={tag}
+        onTag={(id) => update({ tag: id })}
       />
-      <RecordingsTable rows={shown} showOwner={owner !== 'mine'} emptyMessage={emptyMessage} />
+      <RecordingsTable
+        rows={shown}
+        showOwner={owner !== 'mine'}
+        emptyMessage={emptyMessage}
+        showTags={showTags}
+        activeTag={tag}
+        onTag={(id) => update({ tag: id })}
+      />
     </div>
   );
 }

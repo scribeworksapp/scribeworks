@@ -17,6 +17,9 @@ public sealed class FakeEngine : ISummaryEngine
 
     public string? SuggestedTitle { get; set; }
 
+    // The ids of the tags the model chose; null means it made no choice.
+    public IReadOnlyList<Guid>? TagIds { get; set; }
+
     public int Calls { get; private set; }
 
     private readonly List<int> _savedNoteCounts = [];
@@ -41,6 +44,7 @@ public sealed class FakeEngine : ISummaryEngine
         FailAtPart = null;
         FailWith = null;
         SuggestedTitle = null;
+        TagIds = null;
         Calls = 0;
         _savedNoteCounts.Clear();
         _writtenParts.Clear();
@@ -93,6 +97,6 @@ public sealed class FakeEngine : ISummaryEngine
             progress.Report(new PartProgress(PartPhase.Combining, 1, 1, null));
         }
 
-        return Task.FromResult(new EngineResult($"## Overview\nMade with {template.Name}.", Parts, route.Primary, false, SuggestedTitle));
+        return Task.FromResult(new EngineResult($"## Overview\nMade with {template.Name}.", Parts, route.Primary, false, SuggestedTitle, TagIds));
     }
 }

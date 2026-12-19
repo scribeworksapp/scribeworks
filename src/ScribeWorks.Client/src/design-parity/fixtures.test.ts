@@ -11,6 +11,7 @@ const fixture = (file: string) => read(resolve(here, 'fixtures', file));
 
 const pairs: [string, string][] = [
   ['recordings-page.json', 'recordings/recordings-page.json'],
+  ['tags-page.json', 'tags/tags-page.json'],
   ['recordings-page-empty.json', 'recordings/recordings-page-empty.json'],
   ['recording-page.json', 'recordings/recording-page.json'],
   ['recording-page-phone-speakers.json', 'speakers/recording-page-speakers-phone.json'],

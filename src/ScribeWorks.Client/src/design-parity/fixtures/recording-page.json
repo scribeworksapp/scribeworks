@@ -219,7 +219,19 @@
     "copyText": null,
     "details": null,
     "suggestedTitle": null,
-    "transcriptChanged": false
+    "transcriptChanged": false,
+    "tags": [
+      {
+        "id": "00000000-0000-4000-8000-000000000202",
+        "name": "Acme rollout",
+        "colour": "#5562d6"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000205",
+        "name": "Hiring",
+        "colour": "#c23a9b"
+      }
+    ]
   },
   "cleanup": {
     "state": "none",

@@ -7,6 +7,7 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Data;
+using ScribeWorks.WebApi.Features.Tags;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Mcp;
 
@@ -22,19 +23,23 @@ public sealed class ListRecordingsTool
 
     public const string NONE_MATCH = "No recordings match those filters.";
 
+    public const string NO_TAGS = "You have no tags yet. Add them in Settings › Tags.";
+
     private const int DEFAULT_LIMIT = 20;
 
     private const int MAX_LIMIT = 50;
 
     [McpServerTool(Name = NAME)]
-    [Description("List the person's own recordings, newest first. Give from and to (ISO dates) to limit the recording date, and source to limit where it came from. Each recording has a url that opens it. When there is a next page, nextCursor starts it.")]
+    [Description("List the person's own recordings, newest first. Give from and to (ISO dates) to limit the recording date, source to limit where it came from, and tag to limit it to one of the person's tags. Each recording lists its tags and has a url that opens it. When there is a next page, nextCursor starts it.")]
     public Task<CallToolResult> ListRecordings(
         IAgentRecordings recordings,
         RecordingLinks links,
+        IRecordingTags tags,
         IToolActivity activity,
         [Description("Only recordings made on or after this date (ISO 8601, such as 2026-12-01).")] string? from = null,
         [Description("Only recordings made on or before this date (ISO 8601).")] string? to = null,
         [Description("Only recordings from this source kind, such as file.")] string? source = null,
+        [Description("Only recordings with this tag, by name, such as Hiring. Capital letters don't matter.")] string? tag = null,
         [Description("How many recordings to return, 20 by default, at most 50.")][Range(1, MAX_LIMIT)] int? limit = null,
         [Description("The nextCursor of the previous page.")] string? cursor = null)
         => McpToolErrors.Run(async () =>
@@ -49,17 +54,19 @@ public sealed class ListRecordingsTool
             }
 
             var skip = Skip(cursor);
-            var rows = await recordings.ListAsync(fromDay, toDay, kind, skip, size + 1);
+            var tagId = await TagAsync(recordings, tag);
+            var rows = await recordings.ListAsync(fromDay, toDay, kind, skip, size + 1, tagId);
             var page = rows.Take(size).ToList();
-            activity.Target(null, $"{Filters(from, to, kind)} · {page.Count} found");
-            var filtered = fromDay != null || toDay != null || kind != null;
+            activity.Target(null, $"{Filters(from, to, kind, tagId != null)} · {page.Count} found");
+            var filtered = fromDay != null || toDay != null || kind != null || tagId != null;
+            var pageTags = await tags.ForAsync([.. page.Select(r => r.Id)]);
             return new ListRecordingsResult(
-                page.Select(r => Summary(r, links)).ToList(),
+                page.Select(r => Summary(r, links, pageTags[r.Id].Select(t => t.Name).ToList())).ToList(),
                 rows.Count > size ? Cursor(skip + size) : null,
                 await HintAsync(recordings, page.Count + skip, filtered));
         });
 
-    public static RecordingSummary Summary(Recording r, RecordingLinks links) => new(
+    public static RecordingSummary Summary(Recording r, RecordingLinks links, IReadOnlyList<string> tags) => new(
         r.Id,
         r.Title,
         r.RecordedAt.ToOffset(r.RecordedOffset),
@@ -68,6 +75,7 @@ public sealed class ListRecordingsTool
         Duration(r.DurationMs),
         RecordingLabels.Kind(r.SourceKind),
         r.Words,
+        tags,
         links.For(r.Id));
 
     // "Fri 5 Dec, 13:30" in the offset the recording was made in.
@@ -112,6 +120,25 @@ public sealed class ListRecordingsTool
         throw new BadRequestException($"{argument} must be an ISO date such as 2026-12-01.");
     }
 
+    // The id of the person's live tag with this name (case ignored), null when none was asked for.
+    private static async Task<Guid?> TagAsync(IAgentRecordings recordings, string? tag)
+    {
+        if (string.IsNullOrWhiteSpace(tag))
+        {
+            return null;
+        }
+
+        var own = await recordings.TagsAsync();
+        if (own.Count == 0)
+        {
+            throw new BadRequestException(NO_TAGS);
+        }
+
+        var key = TagText.KeyOf(TagText.Clean(tag));
+        return own.FirstOrDefault(t => TagText.KeyOf(t.Name) == key)?.Id
+            ?? throw new BadRequestException($"tag must be one of your tags: {string.Join(", ", own.Select(t => t.Name))}.");
+    }
+
     private static SourceKind? Kind(string? source)
     {
         if (string.IsNullOrWhiteSpace(source))
@@ -128,7 +155,7 @@ public sealed class ListRecordingsTool
     }
 
     // The target: what was asked for, never anything the recordings said.
-    private static string Filters(string? from, string? to, SourceKind? kind)
+    private static string Filters(string? from, string? to, SourceKind? kind, bool tagged)
     {
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(from))
@@ -144,6 +171,11 @@ public sealed class ListRecordingsTool
         if (kind != null)
         {
             parts.Add($"source {RecordingLabels.Kind(kind.Value)}");
+        }
+
+        if (tagged)
+        {
+            parts.Add("tag");
         }
 
         return parts.Count == 0 ? "all recordings" : string.Join(" ", parts);

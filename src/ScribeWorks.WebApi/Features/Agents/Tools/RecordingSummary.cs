@@ -10,4 +10,5 @@ public sealed record RecordingSummary(
     string DurationLabel,
     string Source,
     int Words,
+    IReadOnlyList<string> Tags,
     string Url);

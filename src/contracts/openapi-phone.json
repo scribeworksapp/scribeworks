@@ -1087,6 +1087,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4373,7 +4380,8 @@
           "access",
           "sharingLabel",
           "sharedLabel",
-          "summary"
+          "summary",
+          "tags"
         ],
         "type": "object",
         "properties": {
@@ -4448,6 +4456,15 @@
           },
           "summary": {
             "$ref": "#/components/schemas/SummaryRowView"
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TagView"
+            }
           }
         }
       },
@@ -5194,7 +5211,8 @@
           "copyText",
           "details",
           "suggestedTitle",
-          "transcriptChanged"
+          "transcriptChanged",
+          "tags"
         ],
         "type": "object",
         "properties": {
@@ -5335,6 +5353,15 @@
           },
           "transcriptChanged": {
             "type": "boolean"
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TagView"
+            }
           }
         }
       },
@@ -5484,6 +5511,26 @@
             "type": "string"
           },
           "label": {
+            "type": "string"
+          }
+        }
+      },
+      "TagView": {
+        "required": [
+          "id",
+          "name",
+          "colour"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "colour": {
             "type": "string"
           }
         }

@@ -32,6 +32,7 @@ import { Player } from './recording/Player';
 import { LockScreenTag } from '../components/LockScreenTag';
 import { RecordingSourceIcon } from './recordings/RecordingSourceIcon';
 import { RecordingTitle } from './recording/RecordingTitle';
+import { RecordingTags } from './recording/tags/RecordingTags';
 import { SummaryCard } from './recording/summary/SummaryCard';
 import { useSummaryPoll } from './recording/summary/useSummaryPoll';
 import { LineSelectionProvider } from './recording/speakers/LineSelectionProvider';
@@ -374,6 +375,9 @@ function RecordingBody({
             <CleanupPill cleanup={recording.cleanup} />
             {!viewer && recording.sharingLabel && <span>{recording.sharingLabel}</span>}
           </p>
+          {!viewer && (
+            <RecordingTags recordingId={recording.id} summary={summary} onCard={setSummary} />
+          )}
           <div ref={setStripSlot} data-testid="title-strip-slot" className="empty:hidden" />
           {confirmingDelete && (
             <DeleteDialog

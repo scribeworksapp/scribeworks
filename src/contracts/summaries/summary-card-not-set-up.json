@@ -19,5 +19,6 @@
   "copyText": null,
   "details": null,
   "suggestedTitle": null,
-  "transcriptChanged": false
+  "transcriptChanged": false,
+  "tags": []
 }

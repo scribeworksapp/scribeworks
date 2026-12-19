@@ -15,6 +15,7 @@ import { ServerWebhooksSection } from './settings/ServerWebhooksSection';
 import { StorageSection } from './settings/StorageSection';
 import { SummariesSection } from './settings/summaries/SummariesSection';
 import { TemplatesSection } from './settings/summaries/TemplatesSection';
+import { TagsSection } from './settings/tags/TagsSection';
 import { TranscriptionSection } from './settings/transcription/TranscriptionSection';
 import { UsageSection } from './settings/usage/UsageSection';
 import { VocabularySection } from './settings/vocabulary/VocabularySection';
@@ -34,6 +35,7 @@ const you: SectionEntry[] = [
   { id: 'clean-up', label: 'Clean-up', Section: CleanupSection },
   { id: 'summaries', label: 'Summaries', Section: SummariesSection },
   { id: 'summary-templates', label: 'Summary templates', Section: TemplatesSection },
+  { id: 'tags', label: 'Tags', Section: TagsSection },
   { id: 'agents', label: 'Agents', Section: AgentsSection },
   { id: 'webhooks', label: 'Webhooks', Section: WebhooksSection },
   { id: 'ai', label: 'AI', Section: AiSettingsSection },

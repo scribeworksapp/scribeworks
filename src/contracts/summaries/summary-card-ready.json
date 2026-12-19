@@ -97,5 +97,17 @@
     "versions": "1"
   },
   "suggestedTitle": null,
-  "transcriptChanged": false
+  "transcriptChanged": false,
+  "tags": [
+    {
+      "id": "5b1f0c3e-7a42-4d8e-9c16-2e8a4f6b0d31",
+      "name": "Acme rollout",
+      "colour": "#5562d6"
+    },
+    {
+      "id": "9d2e7a14-3c58-4b06-a1f7-6c0e8b5d4a92",
+      "name": "Hiring",
+      "colour": "#1d76db"
+    }
+  ]
 }

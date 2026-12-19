@@ -7,6 +7,7 @@ import type { SummaryRowLabel } from '../../api/summaryTypes';
 import { isDefaultTitle } from './isDefaultTitle';
 import { CheckIcon, WarnIcon } from '../../components/icons';
 import { LockScreenTag } from '../../components/LockScreenTag';
+import { TagsCell } from './TagsCell';
 import { RecordingSourceIcon } from './RecordingSourceIcon';
 
 const TH = 'bg-ground px-3 py-2 text-xs font-semibold uppercase tracking-[0.04em] text-ink-faint';
@@ -100,12 +101,22 @@ function OwnerCell({ row }: { row: RecordingRow }) {
   );
 }
 
-type TableProps = { rows: RecordingRow[]; showOwner?: boolean; emptyMessage?: string };
+type TableProps = {
+  rows: RecordingRow[];
+  showOwner?: boolean;
+  emptyMessage?: string;
+  showTags?: boolean;
+  activeTag?: string;
+  onTag?: (id: string) => void;
+};
 
 export function RecordingsTable({
   rows,
   showOwner = false,
   emptyMessage = 'No recordings match.',
+  showTags = false,
+  activeTag = '',
+  onTag = () => {},
 }: TableProps) {
   // Pills the person changed here (Summarise); they apply to the rows they were set on, not to a refetch.
   const [changed, setChanged] = useState<{
@@ -123,6 +134,7 @@ export function RecordingsTable({
           <tr className="text-left">
             <th className={`${TH} text-left`}>Title</th>
             {showOwner && <th className={`${TH} text-left`}>Owner</th>}
+            {showTags && <th className={`${TH} text-left`}>Tags</th>}
             <th className={`${TH} text-left`}>Source</th>
             <th className={`${TH} text-left`}>Recorded</th>
             <th className={`${TH} text-right`}>Length</th>
@@ -153,6 +165,11 @@ export function RecordingsTable({
               {showOwner && (
                 <td className={TD}>
                   <OwnerCell row={row} />
+                </td>
+              )}
+              {showTags && (
+                <td className={TD}>
+                  <TagsCell tags={row.tags} activeId={activeTag} onPick={onTag} />
                 </td>
               )}
               <td className={TD}>

@@ -13,6 +13,7 @@ using ScribeWorks.WebApi.Features.Recordings.Data;
 using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
 using ScribeWorks.WebApi.Features.Summaries.Data;
+using ScribeWorks.WebApi.Features.Tags.Data;
 using ScribeWorks.WebApi.Features.Transcription.Data;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
 using ScribeWorks.WebApi.Features.Webhooks.Data;
@@ -102,6 +103,10 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
     public DbSet<TranscriptionRun> TranscriptionRuns => Set<TranscriptionRun>();
 
     public DbSet<TranscriptCorrection> TranscriptCorrections => Set<TranscriptCorrection>();
+
+    public DbSet<Tag> Tags => Set<Tag>();
+
+    public DbSet<RecordingTag> RecordingTags => Set<RecordingTag>();
 
     public DbSet<SpeechModelOffer> SpeechModelOffers => Set<SpeechModelOffer>();
 

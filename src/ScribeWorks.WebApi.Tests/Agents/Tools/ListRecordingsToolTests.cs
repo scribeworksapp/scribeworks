@@ -1,5 +1,6 @@
 using ScribeWorks.WebApi.Features.Agents.Tools;
 using ScribeWorks.WebApi.Tests.Contracts;
+using ScribeWorks.WebApi.Tests.Tags;
 
 namespace ScribeWorks.WebApi.Tests.Agents.Tools;
 
@@ -117,6 +118,139 @@ public class ListRecordingsToolTests : ToolsFixture
         var (_, json) = await agent.CallToolAsync(ListRecordingsTool.NAME);
 
         Titles(json).ShouldBe(["Mine"]);
+    }
+
+    [Test]
+    public async Task ListRecordings_WithATag_ShouldGiveOnlyThose()
+    {
+        var (person, agent) = await PersonWithAgentAsync("list-tag@example.test");
+        await using var _ = agent;
+        var hiring = await TagKit.AddAsync(person, "Hiring");
+        var board = await TagKit.AddAsync(person, "Board", "Board meetings");
+        var a = await UploadAsync(person, "A", [Line(1, "x")], Day);
+        var b = await UploadAsync(person, "B", [Line(1, "x")], Day.AddDays(1));
+        await UploadAsync(person, "C", [Line(1, "x")], Day.AddDays(2));
+        await TagKit.PutOnAsync(person, a, hiring);
+        await TagKit.PutOnAsync(person, b, board);
+
+        var (_, byName) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = "hiring" });
+        var (_, other) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = " BOARD " });
+        var (_, blank) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = "  " });
+
+        Titles(byName).ShouldBe(["A"]);
+        Titles(other).ShouldBe(["B"]);
+        Titles(blank).Count.ShouldBe(3);
+
+        var (_, inRange) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = "hiring", from = "2026-12-01", to = "2026-12-01" });
+        var (_, outOfRange) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = "hiring", from = "2026-12-02" });
+        Titles(inRange).ShouldBe(["A"]);
+        Titles(outOfRange).ShouldBeEmpty();
+
+        (await person.DeleteAsync($"/api/recordings/{a}/tags/{hiring}")).EnsureSuccessStatusCode();
+        var (_, afterRemoval) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = "hiring" });
+        Titles(afterRemoval).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task ListRecordings_WithATagAndACursor_ShouldFillEachPage()
+    {
+        var (person, agent) = await PersonWithAgentAsync("list-tag-page@example.test");
+        await using var _ = agent;
+        var tag = await TagKit.AddAsync(person, "Acme");
+        for (var i = 0; i < 5; i++)
+        {
+            var id = await UploadAsync(person, $"Rec {i}", [Line(1, "x")], Day.AddDays(i));
+            if (i % 2 == 0)
+            {
+                await TagKit.PutOnAsync(person, id, tag);
+            }
+        }
+
+        var (_, first) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = "Acme", limit = 2 });
+        var (_, second) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = "Acme", limit = 2, cursor = first.GetProperty("nextCursor").GetString() });
+
+        Titles(first).ShouldBe(["Rec 4", "Rec 2"]);
+        Titles(second).ShouldBe(["Rec 0"]);
+        second.GetProperty("nextCursor").ValueKind.ShouldBe(System.Text.Json.JsonValueKind.Null);
+    }
+
+    [Test]
+    public async Task ListRecordings_WithAnUnknownTag_ShouldNameTheOnesThereAre()
+    {
+        var (person, agent) = await PersonWithAgentAsync("list-tag-unknown@example.test");
+        await using var _ = agent;
+        await TagKit.AddAsync(person, "Hiring", "People");
+        await TagKit.AddAsync(person, "1:1");
+        await TagKit.AddAsync(person, "Acme rollout");
+
+        var (isError, message) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = "Nope" });
+
+        isError.ShouldBeTrue();
+        message.GetString().ShouldBe("tag must be one of your tags: 1:1, Acme rollout, Hiring.");
+    }
+
+    [Test]
+    public async Task ListRecordings_WithATagAndNoTagsAtAll_ShouldSaySo()
+    {
+        var (_, agent) = await PersonWithAgentAsync("list-tag-none@example.test");
+        await using var _ = agent;
+
+        var (isError, message) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = "Hiring" });
+
+        isError.ShouldBeTrue();
+        message.GetString().ShouldBe("You have no tags yet. Add them in Settings › Tags.");
+    }
+
+    [Test]
+    public async Task ListRecordings_WithSomeoneElsesTag_ShouldRefuseAndNotNameIt()
+    {
+        var (person, agent) = await PersonWithAgentAsync("list-tag-mine@example.test");
+        await using var _ = agent;
+        var other = ClientFor(await TestUsers.ApprovedAsync("list-tag-theirs@example.test"));
+        await TagKit.AddAsync(other, "Secret client");
+        await TagKit.AddAsync(person, "Mine");
+
+        var (isError, message) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = "Secret client" });
+
+        isError.ShouldBeTrue();
+        message.GetString().ShouldBe("tag must be one of your tags: Mine.");
+    }
+
+    [Test]
+    public async Task ListRecordings_WithATagNothingHas_ShouldHintNoMatch()
+    {
+        var (person, agent) = await PersonWithAgentAsync("list-tag-empty@example.test");
+        await using var _ = agent;
+        await TagKit.AddAsync(person, "Hiring");
+        await UploadAsync(person, "Something", [Line(1, "x")], Day);
+
+        var (_, json) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { tag = "Hiring" });
+
+        json.GetProperty("hint").GetString().ShouldBe("No recordings match those filters.");
+    }
+
+    [Test]
+    public async Task ListRecordings_ShouldCarryTheTagNames()
+    {
+        var (person, agent) = await PersonWithAgentAsync("list-tag-names@example.test");
+        await using var _ = agent;
+        var zed = await TagKit.AddAsync(person, "Zed");
+        var acme = await TagKit.AddAsync(person, "Acme rollout");
+        var gone = await TagKit.AddAsync(person, "Gone");
+        var tagged = await UploadAsync(person, "Tagged", [Line(1, "x")], Day.AddDays(1));
+        await UploadAsync(person, "Plain", [Line(1, "x")], Day);
+        await TagKit.PutOnAsync(person, tagged, zed);
+        await TagKit.PutOnAsync(person, tagged, acme);
+        await TagKit.PutOnAsync(person, tagged, gone);
+        (await person.DeleteAsync($"/api/tags/{gone}")).EnsureSuccessStatusCode();
+
+        var (_, json) = await agent.CallToolAsync(ListRecordingsTool.NAME);
+
+        var rows = json.GetProperty("recordings").EnumerateArray().ToList();
+        rows[0].GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ShouldBe(["Acme rollout", "Zed"]);
+        rows[1].GetProperty("tags").GetArrayLength().ShouldBe(0);
+        var (_, page) = await agent.CallToolAsync(ListRecordingsTool.NAME, new { limit = 1 });
+        ContractShape.AssertMatches(Node(page), "mcp/list-recordings.json");
     }
 
     private static List<string?> Titles(System.Text.Json.JsonElement json)

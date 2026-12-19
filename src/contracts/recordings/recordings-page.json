@@ -19,7 +19,8 @@
       "summary": {
         "kind": "none",
         "label": "None"
-      }
+      },
+      "tags": null
     },
     {
       "id": "0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11",
@@ -40,7 +41,19 @@
       "summary": {
         "kind": "has",
         "label": "Meeting"
-      }
+      },
+      "tags": [
+        {
+          "id": "5b1f0c3e-7a42-4d8e-9c16-2e8a4f6b0d31",
+          "name": "Acme rollout",
+          "colour": "#5562d6"
+        },
+        {
+          "id": "9d2e7a14-3c58-4b06-a1f7-6c0e8b5d4a92",
+          "name": "Hiring",
+          "colour": "#1d76db"
+        }
+      ]
     },
     {
       "id": "7d2c9e10-3a4b-4f6e-8b21-5e0a9c3d7f42",
@@ -61,7 +74,8 @@
       "summary": {
         "kind": "none",
         "label": "None"
-      }
+      },
+      "tags": []
     }
   ],
   "sources": [

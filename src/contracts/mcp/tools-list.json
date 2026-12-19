@@ -62,7 +62,7 @@
   },
   {
     "name": "get_recording",
-    "description": "Get one of the person's own recordings: when it was made, how long it is, where it came from, its language and how many 15-minute pages of transcript get_transcript returns, and who spoke (its speakers, with the ids rename_speaker takes).",
+    "description": "Get one of the person's own recordings: when it was made, how long it is, where it came from, its language and how many 15-minute pages of transcript get_transcript returns, and who spoke (its speakers, with the ids rename_speaker takes), and its tags.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -197,7 +197,7 @@
   },
   {
     "name": "list_recordings",
-    "description": "List the person's own recordings, newest first. Give from and to (ISO dates) to limit the recording date, and source to limit where it came from. Each recording has a url that opens it. When there is a next page, nextCursor starts it.",
+    "description": "List the person's own recordings, newest first. Give from and to (ISO dates) to limit the recording date, source to limit where it came from, and tag to limit it to one of the person's tags. Each recording lists its tags and has a url that opens it. When there is a next page, nextCursor starts it.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -219,6 +219,14 @@
         },
         "source": {
           "description": "Only recordings from this source kind, such as file.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "tag": {
+          "description": "Only recordings with this tag, by name, such as Hiring. Capital letters don't matter.",
           "type": [
             "string",
             "null"

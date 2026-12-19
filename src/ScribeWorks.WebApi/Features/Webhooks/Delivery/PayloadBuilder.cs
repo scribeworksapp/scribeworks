@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.DeviceSessions;
 using ScribeWorks.WebApi.Features.Events;
+using ScribeWorks.WebApi.Features.Tags;
 using ScribeWorks.WebApi.Features.Webhooks.Data;
 
 namespace ScribeWorks.WebApi.Features.Webhooks.Delivery;
@@ -10,7 +11,7 @@ namespace ScribeWorks.WebApi.Features.Webhooks.Delivery;
 // Writes the JSON a receiver gets (contract H6). The recording is read when the body is built, so a body is as fresh as its
 // try; a recording.deleted body is built from the row that was soft-deleted.
 [RegisterPerRequest(For = typeof(IPayloadBuilder))]
-public sealed class PayloadBuilder(AppDbContext db, IFetchLinks links, IConfiguration configuration) : IPayloadBuilder
+public sealed class PayloadBuilder(AppDbContext db, IFetchLinks links, IRecordingTags recordingTags, IConfiguration configuration) : IPayloadBuilder
 {
     public async Task<string> BuildAsync(RecordingEvent e, Webhook webhook)
     {
@@ -20,6 +21,8 @@ public sealed class PayloadBuilder(AppDbContext db, IFetchLinks links, IConfigur
         var actor = e.ActorId is { } actorId ? await NameOfAsync(actorId) : null;
         var text = webhook.IncludeText ? await TextOfAsync(recording.Id) : null;
 
+        // C10: the names are read now, like the title, and only for summary.ready, whatever the webhook's scope.
+        var tags = e.Type == EventTypes.SUMMARY_READY ? [.. (await recordingTags.ForAsync([recording.Id]))[recording.Id].Select(t => t.Name)] : (IReadOnlyList<string>?)null;
         var input = new PayloadInput(
             e.Type,
             e.Id,
@@ -37,7 +40,8 @@ public sealed class PayloadBuilder(AppDbContext db, IFetchLinks links, IConfigur
             e.ActorId,
             actor,
             IsTest: false,
-            e.Data);
+            e.Data,
+            tags);
         return PayloadParts.Write(PayloadBodies.Of(input), pretty: false);
     }
 
