@@ -5,7 +5,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Features.Events;
 using ScribeWorks.WebApi.Features.Speakers.Data;
-using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Summaries.Templates;
 using ScribeWorks.WebApi.Tests.Ai.Kit;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
@@ -115,22 +114,26 @@ public class SharedVoiceJourneyTests : SharedVoiceJourneyFixture
         mcp.ShouldContain(world.Lena.Name);
         mcp.ShouldContain(world.Ben.Name);
 
-        // The summary request carries the names the model is given.
-        (await Sam_PicksTheMeetingTemplateAsync(world)).ShouldBeTrue();
-        await Seed.SummaryAsync(id, new SummarySpec { State = Features.Summaries.Data.SummaryState.Queued });
-        Llm.Setup = FakeLlmSettings.Default();
-        await Ai.SetUpDefaultAsync(baseUrl: "https://example.com/v1");
-        await RunSummaryAsync(id);
-        var labels = Engine.LastTranscript!.Segments.Select(s => s.Speaker).ToList();
-        labels.ShouldBe(["Speaker 1", world.Lena.Name, world.Ben.Name, "Speaker 4", "Speaker 5"]);
+        // The summary, asked for over HTTP and written by the real pipeline: the request the model gets carries the names.
+        (await world.Sam.Client.PostAsJsonAsync($"/api/recordings/{id}/summary", new { })).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        await PollForAsync(
+            async () => (await world.Sam.Client.GetFromJsonAsync<JsonNode>($"/api/recordings/{id}/summary"))!["state"]!.GetValue<string>(),
+            state => state == "ready",
+            "the summary never became ready");
+        var asked = string.Join('\n', SummaryRequests);
+        asked.ShouldContain(world.Lena.Name);
+        asked.ShouldContain(world.Ben.Name);
+        asked.ShouldContain("Speaker 4");
 
-        // No speakers.named from a match, and nothing about a print, a score or a person who didn't sign anywhere.
-        await Receiver.WaitForAsync(1);
-        var types = SentTo(hook).Select(r => JsonNode.Parse(r.Body)!["type"]!.GetValue<string>()).ToList();
-        types.ShouldContain(EventTypes.RECORDING_UPLOADED);
+        // The matching run is long over, so every delivery that was going to come has come once summary.ready has: only then can no
+        // speakers.named be taken as proven.
+        var types = await PollForAsync(
+            () => Task.FromResult<IReadOnlyList<string>>([.. SentTo(hook).Select(r => JsonNode.Parse(r.Body)!["type"]!.GetValue<string>())]),
+            sent => new[] { EventTypes.RECORDING_UPLOADED, EventTypes.TRANSCRIPT_READY, EventTypes.SUMMARY_READY }.All(sent.Contains),
+            "the webhook never delivered uploaded, transcript.ready and summary.ready");
         types.ShouldNotContain(EventTypes.SPEAKERS_NAMED);
         Log.Lines.Count.ShouldBeGreaterThan(logFrom, "the journey's log lines were captured");
-        var everything = Everything(logFrom, world.Dana, [.. exports, mcp, JsonSerializer.Serialize(Engine.LastTranscript)]);
+        var everything = Everything(logFrom, world.Dana, [.. exports, mcp, asked]);
         ShouldMentionNothingOf(everything, world);
         var told = Live.Sent.Where(x => x.Event is Features.Live.RecordingChanged changed && changed.RecordingId == id).Select(x => x.UserId).ToList();
         told.ShouldContain(world.Sam.Id, "Sam's open screens were told the names arrived");
@@ -263,18 +266,6 @@ public class SharedVoiceJourneyTests : SharedVoiceJourneyFixture
     {
         var speakers = await SpeakersOfAsync(Current!.Sam.Client, recording);
         return await person.PostAsync($"/api/recordings/{recording}/speakers/{RowOf(speakers, number)["id"]!.GetValue<string>()}/unmatch", null);
-    }
-
-    private async Task<bool> Sam_PicksTheMeetingTemplateAsync(World world)
-    {
-        using var chosen = await world.Sam.Client.PutAsJsonAsync("/api/settings/summaries/mine", new { mode = "fixed", templateId = TemplateIds[BuiltInTemplates.MEETING] });
-        return chosen.IsSuccessStatusCode;
-    }
-
-    private async Task RunSummaryAsync(Guid recordingId)
-    {
-        using var scope = Factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<ISummaryJobRunner>().RunAsync(recordingId, CancellationToken.None);
     }
 
     // Fails naming the line, so a leak says where it was.

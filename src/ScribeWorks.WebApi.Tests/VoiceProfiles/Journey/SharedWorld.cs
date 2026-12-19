@@ -1,34 +1,8 @@
-using System.Collections.Concurrent;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Shared;
 
 namespace ScribeWorks.WebApi.Tests.VoiceProfiles.Journey;
-
-// One call and its reply as the person's client saw it, kept so a test can read everything the server ever said.
-public sealed record Reply(string By, string Request, int Status, string Body);
-
-// Keeps every reply of the client it wraps.
-public sealed class ReplyTape(string by, ConcurrentQueue<Reply> into) : DelegatingHandler
-{
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        var response = await base.SendAsync(request, cancellationToken);
-        var body = response.Content.Headers.ContentType?.MediaType is "audio/mp4" or "audio/webm" ? string.Empty : await response.Content.ReadAsStringAsync(cancellationToken);
-        into.Enqueue(new Reply(by, $"{request.Method} {request.RequestUri?.PathAndQuery}", (int)response.StatusCode, body));
-        return response;
-    }
-}
-
-public sealed record Member(string Email, HttpClient Client, Guid Id, string Name);
-
-// Mara is the admin; Sam owns the recordings and has no profile; Lena, Ben and Dana have profiles; the stranger has an account and nothing else.
-public sealed record World(Member Mara, Member Sam, Member Lena, Member Ben, Member Dana, Member Stranger)
-{
-    public const float LENA = 10, BEN = 20, DANA = 30, CUSTOMER = 40, SAM = 50;
-
-    public IEnumerable<Member> Everyone => [Mara, Sam, Lena, Ben, Dana, Stranger];
-}
 
 // Step 1 of the journey, through the HTTP surface only: what Mara, Lena, Ben and Dana do to get where the later steps start.
 public static class SharedWorld

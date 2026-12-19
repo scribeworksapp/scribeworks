@@ -45,6 +45,7 @@ export const sharedVoiceStep: Step = {
     );
   },
   async olderServer(context) {
+    if (!context.session.get()) throw new MissingInput('a signed-in session');
     await expectRefusedAsMissing('signing for shared matching on an older server', () =>
       context.clients.voiceProfile.signShared(signRequest),
     );

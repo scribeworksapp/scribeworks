@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -46,13 +47,12 @@ public abstract class SharedVoiceJourneyFixture : VoiceJourneyFixture
 
     protected WebhookReceiver Receiver { get; } = new();
 
-    protected FakeEngine Engine { get; } = new();
+    // The model's socket: a scripted answer that keeps the text of every request that asked for a summary.
+    protected FakeLlmHandler Llm { get; } = new();
 
-    protected FakeLlmSettings Llm { get; } = new();
+    private readonly ConcurrentQueue<string> _summaryRequests = new();
 
-    protected FakeTemplateCatalog Catalog { get; } = new();
-
-    protected SummarySeed Seed => new(Factory.Services, Clock);
+    protected IReadOnlyList<string> SummaryRequests => [.. _summaryRequests];
 
     protected AiKit Ai => new(Factory.Services, Clock);
 
@@ -62,6 +62,7 @@ public abstract class SharedVoiceJourneyFixture : VoiceJourneyFixture
     {
         [WebhookHttp.PERSONAL_CLIENT] = Receiver,
         [WebhookHttp.SERVER_CLIENT] = Receiver,
+        ["llm"] = Llm,
     };
 
     protected override Action<IServiceCollection>? ConfigureTestServices => services =>
@@ -72,28 +73,12 @@ public abstract class SharedVoiceJourneyFixture : VoiceJourneyFixture
         services.Swap<ILiveEvents>(Live);
         services.Swap<IHostAddresses>(new FakeHostAddresses());
         services.AddSerilog(logger => logger.MinimumLevel.Is(LogEventLevel.Information).MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning).WriteTo.Sink(Log), preserveStaticLogger: true);
-        services.RemoveAll<ISummaryQueue>();
-        services.AddSingleton<ISummaryQueue>(new RecordingSummaryQueue());
-        services.RemoveAll<ILlmSettings>();
-        services.AddSingleton<ILlmSettings>(Llm);
-        services.RemoveAll<ITemplateCatalog>();
-        services.AddSingleton<ITemplateCatalog>(Catalog);
-        services.RemoveAll<IDetector>();
-        services.AddSingleton<IDetector>(new FakeDetector());
-        services.RemoveAll<ISummaryEngine>();
-        services.AddSingleton<ISummaryEngine>(Engine);
     };
-
-    protected IReadOnlyDictionary<string, Guid> TemplateIds { get; private set; } = new Dictionary<string, Guid>();
 
     protected World? Current { get; private set; }
 
     [OneTimeSetUp]
-    public async Task SeedTheTemplates()
-    {
-        TemplateIds = await Seed.BuiltInsAsync();
-        Catalog.Use(TemplateIds);
-    }
+    public async Task GiveTheServerAModel() => await Ai.SetUpDefaultAsync();
 
     [SetUp]
     public async Task StartWithSharedOff()
@@ -101,8 +86,33 @@ public abstract class SharedVoiceJourneyFixture : VoiceJourneyFixture
         await Voice.SetSharedAsync(on: false);
         Replies.Clear();
         Live.Clear();
+        _summaryRequests.Clear();
+        Llm.Respond = Answer;
         Diarizer.Script(FiveVoices);
         Diarizer.ScriptVoices((7, OtherVoice(World.SAM)), (3, OwnerVoice(World.LENA)), (5, OwnerVoice(World.BEN)), (8, OwnerVoice(World.DANA)), (9, OwnerVoice(World.CUSTOMER)));
+    }
+
+    private HttpResponseMessage Answer(HttpRequestMessage request)
+    {
+        if (request.Method == HttpMethod.Get)
+        {
+            return FakeLlmHandler.Json(HttpStatusCode.OK, FakeLlmHandler.Models(AiKit.DEFAULT_MODEL_ID));
+        }
+
+        var body = new StreamReader(request.Content!.ReadAsStream()).ReadToEnd();
+        string text;
+        if (body.Contains("decide what kind of recording", StringComparison.Ordinal))
+        {
+            text = """{"candidates":[{"name":"Meeting","score":95}]}""";
+        }
+        else
+        {
+            _summaryRequests.Enqueue(body);
+            text = "## Overview\nAll good.\n## Key points\n- A point [00:10]\n";
+        }
+
+        var reply = new JsonObject { ["choices"] = new JsonArray(new JsonObject { ["message"] = new JsonObject { ["role"] = "assistant", ["content"] = text } }) };
+        return FakeLlmHandler.Json(HttpStatusCode.OK, reply.ToJsonString());
     }
 
     // Everyone's profile goes, so the next test's people are the only ones with a print of the same voices.
