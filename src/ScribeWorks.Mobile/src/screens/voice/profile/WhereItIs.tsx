@@ -7,25 +7,31 @@ interface Line {
   title: string;
   detail: string;
   stateLabel: string;
+  hasIt: boolean;
 }
 
 // This phone first, then the server, then the other phones, as the server listed them.
 function lines(places: VoiceProfilePlace[], serverName: string): Line[] {
   const line = (place: VoiceProfilePlace, i: number): Line => {
     const key = `${place.kind}-${place.name}-${i}`;
+    const { stateLabel } = place;
+    // The contract carries no place state, so the colour follows the "Has it" label, as on the web.
+    const hasIt = stateLabel === 'Has it';
     if (place.kind === 'server') {
-      return { key, title: 'Server', detail: serverName, stateLabel: place.stateLabel };
+      // What the server says about its copy (S7's "not used until you sign") takes its address's place.
+      return {
+        key,
+        title: 'This server',
+        detail: place.detailLabel || serverName,
+        stateLabel,
+        hasIt,
+      };
     }
     if (place.kind === 'phone' && place.current) {
       const detail = [place.name, place.syncedLabel].filter(Boolean).join(' · ');
-      return { key, title: 'This phone', detail, stateLabel: place.stateLabel };
+      return { key, title: 'This phone', detail, stateLabel, hasIt };
     }
-    return {
-      key,
-      title: place.name,
-      detail: place.syncedLabel ?? '',
-      stateLabel: place.stateLabel,
-    };
+    return { key, title: place.name, detail: place.syncedLabel ?? '', stateLabel, hasIt };
   };
   const rank = (p: VoiceProfilePlace) => (p.current ? 0 : p.kind === 'server' ? 1 : 2);
   return places
@@ -59,8 +65,13 @@ export function WhereItIs({
               <Text style={[type.small, { color: colors.inkMuted }]}>{l.detail}</Text>
             ) : null}
           </View>
-          <View style={[styles.pill, { backgroundColor: colors.infoSoft }]}>
-            <Text {...chromeText} style={[type.caption, { color: colors.info }]}>
+          <View
+            style={[styles.pill, { backgroundColor: l.hasIt ? colors.okSoft : colors.waitSoft }]}
+          >
+            <Text
+              {...chromeText}
+              style={[type.caption, { color: l.hasIt ? colors.ok : colors.wait }]}
+            >
               {l.stateLabel}
             </Text>
           </View>

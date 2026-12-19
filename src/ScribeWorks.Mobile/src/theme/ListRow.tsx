@@ -15,6 +15,8 @@ export type ListRowProps = {
   onPress?: () => void;
   right?: ReactNode;
   lines?: 1 | 2;
+  // 'danger' draws the title in the danger colour, for a row that deletes something.
+  tone?: 'danger';
   busy?: boolean;
   disabled?: boolean;
   testID?: string;
@@ -49,6 +51,7 @@ function RowFrame({
   chevron,
   onPress,
   right,
+  tone,
   busy,
   disabled,
   testID,
@@ -63,7 +66,11 @@ function RowFrame({
     <>
       {icon ? <Icon name={icon} color={colors.inkMuted} size={24} /> : null}
       <View style={styles.text}>
-        <Text numberOfLines={1} ellipsizeMode="tail" style={[type.body, { color: colors.ink }]}>
+        <Text
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          style={[type.body, { color: tone === 'danger' ? colors.danger : colors.ink }]}
+        >
           {title}
         </Text>
         {detail && detailWidest ? (

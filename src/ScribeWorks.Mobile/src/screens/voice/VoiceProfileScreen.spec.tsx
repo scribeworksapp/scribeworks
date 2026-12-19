@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, StyleSheet } from 'react-native';
 import { createFakeVoiceProfileApi } from '../../core/voice/fakeVoiceProfileApi';
 import type { FakeVoiceProfileApi } from '../../core/voice/fakeVoiceProfileApi';
 import type { VoiceProfilePage } from '../../core/voice/types';
 import { ServicesProvider } from '../../services/ServicesProvider';
+import { lightColors } from '../../theme';
 import { golden } from '../../upload/goldenShape';
 import type { ConsentSheetProps } from './ConsentSheet';
 import { VoiceProfileScreen } from './VoiceProfileScreen';
@@ -65,7 +66,7 @@ describe('VoiceProfileScreen', () => {
     await screen.findByText('Where it is');
 
     const tree = JSON.stringify(screen.toJSON());
-    const at = ['This phone', 'Server', 'Galaxy Tab', 'iPhone 15'].map((t) =>
+    const at = ['This phone', 'This server', 'Galaxy Tab', 'iPhone 15'].map((t) =>
       tree.indexOf(`"${t}"`),
     );
     expect(at.every((i) => i >= 0)).toBe(true);
@@ -92,9 +93,10 @@ describe('VoiceProfileScreen', () => {
     expect(screen.getByText(profile!.madeLabel)).toBeOnTheScreen();
     expect(screen.getByText(profile!.howLabel)).toBeOnTheScreen();
     expect(screen.getByText(profile!.consentLabel)).toBeOnTheScreen();
-    expect(screen.getByText(profile!.expiresLabel)).toBeOnTheScreen();
     expect(
-      screen.getByText("Kept in this phone's secure storage, not in backups."),
+      screen.getByText(
+        "Deleted on 6 Dec 2027 if you don't sign in before then. Kept in this phone's secure storage, and removed when you sign out, after 30 days without a sync, or if you reinstall the app.",
+      ),
     ).toBeOnTheScreen();
   });
 
@@ -137,8 +139,7 @@ describe('VoiceProfileScreen', () => {
     const off = page('voice-profile-page-off.json');
     await show(off);
 
-    expect(await screen.findByText('Voice profiles are off on this server')).toBeOnTheScreen();
-    expect(screen.getByText(off.offLabel!)).toBeOnTheScreen();
+    expect(await screen.findByText(off.offLabel!)).toBeOnTheScreen();
     expect(screen.queryByLabelText('Create my voice profile')).not.toBeOnTheScreen();
     expect(screen.queryByText('Your voice profile was deleted')).not.toBeOnTheScreen();
   });
@@ -146,13 +147,16 @@ describe('VoiceProfileScreen', () => {
   it('off after a switch-off shows the deleted card', async () => {
     await show(
       page('voice-profile-page-off.json', {
-        deletedLabel: 'Deleted on 8 Dec 2026 when an admin turned voice profiles off.',
+        deletedLabel:
+          "Your server's admin turned voice profiles off on 8 Dec 2026, which deleted every voice print.",
       }),
     );
 
     expect(await screen.findByText('Your voice profile was deleted')).toBeOnTheScreen();
     expect(
-      screen.getByText('Deleted on 8 Dec 2026 when an admin turned voice profiles off.'),
+      screen.getByText(
+        "Your server's admin turned voice profiles off on 8 Dec 2026, which deleted every voice print.",
+      ),
     ).toBeOnTheScreen();
   });
 
@@ -161,6 +165,7 @@ describe('VoiceProfileScreen', () => {
     await show(remake);
     expect(await screen.findByText(remake.remakeLabel!)).toBeOnTheScreen();
 
+    expect(screen.getByText('Make your profile again')).toBeOnTheScreen();
     await fireEvent.press(screen.getByLabelText('Make it again'));
 
     expect(screen.getByTestId('consent-sheet')).toBeOnTheScreen();
@@ -172,6 +177,37 @@ describe('VoiceProfileScreen', () => {
     expect(await screen.findByText(again.reconsentLabel!)).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByLabelText('Review and sign again'));
+
+    expect(screen.getByTestId('consent-sheet')).toBeOnTheScreen();
+  });
+
+  it('needs_consent: says where it is, and that the server copy waits for the signature', async () => {
+    await show(page('voice-profile-page-needs-consent.json'));
+    await screen.findByText('Where it is');
+
+    expect(screen.getByText('This server')).toBeOnTheScreen();
+    expect(screen.getByText('not used until you sign')).toBeOnTheScreen();
+    expect(screen.getByText('Pixel 9 · Synced 2 days ago')).toBeOnTheScreen();
+    expect(screen.getByText('Removes it at next sync')).toBeOnTheScreen();
+  });
+
+  it('a place pill is green only for Has it', async () => {
+    await show(ready());
+    await screen.findByText('Where it is');
+    const colour = (text: string) =>
+      StyleSheet.flatten(screen.getAllByText(text)[0].props.style).color;
+
+    expect(colour('Has it')).toBe(lightColors.ok);
+    expect(colour('Gets it at next sync')).toBe(lightColors.wait);
+    expect(colour('Removes it at next sync')).toBe(lightColors.wait);
+  });
+
+  it('Make it again in the actions opens the consent sheet', async () => {
+    await show(ready());
+
+    await fireEvent.press(
+      await screen.findByLabelText('Make it again, Read the three parts again'),
+    );
 
     expect(screen.getByTestId('consent-sheet')).toBeOnTheScreen();
   });
@@ -189,7 +225,7 @@ describe('VoiceProfileScreen', () => {
   it('Test it pushes /voice-profile-read with no consentId', async () => {
     await show(ready());
 
-    await fireEvent.press(await screen.findByLabelText('Test it'));
+    await fireEvent.press(await screen.findByLabelText(/^Test it/));
 
     expect(mockPush).toHaveBeenCalledWith('/voice-profile-read');
   });
@@ -199,7 +235,7 @@ describe('VoiceProfileScreen', () => {
     const { voiceProfile } = await show(ready());
     const remove = jest.spyOn(voiceProfile, 'remove');
 
-    await fireEvent.press(await screen.findByLabelText('Delete my voice profile'));
+    await fireEvent.press(await screen.findByLabelText(/^Delete my voice profile/));
     await act(async () => chosenButton(alert, 'Cancel')?.onPress?.());
 
     expect(alert).toHaveBeenCalledTimes(1);
@@ -211,7 +247,7 @@ describe('VoiceProfileScreen', () => {
     const { voiceProfile } = await show(ready());
     const remove = jest.spyOn(voiceProfile, 'remove');
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Delete my voice profile' }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^Delete my voice profile/ }));
 
     expect(alert).toHaveBeenCalledWith(
       'Delete your voice profile?',
@@ -225,7 +261,7 @@ describe('VoiceProfileScreen', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const { voiceProfile, syncs } = await show(ready());
     const remove = jest.spyOn(voiceProfile, 'remove');
-    await fireEvent.press(await screen.findByLabelText('Delete my voice profile'));
+    await fireEvent.press(await screen.findByLabelText(/^Delete my voice profile/));
 
     voiceProfile.pageResult = page('voice-profile-page-none.json');
     await act(async () => chosenButton(alert, 'Delete')?.onPress?.());
@@ -245,10 +281,10 @@ describe('VoiceProfileScreen', () => {
           finish = resolve;
         }),
     );
-    await fireEvent.press(await screen.findByLabelText('Delete my voice profile'));
+    await fireEvent.press(await screen.findByLabelText(/^Delete my voice profile/));
     await act(async () => chosenButton(alert, 'Delete')?.onPress?.());
 
-    const button = screen.getByRole('button', { name: 'Delete my voice profile' });
+    const button = screen.getByRole('button', { name: /^Delete my voice profile/ });
     expect(button).toBeBusy();
     await fireEvent.press(button);
     await act(async () => chosenButton(alert, 'Delete')?.onPress?.());
@@ -262,7 +298,7 @@ describe('VoiceProfileScreen', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await show(ready());
 
-    await fireEvent.press(await screen.findByLabelText('Delete my voice profile'));
+    await fireEvent.press(await screen.findByLabelText(/^Delete my voice profile/));
 
     expect(alert.mock.calls[0][1]).toBe(
       'Deletes it from the server now and from your 2 phones at their next sync. Names already in transcripts stay.',
@@ -272,14 +308,14 @@ describe('VoiceProfileScreen', () => {
   it('a failed delete keeps the profile with its line', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const { voiceProfile } = await show(ready());
-    await fireEvent.press(await screen.findByLabelText('Delete my voice profile'));
+    await fireEvent.press(await screen.findByLabelText(/^Delete my voice profile/));
 
     voiceProfile.failNext('remove', 'offline');
     await act(async () => chosenButton(alert, 'Delete')?.onPress?.());
 
     expect(await screen.findByText('No connection to the server')).toBeOnTheScreen();
     expect(screen.getByText('Where it is')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Delete my voice profile')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Delete my voice profile/)).toBeOnTheScreen();
   });
 
   it('a failed load offers Try again, which reloads', async () => {

@@ -44,7 +44,7 @@ function FindSpeakersRow() {
   );
 }
 
-// Settings › Speakers & voice: finding speakers on the phone, the voice profile and the speaker models.
+// Settings › Speakers & voice: finding speakers on the phone, the speaker models and the voice profile.
 export function SpeakersSection() {
   const { colors } = useTheme();
   const { speakerModels } = useServices();
@@ -72,10 +72,6 @@ export function SpeakersSection() {
     >
       <SettingsAnchor rowId="speakers.find-on-phone">
         <FindSpeakersRow />
-      </SettingsAnchor>
-
-      <SettingsAnchor rowId="speakers.voice-profile">
-        <VoiceProfileRow />
       </SettingsAnchor>
 
       <SettingsAnchor rowId="speakers.speaker-models">
@@ -139,6 +135,12 @@ export function SpeakersSection() {
       {speakerError ? (
         <Text style={[type.small, styles.error, { color: colors.danger }]}>{speakerError}</Text>
       ) : null}
+
+      <SettingsAnchor rowId="speakers.voice-profile">
+        <View style={{ borderTopColor: colors.edge, borderTopWidth: 1 }}>
+          <VoiceProfileRow />
+        </View>
+      </SettingsAnchor>
     </View>
   );
 }
@@ -152,16 +154,16 @@ const search: readonly SearchEntry[] = [
     Row: FindSpeakersRow,
   },
   {
-    rowId: 'speakers.voice-profile',
-    title: 'Voice profile',
-    description: 'Labels you as You in your recordings',
-    keywords: ['voice', 'enrol', 'you'],
-  },
-  {
     rowId: 'speakers.speaker-models',
     title: 'Speaker models',
     description: 'The models that find speakers on this phone',
     keywords: ['download', 'diarization'],
+  },
+  {
+    rowId: 'speakers.voice-profile',
+    title: 'Voice profile',
+    description: 'Labels you as You in your recordings',
+    keywords: ['voice', 'enrol', 'you'],
   },
 ];
 
