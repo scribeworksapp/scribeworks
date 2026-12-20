@@ -66,11 +66,11 @@ describe('the journey steps', () => {
     });
   });
 
-  it('the full list is in the brief order, with unique names and no olderServer', () => {
+  it('the full list is in the brief order, with unique names and olderServer only on the steps for calls older servers lack', () => {
     const names = steps.map((s) => s.name);
     expect(new Set(names).size).toBe(names.length);
     expect(names.indexOf('live connects')).toBeLessThan(names.indexOf('upload'));
     expect(names.indexOf('read back')).toBeLessThan(names.indexOf('live heard the upload'));
-    expect(steps.filter((s) => s.olderServer)).toEqual([]);
+    expect(steps.filter((s) => s.olderServer).map((s) => s.name)).toEqual(['shared voice']);
   });
 });

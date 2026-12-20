@@ -1,0 +1,41 @@
+{
+  "enabled": true,
+  "unusedMonths": 12,
+  "policyUrl": "https://scribe.example.com/retention-policy",
+  "checklist": [
+    "We have published the retention policy above",
+    "People here can't be made to create a profile",
+    "We've read Voice profiles and the law"
+  ],
+  "profilesLabel": "4 people have a voice profile",
+  "turnedOnLabel": "Turned on by Mara Okafor, Sat 6 Dec 2026",
+  "checklistLabel": "Ticked by Mara Okafor, 6 Dec 2026",
+  "keyStoreReady": true,
+  "keyStoreLabel": null,
+  "unreadableLabel": null,
+  "lawUrl": "https://docs.scribeworks.app/admin/voice-profiles-law/",
+  "shared": {
+    "enabled": true,
+    "places": [
+      "EU and EEA",
+      "United Kingdom",
+      "Switzerland",
+      "Illinois",
+      "Texas",
+      "Washington",
+      "Colorado"
+    ],
+    "checklist": [
+      "Our retention policy says profiles can also name people in colleagues' recordings",
+      "We tell people in meetings that voices may be compared with colleagues' voice profiles",
+      "We've done an impact assessment for this, or checked that we don't need one",
+      "We've read the shared matching part of Voice profiles and the law"
+    ],
+    "coversLabel": "Every recording on this server",
+    "turnedOnLabel": "Turned on by Mara Okafor, Mon 21 Dec 2026",
+    "checklistLabel": "Ticked by Mara Okafor, 21 Dec 2026",
+    "signedLabel": "5 of the 9 people with a voice profile signed for this",
+    "signedCount": 5,
+    "profileCount": 9
+  }
+}

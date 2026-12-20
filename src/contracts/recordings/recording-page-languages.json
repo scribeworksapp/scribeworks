@@ -89,7 +89,8 @@
     "peopleLabel": null,
     "peopleCount": null,
     "rows": [],
-    "timeline": []
+    "timeline": [],
+    "matchNote": null
   },
   "access": "owner",
   "ownerName": "Joel",

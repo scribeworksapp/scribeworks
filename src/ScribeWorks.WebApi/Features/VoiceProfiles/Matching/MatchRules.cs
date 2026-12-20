@@ -14,4 +14,13 @@ public static class MatchRules
 
     // A speaker with less usable speech than this is suggested at most, however well the voice fits.
     public const int MinSpeechMs = 4000;
+
+    // For colleagues only (shared matching). A colleague's best speaker must reach this cosine to be named, and only a colleague at
+    // or above it can take a Matched owner down to Suggested. Taken from a measurement on public recordings, attached to SCR-1630:
+    // with 100 and with 300 prints, fewer than 1 in 100 names was wrong.
+    public const double SharedMatchAt = 0.65;
+
+    // A colleague must beat every other person's cosine on the speaker (the owner's included) by at least this much. From the same
+    // measurement.
+    public const double PersonMargin = 0.15;
 }

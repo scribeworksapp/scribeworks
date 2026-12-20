@@ -20,7 +20,7 @@ import {
   vocabularyListStep,
   vocabularyUpdateStep,
 } from './vocabulary';
-import { agentsStep, signOutStep, voiceProfileStep, webhooksStep } from './voice';
+import { agentsStep, sharedVoiceStep, signOutStep, voiceProfileStep, webhooksStep } from './voice';
 
 // The journey, in order. Every step runs even when an earlier one failed.
 export const steps: readonly Step[] = [
@@ -48,6 +48,7 @@ export const steps: readonly Step[] = [
   cleanupStep,
   aiStep,
   voiceProfileStep,
+  sharedVoiceStep,
   agentsStep,
   webhooksStep,
   signOutStep,

@@ -74,6 +74,7 @@ export function VoiceProfileSection() {
       ) : (
         <ProfileStatus
           page={page}
+          onPage={setPage}
           onCreate={() => dispatch({ type: 'create' })}
           onTest={() => dispatch({ type: 'test' })}
           onRemake={() => dispatch({ type: 'remake' })}
@@ -85,6 +86,7 @@ export function VoiceProfileSection() {
       {flow.flow === 'consent' && (
         <ConsentDialog
           consent={page.consent}
+          shared={page.shared}
           onAgreed={(consentId) => dispatch({ type: 'agreed', consentId })}
           onClose={() => dispatch({ type: 'close' })}
         />

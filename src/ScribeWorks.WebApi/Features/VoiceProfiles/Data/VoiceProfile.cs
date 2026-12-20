@@ -25,5 +25,8 @@ public class VoiceProfile
 
     public required string ConsentVersion { get; set; }
 
+    // The event in which the person signed for being named in other people's recordings. Null = My recordings only.
+    public Guid? SharedConsentId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

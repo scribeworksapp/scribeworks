@@ -16,6 +16,8 @@ public class VoiceEvent
 
     public const int POLICY_URL_MAX = 500;
 
+    public const int PLACES_MAX = 4000;
+
     public Guid Id { get; set; }
 
     public Guid UserId { get; set; }
@@ -36,4 +38,12 @@ public class VoiceEvent
     public string? ConsentHash { get; set; }
 
     public string? PolicyUrl { get; set; }
+
+    // Set on a SharedConsented event, and on a Consented event that signed both purposes at once. Places is what the person
+    // declared they live and work outside, newline-joined.
+    public string? SharedVersion { get; set; }
+
+    public string? SharedHash { get; set; }
+
+    public string? Places { get; set; }
 }

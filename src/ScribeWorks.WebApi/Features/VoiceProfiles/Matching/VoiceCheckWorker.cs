@@ -29,7 +29,7 @@ public sealed partial class VoiceCheckWorker(VoiceCheckQueue queue, IServiceScop
         {
             using var scope = scopes.CreateScope();
             var matching = ActivatorUtilities.CreateInstance<OwnerVoiceMatching>(scope.ServiceProvider);
-            if (await matching.CheckHintAgainstAudioAsync(recordingId, ct) is { } ownerId)
+            if (await matching.CheckAudioAsync(recordingId, ct) is { } ownerId)
             {
                 await scope.ServiceProvider.GetRequiredService<ILiveEvents>().ToPersonAsync(ownerId, new RecordingChanged(recordingId), ct);
             }
