@@ -13,6 +13,7 @@ export const speakersStates = [
 export type SpeakersState = OrUnknown<(typeof speakersStates)[number]>;
 
 export const speakerMatches = ['matched', 'suggested'] as const;
+export const speakerUnmatches = ['own', 'them', 'me'] as const;
 export const speakersSources = ['phone', 'server'] as const;
 
 export interface SpeakerSample {
@@ -37,6 +38,12 @@ export interface SpeakerRow {
   samples: SpeakerSample[];
   // Whether the owner's voice profile named this speaker; null on the phone's own rows.
   match: OrUnknown<(typeof speakerMatches)[number]> | null;
+  // Why the name is there; null from an older server and on rows with no match.
+  matchTip: string | null;
+  // Whose match "Not me" would take the name from: the owner's own, a colleague's ('them'), or the viewer's ('me');
+  // null when the person can't. unmatchLabel is the button's words.
+  unmatch: OrUnknown<(typeof speakerUnmatches)[number]> | null;
+  unmatchLabel: string | null;
 }
 
 export interface SpeakerTimelineEntry {
@@ -62,6 +69,8 @@ export interface SpeakersView {
   footerLabel: string | null;
   peopleLabel: string | null;
   peopleCount: number | null;
+  // The line that says where matched names come from; null from an older server.
+  matchNote: string | null;
   rows: SpeakerRow[];
   timeline: SpeakerTimelineEntry[];
 }

@@ -109,6 +109,7 @@ async function seedSupplierCall(): Promise<Partial<Services>> {
       footerLabel: null,
       peopleLabel: null,
       peopleCount: null,
+      matchNote: null,
       rows: [],
       timeline: [],
     },
@@ -176,7 +177,54 @@ const openTab = (label: string) => async () => {
   await new Promise((resolve) => setTimeout(resolve, 150));
 };
 
+// Server transcription on for this person: the models their server offers, one of them the default.
+const seedServerTranscription =
+  (downloaded: string[]) => (s: typeof import('../seeds')) => async () => {
+    const { createFakeServerTranscriptionSettings } =
+      await import('../../src/core/transcription/fakeServerTranscriptionSettings');
+    const options = {
+      shown: true,
+      offLabel: null,
+      serverHost: 'scribe.example.com',
+      defaultRef: 'local/whisper-large-v3-turbo-int8',
+      models: [
+        ['local/whisper-large-v3-turbo-int8', 'Whisper large-v3-turbo · int8', '99 languages'],
+        ['local/parakeet-tdt-0.6b-v3-int8', 'Parakeet TDT 0.6B v3 · int8', '25 European languages'],
+      ].map(([ref, name, languages], i) => ({
+        ref,
+        name,
+        where: 'server' as const,
+        providerName: null,
+        providerHost: null,
+        detailLabel: `${languages} · runs on this server`,
+        languages: ['en', 'th'],
+        isDefault: i === 0,
+        needsConsent: false,
+        policyUrl: null,
+        passesOn: false,
+      })),
+    };
+    return {
+      ...(await seedLanguageList(downloaded)(s)()),
+      serverTranscriptionSettings: createFakeServerTranscriptionSettings({ on: true, model: null }),
+      transcriptionOptions: {
+        get: () => options,
+        ready: async () => undefined,
+        subscribe: () => () => undefined,
+        refresh: async () => undefined,
+      },
+    };
+  };
+
 export const scenarios: Record<string, Scenario> = {
+  // The Languages & transcription group with Transcribe on your server on.
+  'pic-phone-server-transcription': scenario({
+    screen: (s) => s.GroupScreen,
+    params: { group: 'languages' },
+    seed: (s) => seedServerTranscription([whisperSmall])(s),
+    nav,
+    tabBar: 'settings',
+  }),
   'pic-phone-languages': scenario({
     screen: (s) => s.GroupScreen,
     params: { group: 'languages' },

@@ -10,7 +10,7 @@ namespace ScribeWorks.WebApi.Features.Speakers;
 public interface ISpeakerIsMe
 {
     // "Yes, it's me" (true) or "Not me" (false) on a speaker of the caller's own recording. 404 for another person's or a deleted
-    // recording and for a speaker that is unknown, merged or removed; 409 speakers_busy while speakers are queued or running.
+    // recording and for a speaker that is unknown, merged or removed, and for "Not me" on a colleague's match; 409 speakers_busy while speakers are queued or running.
     Task SetAsync(Guid recordingId, Guid speakerId, bool isMe);
 }
 
@@ -27,14 +27,15 @@ public class SpeakerIsMe(ISpeakerGuard guard, AppDbContext db) : ISpeakerIsMe
         if (isMe)
         {
             var ownerName = (await db.Users.AsNoTracking().SingleAsync(u => u.Id == recording.UserId)).Name;
-            foreach (var other in speakers.Where(s => s.Id != speakerId && s.VoiceMatch is VoiceMatch.Matched or VoiceMatch.Confirmed))
+            // A colleague's match on another speaker stays: it is theirs, not the owner's.
+            foreach (var other in speakers.Where(s => s.Id != speakerId && s.VoiceUserId == null && s.VoiceMatch is VoiceMatch.Matched or VoiceMatch.Confirmed))
             {
                 if (string.Equals(other.Name?.Trim(), ownerName.Trim(), StringComparison.OrdinalIgnoreCase))
                 {
                     other.Name = null;
                 }
 
-                Clear(other);
+                other.ClearVoice();
             }
 
             speaker.Name = ownerName;
@@ -42,6 +43,12 @@ public class SpeakerIsMe(ISpeakerGuard guard, AppDbContext db) : ISpeakerIsMe
         }
         else
         {
+            // "Not me" is the owner's answer about the owner's own voice; a colleague's match is taken off with unmatch.
+            if (speaker.VoiceUserId != null)
+            {
+                throw new NotFoundException("Speaker not found.");
+            }
+
             if (speaker.VoiceMatch == VoiceMatch.Matched)
             {
                 speaker.Name = null;
@@ -52,13 +59,7 @@ public class SpeakerIsMe(ISpeakerGuard guard, AppDbContext db) : ISpeakerIsMe
 
         speaker.VoiceScore = null;
         speaker.VoiceModelSha = null;
+        speaker.VoiceUserId = null;
         await db.SaveChangesAsync();
-    }
-
-    private static void Clear(Speaker speaker)
-    {
-        speaker.VoiceMatch = VoiceMatch.None;
-        speaker.VoiceScore = null;
-        speaker.VoiceModelSha = null;
     }
 }

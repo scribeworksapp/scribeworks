@@ -74,6 +74,7 @@ const detail: RecordingPage = {
     footerLabel: null,
     peopleLabel: null,
     peopleCount: null,
+    matchNote: null,
   },
   access: 'owner',
   ownerName: '',

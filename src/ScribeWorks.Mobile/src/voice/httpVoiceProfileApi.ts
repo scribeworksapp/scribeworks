@@ -86,9 +86,28 @@ export function createHttpVoiceProfileApi(
       readVoiceTestResult(
         await postFile<VoiceTestResult>('/api/voice-profile/test', fileUri, mime),
       ),
-    remove: async () =>
+    remove: async (removeNames = false) =>
       readVoiceProfilePage(
-        await getJson<VoiceProfilePage>('/api/voice-profile', { method: 'DELETE' }),
+        await getJson<VoiceProfilePage>(
+          removeNames ? '/api/voice-profile?removeNames=true' : '/api/voice-profile',
+          { method: 'DELETE' },
+        ),
+      ),
+    signShared: async (request) =>
+      readVoiceProfilePage(
+        await getJson<VoiceProfilePage>('/api/voice-profile/shared-consent', {
+          method: 'POST',
+          headers: jsonHeaders,
+          body: JSON.stringify(request),
+        }),
+      ),
+    ownOnly: async (removeNames) =>
+      readVoiceProfilePage(
+        await getJson<VoiceProfilePage>('/api/voice-profile/own-only', {
+          method: 'POST',
+          headers: jsonHeaders,
+          body: JSON.stringify({ removeNames }),
+        }),
       ),
     phoneProfile: async (have) =>
       readPhoneVoiceProfile(

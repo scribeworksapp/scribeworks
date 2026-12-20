@@ -3,7 +3,16 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stubFetch } from '../test-support/stubFetch';
 import type { RecordingPage, TranscriptionStatus } from './recordingsTypes';
-import { identify, merge, moveSegments, names, rename, splitSegment, unmerge } from './speakers';
+import {
+  identify,
+  merge,
+  moveSegments,
+  names,
+  rename,
+  splitSegment,
+  unmatchSpeaker,
+  unmerge,
+} from './speakers';
 
 // Vitest runs from the package folder; the golden files are two folders up.
 const contracts = join(process.cwd(), '../contracts');
@@ -65,6 +74,7 @@ const speakersKeys = [
   'footerLabel',
   'peopleLabel',
   'peopleCount',
+  'matchNote',
 ];
 const rowKeys = [
   'id',
@@ -80,6 +90,9 @@ const rowKeys = [
   'isShort',
   'samples',
   'match',
+  'matchTip',
+  'unmatch',
+  'unmatchLabel',
 ];
 
 const sorted = (o: object) => Object.keys(o).sort();
@@ -106,6 +119,13 @@ describe('speakers api against the golden request files', () => {
     const fetchMock = stubFetch(200, {});
     await unmerge('r', 's');
     expect(sent(fetchMock)).toMatchObject({ method: 'POST', body: undefined });
+  });
+
+  it('unmatchSpeaker posts with no body', async () => {
+    const fetchMock = stubFetch(200, {});
+    await unmatchSpeaker('r', 's');
+    expect(sent(fetchMock)).toMatchObject({ method: 'POST', body: undefined });
+    expect(sent(fetchMock).path).toBe('/api/recordings/r/speakers/s/unmatch');
   });
 
   it('moveSegments sends move-request.json', async () => {
@@ -175,7 +195,16 @@ describe('recording-page golden files against the RecordingPage type', () => {
   ];
 
   it('has every golden file this test is meant to cover', () => {
-    expect(files.length).toBe(15);
+    expect(files.length).toBe(18);
+  });
+
+  it('the shared golden files carry the match note and a "Not" action for who may use it', () => {
+    const rows = (name: string) =>
+      (read(`speakers/recording-page-speakers-shared-${name}.json`) as RecordingPage).speakers;
+    expect(rows('owner').rows.map((row) => row.unmatch)).toEqual([null, 'own', null, 'them']);
+    expect(rows('named').rows.map((row) => row.unmatch)).toEqual([null, null, null, 'me']);
+    expect(rows('viewer').rows.map((row) => row.unmatch)).toEqual([null, null, null, null]);
+    for (const name of ['owner', 'named', 'viewer']) expect(rows(name).matchNote).not.toBeNull();
   });
 
   it.each(files)('%s has exactly the keys of the type', (file) => {

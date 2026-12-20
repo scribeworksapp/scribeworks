@@ -3,7 +3,7 @@ import { CheckIcon } from '../../../components/icons/CheckIcon';
 import type { SpeakerRow } from '../../../api/recordingsTypes';
 import { testIds } from './testIds';
 
-const explanation = 'Recognised from your voice profile';
+const ownExplanation = 'Recognised from your voice profile';
 
 // The tooltip sits beside the chip in the transcript, and under it in the card, which has no room to its right.
 const tipPlace = {
@@ -12,11 +12,12 @@ const tipPlace = {
   below: 'top-full left-0 mt-2 before:-top-1 before:left-4',
 };
 
-// Shows only on a speaker the server matched to its owner's voice profile.
+// Shows only on a speaker the server matched to a voice profile. The tip says whose; an older server sends none.
 export function MatchChip({ row, tip }: { row: SpeakerRow; tip: keyof typeof tipPlace }) {
   const [open, setOpen] = useState(false);
   const tipId = useId();
   if (row.match !== 'matched') return null;
+  const explanation = row.matchTip ?? ownExplanation;
   return (
     <span className="relative inline-flex">
       <button

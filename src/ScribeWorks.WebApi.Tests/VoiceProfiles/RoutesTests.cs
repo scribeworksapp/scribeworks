@@ -22,6 +22,10 @@ public class RoutesTests : VoiceApiFixture
         (HttpMethod.Get, "/api/voice-profile/phone"),
         (HttpMethod.Get, "/api/admin/voice-profiles"),
         (HttpMethod.Put, "/api/admin/voice-profiles"),
+        (HttpMethod.Post, "/api/voice-profile/shared-consent"),
+        (HttpMethod.Post, "/api/voice-profile/own-only"),
+        (HttpMethod.Put, "/api/admin/voice-profiles/shared"),
+        (HttpMethod.Post, "/api/recordings/6f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f/speakers/6f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f/unmatch"),
     ];
 
     [Test]
@@ -56,6 +60,7 @@ public class RoutesTests : VoiceApiFixture
 
         (await member.GetAsync("/api/admin/voice-profiles")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await member.PutAsJsonAsync("/api/admin/voice-profiles", new { unusedMonths = 6 })).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await member.PutAsJsonAsync("/api/admin/voice-profiles/shared", new { enabled = false })).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Test]

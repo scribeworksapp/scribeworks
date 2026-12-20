@@ -309,6 +309,9 @@ export async function seedWeeklyPlanning(): Promise<Partial<Services>> {
         text: l[3],
       })),
       match: null,
+      matchTip: null,
+      unmatch: null,
+      unmatchLabel: null,
     };
   });
   const speakers = createFakeSpeakersApi();
@@ -327,6 +330,7 @@ export async function seedWeeklyPlanning(): Promise<Partial<Services>> {
       footerLabel: null,
       peopleLabel: null,
       peopleCount: null,
+      matchNote: null,
       rows,
       timeline: lines.map(([start, who], i) => ({
         speakerId: ids[who],

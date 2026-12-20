@@ -16,6 +16,7 @@ const golden = (name: string) =>
 
 const noop = () => undefined;
 const handlers = {
+  onPage: noop,
   onCreate: noop,
   onTest: noop,
   onRemake: noop,
@@ -171,6 +172,7 @@ test('Status_Buttons_ShouldCallTheirProps', async ({ mount, page }) => {
     calls.push(name);
   };
   const props = {
+    onPage: record('page'),
     onCreate: record('create'),
     onTest: record('test'),
     onRemake: record('remake'),

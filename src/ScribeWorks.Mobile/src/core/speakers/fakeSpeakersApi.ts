@@ -73,6 +73,9 @@ function initialRows(segments: SpeakerSegment[]): SpeakerRow[] {
       isShort: talkMs < 20_000,
       samples: mine.slice(0, 1).map((s) => ({ startMs: s.startMs, endMs: s.endMs, text: s.text })),
       match: null,
+      matchTip: null,
+      unmatch: null,
+      unmatchLabel: null,
     };
   });
 }
@@ -104,6 +107,7 @@ export function createFakeSpeakersApi(): FakeSpeakersApi {
       footerLabel: null,
       peopleLabel: null,
       peopleCount: null,
+      matchNote: null,
       rows: rows.map((r) => ({ ...r })),
       timeline: segments.map((s) => ({
         speakerId: s.speakerId ?? '',

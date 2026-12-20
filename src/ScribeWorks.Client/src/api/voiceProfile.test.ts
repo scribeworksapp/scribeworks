@@ -7,7 +7,9 @@ import {
   deleteVoiceProfile,
   getVoiceProfile,
   giveConsent,
+  ownOnly,
   sendChunk,
+  signShared,
   testVoice,
 } from './voiceProfile';
 
@@ -75,6 +77,53 @@ describe('voice profile api', () => {
     const fetchMock = stubFetch(200, page);
     expect(await deleteVoiceProfile()).toEqual(page);
     expect(call(fetchMock)).toMatchObject({ path: '/api/voice-profile', method: 'DELETE' });
+  });
+
+  it('deleteVoiceProfile can take the names off too', async () => {
+    const fetchMock = stubFetch(200, page);
+    await deleteVoiceProfile(true);
+    expect(call(fetchMock)).toMatchObject({
+      path: '/api/voice-profile?removeNames=true',
+      method: 'DELETE',
+    });
+  });
+
+  it('signShared posts the shared consent', async () => {
+    const fetchMock = stubFetch(200, page);
+    const request = {
+      version: 'shared-1',
+      agreed: true,
+      livesOutside: true,
+      signedName: 'Lena Fischer',
+      locale: 'en-GB',
+      client: 'web',
+    };
+    expect(await signShared(request)).toEqual(page);
+    const sent = call(fetchMock);
+    expect(sent).toMatchObject({ path: '/api/voice-profile/shared-consent', method: 'POST' });
+    expect(JSON.parse(sent.body as string)).toEqual(request);
+  });
+
+  it('ownOnly posts whether to remove the names', async () => {
+    const fetchMock = stubFetch(200, page);
+    await ownOnly(true);
+    const sent = call(fetchMock);
+    expect(sent).toMatchObject({ path: '/api/voice-profile/own-only', method: 'POST' });
+    expect(JSON.parse(sent.body as string)).toEqual({ removeNames: true });
+  });
+
+  it('signShared rejects with the error code', async () => {
+    stubFetch(409, { error: 'shared_matching_off' });
+    await expect(
+      signShared({
+        version: 'shared-1',
+        agreed: true,
+        livesOutside: true,
+        signedName: 'Name',
+        locale: null,
+        client: 'web',
+      }),
+    ).rejects.toMatchObject({ message: 'shared_matching_off' });
   });
 
   it('the consent record is a link target', () => {

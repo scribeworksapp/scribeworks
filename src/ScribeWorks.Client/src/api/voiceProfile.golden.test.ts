@@ -1,6 +1,17 @@
-import { describe, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
 import { expectMatchesGolden } from '../test-support/goldenShape';
+import {
+  adminSharedOff,
+  adminSharedOn,
+  sharedEveryone,
+  sharedNeedsConsent,
+  sharedOwn,
+  sharedPaused,
+} from '../test-support/sharedVoiceFixtures';
 import type {
+  AdminSharedRequest,
   AdminVoiceRequest,
   AdminVoiceView,
   ChunkResult,
@@ -8,11 +19,18 @@ import type {
   ConsentResponse,
   CreateProfileRequest,
   IsMeRequest,
+  OwnOnlyRequest,
+  SharedConsentRequest,
   TestResult,
   VoiceProfilePage,
 } from './voiceProfileTypes';
 
 const folder = 'voice-profiles';
+const goldenJson = (file: string): Record<string, unknown> =>
+  JSON.parse(readFileSync(join(process.cwd(), '../contracts', folder, file), 'utf8')) as Record<
+    string,
+    unknown
+  >;
 const read = (file: string) => `${folder}/${file}`;
 
 const consent = {
@@ -39,6 +57,7 @@ function page(state: VoiceProfilePage['state'], more: Partial<VoiceProfilePage>)
     remakeLabel: null,
     reconsentLabel: null,
     places: [],
+    shared: null,
     ...more,
   };
 }
@@ -155,6 +174,7 @@ describe('voice profile web types against the V2 goldens', () => {
       keyStoreLabel: null,
       unreadableLabel: null,
       lawUrl: 'https://docs.example.com/law/',
+      shared: null,
     };
     const on: AdminVoiceRequest = {
       enabled: true,
@@ -180,5 +200,69 @@ describe('voice profile web types against the V2 goldens', () => {
   it('both errors match', () => {
     expectMatchesGolden(read('error-voice-profiles-off.json'), { error: 'voice_profiles_off' });
     expectMatchesGolden(read('error-voice-keys-missing.json'), { error: 'voice_keys_missing' });
+  });
+
+  it('the page carries the shared choice in each state, and the samples are the goldens', () => {
+    const shared = [
+      ['voice-profile-page-ready-shared-own.json', sharedOwn],
+      ['voice-profile-page-ready-shared-everyone.json', sharedEveryone],
+      ['voice-profile-page-ready-shared-paused.json', sharedPaused],
+    ] as const;
+    for (const [file, view] of shared) {
+      const golden = goldenJson(file) as unknown as VoiceProfilePage;
+      expectMatchesGolden(read(file), { ...page('ready', {}), shared: view });
+      expect(golden.shared).toEqual(view);
+    }
+    expect(sharedEveryone.named?.recordings.length).toBeGreaterThan(0);
+    expect(sharedNeedsConsent.state).toBe('needs_consent');
+    expect(sharedNeedsConsent.consent).toEqual(sharedOwn.consent);
+    const none = goldenJson('voice-profile-page-none-shared.json') as unknown as VoiceProfilePage;
+    expect(none.shared).toEqual(sharedOwn);
+  });
+
+  it('an older server page has no shared choice', () => {
+    for (const file of ['voice-profile-page-ready.json', 'voice-profile-page-needs-consent.json']) {
+      expect(goldenJson(file).shared ?? null).toBeNull();
+    }
+  });
+
+  it('the shared requests match', () => {
+    const sign: SharedConsentRequest = {
+      version: 'shared-1',
+      agreed: true,
+      livesOutside: true,
+      signedName: 'Name',
+      locale: 'en-GB',
+      client: 'web',
+    };
+    const ownOnly: OwnOnlyRequest = { removeNames: true };
+    const withConsent: ConsentRequest = {
+      version: '1',
+      agreed: true,
+      signedName: 'Name',
+      locale: 'en-GB',
+      client: 'web',
+      shared: { version: 'shared-1', agreed: true, livesOutside: true },
+    };
+    expectMatchesGolden(read('shared-consent-request.json'), sign);
+    expectMatchesGolden(read('own-only-request.json'), ownOnly);
+    expectMatchesGolden(read('consent-request-shared.json'), withConsent);
+  });
+
+  it('the admin shared card and its requests match', () => {
+    const on: AdminSharedRequest = { enabled: true, places: ['Place'], checklist: true };
+    const off: AdminSharedRequest = { enabled: false };
+    const places: AdminSharedRequest = { places: ['Place'] };
+    expect(
+      (goldenJson('admin-voice-view-shared-on.json') as unknown as AdminVoiceView).shared,
+    ).toEqual(adminSharedOn);
+    expect(
+      (goldenJson('admin-voice-view-shared-off.json') as unknown as AdminVoiceView).shared,
+    ).toEqual(adminSharedOff);
+    expectMatchesGolden(read('admin-shared-turn-on-request.json'), on);
+    expectMatchesGolden(read('admin-shared-turn-off-request.json'), off);
+    expectMatchesGolden(read('admin-shared-places-request.json'), places);
+    expectMatchesGolden(read('error-places-required.json'), { error: 'places_required' });
+    expectMatchesGolden(read('error-shared-matching-off.json'), { error: 'shared_matching_off' });
   });
 });

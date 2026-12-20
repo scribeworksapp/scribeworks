@@ -23,6 +23,14 @@ public class ServerSettings
 
     public string? VoicePolicyUrl { get; set; }
 
+    public const int SHARED_PLACES_MAX = 4000;
+
+    // The admin switch for naming people who signed in other people's recordings (off by default) and the places whose residents
+    // can't sign, newline-joined; null = the default list.
+    public bool SharedMatchingEnabled { get; set; }
+
+    public string? SharedMatchingPlaces { get; set; }
+
     // The sign-up mode ("approval" or "invite_only") and the allowed domains (comma-separated) an admin saved; null = never set.
     public string? SignUpMode { get; set; }
 
