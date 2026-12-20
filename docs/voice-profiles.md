@@ -41,8 +41,8 @@ Voice profiles are off on a new server and stay off after an upgrade. An admin t
 profiles.
 
 - **Turning on** needs the address of your published retention policy (see [the first template](#template-1-retention-and-destruction-policy)),
-  and every box in the operator checklist ticked. Both are logged. On Postgres it also needs the key folder to be set,
-  or the switch refuses with `voice_keys_missing` (HTTP 409).
+  and every box in the operator checklist ticked. Both are logged. On Postgres it also needs an S3 bucket or a key folder
+  (see [Where the keys are](#where-the-keys-are)), or the switch refuses with `voice_keys_missing` (HTTP 409).
 - **Changing the policy address while on** makes everyone sign the consent again. A profile whose consent named the old
   address stops matching, and phones stop using their copy, until the person signs and makes the profile again. The admin
   ticks the checklist again to save the new address and sees a count of the people affected first.
@@ -57,13 +57,26 @@ profiles.
 ## Where the keys are
 
 Prints are encrypted with ASP.NET Core data protection, using their own key ring, kept apart from the sign-in keys. The
-ring is a folder. It is never the database, on either provider.
+ring is in a folder or an S3 bucket. It is never the database, on either provider.
 
-- If `SCRIBEWORKS_VOICE_KEYS_DIR` is set, the ring is in that folder. Mount it as a volume.
+- If `SCRIBEWORKS_VOICE_KEYS_DIR` is set, the ring is in that folder. Mount it as a volume. This wins over the bucket.
+- If it is not set and you use Postgres with an S3 audio store (`SCRIBEWORKS_BLOB_S3_CONNECTION`, see
+  [storage.md](storage.md)), the ring is in that bucket under `voice-keys/`, after your connection's `prefix`. There is
+  nothing else to set, and the server needs no lasting disk for it.
 - If it is not set and you use SQLite, the ring is in `voice-prints` inside the existing keys folder, that is
-  `<db-path>-keys/voice-prints`. With the default database path that is under `/data`.
-- If it is not set and you use Postgres, there is no key ring. The switch refuses to turn on, and the admin page says
-  "Set SCRIBEWORKS_VOICE_KEYS_DIR to a mounted folder and restart before you turn voice profiles on."
+  `<db-path>-keys/voice-prints`. With the default database path that is under `/data`. Adding a bucket doesn't move it.
+- On Postgres with neither setting, there is no key ring. The switch refuses to turn on, and the admin page says which
+  settings to choose from. It refuses in the same way when the bucket can't be used, and the server log has the error.
+
+Rules for the bucket:
+
+- **The credentials need to list, read and write under `voice-keys/`.** The server adds a new key about every 90 days and
+  keeps the old ones, because older prints still need them.
+- **Don't let a lifecycle rule expire `voice-keys/`.** A print can't be read once its key is gone.
+- **The keys are stored as they are.** Anyone who can read the bucket can read them, so keep it private and turn on the
+  store's own encryption if it has one. The prints are in the database, so a copy of the bucket alone holds no print, and
+  a copy of the database alone holds no key.
+- **Several instances share the ring** when they use the same bucket and `prefix`.
 
 Rules for the folder:
 
@@ -89,11 +102,13 @@ Rules for the folder:
     scribe-works-voice-keys:
   ```
 
-  Set the variable before anyone makes a profile. Prints made under the default folder can't be read from the new one.
-  Turn the feature off first (which deletes them) when you move the folder.
-- **If the folder is lost**, stored prints can't be read again. Each affected person's page says "The server can't read
-  your voice profile any more, so make it again." Matching skips the print, phones drop their copy, and the admin page
-  shows how many prints can't be read. Turning the switch off deletes the unreadable rows.
+**Moving the ring.** Choose the place before anyone makes a profile. The server doesn't copy keys, so prints made under one
+folder or bucket can't be read from another. Either copy the `key-*.xml` files across while the server is stopped, or turn
+the feature off first, which deletes the prints.
+
+**If the keys are lost**, stored prints can't be read again. Each affected person's page says "The server can't read
+your voice profile any more, so make it again." Matching skips the print, phones drop their copy, and the admin page
+shows how many prints can't be read. Turning the switch off deletes the unreadable rows.
 
 The sign-in keys are a separate ring, described in [database.md](database.md). Stored AI provider keys have their own
 ring too; see [ai-models.md](ai-models.md).
@@ -424,18 +439,17 @@ Fill each heading for your own setting.
 >
 > 1. **Description of the processing.** Voice prints made from a short read-aloud sample, used to label the owner in
 >    their own recordings on [server and phones]. Controller: [name]. Processor, if any: [name]. Systems: [server
->    location], [key folder location].
+>    location], [key folder or bucket location].
 > 2. **Lawful basis and consent.** Explicit consent, given by ticking and typing a full name, recorded with the consent
 >    text version and hash. Basis for any other processing: [basis]. Consent is withdrawn by deleting the profile.
 > 3. **Who is affected.** [number] people who made a profile. Other people whose voices are in their recordings: [groups].
 > 4. **Necessity and proportion.** The purpose is labelling. Alternatives considered: [for example, naming speakers by
 >    hand]. Data kept to the minimum: one print per person, no enrolment audio.
-> 5. **Risks.** [Unauthorised access to prints or keys; loss of the key folder; a wrong match naming the wrong person;
+> 5. **Risks.** [Unauthorised access to prints or keys; loss of the keys; a wrong match naming the wrong person;
 >    keeping prints longer than needed; recordings of people who did not expect it.] Likelihood and severity: [rating].
-> 6. **Measures.** Encryption with a separate key folder backed up apart from the database; with shared matching off,
->    matching only the owner's own print in their own recordings; no print in exports, logs, webhooks, MCP or prompts;
->    retention of [number] months unused; delete on request; audit log; admins see counts only. With shared matching on,
->    see the addendum.
+> 6. **Measures.** Encryption with keys kept apart from the database; with shared matching off, matching only the owner's
+>    own print in their own recordings; no print in exports, logs, webhooks, MCP or prompts; retention of [number] months
+>    unused; delete on request; audit log; admins see counts only. With shared matching on, see the addendum.
 > 7. **Retention and deletion.** As in the retention policy at [address]. Backups purged within [number] days.
 > 8. **Consultation and sign-off.** Consulted: [people]. Reviewed by [name] on [date]. Next review: [date].
 

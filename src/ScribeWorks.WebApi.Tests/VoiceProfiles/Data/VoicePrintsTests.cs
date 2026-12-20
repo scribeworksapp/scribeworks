@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using ScribeWorks.WebApi.Features.Recordings.Blobs;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -10,6 +11,8 @@ namespace ScribeWorks.WebApi.Tests.VoiceProfiles.Data;
 [TestFixture]
 public class VoicePrintsTests
 {
+    private const string UNREACHABLE_BUCKET = "bucket=unused;serviceUrl=http://127.0.0.1:1;accessKey=a;secretKey=b;forcePathStyle=true";
+
     private readonly List<string> _folders = [];
 
     [TearDown]
@@ -153,6 +156,31 @@ public class VoicePrintsTests
 
         prints.IsKeyStoreReady.ShouldBeFalse();
         Should.Throw<InvalidOperationException>(() => prints.Protect(SamplePrint()));
+    }
+
+    // The bucket in these two can't be reached, so a ring that tried it would not be ready.
+    [Test]
+    public void KeyStore_WithTheSettingAndABucket_ShouldUseTheFolder()
+    {
+        var folder = NewFolder();
+        var prints = Build(new(PostgresWithoutSetting()) { [VoicePrints.KEYS_DIR_SETTING] = folder, [BlobStoreSetup.S3_CONNECTION_SETTING] = UNREACHABLE_BUCKET });
+
+        prints.Protect(SamplePrint());
+
+        prints.UsesBucket.ShouldBeFalse();
+        Directory.GetFiles(folder, "key-*.xml").ShouldNotBeEmpty();
+    }
+
+    [Test]
+    public void KeyStore_OnSqliteWithABucket_ShouldStayInTheKeysFolder()
+    {
+        var dbPath = Path.Combine(NewFolder(), "scribe-works.db");
+        var prints = Build(new() { [DataProtectionSetup.DB_PATH_SETTING] = dbPath, [BlobStoreSetup.S3_CONNECTION_SETTING] = UNREACHABLE_BUCKET });
+
+        prints.Protect(SamplePrint());
+
+        prints.UsesBucket.ShouldBeFalse();
+        Directory.GetFiles(Path.Combine(DataProtectionSetup.KeysFolderOf(dbPath), "voice-prints"), "key-*.xml").ShouldNotBeEmpty();
     }
 
     private static float[] SamplePrint() => Enumerable.Range(1, 192).Select(i => (float)Math.Sin(i) / 10f).ToArray();

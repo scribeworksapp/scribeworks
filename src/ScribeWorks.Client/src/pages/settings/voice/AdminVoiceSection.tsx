@@ -4,7 +4,7 @@ import type { AdminVoiceRequest, AdminVoiceView } from '../../../api/voiceProfil
 import { AlertIcon, LockIcon, TrashIcon, UsersIcon } from '../../../components/icons';
 import { AdminSharedCard } from './admin/AdminSharedCard';
 import { ChecklistTicks } from './admin/ChecklistTicks';
-import { KEYS_DIR, KeyBox } from './admin/KeyBox';
+import { KeyBox } from './admin/KeyBox';
 import { KEYS_MISSING, errorCode, errorLine, profileCount } from './admin/adminErrors';
 import { PolicyChangeDialog } from './admin/PolicyChangeDialog';
 import { SwitchPill } from './admin/SwitchPill';
@@ -90,7 +90,7 @@ export function AdminVoiceSection() {
     } catch (caught) {
       if (!mounted.current) return false;
       if (errorCode(caught) === KEYS_MISSING) {
-        // The key folder went away after this page loaded: the reloaded view says so.
+        // The key store went away after this page loaded: the reloaded view says so.
         setDialog(null);
         load();
       } else {
@@ -175,7 +175,7 @@ export function AdminVoiceSection() {
         <KeyBox
           testId="voice-keys-off"
           icon={<LockIcon className="size-3.5" />}
-          title="Voice prints need their own key folder"
+          title="Voice prints need somewhere to keep their keys"
           line={keysOff}
         />
       )}
@@ -184,7 +184,7 @@ export function AdminVoiceSection() {
           testId="voice-unreadable"
           icon={<AlertIcon className="size-3.5" />}
           title={view.unreadableLabel}
-          line={`Check that ${KEYS_DIR} is the same folder on every instance. People with an unreadable print are asked to make it again.`}
+          line={`Check that every instance uses the same S3 bucket or SCRIBEWORKS_VOICE_KEYS_DIR folder. People with an unreadable print are asked to make it again.`}
         />
       )}
 
@@ -259,7 +259,7 @@ export function AdminVoiceSection() {
       {!view.enabled && (
         <p className="text-meta text-ink-muted">
           {keysOff
-            ? 'Turn on stays dimmed while the key folder is missing, even with the link and the three ticks.'
+            ? 'Turn on stays dimmed while the keys have nowhere to go, even with the link and the three ticks.'
             : 'Turn on stays dimmed until the link is filled in and all three are ticked. Turning on is logged with your name, the link and the ticks.'}
         </p>
       )}

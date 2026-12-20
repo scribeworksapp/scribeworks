@@ -186,7 +186,7 @@ test('Admin_WhenUnreadable_ShouldShowTheCountAndTheFix', async ({ mount, page })
   const note = page.getByTestId('voice-unreadable');
   await expect(note).toContainText("2 voice prints can't be read");
   await expect(note).toContainText(
-    'Check that SCRIBEWORKS_VOICE_KEYS_DIR is the same folder on every instance. People with an unreadable print are asked to make it again.',
+    'Check that every instance uses the same S3 bucket or SCRIBEWORKS_VOICE_KEYS_DIR folder. People with an unreadable print are asked to make it again.',
   );
 });
 

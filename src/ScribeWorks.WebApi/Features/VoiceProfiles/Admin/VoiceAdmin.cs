@@ -30,7 +30,9 @@ public sealed class VoiceAdmin(AppDbContext db, ICurrentUser currentUser, VoiceP
 
     private const string WEB_CLIENT = "web";
 
-    private const string KEY_STORE_LABEL = "Set SCRIBEWORKS_VOICE_KEYS_DIR to a mounted folder and restart before you turn voice profiles on.";
+    private const string KEY_STORE_LABEL = "Set SCRIBEWORKS_BLOB_S3_CONNECTION to an S3 bucket, or SCRIBEWORKS_VOICE_KEYS_DIR to a mounted folder, and restart before you turn voice profiles on.";
+
+    private const string BUCKET_LABEL = "The server can't keep them in the SCRIBEWORKS_BLOB_S3_CONNECTION bucket. Check that it can list, read and write under voice-keys/. The server log has the error.";
 
     private static readonly string[] CHECKLIST =
     [
@@ -74,7 +76,7 @@ public sealed class VoiceAdmin(AppDbContext db, ICurrentUser currentUser, VoiceP
             turnedOn,
             ticked,
             keyStoreReady,
-            keyStoreReady ? null : KEY_STORE_LABEL,
+            KeyStoreLabel(keyStoreReady),
             keyStoreReady ? await UnreadableLabelAsync() : null,
             VoiceConsentText.LAW_PAGE,
             await sharedCard.ViewAsync());
@@ -239,6 +241,16 @@ public sealed class VoiceAdmin(AppDbContext db, ICurrentUser currentUser, VoiceP
             1 => "1 voice print can't be read",
             _ => string.Create(CultureInfo.InvariantCulture, $"{unreadable} voice prints can't be read"),
         };
+    }
+
+    private string? KeyStoreLabel(bool ready)
+    {
+        if (ready)
+        {
+            return null;
+        }
+
+        return prints.UsesBucket ? BUCKET_LABEL : KEY_STORE_LABEL;
     }
 
     private static string ProfilesLabel(int count) => count switch
