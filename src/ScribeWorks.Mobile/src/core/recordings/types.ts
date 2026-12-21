@@ -58,6 +58,9 @@ export interface LocalRecording {
   sourceName: string;
   externalId: string;
   title: string;
+  // The title the server had when the phone last looked; absent until then. A row whose title still equals it follows the
+  // server's next rename, and one renamed on the phone does not.
+  serverTitle?: string;
   recordedAt: string;
   durationMs: number;
   audioUri: string | null;

@@ -176,6 +176,9 @@ export interface SharedRecordingRow {
   startedFromLockScreen: boolean;
 }
 
+// What the phone reads of a row of GET /api/recordings?owner=mine.
+export type ServerTitle = Pick<SharedRecordingRow, 'id' | 'title'>;
+
 // GET /api/recordings?owner=others
 export interface SharedRecordingsPage {
   rows: SharedRecordingRow[];
@@ -266,6 +269,8 @@ export interface RecordingsApi {
   me(): Promise<Me>;
   // C1: GET /api/recordings/{id}/summary. A 404 is an ApiFailure of kind client.
   getSummary(serverId: string): Promise<SummaryCard>;
+  // The person's own recordings by their names on the server (SCR-1604).
+  listMine(): Promise<ServerTitle[]>;
   // Recordings other people shared with this person (C7).
   listShared(): Promise<SharedRecordingsPage>;
   // 404 is ApiFailure('client', 404).

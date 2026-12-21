@@ -181,6 +181,15 @@ describe('api', () => {
     expect(JSON.parse(calls[0].init?.body as string)).toEqual(withSpeakers);
   });
 
+  it('listMine asks for owner=mine and reads the names', async () => {
+    const page = golden('recordings/recordings-page.json') as {
+      rows: { id: string; title: string }[];
+    };
+    const { api, calls } = apiWith(() => ({ status: 200, body: page }));
+    expect(await api.listMine()).toEqual(page.rows.map(({ id, title }) => ({ id, title })));
+    expect(calls[0].url).toBe('https://scribe.example.com/api/app/recordings?owner=mine');
+  });
+
   it('listShared asks for owner=others with the bearer', async () => {
     const { api, calls } = apiWith(() => ({
       status: 200,

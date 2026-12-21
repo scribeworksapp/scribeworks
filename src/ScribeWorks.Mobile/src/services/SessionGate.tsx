@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { SignInScreen } from '../screens/signIn/SignInScreen';
 import { liveConnector, serverRowKicker, startLive } from '../live/startLive';
+import { startTitleSync } from '../live/startTitleSync';
 import { onServerSignedOut, refreshMe, refreshMeOnForeground } from '../session/refreshMe';
 import { Banner } from '../theme';
 import { startVoicePrintSync } from '../voice/startVoicePrintSync';
@@ -42,6 +43,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
     // The voice print syncs from here, in the React tree, never from a background task: at start, on each foreground
     // and when the account changes (a profile made or deleted elsewhere).
     const voice = startVoicePrintSync(session, AppState, syncVoicePrint);
+    const titles = startTitleSync(repo, api, AppState);
+    const kickServerRow = serverRowKicker(repo, pipeline);
     const stopLive = startLive(
       session,
       AppState,
@@ -51,12 +54,16 @@ export function SessionGate({ children }: { children: ReactNode }) {
         voice.accountChanged();
       },
       refresh,
-      serverRowKicker(repo, pipeline),
+      (recordingId) => {
+        kickServerRow(recordingId);
+        titles.recordingChanged(recordingId);
+      },
     );
     return () => {
       stopRefresh();
       stopLive();
       voice.stop();
+      titles.stop();
     };
   }, [signedIn, session, api, live, syncVoicePrint, repo, pipeline]);
 

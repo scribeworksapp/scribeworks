@@ -69,6 +69,8 @@ export const migrations: readonly string[] = [
   // Server transcription (SCR-1557): transcribeOn and the server's last word, each as JSON; null = the phone transcribes.
   `ALTER TABLE recordings ADD COLUMN transcribe_on TEXT;
    ALTER TABLE recordings ADD COLUMN server_run TEXT;`,
+  // The title the server had when the phone last looked (SCR-1604); null = not looked yet.
+  'ALTER TABLE recordings ADD COLUMN server_title TEXT',
 ];
 
 // One run per database object, so the repo and the vocabulary store can share a database without racing each other.

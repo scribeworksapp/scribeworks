@@ -294,6 +294,7 @@ export function createFakeRecordingsApi(): FakeRecordingsApi {
       if (!card) throw new ApiFailure('client', 404, 'not_found (404)');
       return card;
     },
+    listMine: async () => [],
     listShared: async () => sharedPage,
     getRecording: async (id) => {
       if (id !== sharedRow.id) throw new ApiFailure('client', 404);

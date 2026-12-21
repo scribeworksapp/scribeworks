@@ -55,6 +55,7 @@ interface Row {
   transcription: string | null;
   transcribe_on: string | null;
   server_run: string | null;
+  server_title: string | null;
 }
 
 function toRecording(row: Row): LocalRecording {
@@ -92,6 +93,7 @@ function toRecording(row: Row): LocalRecording {
     rec.transcription = JSON.parse(row.transcription) as TranscriptionRun;
   if (row.transcribe_on !== null) rec.transcribeOn = JSON.parse(row.transcribe_on) as TranscribeOn;
   if (row.server_run !== null) rec.server = JSON.parse(row.server_run) as ServerRun;
+  if (row.server_title !== null) rec.serverTitle = row.server_title;
   return rec;
 }
 
@@ -99,6 +101,7 @@ function toRecording(row: Row): LocalRecording {
 const patchColumns: Record<keyof RecordingPatch, (v: never) => Record<string, SqlValue>> = {
   sourceName: (v: string) => ({ source_name: v }),
   title: (v: string) => ({ title: v }),
+  serverTitle: (v: string | undefined) => ({ server_title: v ?? null }),
   recordedAt: (v: string) => ({ recorded_at: v }),
   durationMs: (v: number) => ({ duration_ms: v }),
   audioUri: (v: string | null) => ({ audio_uri: v ?? null }),
