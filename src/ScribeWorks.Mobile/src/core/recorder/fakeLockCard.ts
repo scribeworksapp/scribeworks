@@ -228,7 +228,11 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
       guard('recoverLiveCopy');
       const existing = stops.find((stop) => stop.id === id);
       if (existing) {
-        if (existing.fileUri.endsWith('.wav') && !movedFiles.has(existing.fileUri)) {
+        if (
+          existing.fileUri.endsWith('.wav') &&
+          copies.has(id) &&
+          !movedFiles.has(existing.fileUri)
+        ) {
           movedFiles.add(existing.fileUri);
           copies.delete(id);
         }
@@ -279,7 +283,7 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
       if (!active || !copy) return;
       copy.durationMs = status.elapsedMs;
       const target = Math.floor(status.elapsedMs / LIVE_STEP_MS) * LIVE_STEP_MS;
-      while (active.readyMs < target) {
+      while (active && active.readyMs < target) {
         active.readyMs += LIVE_STEP_MS;
         const audio = liveAudio() as LiveAudio;
         liveListeners.forEach((listener) => listener({ ...audio }));
@@ -293,6 +297,10 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
       endedListeners.forEach((listener) => listener({ ...ended }));
     },
     kill() {
+      statusListeners.clear();
+      stoppedListeners.clear();
+      liveListeners.clear();
+      endedListeners.clear();
       active = null;
       status = { ...idle };
       marks = [];
