@@ -3,10 +3,12 @@ import Foundation
 /// Where the readable copy is on the recording's timeline. Pure: the caller passes monotonic readings in seconds
 /// (`ProcessInfo.systemUptime`). Sample n is at n / 16 ms.
 ///
-/// The main recording's position is the recorded time of the earlier stretches plus the time since the main recorder
-/// was running in this one. At the first sample of a stretch (and after the queue was started again) the copy is
-/// brought to that position: zeros when it is behind, samples dropped when it is ahead. In between it only counts
-/// samples, so a slow microphone clock moves the copy and the m4a alike.
+/// Two kinds of time. In between, the copy only counts samples, so a slow microphone clock moves the copy and the m4a
+/// alike. At the first sample of a stretch (the start, after a resume, after the queue was started again) the copy
+/// is not lined up with the phone's clock over the whole recording: it compares where the last buffer ended on the
+/// recorded timeline with where this one starts, and fills only that difference with zeros, or drops that many
+/// samples when it is negative. The recorded timeline is the recorded time of the earlier stretches plus the time since
+/// the main recorder was running in this one.
 struct LiveCopyClock {
   static let samplesPerMs = 16
   static let readyStepMs = 30_000
@@ -21,6 +23,7 @@ struct LiveCopyClock {
   private(set) var samples = 0
   private var stretchStart: TimeInterval?
   private var recordedBeforeMs = 0
+  private var lastEndMs = 0.0
   private var awaitingFirst = false
   private var dropRemaining = 0
   private var announcedReadyMs = 0
@@ -45,7 +48,7 @@ struct LiveCopyClock {
     dropRemaining = 0
   }
 
-  /// The queue was started again: bring the copy to the recorded position at its first sample.
+  /// The queue was started again: the first sample from now is placed against where the last buffer ended.
   mutating func realign() {
     guard stretchStart != nil else { return }
     awaitingFirst = true
@@ -55,21 +58,22 @@ struct LiveCopyClock {
   /// says; the real samples that are kept are counted here.
   mutating func place(sampleCount: Int, firstSampleAt: TimeInterval) -> Placement {
     guard let start = stretchStart else { return Placement(zeros: 0, skip: sampleCount) }
+    let firstMs = Double(recordedBeforeMs) + (firstSampleAt - start) * 1000
     var zeros = 0
     if awaitingFirst {
       awaitingFirst = false
-      let sinceRunningMs = max(0, Int(((firstSampleAt - start) * 1000).rounded()))
-      let behind = (recordedBeforeMs + sinceRunningMs) * Self.samplesPerMs - samples
-      if behind > 0 {
-        zeros = behind
+      let gapMs = Int((firstMs - lastEndMs).rounded())
+      if gapMs > 0 {
+        zeros = gapMs * Self.samplesPerMs
         samples += zeros
       } else {
-        dropRemaining = -behind
+        dropRemaining = -gapMs * Self.samplesPerMs
       }
     }
     let skip = min(dropRemaining, sampleCount)
     dropRemaining -= skip
     samples += sampleCount - skip
+    lastEndMs = firstMs + Double(sampleCount) / Double(Self.samplesPerMs)
     return Placement(zeros: zeros, skip: skip)
   }
 

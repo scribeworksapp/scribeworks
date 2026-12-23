@@ -11,6 +11,7 @@ import XCTest
 ///   of `place` at the first sample of each stretch
 /// - testAPauseBeforeTheFirstSampleKeepsTheRecordedTime: `pause` counts a stretch that had no sample
 /// - testABufferOutsideAStretchIsDropped: the `guard let start = stretchStart` in `place`
+/// - testAPauseWhileTheMicrophoneIsStillStarting... and testASlowMicrophoneClock...: the gap against `lastEndMs` in `place`
 /// - testReadyMsOnlyGrowsInStepsOf30Seconds: `readyMs` and `newReadyMs`
 /// - testDriftIsMoreThan500Ms: the limit
 /// - the loudness tests: the `inARow` counter and the thresholds of `closeWindow`
@@ -32,12 +33,13 @@ final class LiveCopyClockTests: XCTestCase {
     XCTAssertEqual(clock.durationMs, 450)
   }
 
-  func testAFirstSampleBeforeTheRecorderRanIsNotAGapAndOnlyTheFirstOneIsPlaced() {
+  func testSamplesTakenBeforeTheRecorderRanAreDroppedNotFilled() {
     var clock = LiveCopyClock()
     clock.segmentBegan(runningAt: 100)
-    XCTAssertEqual(clock.place(sampleCount: bufferSamples, firstSampleAt: 99.9).zeros, 0)
-    XCTAssertEqual(clock.place(sampleCount: bufferSamples, firstSampleAt: 105).zeros, 0)
-    XCTAssertEqual(clock.durationMs, 200)
+    XCTAssertEqual(
+      clock.place(sampleCount: bufferSamples, firstSampleAt: 99.9), LiveCopyClock.Placement(zeros: 0, skip: 1_600))
+    XCTAssertEqual(clock.place(sampleCount: bufferSamples, firstSampleAt: 100.0).zeros, 0)
+    XCTAssertEqual(clock.durationMs, 100)
   }
 
   func testABufferOutsideAStretchIsDropped() {
@@ -81,23 +83,22 @@ final class LiveCopyClockTests: XCTestCase {
   }
 
   /// A stretch of 1 s of the main recording, then a short pause, 20 times. The copy loses `lossMs` of each stretch's
-  /// end (behind) or keeps `lossMs` too much (ahead, negative). Its first sample of each stretch must land at the
-  /// recorded position, within 300 ms and in fact exactly.
+  /// end (behind) or keeps `lossMs` too much (ahead, negative). The first kept sample of each stretch must land at the
+  /// recorded position, within 300 ms and in fact exactly, however many pauses came before.
   private func twentyPauses(lossMs: Int) {
     var clock = LiveCopyClock()
     var uptime = 100.0
     var recordedMs = 0
     for stretch in 0..<20 {
       clock.segmentBegan(runningAt: uptime)
-      let firstSampleAt = uptime + 0.05
       let expectedStartMs = recordedMs + 50
-      let placement = clock.place(sampleCount: bufferSamples, firstSampleAt: firstSampleAt)
-      let startedAtMs = clock.durationMs - (bufferSamples - placement.skip) / LiveCopyClock.samplesPerMs
-      XCTAssertLessThanOrEqual(abs(startedAtMs - expectedStartMs), 300, "stretch \(stretch)")
+      let placement = clock.place(sampleCount: bufferSamples, firstSampleAt: uptime + 0.05)
+      let keptStartMs = clock.durationMs - (bufferSamples - placement.skip) / LiveCopyClock.samplesPerMs
+      XCTAssertLessThanOrEqual(abs(keptStartMs - expectedStartMs), 300, "stretch \(stretch)")
+      XCTAssertEqual(keptStartMs, expectedStartMs + placement.skip / LiveCopyClock.samplesPerMs, "stretch \(stretch)")
       XCTAssertEqual(clock.durationMs, expectedStartMs + 100, "stretch \(stretch) is exactly on position")
-      // The rest of the stretch: from 150 ms to 1000 ms, less or plus what the copy gets wrong at the end.
-      let restMs = 850 - lossMs
-      feed(&clock, samples: restMs * LiveCopyClock.samplesPerMs)
+      // The rest of the stretch, from 150 ms to 1000 ms, less or plus what the copy gets wrong at its end.
+      _ = clock.place(sampleCount: (850 - lossMs) * LiveCopyClock.samplesPerMs, firstSampleAt: uptime + 0.15)
       clock.pause(at: uptime + 1.0)
       recordedMs += 1_000
       uptime += 1.0 + 0.04
@@ -121,6 +122,41 @@ final class LiveCopyClockTests: XCTestCase {
     let placement = clock.place(sampleCount: bufferSamples, firstSampleAt: 20)
     XCTAssertEqual(placement.zeros, 2_500 * LiveCopyClock.samplesPerMs)
     XCTAssertEqual(clock.durationMs, 2_600)
+  }
+
+  func testAPauseWhileTheMicrophoneIsStillStartingStaysWithin300Ms() {
+    var clock = LiveCopyClock()
+    clock.segmentBegan(runningAt: 100)
+    clock.pause(at: 100.4)
+    clock.segmentBegan(runningAt: 101.0)
+    _ = clock.place(sampleCount: bufferSamples, firstSampleAt: 101.1)
+    // The main file is at 400 ms from the first stretch and 100 ms into the second.
+    XCTAssertEqual(clock.durationMs, 600)
+  }
+
+  /// The microphone clock is 0.01% slow: a 1 s buffer takes 1.0001 s of the phone's clock. Two stretches of 1.5 hours
+  /// with a pause between add up to a second of that difference. It is not filled at the pause: the copy gets only the
+  /// time between the main recorder running again and its first sample.
+  func testASlowMicrophoneClockOverThreeHoursWithAPauseIsNotDriftAndAddsNoZerosForTheDifference() {
+    var clock = LiveCopyClock()
+    let buffers = 5_400
+    let slowSecond = 1.0001
+    clock.segmentBegan(runningAt: 0)
+    for index in 0..<buffers {
+      _ = clock.place(sampleCount: 16_000, firstSampleAt: Double(index) * slowSecond)
+    }
+    clock.pause(at: Double(buffers) * slowSecond)
+    clock.segmentBegan(runningAt: 6_000)
+    let resumed = clock.place(sampleCount: 16_000, firstSampleAt: 6_000.1)
+    XCTAssertEqual(resumed.zeros, 1_600, "the 100 ms between running and the first sample, not the 540 ms of the slow clock")
+    XCTAssertEqual(resumed.skip, 0)
+    for index in 1..<buffers {
+      _ = clock.place(sampleCount: 16_000, firstSampleAt: 6_000.1 + Double(index) * slowSecond)
+    }
+    // The main file holds the same audio, by the same clock: both stretches and the 100 ms before the first sample.
+    let mainFileMs = 2 * buffers * 1_000 + 100
+    XCTAssertEqual(clock.durationMs, mainFileMs)
+    XCTAssertFalse(LiveCopyClock.drifted(copyMs: clock.durationMs, fileMs: mainFileMs))
   }
 
   func testTheQueueStartedAgainIsBroughtToThePositionAtItsFirstSample() {
