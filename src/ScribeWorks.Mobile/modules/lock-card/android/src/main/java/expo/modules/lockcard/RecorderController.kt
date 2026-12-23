@@ -1,6 +1,8 @@
 package expo.modules.lockcard
 
 import android.content.Context
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
@@ -8,11 +10,14 @@ import expo.modules.lockcard.watch.WatchLink
 import java.io.File
 import java.util.TimeZone
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /** Receives the recorder's events. The module registers itself while it exists; the service works without one. */
 interface RecorderListener {
   fun onStatus(status: Map<String, Any?>)
   fun onStopped(stop: PendingStop)
+  fun onLiveAudio(audio: LiveAudioInfo)
+  fun onLiveAudioEnded(id: String, reason: String)
 }
 
 /**
@@ -27,6 +32,11 @@ object RecorderController {
   private var recorder: MediaRecorder? = null
   private var file: File? = null
   private val slot = HandshakeSlot()
+  private var liveCopy: LiveCopy? = null
+  private var copyMeta: LiveCopyMeta? = null
+
+  /** Recordings whose copy is still closing: their pending stop stays out of [pendingStops] until `drifted` is told. */
+  private val closing: MutableSet<String> = ConcurrentHashMap.newKeySet<String>()
 
   private fun now() = SystemClock.elapsedRealtime()
 
@@ -82,6 +92,7 @@ object RecorderController {
     val dir = File(context.filesDir, "recordings").also { it.mkdirs() }
     val target = File(dir, "$id.m4a")
     var rec: MediaRecorder? = null
+    var runningAt = 0L
     try {
       rec = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
       rec.setAudioSource(MediaRecorder.AudioSource.MIC)
@@ -93,6 +104,7 @@ object RecorderController {
       rec.setOutputFile(target.absolutePath)
       rec.prepare()
       rec.start()
+      runningAt = now()
       recorder = rec
       file = target
       slot.complete()
@@ -102,13 +114,48 @@ object RecorderController {
       target.delete()
       throw e
     }
+    startCopy(context, id, rec, runningAt)
     emitStatus()
     true
   }
 
+  /**
+   * Starts the readable copy. Nothing in here may reach the recording: a failure is swallowed, the copy just isn't there.
+   * Called with the recorder already running; the microphone is opened on the copy's own thread.
+   */
+  private fun startCopy(context: Context, id: String, rec: MediaRecorder?, runningAt: Long) {
+    try {
+      val meta = copyMeta ?: return
+      if (Build.VERSION.SDK_INT < 29 || rec == null) return
+      if (!LiveCopyPrefs.enabled(context)) return
+      val root = context.filesDir
+      if (!LiveCopyClock.enoughToStart(root.usableSpace)) return
+      val copy = LiveCopy(
+        id = id,
+        meta = meta,
+        root = root,
+        openMic = { AudioRecordMic.open()?.let { AudioRecordMic(it) } },
+        mainSilenced = { mainSilenced(rec) },
+        now = { now() },
+        freeBytes = { root.usableSpace },
+        onReady = { listener?.onLiveAudio(it) },
+        onEnded = { copyId, reason -> listener?.onLiveAudioEnded(copyId, reason) },
+      )
+      copy.start(runningAt)
+      liveCopy = copy
+    } catch (_: Throwable) {
+      liveCopy = null
+    }
+  }
+
+  private fun mainSilenced(rec: MediaRecorder): Boolean? =
+    if (Build.VERSION.SDK_INT < 29) null else runCatching { rec.activeRecordingConfiguration?.isClientSilenced }.getOrNull()
+
   private fun reserveLocked(from: StartedFrom) {
     val wall = System.currentTimeMillis()
-    state.start(UUID.randomUUID().toString(), now(), wall, TimeZone.getDefault().getOffset(wall) / 60_000, from)
+    val offset = TimeZone.getDefault().getOffset(wall) / 60_000
+    copyMeta = LiveCopyMeta(wall, offset, from)
+    state.start(UUID.randomUUID().toString(), now(), wall, offset, from)
   }
 
   // The four actions take an optional expectedId (a watch command's recording id). When set, it must equal the running
@@ -120,7 +167,9 @@ object RecorderController {
       if (!state.matches(expectedId)) return@synchronized false
       if (state.phase != Phase.RECORDING) return@synchronized false
       rec.pause()
-      state.pause(now())
+      val at = now()
+      state.pause(at)
+      runCatching { liveCopy?.pause(at) }
       changed(context)
       true
     }
@@ -133,7 +182,9 @@ object RecorderController {
       if (!state.matches(expectedId)) return@synchronized false
       if (state.phase != Phase.PAUSED) return@synchronized false
       rec.resume()
-      state.resume(now())
+      val at = now()
+      state.resume(at)
+      runCatching { liveCopy?.resume(at) }
       changed(context)
       true
     }
@@ -147,15 +198,22 @@ object RecorderController {
   /** Stops, saves the PendingStop, then emits onStopped, onStatus idle and hands the card on (C7 seam). Null when idle. */
   fun stop(context: Context, expectedId: String? = null): PendingStop? {
     val stop: PendingStop
+    val copy: LiveCopy?
+    val target: File
     synchronized(lock) {
       val rec = recorder ?: return null
       if (!state.matches(expectedId)) return null
-      val target = checkNotNull(file)
+      target = checkNotNull(file)
+      copy = liveCopy
+      liveCopy = null
+      if (copy != null) closing.add(copy.id)
       finishRecorder(rec)
+      runCatching { copy?.stop() }
       stop = state.stop(now(), "file://${target.absolutePath}") { PendingStops.append(context, it) }
       recorder = null
       file = null
     }
+    if (copy != null) settleCopy(context, copy, target)
     listener?.onStopped(stop)
     emitStatus()
     RecorderService.instance?.afterStop() ?: RecorderService.cancelCard(context)
@@ -163,9 +221,67 @@ object RecorderController {
     return stop
   }
 
+  /**
+   * Waits at most 300 ms for the copy's last buffer, outside the lock (`getStatus` is synchronous), then compares its
+   * length with the finished m4a's own. A copy that did not close in time, or whose m4a can't be measured, drifted.
+   * The pending stop is held back until this is done, so `drifted` reaches JS before `onStopped`.
+   */
+  private fun settleCopy(context: Context, copy: LiveCopy, target: File) {
+    try {
+      val closed = copy.awaitClosed(CLOSE_WAIT_MS)
+      if (copy.over) return
+      if (LiveCopyClock.drifted(closed, copy.lengthMs, m4aDurationMs(target))) {
+        copy.discard()
+        LiveCopyFiles.remove(context.filesDir, copy.id)
+        listener?.onLiveAudioEnded(copy.id, "drifted")
+      }
+    } catch (_: Throwable) {
+      runCatching { copy.discard() }
+    } finally {
+      closing.remove(copy.id)
+    }
+  }
+
+  private fun m4aDurationMs(file: File): Long? = runCatching {
+    val extractor = MediaExtractor()
+    try {
+      extractor.setDataSource(file.absolutePath)
+      (0 until extractor.trackCount)
+        .map { extractor.getTrackFormat(it) }
+        .firstOrNull { it.containsKey(MediaFormat.KEY_DURATION) }
+        ?.getLong(MediaFormat.KEY_DURATION)?.div(1000)
+    } finally {
+      extractor.release()
+    }
+  }.getOrNull()
+
+  /** The pending stops JS may see: a stop whose copy is still closing waits until its end is known. */
+  fun pendingStops(context: Context): List<PendingStop> = PendingStops.list(context).filter { it.id !in closing }
+
+  fun liveAudio(): LiveAudioInfo? = synchronized(lock) { liveCopy?.audio() }
+
+  fun liveCopies(context: Context): List<LiveCopyInfo> = LiveCopyFiles.list(context.filesDir, LiveCopy.writing())
+
+  /** Removes a copy, also one that is still closing: it is asked to stop and given a moment to let go of its file. */
+  fun removeLiveCopy(context: Context, id: String) {
+    LiveCopy.writing(id)?.let {
+      it.discard()
+      it.awaitClosed(REMOVE_WAIT_MS)
+    }
+    LiveCopyFiles.remove(context.filesDir, id)
+  }
+
+  fun recoverLiveCopy(context: Context, id: String) {
+    LiveCopyFiles.recover(context.filesDir, id, PendingStops.file(context), LiveCopy.writing())
+  }
+
   /** Stops, deletes the file, writes no pending stop and removes the card. Never calls afterStop(). */
   fun discard(context: Context) {
+    val copy: LiveCopy?
     synchronized(lock) {
+      copy = liveCopy
+      liveCopy = null
+      runCatching { copy?.discard() }
       slot.fail(IllegalStateException("The recording was discarded before it started"))
       val rec = recorder
       if (rec != null) finishRecorder(rec)
@@ -173,6 +289,11 @@ object RecorderController {
       recorder = null
       file = null
       state.discard()
+    }
+    // The copy is gone from the list before idle is reported.
+    if (copy != null) {
+      runCatching { copy.awaitClosed(CLOSE_WAIT_MS) }
+      runCatching { LiveCopyFiles.remove(context.filesDir, copy.id) }
     }
     emitStatus()
     RecorderService.instance?.dismiss() ?: RecorderService.cancelCard(context)
@@ -197,6 +318,9 @@ object RecorderController {
     // The watches get every status, with or without a JS listener.
     WatchLink.onStatus(status)
   }
+
+  private const val CLOSE_WAIT_MS = 300L
+  private const val REMOVE_WAIT_MS = 1_000L
 
   fun cardState(): CardState? = synchronized(lock) { state.card(now()) }
 
