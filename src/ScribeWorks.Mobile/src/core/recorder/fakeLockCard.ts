@@ -1,4 +1,8 @@
 import type {
+  LiveAudio,
+  LiveAudioEnd,
+  LiveAudioEnded,
+  LiveCopy,
   LockCardNative,
   LockStartStatus,
   PendingStop,
@@ -6,7 +10,7 @@ import type {
   StartedFrom,
 } from '../../../modules/lock-card';
 
-type Method = Exclude<keyof LockCardNative, 'addListener' | 'getStatus'>;
+type Method = Exclude<keyof LockCardNative, 'addListener' | 'getStatus' | 'getLiveAudio'>;
 
 export interface FakeLockCard extends LockCardNative {
   // Simulates a Stop pressed on the lock-screen card: the same path as stop(), without the call.
@@ -16,13 +20,23 @@ export interface FakeLockCard extends LockCardNative {
   // Sets what lockStartStatus() returns.
   setLockStart(status: LockStartStatus): void;
   setMeteringDb(db: number): void;
-  // Adds recorded time while recording.
+  // Adds recorded time while recording, and sends one onLiveAudio for each full 30 s of it that the copy passes.
   advance(ms: number): void;
+  // The copy stops early: onLiveAudioEnded, no live audio, the copy gone. The recording carries on.
+  endLiveCopy(reason: LiveAudioEnd): void;
+  // The process dies: idle, no pending stop, no events. A copy being written stays in liveCopies().
+  kill(): void;
+  // The next recoverLiveCopy for the id appends the pending stop and stops before moving the file.
+  killDuringRecover(id: string): void;
+  // The file:// URIs of the .wav files that recoverLiveCopy has moved into place.
+  readonly movedFiles: ReadonlySet<string>;
   // The next call to this method rejects with the error, once.
   failNext(method: Method, error: Error): void;
 }
 
 const MAX_BOOKMARKS = 1000;
+const LIVE_STEP_MS = 30_000;
+const WAV_HEADER_BYTES = 44;
 const idle: RecorderStatus = {
   phase: 'idle',
   id: null,
@@ -46,10 +60,17 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
     tileAdded: false,
     recordEntry: false,
   };
+  let liveEnabled = false;
+  let active: { id: string; readyMs: number } | null = null;
+  const copies = new Map<string, LiveCopy & { startedAtMs: number; startedFrom: StartedFrom }>();
+  const killedDuringRecover = new Set<string>();
+  const movedFiles = new Set<string>();
   const stops: PendingStop[] = [];
   const failures = new Map<Method, Error>();
   const statusListeners = new Set<(status: RecorderStatus) => void>();
   const stoppedListeners = new Set<(stop: PendingStop) => void>();
+  const liveListeners = new Set<(audio: LiveAudio) => void>();
+  const endedListeners = new Set<(ended: LiveAudioEnded) => void>();
 
   const guard = (method: Method) => {
     const error = failures.get(method);
@@ -58,6 +79,13 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
       throw error;
     }
   };
+  const liveAudio = (): LiveAudio | null =>
+    active && {
+      id: active.id,
+      uri: `file:///documents/live/${active.id}.wav`,
+      dataOffset: WAV_HEADER_BYTES,
+      readyMs: active.readyMs,
+    };
   const emitStatus = () => {
     const snapshot = { ...status };
     statusListeners.forEach((listener) => listener(snapshot));
@@ -73,6 +101,7 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
       startedFrom,
     };
     stops.push(stop);
+    active = null;
     status = { ...idle };
     marks = [];
     stoppedListeners.forEach((listener) => listener(stop));
@@ -95,6 +124,10 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
       meteringDb,
       bookmarkCount: 0,
     };
+    if (liveEnabled) {
+      active = { id: status.id as string, readyMs: 0 };
+      copies.set(active.id, { id: active.id, durationMs: 0, startedAtMs, startedFrom: from });
+    }
     emitStatus();
     return { ...status };
   };
@@ -156,6 +189,8 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
     async discard() {
       guard('discard');
       requireActive('discard');
+      copies.delete(status.id as string);
+      active = null;
       status = { ...idle };
       marks = [];
       emitStatus();
@@ -174,8 +209,58 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
       guard('cardsEnabled');
       return true;
     },
-    addListener(event: 'onStatus' | 'onStopped', listener: never) {
-      const set = (event === 'onStatus' ? statusListeners : stoppedListeners) as Set<unknown>;
+    async setLiveCopyEnabled(enabled) {
+      guard('setLiveCopyEnabled');
+      liveEnabled = enabled;
+    },
+    getLiveAudio: liveAudio,
+    async liveCopies() {
+      guard('liveCopies');
+      return [...copies.values()]
+        .filter((copy) => copy.id !== active?.id)
+        .map(({ id, durationMs }) => ({ id, durationMs }));
+    },
+    async removeLiveCopy(id) {
+      guard('removeLiveCopy');
+      if (id !== active?.id) copies.delete(id);
+    },
+    async recoverLiveCopy(id) {
+      guard('recoverLiveCopy');
+      const existing = stops.find((stop) => stop.id === id);
+      if (existing) {
+        if (existing.fileUri.endsWith('.wav') && !movedFiles.has(existing.fileUri)) {
+          movedFiles.add(existing.fileUri);
+          copies.delete(id);
+        }
+        return;
+      }
+      const copy = copies.get(id);
+      if (!copy || id === active?.id) return;
+      const fileUri = `file:///documents/recordings/${id}.wav`;
+      stops.push({
+        id,
+        fileUri,
+        durationMs: Math.max(1, copy.durationMs),
+        startedAtMs: copy.startedAtMs,
+        utcOffsetMinutes: 0,
+        bookmarksMs: [],
+        startedFrom: copy.startedFrom,
+      });
+      if (killedDuringRecover.delete(id)) return;
+      movedFiles.add(fileUri);
+      copies.delete(id);
+    },
+    addListener(
+      event: 'onStatus' | 'onStopped' | 'onLiveAudio' | 'onLiveAudioEnded',
+      listener: never,
+    ) {
+      const sets = {
+        onStatus: statusListeners,
+        onStopped: stoppedListeners,
+        onLiveAudio: liveListeners,
+        onLiveAudioEnded: endedListeners,
+      };
+      const set = sets[event] as Set<unknown>;
       set.add(listener);
       return { remove: () => void set.delete(listener) };
     },
@@ -188,8 +273,34 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
       if (status.phase === 'recording') status = { ...status, meteringDb: db };
     },
     advance(ms) {
-      if (status.phase === 'recording') status = { ...status, elapsedMs: status.elapsedMs + ms };
+      if (status.phase !== 'recording') return;
+      status = { ...status, elapsedMs: status.elapsedMs + ms };
+      const copy = active && copies.get(active.id);
+      if (!active || !copy) return;
+      copy.durationMs = status.elapsedMs;
+      const target = Math.floor(status.elapsedMs / LIVE_STEP_MS) * LIVE_STEP_MS;
+      while (active.readyMs < target) {
+        active.readyMs += LIVE_STEP_MS;
+        const audio = liveAudio() as LiveAudio;
+        liveListeners.forEach((listener) => listener({ ...audio }));
+      }
     },
+    endLiveCopy(reason) {
+      if (!active) return;
+      const ended = { id: active.id, reason };
+      copies.delete(active.id);
+      active = null;
+      endedListeners.forEach((listener) => listener({ ...ended }));
+    },
+    kill() {
+      active = null;
+      status = { ...idle };
+      marks = [];
+    },
+    killDuringRecover(id) {
+      killedDuringRecover.add(id);
+    },
+    movedFiles,
     failNext(method, error) {
       failures.set(method, error);
     },

@@ -35,7 +35,7 @@ class LockCardModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("LockCard")
 
-    Events("onStatus", "onStopped")
+    Events("onStatus", "onStopped", "onLiveAudio", "onLiveAudioEnded")
 
     OnCreate { RecorderController.listener = listener }
 
@@ -72,6 +72,13 @@ class LockCardModule : Module() {
     AsyncFunction("discard") { RecorderController.discard(context) }
 
     Function("getStatus") { RecorderController.status() }
+
+    // TODO: the real readable copy replaces these.
+    AsyncFunction("setLiveCopyEnabled") { _: Boolean -> }
+    Function("getLiveAudio") { null as Map<String, Any?>? }
+    AsyncFunction("liveCopies") { emptyList<Map<String, Any?>>() }
+    AsyncFunction("removeLiveCopy") { _: String -> }
+    AsyncFunction("recoverLiveCopy") { _: String -> }
 
     AsyncFunction("pendingStops") { PendingStops.list(context).map { it.toMap() } }
 
