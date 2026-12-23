@@ -772,18 +772,18 @@ describe('nativeMicSource: the readable copy', () => {
   }
 
   it('Drain_WhenKilledBeforeTheLengthCheck_ClearsTheHeadStartBeforeTheRowExists', async () => {
-    let headStarts: ReturnType<typeof setup>['headStarts'] | undefined;
+    const seen: { headStarts?: ReturnType<typeof setup>['headStarts'] } = {};
     const base = createMemoryRepo();
     const clearedWhenAdded: string[][] = [];
     const repo: RecordingsRepo = {
       ...base,
       add: (input) => {
-        clearedWhenAdded.push([...(headStarts?.clears ?? [])]);
+        clearedWhenAdded.push([...(seen.headStarts?.clears ?? [])]);
         return base.add(input);
       },
     };
     const t = setup({ repo });
-    headStarts = t.headStarts;
+    seen.headStarts = t.headStarts;
     await t.lockCard.setLiveCopyEnabled(true);
     t.lockCard.kill();
     const stop = await stopUnseen(t.lockCard);
