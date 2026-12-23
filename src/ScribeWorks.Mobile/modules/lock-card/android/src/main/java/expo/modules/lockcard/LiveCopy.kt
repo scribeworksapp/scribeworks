@@ -235,7 +235,7 @@ class LiveCopy(
   private fun loop(mic: MicInput, out: RandomAccessFile): String? {
     val samples = ShortArray(CHUNK)
     val bytes = ByteBuffer.allocate(CHUNK * 2).order(ByteOrder.LITTLE_ENDIAN)
-    val watching = mic.watchSilence {
+    mic.watchSilence {
       silenceHint = true
       LockSupport.unpark(worker)
     }
@@ -244,8 +244,8 @@ class LiveCopy(
     var micStartedAt = 0L
     var lastCheckAt: Long? = null
     var announced = 0L
-    var lastReadEndAt = 0L
-    var lastReadSamples = 0
+    var runSeg = segment
+    var lastPositionMs = 0L
     var skip = 0L
     while (!stopped) {
       val s = segment
@@ -266,9 +266,15 @@ class LiveCopy(
         micStartedAt = now()
         micOn = true
         seq = s.seq
-        writeZeros(out, LiveCopyClock.zerosBefore(s, micStartedAt, written))
-        skip = if (s.seq == 0) 0 else
-          LiveCopyClock.dropAfterRestart(s, micStartedAt, written, LiveCopyClock.overshootSamples(s.pausedAt, lastReadEndAt, lastReadSamples))
+        runSeg = s
+        val gap = LiveCopyClock.gapSamples(s, micStartedAt, lastPositionMs)
+        if (gap > 0) {
+          writeZeros(out, gap)
+          skip = 0
+        } else {
+          skip = -gap
+        }
+        lastPositionMs = LiveCopyClock.recordedAt(s, micStartedAt)
       }
       val n = mic.read(samples)
       if (n < 0) return "failed"
@@ -276,8 +282,7 @@ class LiveCopy(
         LockSupport.parkNanos(this, IDLE_NANOS)
         continue
       }
-      lastReadEndAt = now()
-      lastReadSamples = n
+      lastPositionMs = LiveCopyClock.recordedAt(runSeg, now())
       val from = minOf(skip, n.toLong()).toInt()
       skip -= from
       if (n > from) {
@@ -293,10 +298,10 @@ class LiveCopy(
         ready = step
         runCatching { onReady(info()) }
       }
-      val at = lastReadEndAt
+      val at = now()
       val hinted = silenceHint
       silenceHint = false
-      if (hinted || LiveCopyClock.silenceCheckDue(at, micStartedAt, lastCheckAt, periodic = !watching)) {
+      if (hinted || LiveCopyClock.silenceCheckDue(at, micStartedAt, lastCheckAt)) {
         lastCheckAt = at
         if (LiveCopyClock.silencedDiffer(runCatching { mainSilenced() }.getOrNull(), mic.silenced())) return "silent"
       }

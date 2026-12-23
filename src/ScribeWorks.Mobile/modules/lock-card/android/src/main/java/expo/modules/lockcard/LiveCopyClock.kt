@@ -2,7 +2,6 @@ package expo.modules.lockcard
 
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 
 const val COPY_SAMPLES_PER_MS = 16L
 
@@ -11,19 +10,12 @@ const val COPY_SAMPLES_PER_MS = 16L
  * taken right after `rec.start()` and `rec.resume()` returned; `mainBeforeMs` is the recorded time of the segments
  * before this one, so pauses are not in it. Immutable: the controller publishes a new one for each change.
  */
-data class CopySegment(
-  val seq: Int,
-  val running: Boolean,
-  val startedAt: Long,
-  val mainBeforeMs: Long,
-  /** When the latest pause began; 0 before the first. */
-  val pausedAt: Long = 0,
-)
+data class CopySegment(val seq: Int, val running: Boolean, val startedAt: Long, val mainBeforeMs: Long)
 
 /**
  * Pure rules for the readable copy. The copy's position is its sample count: inside a segment nothing corrects it, so a
- * microphone clock that is a little off moves the copy and the m4a alike. Only the start of a segment is aligned, by
- * writing zeros for the time between the recorder running and the copy's first sample. The recorder's own `elapsedMs`
+ * microphone clock that is a little off moves the copy and the m4a alike. Only the gap at the start of a segment is
+ * filled, or the overshoot of a read past a pause dropped, in the phone's recorded time. The recorder's own `elapsedMs`
  * is not used anywhere: its clock starts when the recording is reserved, up to seconds before the m4a does.
  */
 object LiveCopyClock {
@@ -38,32 +30,22 @@ object LiveCopyClock {
 
   fun pause(segment: CopySegment, at: Long): CopySegment =
     if (!segment.running) segment
-    else CopySegment(segment.seq + 1, false, at, segment.mainBeforeMs + max(0L, at - segment.startedAt), at)
+    else CopySegment(segment.seq + 1, false, at, segment.mainBeforeMs + max(0L, at - segment.startedAt))
 
   fun resume(segment: CopySegment, at: Long): CopySegment =
-    if (segment.running) segment else CopySegment(segment.seq + 1, true, at, segment.mainBeforeMs, segment.pausedAt)
+    if (segment.running) segment else CopySegment(segment.seq + 1, true, at, segment.mainBeforeMs)
 
-  /** Zero samples to write before the first real sample of a running segment, which was captured at [firstSampleAt]. */
-  fun zerosBefore(segment: CopySegment, firstSampleAt: Long, written: Long): Long {
-    val positionMs = segment.mainBeforeMs + max(0L, firstSampleAt - segment.startedAt)
-    return max(0L, positionMs * COPY_SAMPLES_PER_MS - written)
-  }
+  /** The recorded time at [at] within [segment]: pauses are not in it. */
+  fun recordedAt(segment: CopySegment, at: Long): Long = segment.mainBeforeMs + max(0L, at - segment.startedAt)
 
   /**
-   * The samples the last read before a pause carried from after the pause began: it ended at [lastReadEndAt] with
-   * [lastReadSamples] samples, and the recorder paused at [pausedAt]. At most the whole read.
+   * Samples between the end of what was written and the first sample of a microphone that has just started: positive
+   * means that many zeros, negative that many samples to drop from the next reads. Both sides are in the phone's
+   * recorded time ([lastPositionMs] is the recorded time at the end of the last read, or 0 before the first), so
+   * what a slow or fast microphone clock did to the samples written before is never corrected.
    */
-  fun overshootSamples(pausedAt: Long, lastReadEndAt: Long, lastReadSamples: Int): Long =
-    min(max(0L, lastReadEndAt - pausedAt), lastReadSamples / COPY_SAMPLES_PER_MS) * COPY_SAMPLES_PER_MS
-
-  /**
-   * Samples to drop from the first reads of a restarted segment: the copy is past the recorded position, but only the
-   * [overshoot] of the read that ran over the pause is taken back. What a fast microphone clock adds stays, as in the m4a.
-   */
-  fun dropAfterRestart(segment: CopySegment, firstSampleAt: Long, written: Long, overshoot: Long): Long {
-    val positionMs = segment.mainBeforeMs + max(0L, firstSampleAt - segment.startedAt)
-    return min(max(0L, written - positionMs * COPY_SAMPLES_PER_MS), overshoot)
-  }
+  fun gapSamples(segment: CopySegment, firstSampleAt: Long, lastPositionMs: Long): Long =
+    (recordedAt(segment, firstSampleAt) - lastPositionMs) * COPY_SAMPLES_PER_MS
 
   fun lengthMs(written: Long): Long = written / COPY_SAMPLES_PER_MS
 
@@ -85,12 +67,12 @@ object LiveCopyClock {
   fun enoughWhileRecording(freeBytes: Long): Boolean = freeBytes >= MIN_FREE_WHILE_BYTES
 
   /**
-   * The first check of a segment comes after 1 s of the copy's microphone, the later ones every 30 s when [periodic] (no change callback to rely on). [lastCheckAt] is
+   * The first check of a segment comes after 1 s of the copy's microphone, the later ones every 30 s, callback or not: a callback only makes a check come sooner. [lastCheckAt] is
    * the time of the previous check, null before the first.
    */
-  fun silenceCheckDue(now: Long, micStartedAt: Long, lastCheckAt: Long?, periodic: Boolean = true): Boolean =
+  fun silenceCheckDue(now: Long, micStartedAt: Long, lastCheckAt: Long?): Boolean =
     if (lastCheckAt == null || lastCheckAt < micStartedAt) now - micStartedAt >= FIRST_SILENCE_CHECK_MS
-    else periodic && now - lastCheckAt >= SILENCE_CHECK_EVERY_MS
+    else now - lastCheckAt >= SILENCE_CHECK_EVERY_MS
 
   /** Only a clear difference ends the copy; a capture whose state can't be read says nothing. */
   fun silencedDiffer(main: Boolean?, copy: Boolean?): Boolean = main != null && copy != null && main != copy

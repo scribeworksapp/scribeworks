@@ -11,20 +11,20 @@ class LiveCopyClockTest {
   @Test
   fun `the fill depends only on the time since the recorder ran, wherever the clock stands`() {
     // The recording was reserved 800 ms before rec.start() returned; the controller only ever passes the later time.
-    val early = LiveCopyClock.zerosBefore(LiveCopyClock.begin(1_800), 1_840, 0)
-    val late = LiveCopyClock.zerosBefore(LiveCopyClock.begin(901_800), 901_840, 0)
+    val early = LiveCopyClock.gapSamples(LiveCopyClock.begin(1_800), 1_840, 0)
+    val late = LiveCopyClock.gapSamples(LiveCopyClock.begin(901_800), 901_840, 0)
     assertEquals(40 * 16L, early)
     assertEquals(early, late)
   }
 
   @Test
   fun `a late first sample is filled with zeros`() {
-    assertEquals(450 * 16L, LiveCopyClock.zerosBefore(LiveCopyClock.begin(1_000), 1_450, 0))
+    assertEquals(450 * 16L, LiveCopyClock.gapSamples(LiveCopyClock.begin(1_000), 1_450, 0))
   }
 
   @Test
   fun `a first sample at the same moment needs no zeros`() {
-    assertEquals(0L, LiveCopyClock.zerosBefore(LiveCopyClock.begin(1_000), 1_000, 0))
+    assertEquals(0L, LiveCopyClock.gapSamples(LiveCopyClock.begin(1_000), 1_000, 0))
   }
 
   @Test
@@ -45,10 +45,10 @@ class LiveCopyClockTest {
     val resumed = LiveCopyClock.resume(paused, 16_000)
     assertTrue(resumed.running)
     assertEquals(10_000L, resumed.mainBeforeMs)
-    // Ten seconds were written; the microphone gives its first sample 50 ms after the resume.
-    assertEquals(50 * 16L, LiveCopyClock.zerosBefore(resumed, 16_050, 160_000))
-    // A copy that is ahead of the recorder is not cut back.
-    assertEquals(0L, LiveCopyClock.zerosBefore(resumed, 16_050, 160_900))
+    // The last read ended at the pause, 10000 ms recorded; the microphone gives its first sample 50 ms after the resume.
+    assertEquals(50 * 16L, LiveCopyClock.gapSamples(resumed, 16_050, 10_000))
+    // A last read that ran 50 ms past the pause is taken back, in samples.
+    assertEquals(-50 * 16L, LiveCopyClock.gapSamples(resumed, 16_050, 10_100))
   }
 
   @Test
@@ -128,31 +128,34 @@ class LiveCopyClockTest {
   }
 
   @Test
-  fun `the overshoot is what the last read carried from after the pause, at most the whole read`() {
-    assertEquals(70 * 16L, LiveCopyClock.overshootSamples(930, 1_000, 1_600))
-    assertEquals(0L, LiveCopyClock.overshootSamples(1_000, 1_000, 1_600))
-    assertEquals(0L, LiveCopyClock.overshootSamples(2_000, 1_000, 1_600))
-    assertEquals(100 * 16L, LiveCopyClock.overshootSamples(0, 5_000, 1_600))
+  fun `a slow microphone clock with a pause adds no zeros for the clock difference`() {
+    // 3 hours of wall clock; the microphone gave 0.01% fewer samples, so the copy is 1080 ms short of the phone's clock.
+    val first = LiveCopyClock.begin(0)
+    val lastPositionMs = LiveCopyClock.recordedAt(first, 10_800_000)
+    val resumed = LiveCopyClock.resume(LiveCopyClock.pause(first, 10_800_000), 10_801_000)
+    assertEquals(50 * 16L, LiveCopyClock.gapSamples(resumed, 10_801_050, lastPositionMs))
   }
 
   @Test
-  fun `a restart drops only the overshoot and only while the copy is ahead`() {
-    val resumed = LiveCopyClock.resume(LiveCopyClock.pause(LiveCopyClock.begin(0), 930), 1_500)
-    assertEquals(930L, resumed.pausedAt)
-    // 1000 ms written, 930 ms recorded: 70 ms ahead, all of it overshoot.
-    assertEquals(1_120L, LiveCopyClock.dropAfterRestart(resumed, 1_500, 16_000, 1_120))
-    // A clock that runs fast leaves more than the overshoot ahead: only the overshoot goes.
-    assertEquals(1_120L, LiveCopyClock.dropAfterRestart(resumed, 1_500, 16_000 + 5_000, 1_120))
-    // Only as far as the copy is ahead.
-    assertEquals(160L, LiveCopyClock.dropAfterRestart(resumed, 1_500, 14_880 + 160, 1_120))
-    assertEquals(0L, LiveCopyClock.dropAfterRestart(resumed, 1_500, 14_000, 1_120))
+  fun `a fast microphone clock with a pause drops nothing for the clock difference`() {
+    val first = LiveCopyClock.begin(0)
+    val lastPositionMs = LiveCopyClock.recordedAt(first, 10_800_000)
+    val resumed = LiveCopyClock.resume(LiveCopyClock.pause(first, 10_800_000), 10_801_000)
+    assertEquals(0L, LiveCopyClock.gapSamples(resumed, 10_801_000, lastPositionMs))
   }
 
   @Test
-  fun `without a change callback the check repeats every 30 s, with one only the first check is made`() {
-    assertTrue(LiveCopyClock.silenceCheckDue(32_000, 1_000, 2_000, periodic = true))
-    assertFalse(LiveCopyClock.silenceCheckDue(92_000, 1_000, 2_000, periodic = false))
-    assertTrue(LiveCopyClock.silenceCheckDue(2_000, 1_000, null, periodic = false))
+  fun `a pause inside the microphone's start leaves a negative gap that takes the zeros back`() {
+    val first = LiveCopyClock.begin(0)
+    // The microphone started at 600 ms, after the pause at 150 ms: 600 ms of zeros were written for the start.
+    val resumed = LiveCopyClock.resume(LiveCopyClock.pause(first, 150), 1_000)
+    assertEquals(-450 * 16L, LiveCopyClock.gapSamples(resumed, 1_000, 600))
+  }
+
+  @Test
+  fun `the 30 s check always repeats, also when a change callback is registered`() {
+    assertTrue(LiveCopyClock.silenceCheckDue(32_000, 1_000, 2_000))
+    assertFalse(LiveCopyClock.silenceCheckDue(31_999, 1_000, 2_000))
   }
 
   @Test

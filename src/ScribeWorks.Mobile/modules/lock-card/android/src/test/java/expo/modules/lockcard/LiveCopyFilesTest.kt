@@ -191,7 +191,7 @@ class LiveCopyFilesTest {
     LiveCopyFiles.recordingM4a(root, "a").writeBytes(ByteArray(10))
     LiveCopyFiles.meta(root, "a").writeText(meta.encode())
 
-    LiveCopyFiles.sweep(root, pending, emptySet())
+    LiveCopyFiles.sweep(root, pending) { emptySet() }
 
     assertFalse(LiveCopyFiles.recordingM4a(root, "a").exists())
     assertFalse(LiveCopyFiles.meta(root, "a").exists())
@@ -207,13 +207,28 @@ class LiveCopyFilesTest {
     LiveCopyFiles.meta(root, "orphan").writeText(meta.encode())
     LiveCopyFiles.recordingM4a(root, "orphan").also { it.parentFile!!.mkdirs() }.writeBytes(ByteArray(10))
 
-    LiveCopyFiles.sweep(root, pending, setOf("writing"))
+    LiveCopyFiles.sweep(root, pending) { setOf("writing") }
 
     assertTrue(LiveCopyFiles.meta(root, "copy").exists())
     assertTrue(LiveCopyFiles.meta(root, "writing").exists())
     assertFalse(LiveCopyFiles.meta(root, "orphan").exists())
-    // No pending stop points at a moved wav for the orphan: its m4a is a real recording and stays.
+    // No moved .wav beside the orphan: its m4a is a real recording and stays.
     assertTrue(LiveCopyFiles.recordingM4a(root, "orphan").exists())
+  }
+
+  @Test
+  fun `the sweep cleans a kill's leftovers also after the stop was already saved and acked`() {
+    killedCopy("a", 32_000)
+    LiveCopyFiles.recordingM4a(root, "a").also { it.parentFile!!.mkdirs() }.writeBytes(ByteArray(10))
+    assertTrue(LiveCopyFiles.recover(root, "a", pending, emptySet()))
+    PendingStops.ack(pending, "a")
+    LiveCopyFiles.recordingM4a(root, "a").writeBytes(ByteArray(10))
+    LiveCopyFiles.meta(root, "a").writeText(meta.encode())
+
+    LiveCopyFiles.sweep(root, pending) { emptySet() }
+
+    assertFalse(LiveCopyFiles.recordingM4a(root, "a").exists())
+    assertFalse(LiveCopyFiles.meta(root, "a").exists())
   }
 
   @Test

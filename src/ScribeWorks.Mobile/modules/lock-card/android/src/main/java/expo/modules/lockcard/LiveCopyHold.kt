@@ -65,7 +65,7 @@ class StopSettle(private val async: (Runnable) -> Unit = { Thread(it, "live-copy
         verdict.get(budgetMs, TimeUnit.MILLISECONDS)
       } catch (_: TimeoutException) {
         true
-      } catch (_: Exception) {
+      } catch (_: Throwable) {
         true
       }
       if (drifted) runCatching(onDrifted)

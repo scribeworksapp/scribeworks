@@ -118,17 +118,16 @@ object LiveCopyFiles {
   }
 
   /**
-   * Cleans what a kill left between recover's move and its deletes: a json with no wav is removed, and when a pending
-   * stop for the moved `.wav` exists the broken m4a goes too. Copies in [writing] are left alone.
+   * Cleans what a kill left between recover's move and its deletes: a json with no wav is removed, and when the moved `.wav` is there
+   * the broken m4a goes too. Copies in [writing] (read at each file) are left alone.
    */
-  fun sweep(root: File, pendingFile: File, writing: Set<String>) {
+  fun sweep(root: File, pendingFile: File, writing: () -> Set<String>) {
     val jsons = liveDir(root).listFiles { f -> f.isFile && f.name.endsWith(".json") } ?: return
-    val stops = PendingStops.list(pendingFile)
     for (json in jsons) {
       val id = json.name.removeSuffix(".json")
-      if (id in writing || wav(root, id).exists()) continue
-      val uri = "file://${recordingWav(root, id).absolutePath}"
-      if (recordingWav(root, id).exists() && stops.any { it.id == id && it.fileUri == uri }) recordingM4a(root, id).delete()
+      if (wav(root, id).exists() || id in writing()) continue
+      // A json with no copy beside it and a moved .wav means the move was done: the broken m4a goes with it.
+      if (recordingWav(root, id).exists()) recordingM4a(root, id).delete()
       json.delete()
     }
   }

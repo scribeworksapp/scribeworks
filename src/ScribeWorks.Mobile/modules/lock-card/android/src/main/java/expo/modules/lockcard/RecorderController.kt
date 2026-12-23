@@ -268,9 +268,11 @@ object RecorderController {
   private fun inUse(): Set<String> = synchronized(lock) { LiveCopy.writing() + copyHold.held() + setOfNotNull(liveCopy?.id) }
 
   fun liveCopies(context: Context): List<LiveCopyInfo> {
-    val inUse = inUse()
-    runCatching { LiveCopyFiles.sweep(context.filesDir, PendingStops.file(context), inUse) }
-    return LiveCopyFiles.list(context.filesDir, inUse)
+    runCatching { LiveCopyFiles.sweep(context.filesDir, PendingStops.file(context)) { inUse() } }
+    // List first, read the ids after: a recording that starts in between is left out.
+    val found = LiveCopyFiles.list(context.filesDir, emptySet())
+    val busy = inUse()
+    return found.filter { it.id !in busy }
   }
 
   /** Removes a copy, also one that is still closing: it is asked to stop and given a moment to let go of its file. */
