@@ -1,4 +1,5 @@
 import type { LockCardNative } from '../../modules/lock-card';
+import { createHeadStartRunner } from '../headStart/headStartRunner';
 import type { HeadStartRunner, HeadStartStore } from '../core/headStart/HeadStart';
 import type { HeadStartRules } from '../core/headStart/HeadStartRules';
 import type { LiveJobs } from '../core/headStart/LiveJobs';
@@ -20,12 +21,6 @@ export interface HeadStartsDeps {
   languages(): readonly LanguageSpan[];
 }
 
-// TODO: the real runner (C2, C8) replaces this stand-in; until then there is no head start for any recording.
 export function createHeadStarts(deps: HeadStartsDeps): HeadStartRunner {
-  void deps;
-  return {
-    finish: async () => null,
-    clear: async () => undefined,
-    start: () => () => undefined,
-  };
+  return createHeadStartRunner(deps);
 }
