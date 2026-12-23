@@ -1,3 +1,4 @@
+import { createFakeHeadStarts } from '../core/headStart/fakeHeadStarts';
 import { describe, expect, it } from 'vitest';
 import type { AudioDecoder, PcmChunk } from '../core/audio/AudioDecoder';
 import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
@@ -67,6 +68,7 @@ async function setup(options: {
   const repo = createMemoryRepo({ now: () => '2026-12-05T00:00:00Z' });
   const power = options.power ?? createFakePowerPolicy();
   const stage = createTranscribeStage({
+    headStarts: createFakeHeadStarts(),
     transcriber: createSherpaTranscriber({
       createDecoder: async () => options.engine ?? fakeEngine(),
     }),
@@ -458,6 +460,7 @@ describe('transcribeStage language on every line', () => {
     power.set({ level: 1, charging: true });
     // The phrases after the stop are decoded by a fresh engine that continues the script.
     const resumedStage = createTranscribeStage({
+      headStarts: createFakeHeadStarts(),
       transcriber: createSherpaTranscriber({
         createDecoder: async () => scripted(mixed.slice(1)),
       }),

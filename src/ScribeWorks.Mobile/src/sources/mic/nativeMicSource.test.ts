@@ -1,3 +1,4 @@
+import { createFakeHeadStarts } from '../../core/headStart/fakeHeadStarts';
 import { describe, expect, it } from 'vitest';
 import { createFakePipeline } from '../../core/pipeline/fakePipeline';
 import { createFakeLockCard } from '../../core/recorder/fakeLockCard';
@@ -25,6 +26,7 @@ function setup(
   const pipeline = createFakePipeline();
   const missing = over.missing ?? new Set<string>();
   const mic = createNativeMicSource(lockCard, {
+    headStarts: createFakeHeadStarts(),
     repo,
     pipeline,
     micPermission: over.permission ?? {
@@ -127,6 +129,7 @@ describe('nativeMicSource', () => {
       lockCard.emitStoppedFromCard();
       const repo = createMemoryRepo();
       const mic = createNativeMicSource(lockCard, {
+        headStarts: createFakeHeadStarts(),
         repo,
         pipeline: createFakePipeline(),
         micPermission: grantedMic,
@@ -154,6 +157,7 @@ describe('nativeMicSource', () => {
       const models = createFakeModelStore();
       const lockCard = createFakeLockCard({ now: () => T0 });
       const mic = createNativeMicSource(lockCard, {
+        headStarts: createFakeHeadStarts(),
         repo: createMemoryRepo(),
         pipeline: createFakePipeline(),
         micPermission: grantedMic,
@@ -298,6 +302,7 @@ describe('nativeMicSource', () => {
     const repo = createMemoryRepo();
     const pipeline = createFakePipeline();
     const mic = createNativeMicSource(lockCard, {
+      headStarts: createFakeHeadStarts(),
       repo,
       pipeline,
       micPermission: {
@@ -366,6 +371,7 @@ describe('nativeMicSource', () => {
     lockCard.failNext('ackStop', new Error('killed'));
     const repo = createMemoryRepo();
     const mic = createNativeMicSource(lockCard, {
+      headStarts: createFakeHeadStarts(),
       repo,
       pipeline: createFakePipeline(),
       micPermission: grantedMic,

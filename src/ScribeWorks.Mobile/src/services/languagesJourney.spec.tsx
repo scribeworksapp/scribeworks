@@ -1,3 +1,4 @@
+import { createFakeHeadStarts } from '../core/headStart/fakeHeadStarts';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { AudioDecoder, PcmChunk } from '../core/audio/AudioDecoder';
 import { createFakeLockCard } from '../core/recorder/fakeLockCard';
@@ -127,6 +128,7 @@ async function setup() {
   const stages = [
     // Speakers are not found on this phone, so the row goes straight on to transcription.
     createDiarizeStage({
+      headStarts: createFakeHeadStarts(),
       repo,
       decoder: createFakeAudioDecoder(),
       engine: {
@@ -142,6 +144,7 @@ async function setup() {
       deviceRamBytes: null,
     }),
     createTranscribeStage({
+      headStarts: createFakeHeadStarts(),
       transcriber: createSherpaTranscriber({
         createDecoder: (model) => createSherpaDecoder(model),
       }),
@@ -165,6 +168,7 @@ async function setup() {
   const pipeline = createPipeline({ repo, stages });
   const lockCard = createFakeLockCard({ now: () => T0 });
   const mic = createNativeMicSource(lockCard, {
+    headStarts: createFakeHeadStarts(),
     repo,
     pipeline,
     micPermission: {

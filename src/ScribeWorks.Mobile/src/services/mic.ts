@@ -1,5 +1,6 @@
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from 'expo-audio';
 import { File } from 'expo-file-system';
+import type { HeadStarts } from '../core/headStart/HeadStart';
 import type { Pipeline } from '../core/pipeline/Pipeline';
 import type { MicPermissionPort, MicSource } from '../core/recorder/MicSource';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
@@ -18,11 +19,17 @@ export const micPermission: MicPermissionPort = {
   request: async () => toPermission(await requestRecordingPermissionsAsync()),
 };
 
-export function createMic(repo: RecordingsRepo, pipeline: Pipeline, models: ModelStore): MicSource {
+export function createMic(
+  repo: RecordingsRepo,
+  pipeline: Pipeline,
+  models: ModelStore,
+  headStarts: HeadStarts,
+): MicSource {
   return createNativeMicSource(lockCardNative(), {
     defaultSpans: defaultSpansOf(models),
     repo,
     pipeline,
+    headStarts,
     micPermission,
     fileExists: async (uri) => new File(uri).exists,
   });

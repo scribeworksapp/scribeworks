@@ -1,3 +1,4 @@
+import type { HeadStarts } from '../core/headStart/HeadStart';
 import type { Stage } from '../core/pipeline/Pipeline';
 import { transcribeAccepts } from '../core/pipeline/Pipeline';
 import { transcriptionMayStart } from '../core/speakers/speakerState';
@@ -21,6 +22,8 @@ export interface TranscribeStageDeps {
   power: PowerPolicy;
   // Pauses transcription while the phone is hot.
   thermal?: ThermalPolicy;
+  // What the head start did while recording.
+  headStarts: HeadStarts;
   // The app and OS versions written with a finished transcription (D32).
   device?: { appVersion?: string; osVersion?: string };
   // The finish time, ISO 8601 with an offset. Defaults to the clock.

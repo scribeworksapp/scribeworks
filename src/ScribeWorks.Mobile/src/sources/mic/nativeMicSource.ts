@@ -1,3 +1,4 @@
+import type { HeadStarts } from '../../core/headStart/HeadStart';
 import type { Pipeline } from '../../core/pipeline/Pipeline';
 import {
   MicPermissionError,
@@ -20,6 +21,8 @@ export function createNativeMicSource(
   deps: {
     repo: RecordingsRepo;
     pipeline: Pipeline;
+    // Told to clear a recording's head start when the recording is discarded.
+    headStarts: HeadStarts;
     micPermission: MicPermissionPort;
     fileExists(uri: string): Promise<boolean>;
     // The spans a recording made now is saved with: the list's languages that are on, for the selected model.

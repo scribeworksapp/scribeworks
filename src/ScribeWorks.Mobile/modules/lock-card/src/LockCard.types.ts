@@ -45,6 +45,32 @@ export interface LockStartStatus {
 
 export type AddTileResult = 'added' | 'alreadyAdded' | 'notAdded' | 'unsupported';
 
+// The readable copy of the recording in progress: 16-bit little-endian mono 16 kHz PCM from `dataOffset` on.
+export interface LiveAudio {
+  // The native id.
+  id: string;
+  // file:// URI of <documents>/live/<id>.wav.
+  uri: string;
+  // Bytes before the first sample.
+  dataOffset: number;
+  // Recorded time up to which the file can be read.
+  readyMs: number;
+}
+
+// Why a copy stopped early. The recording itself carries on.
+export type LiveAudioEnd = 'failed' | 'silent' | 'drifted' | 'noSpace';
+
+// A copy still on the phone that isn't being written.
+export interface LiveCopy {
+  id: string;
+  durationMs: number;
+}
+
+export interface LiveAudioEnded {
+  id: string;
+  reason: LiveAudioEnd;
+}
+
 export interface LockCardNative {
   // Rejects if already recording, or if the recorder or the card can't start.
   start(): Promise<RecorderStatus>;
@@ -70,6 +96,22 @@ export interface LockCardNative {
   setRecordEntryEnabled(enabled: boolean): Promise<void>;
   // Android 13+: the system's add-tile prompt; otherwise 'unsupported'.
   requestAddTile(): Promise<AddTileResult>;
+  // Stored by native, so a lock-screen start with no JS running knows. Read when a recording starts. Off by default.
+  setLiveCopyEnabled(enabled: boolean): Promise<void>;
+  // Synchronous. Null when no copy is being written.
+  getLiveAudio(): LiveAudio | null;
+  // Every copy except the one being written.
+  liveCopies(): Promise<LiveCopy[]>;
+  // Unknown ids are ignored.
+  removeLiveCopy(id: string): Promise<void>;
+  // Makes a leftover copy an ordinary pending stop whose file is <documents>/recordings/<id>.wav. Finishes a half-done
+  // move; does nothing when another pending stop has that id, or the id is unknown.
+  recoverLiveCopy(id: string): Promise<void>;
   addListener(event: 'onStatus', listener: (status: RecorderStatus) => void): { remove(): void };
   addListener(event: 'onStopped', listener: (stop: PendingStop) => void): { remove(): void };
+  addListener(event: 'onLiveAudio', listener: (audio: LiveAudio) => void): { remove(): void };
+  addListener(
+    event: 'onLiveAudioEnded',
+    listener: (ended: LiveAudioEnded) => void,
+  ): { remove(): void };
 }
