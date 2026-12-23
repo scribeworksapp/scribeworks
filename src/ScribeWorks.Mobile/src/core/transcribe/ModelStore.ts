@@ -17,6 +17,8 @@ export interface ModelInfo extends DownloadInfo {
   languages: readonly string[];
   // The file set the phone downloaded, as "id@revision"; sent with a transcript (D32). Absent when not known.
   fileVersion?: string;
+  // True for a model fast enough to transcribe a recording while it records.
+  whileRecording?: boolean;
 }
 
 export type ModelStatus = 'missing' | 'downloading' | 'ready' | 'failed';

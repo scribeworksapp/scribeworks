@@ -84,7 +84,9 @@ interface Piece {
 export function createPhraseSegmenter(
   originMs: number,
   onPhrase: (phrase: Phrase) => void,
+  capMs = 15_000,
 ): PhraseSegmenter {
+  const capSamples = Math.round((capMs * TARGET_RATE) / 1000);
   let floor = INITIAL_FLOOR;
   const room = createRollingFloor();
   let pending = new Float32Array(0);
@@ -126,7 +128,7 @@ export function createPhraseSegmenter(
   // A piece is finished: it joins the held phrase when it started within the gap and the whole fits the cap.
   const finish = (end: number) => {
     const piece: Piece = { start, end, frames: chunks };
-    if (held && joining && (end - held.start) * FRAME_SAMPLES <= MAX_PHRASE_SAMPLES) {
+    if (held && joining && (end - held.start) * FRAME_SAMPLES <= capSamples) {
       held = { start: held.start, end, frames: [...held.frames, ...joining, ...piece.frames] };
     } else {
       release();
@@ -234,12 +236,12 @@ export function createPhraseSegmenter(
     if (silentRun >= TRAILING_SILENCE_FRAMES) {
       finish(framesSeen);
       inPhrase = false;
-    } else if (chunks.length * FRAME_SAMPLES >= MAX_PHRASE_SAMPLES) {
+    } else if (chunks.length * FRAME_SAMPLES >= capSamples) {
       split();
     } else if (
       held &&
       joining &&
-      (framesSeen - SPLIT_WINDOW_FRAMES - held.start) * FRAME_SAMPLES > MAX_PHRASE_SAMPLES
+      (framesSeen - SPLIT_WINDOW_FRAMES - held.start) * FRAME_SAMPLES > capSamples
     ) {
       // This piece ends at the current frame at the earliest, or up to SPLIT_WINDOW_FRAMES before it when the cap cuts
       // it: however it ends, the two can no longer fit the cap.
