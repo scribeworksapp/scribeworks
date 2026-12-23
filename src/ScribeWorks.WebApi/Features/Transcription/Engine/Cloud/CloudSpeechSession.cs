@@ -11,7 +11,7 @@ namespace ScribeWorks.WebApi.Features.Transcription.Engine.Cloud;
 // One phrase per request: POST {base}/audio/transcriptions as multipart (a 16-bit 16 kHz mono WAV, the model, the language when
 // known, response_format=json). A server error, a timeout or a dropped connection is tried once more; a refusal is not. Every
 // failure leaves as a TranscriptionFailedException whose Reason is ours, never the provider's words. Logs carry the host, the
-// model and the kind of failure only: no key, no audio, no text.
+// model, the kind of failure and the HTTP status only: no key, no audio, no text, none of the provider's words.
 public sealed class CloudSpeechSession(CloudSpeechEndpoint endpoint, IHttpClientFactory clients, TimeProvider clock, ILogger logger) : ISpeechSession
 {
     private static readonly TimeSpan REQUEST_LIMIT = TimeSpan.FromMinutes(2);
@@ -135,6 +135,7 @@ public sealed class CloudSpeechSession(CloudSpeechEndpoint endpoint, IHttpClient
             form.Add(new StringContent(provider.ToJsonString()), "provider");
         }
 
+        QuoteNames(form);
         var request = new HttpRequestMessage(HttpMethod.Post, endpoint.Url) { Content = form };
         if (!string.IsNullOrEmpty(endpoint.ApiKey))
         {
@@ -142,6 +143,23 @@ public sealed class CloudSpeechSession(CloudSpeechEndpoint endpoint, IHttpClient
         }
 
         return request;
+    }
+
+    // .NET writes name=file; filename=phrase.wav; filename*=utf-8''phrase.wav. OpenRouter's multipart parser answers that with 400
+    // "Invalid multipart/form-data body" and takes name="file"; filename="phrase.wav". Quoted names are valid multipart everywhere.
+    private static void QuoteNames(MultipartFormDataContent form)
+    {
+        foreach (var part in form)
+        {
+            var disposition = part.Headers.ContentDisposition!;
+            disposition.Name = $"\"{disposition.Name}\"";
+            if (disposition.FileName is { } fileName)
+            {
+                disposition.FileName = $"\"{fileName}\"";
+            }
+
+            disposition.FileNameStar = null;
+        }
     }
 
     private (string Text, decimal? Cost) Read(JsonNode? json)
@@ -157,18 +175,26 @@ public sealed class CloudSpeechSession(CloudSpeechEndpoint endpoint, IHttpClient
 
     private TranscriptionFailedException Refused(HttpStatusCode status) => status switch
     {
-        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => Fail("Unauthorized", "The cloud provider refused the key.", false),
-        HttpStatusCode.PaymentRequired => Fail("NoCredit", "The cloud provider says the account has no credit left.", false),
-        HttpStatusCode.NotFound => Fail("ModelNotFound", "The cloud provider has no speech model with this name.", false),
-        HttpStatusCode.TooManyRequests => Fail("RateLimited", "The cloud provider says there are too many requests.", false),
-        >= HttpStatusCode.MultipleChoices and < HttpStatusCode.BadRequest => Fail("Redirected", "The cloud provider's address points somewhere else. An admin has to correct it.", false),
-        >= HttpStatusCode.InternalServerError => Fail("ServerError", "The cloud provider had an error of its own.", true),
-        _ => Fail("Rejected", "The cloud provider turned the audio down.", false),
+        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => Fail("Unauthorized", "The cloud provider refused the key.", false, status),
+        HttpStatusCode.PaymentRequired => Fail("NoCredit", "The cloud provider says the account has no credit left.", false, status),
+        HttpStatusCode.NotFound => Fail("ModelNotFound", "The cloud provider has no speech model with this name.", false, status),
+        HttpStatusCode.TooManyRequests => Fail("RateLimited", "The cloud provider says there are too many requests.", false, status),
+        >= HttpStatusCode.MultipleChoices and < HttpStatusCode.BadRequest => Fail("Redirected", "The cloud provider's address points somewhere else. An admin has to correct it.", false, status),
+        >= HttpStatusCode.InternalServerError => Fail("ServerError", "The cloud provider had an error of its own.", true, status),
+        _ => Fail("Rejected", "The cloud provider turned the audio down.", false, status),
     };
 
-    private TranscriptionFailedException Fail(string kind, string reason, bool retryable)
+    private TranscriptionFailedException Fail(string kind, string reason, bool retryable, HttpStatusCode? status = null)
     {
-        logger.LogWarning("A cloud speech call failed: {Kind} at {Host} with model {Model}", kind, endpoint.Host, endpoint.ModelId);
+        if (status is { } code)
+        {
+            logger.LogWarning("A cloud speech call failed: {Kind} at {Host} with model {Model}, HTTP {Status}", kind, endpoint.Host, endpoint.ModelId, (int)code);
+        }
+        else
+        {
+            logger.LogWarning("A cloud speech call failed: {Kind} at {Host} with model {Model}", kind, endpoint.Host, endpoint.ModelId);
+        }
+
         return new TranscriptionFailedException(reason, retryable);
     }
 }

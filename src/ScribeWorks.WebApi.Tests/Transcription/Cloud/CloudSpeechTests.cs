@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Ai.Data;
 using ScribeWorks.WebApi.Features.Ai.Routing;
@@ -11,6 +13,7 @@ using ScribeWorks.WebApi.Features.Transcription.Data;
 using ScribeWorks.WebApi.Features.Transcription.Engine;
 using ScribeWorks.WebApi.Features.Transcription.Models;
 using ScribeWorks.WebApi.Tests.Ai.Kit;
+using ScribeWorks.WebApi.Tests.Identity.PhonePath;
 using ScribeWorks.WebApi.Tests.Transcription.Fakes;
 
 namespace ScribeWorks.WebApi.Tests.Transcription.Cloud;
@@ -24,8 +27,16 @@ public class CloudSpeechTests : TranscriptionFixture
     private const string OPENROUTER = "https://openrouter.ai/api/v1";
 
     private readonly SpeechHandler _speech = new();
+    private readonly CapturedLogs _logs = new();
 
     protected override Dictionary<string, HttpMessageHandler> NamedHandlers => new() { ["speech"] = _speech };
+
+    // Serilog owns the logger factory and forwards to no other provider, so the test host swaps in a plain factory over the capture.
+    protected override Action<IServiceCollection>? ConfigureTestServices => services =>
+    {
+        services.RemoveAll<ILoggerFactory>();
+        services.AddSingleton<ILoggerFactory>(_ => new LoggerFactory([_logs]));
+    };
 
     private ICloudSpeechSessions Sessions => Factory.Services.GetRequiredService<ICloudSpeechSessions>();
 
@@ -277,6 +288,46 @@ public class CloudSpeechTests : TranscriptionFixture
         _speech.Seen.Count.ShouldBe(1);
         failure.ToString().ShouldNotContain(KEY);
         failure.ToString().ShouldNotContain("words from the provider");
+    }
+
+    // OpenRouter's multipart parser answers 400 "Invalid multipart/form-data body" to name=file and takes name="file". .NET writes the
+    // first form by default, so the quotes are put on here. Checked on the bytes that go out, with every part present.
+    [Test]
+    public async Task Transcribe_ShouldQuoteEveryPartNameAndFilenameOnTheWire()
+    {
+        var model = await OfferedAsync(new Uri(OPENROUTER), "openai/whisper-large-v3", ProviderKind.OpenRouter);
+        await using var session = await Sessions.OpenAsync(model, CancellationToken.None);
+
+        await session.TranscribeAsync(Samples(160), ["en"], CancellationToken.None);
+
+        var wire = System.Text.Encoding.Latin1.GetString(_speech.Seen.Single().Body);
+        var headers = wire.Split("\r\n").Where(line => line.StartsWith("Content-Disposition:", StringComparison.Ordinal)).ToList();
+        headers.ShouldBe(
+        [
+            "Content-Disposition: form-data; name=\"file\"; filename=\"phrase.wav\"",
+            "Content-Disposition: form-data; name=\"model\"",
+            "Content-Disposition: form-data; name=\"response_format\"",
+            "Content-Disposition: form-data; name=\"language\"",
+            "Content-Disposition: form-data; name=\"provider\"",
+        ]);
+        _speech.Seen.Single().Parts().Keys.ShouldBe(["file", "model", "response_format", "language", "provider"], ignoreOrder: true);
+    }
+
+    [Test]
+    public async Task Transcribe_WithARefusal_ShouldLogTheStatusCodeAndNothingTheProviderSaid()
+    {
+        var model = await OfferedAsync(new Uri("https://speech.example.test/v1"), "whisper-1");
+        _speech.Respond = _ => SpeechHandler.Json(HttpStatusCode.BadRequest, """{"error":{"message":"words from the provider"}}""");
+        await using var session = await Sessions.OpenAsync(model, CancellationToken.None);
+        var before = _logs.Lines.Count;
+
+        await Should.ThrowAsync<TranscriptionFailedException>(async () => await session.TranscribeAsync(Samples(160), ["en"], CancellationToken.None));
+
+        var line = _logs.Lines.Skip(before).Where(l => l.Message.StartsWith("A cloud speech call failed", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        line.Message.ShouldContain("400");
+        line.Message.ShouldContain("speech.example.test");
+        line.Message.ShouldNotContain("words from the provider");
+        line.Message.ShouldNotContain(KEY);
     }
 
     [TestCase("""{"unexpected":1}""")]
