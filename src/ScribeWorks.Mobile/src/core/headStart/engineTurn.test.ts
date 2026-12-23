@@ -157,4 +157,75 @@ describe('turned engines', () => {
     holder.open();
     await held;
   });
+
+  it('TurnedTranscriber_WhenAbortedWhileWaiting_LeavesTheQueue', async () => {
+    const turn = createEngineTurn();
+    const holder = gated([], 'holder');
+    const held = turn.run('pipeline', null, holder.work);
+    let ran = false;
+    const wrapped = turnedTranscriber(
+      { transcribe: async () => ((ran = true), {} as never) },
+      turn,
+      'pipeline',
+    );
+    const controller = new AbortController();
+    const waiting = wrapped.transcribe({} as never, { signal: controller.signal } as never);
+    controller.abort();
+    await expect(waiting).rejects.toMatchObject({ name: 'AbortError' });
+    holder.open();
+    await held;
+    expect(ran).toBe(false);
+  });
+
+  it('TurnedDiarizer_WhenAbortedWhileWaiting_LeavesTheQueue', async () => {
+    const turn = createEngineTurn();
+    const holder = gated([], 'holder');
+    const held = turn.run('pipeline', null, holder.work);
+    let ran = false;
+    const wrapped = turnedDiarizer(
+      {
+        available: async () => true,
+        diarizeWindow: async () => ((ran = true), {} as WindowResult),
+      },
+      turn,
+      'pipeline',
+    );
+    const controller = new AbortController();
+    const waiting = wrapped.diarizeWindow(
+      { index: 0 } as never,
+      {} as never,
+      () => undefined,
+      controller.signal,
+    );
+    controller.abort();
+    await expect(waiting).rejects.toMatchObject({ name: 'AbortError' });
+    holder.open();
+    await held;
+    expect(ran).toBe(false);
+  });
+
+  it('TurnedEngines_UsedAsLive_GoBeforeWaitingPipelineJobs', async () => {
+    const turn = createEngineTurn();
+    const log: string[] = [];
+    const holder = gated(log, 'holder');
+    const held = turn.run('pipeline', null, holder.work);
+    const signal = new AbortController().signal;
+    const pipeline = turn.run('pipeline', null, async () => log.push('pipeline'));
+    const liveTranscriber = turnedTranscriber(
+      { transcribe: async () => (log.push('live transcriber'), {} as never) },
+      turn,
+      'live',
+    ).transcribe({} as never, { signal } as never);
+    const liveDiarizer = turnedDiarizer(
+      {
+        available: async () => true,
+        diarizeWindow: async () => (log.push('live diarizer'), {} as WindowResult),
+      },
+      turn,
+      'live',
+    ).diarizeWindow({ index: 0 } as never, {} as never, () => undefined, signal);
+    holder.open();
+    await Promise.all([held, pipeline, liveTranscriber, liveDiarizer]);
+    expect(log.slice(-3)).toEqual(['live transcriber', 'live diarizer', 'pipeline']);
+  });
 });

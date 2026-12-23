@@ -52,19 +52,19 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
               turns,
               languages,
               modelId: model.id,
+              onPiece: (piece) => {
+                const segment: Segment = {
+                  startMs: Math.round(piece.startMs),
+                  endMs: Math.round(piece.endMs),
+                  text: piece.text,
+                };
+                if (piece.language) segment.language = piece.language;
+                if (turns) segment.speaker = speakerOf(piece.startMs, piece.endMs, turns);
+                after.push({ segment, levelDb: piece.levelDb });
+              },
               keepGoing: () => !signal.aborted,
             });
             decodeMs += decoded.decodeMs;
-            for (const piece of decoded.pieces) {
-              const segment: Segment = {
-                startMs: Math.round(piece.startMs),
-                endMs: Math.round(piece.endMs),
-                text: piece.text,
-              };
-              if (piece.language) segment.language = piece.language;
-              if (turns) segment.speaker = speakerOf(piece.startMs, piece.endMs, turns);
-              after.push({ segment, levelDb: piece.levelDb });
-            }
             if (rec.durationMs > 0)
               onProgress(Math.min(1, Math.max(0, phrase.endedAtMs / rec.durationMs)));
             if (signal.aborted) return;

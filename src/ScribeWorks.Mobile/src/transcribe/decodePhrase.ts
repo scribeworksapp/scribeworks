@@ -25,6 +25,8 @@ export interface DecodePhraseInput {
   turns: SpeakerTurnOf[] | undefined;
   languages: readonly LanguageSpan[];
   modelId: string;
+  // Called with each piece that has text, as soon as it is decoded and before keepGoing is asked.
+  onPiece?(piece: DecodedPiece): void;
   // Asked after each piece; no ends the phrase there.
   keepGoing(): boolean;
 }
@@ -45,6 +47,7 @@ export async function decodePhrase({
   turns,
   languages,
   modelId,
+  onPiece,
   keepGoing,
 }: DecodePhraseInput): Promise<DecodedPhrase> {
   const cuts = turns
@@ -80,6 +83,7 @@ export async function decodePhrase({
       };
       if (decoded.language) piece.language = decoded.language;
       pieces.push(piece);
+      onPiece?.(piece);
     }
     if (!keepGoing()) break;
   }
