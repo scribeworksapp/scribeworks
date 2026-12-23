@@ -216,7 +216,21 @@ describe('serverWillTranscribe', () => {
     expect(await serverWillTranscribe(depsFor({ on: true }, fakeOptionsOff))).toBe(false);
   });
 
-  it('waits for the stores to load, and survives one that rejects', async () => {
+  it('waits for the stores to load', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let value = false;
+    const settings = {
+      ...createFakeServerTranscriptionSettings({ on: false }),
+      ready: gate.then(() => void (value = true)),
+      get: () => ({ on: value, model: null, consented: [] }),
+    };
+    const pending = serverWillTranscribe({ settings, options: optionsStore(fakeOptions) });
+    release();
+    expect(await pending).toBe(true);
+  });
+
+  it('survives a store that rejects', async () => {
     const deps = depsFor({ on: true });
     const options = { ...deps.options, ready: () => Promise.reject(new Error('boom')) };
     expect(await serverWillTranscribe({ ...deps, options })).toBe(true);

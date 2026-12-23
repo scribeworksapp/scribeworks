@@ -22,14 +22,15 @@ export function createFakeHeadStarts(records: Record<string, HeadStart> = {}): F
     },
     async finish(recordingId, signal) {
       fake.finishes.push(recordingId);
+      const abort = () => new DOMException('Aborted', 'AbortError');
+      if (signal.aborted) throw abort();
       const gate = held.shift();
       if (gate) {
         await new Promise<void>((resolve, reject) => {
-          const abort = () => reject(new DOMException('Aborted', 'AbortError'));
-          if (signal.aborted) return abort();
-          signal.addEventListener('abort', abort, { once: true });
+          const onAbort = () => reject(abort());
+          signal.addEventListener('abort', onAbort, { once: true });
           void gate.then(() => {
-            signal.removeEventListener('abort', abort);
+            signal.removeEventListener('abort', onAbort);
             resolve();
           });
         });

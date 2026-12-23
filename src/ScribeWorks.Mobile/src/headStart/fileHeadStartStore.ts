@@ -52,8 +52,8 @@ export function createFileHeadStartStore(files: HeadStartFiles): HeadStartStore 
       }),
     clear: (id) =>
       serial(id, async () => {
-        await files.remove(`${id}${JSON_EXT}`);
         await files.remove(`${id}${TMP_EXT}`);
+        await files.remove(`${id}${JSON_EXT}`);
       }),
     ids: async () =>
       (await files.names())

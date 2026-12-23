@@ -1,3 +1,5 @@
+import type { LanguageSpan } from '../languages/spans';
+import type { SpeakerTurn } from '../recordings/types';
 import type { WindowResult } from '../speakers/Diarizer';
 import type { HeadStartPiece } from './HeadStart';
 import type { AdvanceInput, AdvanceResult, LiveAudioRef, LiveJobs } from './LiveJobs';
@@ -8,7 +10,17 @@ export type LiveJobCall =
       window: { index: number; startMs: number; endMs: number };
       ran: boolean;
     }
-  | { kind: 'advance'; modelId: string; toMs: number; pieces: number };
+  | {
+      kind: 'advance';
+      modelId: string;
+      fromMs: number;
+      audio: LiveAudioRef;
+      toMs: number;
+      turns: SpeakerTurn[] | undefined;
+      languages: readonly LanguageSpan[];
+      // The pieces it has found so far.
+      pieces: number;
+    };
 
 export interface FakeLiveJobsScript {
   // The result for a window index; absent = a window with no speech.
@@ -65,18 +77,28 @@ export function createFakeLiveJobs(script: FakeLiveJobsScript = {}): FakeLiveJob
       return {
         async advance(input: AdvanceInput): Promise<AdvanceResult> {
           await wait('start');
-          const scripted = script.advances?.[advanceNo++] ?? [];
+          const call: Extract<LiveJobCall, { kind: 'advance' }> = {
+            kind: 'advance',
+            modelId,
+            fromMs,
+            audio: input.audio,
+            toMs: input.toMs,
+            turns: input.turns,
+            languages: input.languages,
+            pieces: 0,
+          };
+          calls.push(call);
           const pieces: HeadStartPiece[] = [];
           if (input.keepGoing()) {
+            const scripted = script.advances?.[advanceNo++] ?? [];
             await wait('running');
             for (const piece of scripted) {
               pieces.push(piece);
               covered = piece.endMs;
+              call.pieces = pieces.length;
               if (!input.keepGoing()) break;
             }
-            if (pieces.length === scripted.length) covered = input.toMs;
           }
-          calls.push({ kind: 'advance', modelId, toMs: input.toMs, pieces: pieces.length });
           return { pieces, coveredToMs: covered, decodeMs: 0, vocabularyHints: false };
         },
       };

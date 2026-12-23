@@ -68,19 +68,52 @@ describe('file head start store', () => {
 
   it('FileHeadStartStore_WhenKilledBeforeTheMove_KeepsTheOlderRecord', async () => {
     const files = await nodeFiles();
-    const store = createFileHeadStartStore(files);
-    await store.save(record(100));
-    await files.write('a.json.tmp', JSON.stringify(record(200)));
-    expect((await store.load('a'))?.coveredToMs).toBe(100);
-    expect(await store.ids()).toEqual(['a']);
+    await createFileHeadStartStore(files).save(record(100));
+    const killed: HeadStartFiles = {
+      ...files,
+      move: async () => {
+        throw new Error('killed');
+      },
+    };
+    await expect(createFileHeadStartStore(killed).save(record(200))).rejects.toThrow('killed');
+
+    const restarted = createFileHeadStartStore(files);
+    expect((await restarted.load('a'))?.coveredToMs).toBe(100);
+    expect(await restarted.ids()).toEqual(['a']);
   });
 
   it('FileHeadStartStore_WhenKilledInTheMove_ReadsTheTmp', async () => {
     const files = await nodeFiles();
+    await createFileHeadStartStore(files).save(record(100));
+    // The iPhone move deletes the target first.
+    const killed: HeadStartFiles = {
+      ...files,
+      move: async (_from, to) => {
+        await files.remove(to);
+        throw new Error('killed');
+      },
+    };
+    await expect(createFileHeadStartStore(killed).save(record(200))).rejects.toThrow('killed');
+
+    const restarted = createFileHeadStartStore(files);
+    expect((await restarted.load('a'))?.coveredToMs).toBe(200);
+    expect(await restarted.ids()).toEqual([]);
+  });
+
+  it('clear removes the .tmp before the .json, so a kill in between cannot bring the record back', async () => {
+    const files = await nodeFiles();
     const store = createFileHeadStartStore(files);
+    await store.save(record(100));
     await files.write('a.json.tmp', JSON.stringify(record(200)));
-    expect((await store.load('a'))?.coveredToMs).toBe(200);
-    expect(await store.ids()).toEqual([]);
+    const removed: string[] = [];
+    await createFileHeadStartStore({
+      ...files,
+      remove: async (name) => {
+        removed.push(name);
+        await files.remove(name);
+      },
+    }).clear('a');
+    expect(removed).toEqual(['a.json.tmp', 'a.json']);
   });
 
   it('keeps concurrent saves one after another and clears both files', async () => {
