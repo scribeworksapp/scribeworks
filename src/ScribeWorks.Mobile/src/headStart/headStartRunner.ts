@@ -22,6 +22,8 @@ interface Rec {
   // A different model was selected: windows go on, transcription does not.
   noTranscribe: boolean;
   transcription: LiveTranscription | null;
+  // The recorder no longer shows this recording and has not said it was stopped (a discard, so far as known).
+  left: boolean;
   // The end of the last advance that ran to its end.
   takenToMs: number;
   loop: Promise<void> | null;
@@ -62,6 +64,7 @@ export function createHeadStartRunner(deps: HeadStartsDeps): HeadStartRunner {
         stopped: false,
         cleared: false,
         dead: false,
+        left: false,
         noTranscribe: false,
         transcription: null,
         takenToMs: 0,
@@ -76,7 +79,7 @@ export function createHeadStartRunner(deps: HeadStartsDeps): HeadStartRunner {
     return rec;
   };
 
-  const going = (rec: Rec) => !rec.stopped && !rec.cleared && !rec.dead;
+  const going = (rec: Rec) => !rec.stopped && !rec.cleared && !rec.dead && !rec.left;
 
   const fail = (rec: Rec, error: unknown) => {
     if (rec.dead) return;
@@ -183,11 +186,13 @@ export function createHeadStartRunner(deps: HeadStartsDeps): HeadStartRunner {
           minSeconds: 0,
         }).turns
       : undefined;
-    // Read with nothing awaited since the round checked the recording is going: after Stop it answers for another recording.
+    // Between native's Stop and its event the recorder answers for another recording, and so does languages().
+    if (lockCard.getStatus().id !== rec.id) return false;
+    // Read with nothing awaited since the round checked the recording is going.
     const languages = deps.languages();
     let askedNo = false;
     const keepGoing = () => {
-      const yes = going(rec) && rules.mayRun();
+      const yes = going(rec) && lockCard.getStatus().id === rec.id && rules.mayRun();
       if (!yes) askedNo = true;
       return yes;
     };
@@ -280,7 +285,10 @@ export function createHeadStartRunner(deps: HeadStartsDeps): HeadStartRunner {
     const rec = recs.get(id);
     if (!rec || rec.stopped || rec.cleared) return;
     try {
-      if (lockCard.getStatus().id === id) return;
+      if (lockCard.getStatus().id === id) {
+        rec.left = false;
+        return;
+      }
       const stops = await lockCard.pendingStops();
       if (stops.some((stop) => stop.id === id)) return;
     } catch {
@@ -293,7 +301,12 @@ export function createHeadStartRunner(deps: HeadStartsDeps): HeadStartRunner {
   const onStatus = (status: RecorderStatus) => {
     const before = current;
     current = status.phase === 'idle' ? null : status.id;
-    if (before && before !== current) void settle(before);
+    if (before && before !== current) {
+      const rec = recs.get(before);
+      // No job starts on a recording that has gone, while it is checked whether it has.
+      if (rec) rec.left = true;
+      void settle(before);
+    }
   };
 
   // A record belongs to a recording that is running, a copy, a pending stop or a row, looked for in the order a
@@ -327,7 +340,12 @@ export function createHeadStartRunner(deps: HeadStartsDeps): HeadStartRunner {
         lockCard.addListener('onLiveAudioEnded', ({ id }) => void clear(id)),
         lockCard.addListener('onStopped', ({ id }) => {
           const rec = recs.get(id);
-          if (rec) rec.stopped = true;
+          if (!rec) return;
+          rec.stopped = true;
+          if (!rec.loop) {
+            rec.hs = null;
+            rec.transcription = null;
+          }
         }),
         lockCard.addListener('onStatus', onStatus),
       ];

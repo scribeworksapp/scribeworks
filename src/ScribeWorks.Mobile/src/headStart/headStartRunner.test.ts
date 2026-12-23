@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LockCardNative } from '../../modules/lock-card';
+import type { LockCardNative, RecorderStatus } from '../../modules/lock-card';
 import type {
   HeadStart,
   HeadStartPiece,
@@ -207,6 +207,16 @@ describe('headStartRunner', () => {
     t.card.advance(WINDOW);
     await settle();
     expect(t.jobs.calls).toHaveLength(2);
+
+    t.rules.set(true);
+    t.card.advance(30_000);
+    await settle();
+    expect(t.jobs.calls.map((c) => c.kind)).toEqual([
+      'findSpeakers',
+      'advance',
+      'findSpeakers',
+      'advance',
+    ]);
   });
 
   it('Runner_WhenCopyEnds_ClearsTheRecord', async () => {
@@ -582,6 +592,129 @@ describe('headStartRunner', () => {
       expect(await t.store.ids()).toEqual([]);
       expect(t.jobs.calls).toHaveLength(before + 1);
       expect(await finishOf(t.runner, id!)).toBeNull();
+    });
+
+    it('Runner_WhenTheRecordingLeaves_NoJobStartsBeforeTheRecorderHasAnswered', async () => {
+      let answer: () => void = () => undefined;
+      const t = await setup({
+        lockCard: (card) => ({
+          ...card,
+          pendingStops: async () => {
+            await new Promise<void>((resolve) => (answer = resolve));
+            return card.pendingStops();
+          },
+        }),
+      });
+      const release = t.jobs.hold('running');
+      t.start();
+      await t.card.start();
+      t.card.advance(2 * WINDOW);
+      await settle();
+      expect(t.jobs.calls).toHaveLength(1);
+
+      await t.card.discard();
+      release();
+      await settle();
+      expect(t.jobs.calls).toHaveLength(1);
+
+      answer();
+      await settle();
+      expect(await t.store.ids()).toEqual([]);
+    });
+
+    it('Runner_WhenTheRecorderStillHasTheRecording_TheMarkThatItLeftIsTakenOff', async () => {
+      let status: (value: RecorderStatus) => void = () => undefined;
+      const t = await setup({
+        lockCard: (card) =>
+          ({
+            ...card,
+            addListener(event: string, listener: (value: never) => void) {
+              const add = card.addListener as (e: string, l: unknown) => { remove(): void };
+              if (event === 'onStatus') status = listener as (value: RecorderStatus) => void;
+              return add(event, listener);
+            },
+          }) as LockCardNative,
+      });
+      t.start();
+      await t.card.start();
+      t.card.advance(WINDOW);
+      await settle();
+      expect(t.jobs.calls).toHaveLength(2);
+
+      status({ phase: 'idle', id: null, elapsedMs: 0, meteringDb: null, bookmarkCount: 0 });
+      await settle();
+      t.card.advance(WINDOW);
+      await settle();
+      expect(t.jobs.calls).toHaveLength(4);
+    });
+
+    it('Runner_WhenTheRecorderShowsAnotherRecording_NoAdvanceStartsAndNoLanguagesAreRead', async () => {
+      let gone = false;
+      const t = await setup({
+        speakersOn: false,
+        lockCard: (card) => ({
+          ...card,
+          getStatus: () =>
+            gone
+              ? { phase: 'idle', id: null, elapsedMs: 0, meteringDb: null, bookmarkCount: 0 }
+              : card.getStatus(),
+        }),
+      });
+      t.start();
+      await t.card.start();
+      gone = true;
+      t.card.advance(WINDOW);
+      await settle();
+      expect(t.jobs.calls).toEqual([]);
+      expect(t.languages).not.toHaveBeenCalled();
+
+      gone = false;
+      t.card.advance(30_000);
+      await settle();
+      expect(t.jobs.calls).toHaveLength(1);
+    });
+
+    it('Runner_WhenTheRecorderShowsAnotherRecording_KeepGoingSaysNo', async () => {
+      let gone = false;
+      const t = await setup({
+        speakersOn: false,
+        script: {
+          advances: [[piece(0, 100_000), piece(100_000, 200_000), piece(200_000, 290_000)]],
+        },
+        lockCard: (card) => ({
+          ...card,
+          getStatus: () =>
+            gone
+              ? { phase: 'idle', id: null, elapsedMs: 0, meteringDb: null, bookmarkCount: 0 }
+              : card.getStatus(),
+        }),
+      });
+      const release = t.jobs.hold('running');
+      t.start();
+      const { id } = await t.card.start();
+      t.card.advance(WINDOW);
+      await settle();
+      gone = true;
+      release();
+      await settle();
+      gone = false;
+      await t.card.stop();
+
+      expect((await finishOf(t.runner, id!))?.pieces).toHaveLength(1);
+    });
+
+    it('Runner_WhenStopComesWithNoJobRunning_FinishStillGivesTheStoredRecord', async () => {
+      const t = await setup();
+      t.start();
+      const { id } = await t.card.start();
+      t.card.advance(WINDOW);
+      await settle();
+      await t.card.stop();
+      await settle();
+
+      expect(await t.store.ids()).toEqual([id]);
+      const saved = await finishOf(t.runner, id!);
+      expect(saved?.windows).toHaveLength(1);
     });
 
     it('Runner_ClearDuringASave_DoesNotLetTheSaveBringTheRecordBack', async () => {
