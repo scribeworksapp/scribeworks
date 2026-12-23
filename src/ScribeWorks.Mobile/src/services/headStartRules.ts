@@ -1,5 +1,5 @@
 import type { LockCardNative } from '../../modules/lock-card';
-import type { HeadStartRules } from '../core/headStart/HeadStartRules';
+import { createHeadStartRules } from '../headStart/headStartRules';
 import type { HeadStartSettings } from '../core/headStart/HeadStartSettings';
 import type { StoredLockedSyncSettings } from '../lockedSync/storedLockedSyncSettings';
 import type { ModelStore } from '../core/transcribe/ModelStore';
@@ -20,12 +20,4 @@ export interface HeadStartRulesDeps {
   onServerChoice(listener: () => void): () => void;
 }
 
-// TODO: the real rules (C6) replace this stand-in; until then the head start never runs.
-export function createHeadStartRules(deps: HeadStartRulesDeps): HeadStartRules {
-  void deps;
-  return {
-    start: () => () => undefined,
-    refresh: async () => undefined,
-    mayRun: () => false,
-  };
-}
+export { createHeadStartRules };
