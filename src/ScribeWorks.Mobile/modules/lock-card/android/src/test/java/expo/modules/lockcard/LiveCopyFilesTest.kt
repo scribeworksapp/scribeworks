@@ -172,6 +172,51 @@ class LiveCopyFilesTest {
   }
 
   @Test
+  fun `a json that is empty or broken makes recover do nothing and not throw`() {
+    killedCopy("a", 32_000)
+    LiveCopyFiles.meta(root, "a").writeText("")
+    assertFalse(LiveCopyFiles.recover(root, "a", pending, emptySet()))
+    LiveCopyFiles.meta(root, "a").writeText("{not json")
+    assertFalse(LiveCopyFiles.recover(root, "a", pending, emptySet()))
+    assertTrue(LiveCopyFiles.wav(root, "a").exists())
+    assertFalse(pending.exists())
+  }
+
+  @Test
+  fun `a kill between the move and the deletes is cleaned up by the sweep`() {
+    killedCopy("a", 32_000)
+    LiveCopyFiles.recordingM4a(root, "a").also { it.parentFile!!.mkdirs() }.writeBytes(ByteArray(10))
+    assertTrue(LiveCopyFiles.recover(root, "a", pending, emptySet()))
+    // What the kill left: the move done, the m4a and the json still there.
+    LiveCopyFiles.recordingM4a(root, "a").writeBytes(ByteArray(10))
+    LiveCopyFiles.meta(root, "a").writeText(meta.encode())
+
+    LiveCopyFiles.sweep(root, pending, emptySet())
+
+    assertFalse(LiveCopyFiles.recordingM4a(root, "a").exists())
+    assertFalse(LiveCopyFiles.meta(root, "a").exists())
+    assertTrue(LiveCopyFiles.recordingWav(root, "a").exists())
+    assertEquals(1, PendingStops.list(pending).size)
+  }
+
+  @Test
+  fun `the sweep keeps the m4a of a normal recording and a json whose copy is there or being written`() {
+    killedCopy("copy", 32_000)
+    killedCopy("writing", 32_000)
+    LiveCopyFiles.wav(root, "writing").delete()
+    LiveCopyFiles.meta(root, "orphan").writeText(meta.encode())
+    LiveCopyFiles.recordingM4a(root, "orphan").also { it.parentFile!!.mkdirs() }.writeBytes(ByteArray(10))
+
+    LiveCopyFiles.sweep(root, pending, setOf("writing"))
+
+    assertTrue(LiveCopyFiles.meta(root, "copy").exists())
+    assertTrue(LiveCopyFiles.meta(root, "writing").exists())
+    assertFalse(LiveCopyFiles.meta(root, "orphan").exists())
+    // No pending stop points at a moved wav for the orphan: its m4a is a real recording and stays.
+    assertTrue(LiveCopyFiles.recordingM4a(root, "orphan").exists())
+  }
+
+  @Test
   fun `the meta round trips`() {
     assertEquals(meta, LiveCopyMeta.decode(meta.encode()))
   }

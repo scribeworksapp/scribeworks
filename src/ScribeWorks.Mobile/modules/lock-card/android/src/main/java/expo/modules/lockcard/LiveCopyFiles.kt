@@ -106,7 +106,8 @@ object LiveCopyFiles {
     }
     val metaFile = meta(root, id)
     if (!live.exists() || !metaFile.exists()) return false
-    val info = LiveCopyMeta.decode(metaFile.readText())
+    // A json that is empty or broken can't give a start time: the copy stays for JS to remove, and nothing throws.
+    val info = runCatching { LiveCopyMeta.decode(metaFile.readText()) }.getOrNull() ?: return false
     val dataBytes = repairHeader(live)
     PendingStops.append(
       pendingFile,
@@ -114,6 +115,22 @@ object LiveCopyFiles {
     )
     finishMove(root, id)
     return true
+  }
+
+  /**
+   * Cleans what a kill left between recover's move and its deletes: a json with no wav is removed, and when a pending
+   * stop for the moved `.wav` exists the broken m4a goes too. Copies in [writing] are left alone.
+   */
+  fun sweep(root: File, pendingFile: File, writing: Set<String>) {
+    val jsons = liveDir(root).listFiles { f -> f.isFile && f.name.endsWith(".json") } ?: return
+    val stops = PendingStops.list(pendingFile)
+    for (json in jsons) {
+      val id = json.name.removeSuffix(".json")
+      if (id in writing || wav(root, id).exists()) continue
+      val uri = "file://${recordingWav(root, id).absolutePath}"
+      if (recordingWav(root, id).exists() && stops.any { it.id == id && it.fileUri == uri }) recordingM4a(root, id).delete()
+      json.delete()
+    }
   }
 
   private fun finishMove(root: File, id: String) {

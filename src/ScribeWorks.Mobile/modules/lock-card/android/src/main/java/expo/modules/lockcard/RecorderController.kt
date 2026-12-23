@@ -10,7 +10,6 @@ import expo.modules.lockcard.watch.WatchLink
 import java.io.File
 import java.util.TimeZone
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /** Receives the recorder's events. The module registers itself while it exists; the service works without one. */
 interface RecorderListener {
@@ -36,7 +35,8 @@ object RecorderController {
   private var copyMeta: LiveCopyMeta? = null
 
   /** Recordings whose copy is still closing: their pending stop stays out of [pendingStops] until `drifted` is told. */
-  private val closing: MutableSet<String> = ConcurrentHashMap.newKeySet<String>()
+  private val copyHold = CopyHold()
+  private val settler = StopSettle()
 
   private fun now() = SystemClock.elapsedRealtime()
 
@@ -205,41 +205,45 @@ object RecorderController {
       if (!state.matches(expectedId)) return null
       target = checkNotNull(file)
       copy = liveCopy
+      stop = StopFlow.stopLocked(
+        copyHold,
+        copy?.id,
+        stopCopy = { copy?.stop() },
+        finishRecorder = { finishRecorder(rec) },
+        writeStop = { state.stop(now(), "file://${target.absolutePath}") { PendingStops.append(context, it) } },
+      )
       liveCopy = null
-      if (copy != null) closing.add(copy.id)
-      finishRecorder(rec)
-      runCatching { copy?.stop() }
-      stop = state.stop(now(), "file://${target.absolutePath}") { PendingStops.append(context, it) }
       recorder = null
       file = null
     }
     if (copy != null) settleCopy(context, copy, target)
     listener?.onStopped(stop)
     emitStatus()
-    RecorderService.instance?.afterStop() ?: RecorderService.cancelCard(context)
+    StopFlow.endIfIdle({ active }) { RecorderService.instance?.afterStop() ?: RecorderService.cancelCard(context) }
     LockStart.refreshTile(context)
     return stop
   }
 
   /**
-   * Waits at most 300 ms for the copy's last buffer, outside the lock (`getStatus` is synchronous), then compares its
-   * length with the finished m4a's own. A copy that did not close in time, or whose m4a can't be measured, drifted.
-   * The pending stop is held back until this is done, so `drifted` reaches JS before `onStopped`.
+   * Waits for the copy's last buffer and compares its length with the finished m4a's own, off this thread and within
+   * 500 ms in all. A copy that did not close in time, or whose m4a can't be measured, drifted. The pending stop is held
+   * back until this is done, so `drifted` reaches JS before `onStopped`.
    */
   private fun settleCopy(context: Context, copy: LiveCopy, target: File) {
-    try {
-      val closed = copy.awaitClosed(CLOSE_WAIT_MS)
-      if (copy.over) return
-      if (LiveCopyClock.drifted(closed, copy.lengthMs, m4aDurationMs(target))) {
+    settler.settle(
+      copyHold,
+      copy.id,
+      SETTLE_BUDGET_MS,
+      check = {
+        val closed = copy.awaitClosed(CLOSE_WAIT_MS)
+        !copy.over && LiveCopyClock.drifted(closed, copy.lengthMs, m4aDurationMs(target))
+      },
+      onDrifted = {
         copy.discard()
         LiveCopyFiles.remove(context.filesDir, copy.id)
         listener?.onLiveAudioEnded(copy.id, "drifted")
-      }
-    } catch (_: Throwable) {
-      runCatching { copy.discard() }
-    } finally {
-      closing.remove(copy.id)
-    }
+      },
+    )
   }
 
   private fun m4aDurationMs(file: File): Long? = runCatching {
@@ -256,11 +260,18 @@ object RecorderController {
   }.getOrNull()
 
   /** The pending stops JS may see: a stop whose copy is still closing waits until its end is known. */
-  fun pendingStops(context: Context): List<PendingStop> = PendingStops.list(context).filter { it.id !in closing }
+  fun pendingStops(context: Context): List<PendingStop> = copyHold.visible(PendingStops.list(context))
 
   fun liveAudio(): LiveAudioInfo? = synchronized(lock) { liveCopy?.audio() }
 
-  fun liveCopies(context: Context): List<LiveCopyInfo> = LiveCopyFiles.list(context.filesDir, LiveCopy.writing())
+  /** Copies being written, closing or just stopped belong to a recording that is not over for JS yet. */
+  private fun inUse(): Set<String> = synchronized(lock) { LiveCopy.writing() + copyHold.held() + setOfNotNull(liveCopy?.id) }
+
+  fun liveCopies(context: Context): List<LiveCopyInfo> {
+    val inUse = inUse()
+    runCatching { LiveCopyFiles.sweep(context.filesDir, PendingStops.file(context), inUse) }
+    return LiveCopyFiles.list(context.filesDir, inUse)
+  }
 
   /** Removes a copy, also one that is still closing: it is asked to stop and given a moment to let go of its file. */
   fun removeLiveCopy(context: Context, id: String) {
@@ -272,7 +283,7 @@ object RecorderController {
   }
 
   fun recoverLiveCopy(context: Context, id: String) {
-    LiveCopyFiles.recover(context.filesDir, id, PendingStops.file(context), LiveCopy.writing())
+    LiveCopyFiles.recover(context.filesDir, id, PendingStops.file(context), inUse())
   }
 
   /** Stops, deletes the file, writes no pending stop and removes the card. Never calls afterStop(). */
@@ -296,7 +307,7 @@ object RecorderController {
       runCatching { LiveCopyFiles.remove(context.filesDir, copy.id) }
     }
     emitStatus()
-    RecorderService.instance?.dismiss() ?: RecorderService.cancelCard(context)
+    StopFlow.endIfIdle({ active }) { RecorderService.instance?.dismiss() ?: RecorderService.cancelCard(context) }
     LockStart.refreshTile(context)
   }
 
@@ -320,6 +331,7 @@ object RecorderController {
   }
 
   private const val CLOSE_WAIT_MS = 300L
+  private const val SETTLE_BUDGET_MS = 500L
   private const val REMOVE_WAIT_MS = 1_000L
 
   fun cardState(): CardState? = synchronized(lock) { state.card(now()) }

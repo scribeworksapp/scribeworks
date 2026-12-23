@@ -128,6 +128,34 @@ class LiveCopyClockTest {
   }
 
   @Test
+  fun `the overshoot is what the last read carried from after the pause, at most the whole read`() {
+    assertEquals(70 * 16L, LiveCopyClock.overshootSamples(930, 1_000, 1_600))
+    assertEquals(0L, LiveCopyClock.overshootSamples(1_000, 1_000, 1_600))
+    assertEquals(0L, LiveCopyClock.overshootSamples(2_000, 1_000, 1_600))
+    assertEquals(100 * 16L, LiveCopyClock.overshootSamples(0, 5_000, 1_600))
+  }
+
+  @Test
+  fun `a restart drops only the overshoot and only while the copy is ahead`() {
+    val resumed = LiveCopyClock.resume(LiveCopyClock.pause(LiveCopyClock.begin(0), 930), 1_500)
+    assertEquals(930L, resumed.pausedAt)
+    // 1000 ms written, 930 ms recorded: 70 ms ahead, all of it overshoot.
+    assertEquals(1_120L, LiveCopyClock.dropAfterRestart(resumed, 1_500, 16_000, 1_120))
+    // A clock that runs fast leaves more than the overshoot ahead: only the overshoot goes.
+    assertEquals(1_120L, LiveCopyClock.dropAfterRestart(resumed, 1_500, 16_000 + 5_000, 1_120))
+    // Only as far as the copy is ahead.
+    assertEquals(160L, LiveCopyClock.dropAfterRestart(resumed, 1_500, 14_880 + 160, 1_120))
+    assertEquals(0L, LiveCopyClock.dropAfterRestart(resumed, 1_500, 14_000, 1_120))
+  }
+
+  @Test
+  fun `without a change callback the check repeats every 30 s, with one only the first check is made`() {
+    assertTrue(LiveCopyClock.silenceCheckDue(32_000, 1_000, 2_000, periodic = true))
+    assertFalse(LiveCopyClock.silenceCheckDue(92_000, 1_000, 2_000, periodic = false))
+    assertTrue(LiveCopyClock.silenceCheckDue(2_000, 1_000, null, periodic = false))
+  }
+
+  @Test
   fun `free space limits are 500 MB to start and 200 MB while recording`() {
     val mb = 1024L * 1024
     assertTrue(LiveCopyClock.enoughToStart(500 * mb))

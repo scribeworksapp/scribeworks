@@ -2,6 +2,8 @@ package expo.modules.lockcard
 
 import android.content.Context
 import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioRecordingConfiguration
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
@@ -29,9 +31,16 @@ interface MicInput {
 
   /** Whether the system silences this capture; null when it can't be read. */
   fun silenced(): Boolean?
+
+  /** Calls [changed] whenever the system's capture state changes. False when it can't tell (below API 29). */
+  fun watchSilence(changed: () -> Unit): Boolean = false
+
+  fun unwatchSilence() {}
 }
 
 class AudioRecordMic(private val rec: AudioRecord) : MicInput {
+  private var callback: AudioManager.AudioRecordingCallback? = null
+
   override fun start(): Boolean {
     rec.startRecording()
     return rec.recordingState == AudioRecord.RECORDSTATE_RECORDING
@@ -45,6 +54,24 @@ class AudioRecordMic(private val rec: AudioRecord) : MicInput {
 
   override fun silenced(): Boolean? =
     if (Build.VERSION.SDK_INT < 29) null else runCatching { rec.activeRecordingConfiguration?.isClientSilenced }.getOrNull()
+
+  override fun watchSilence(changed: () -> Unit): Boolean {
+    if (Build.VERSION.SDK_INT < 29) return false
+    return runCatching {
+      val cb = object : AudioManager.AudioRecordingCallback() {
+        override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>?) = changed()
+      }
+      rec.registerAudioRecordingCallback({ it.run() }, cb)
+      callback = cb
+      true
+    }.getOrDefault(false)
+  }
+
+  override fun unwatchSilence() {
+    val cb = callback ?: return
+    callback = null
+    if (Build.VERSION.SDK_INT >= 29) rec.unregisterAudioRecordingCallback(cb)
+  }
 
   companion object {
     /** Null when the microphone can't be opened. Opens on the calling thread: never call it where a start waits. */
@@ -105,6 +132,7 @@ class LiveCopy(
   @Volatile private var written = 0L
   @Volatile private var ready = 0L
   @Volatile private var endReason: String? = null
+  @Volatile private var silenceHint = false
   private val closed = CountDownLatch(1)
   @Volatile private var worker: Thread? = null
 
@@ -186,6 +214,7 @@ class LiveCopy(
 
   private fun finish(mic: MicInput?, out: RandomAccessFile?, reason: String?) {
     try {
+      runCatching { mic?.unwatchSilence() }
       runCatching { mic?.stop() }
       runCatching { mic?.release() }
       runCatching {
@@ -206,11 +235,18 @@ class LiveCopy(
   private fun loop(mic: MicInput, out: RandomAccessFile): String? {
     val samples = ShortArray(CHUNK)
     val bytes = ByteBuffer.allocate(CHUNK * 2).order(ByteOrder.LITTLE_ENDIAN)
+    val watching = mic.watchSilence {
+      silenceHint = true
+      LockSupport.unpark(worker)
+    }
     var micOn = false
     var seq = -1
     var micStartedAt = 0L
     var lastCheckAt: Long? = null
     var announced = 0L
+    var lastReadEndAt = 0L
+    var lastReadSamples = 0
+    var skip = 0L
     while (!stopped) {
       val s = segment
       if (!s.running) {
@@ -218,7 +254,7 @@ class LiveCopy(
           mic.stop()
           micOn = false
         }
-        LockSupport.parkNanos(this, PARK_NANOS)
+        LockSupport.park(this)
         continue
       }
       if (micOn && s.seq != seq) {
@@ -231,14 +267,24 @@ class LiveCopy(
         micOn = true
         seq = s.seq
         writeZeros(out, LiveCopyClock.zerosBefore(s, micStartedAt, written))
+        skip = if (s.seq == 0) 0 else
+          LiveCopyClock.dropAfterRestart(s, micStartedAt, written, LiveCopyClock.overshootSamples(s.pausedAt, lastReadEndAt, lastReadSamples))
       }
       val n = mic.read(samples)
       if (n < 0) return "failed"
-      if (n > 0) {
+      if (n == 0) {
+        LockSupport.parkNanos(this, IDLE_NANOS)
+        continue
+      }
+      lastReadEndAt = now()
+      lastReadSamples = n
+      val from = minOf(skip, n.toLong()).toInt()
+      skip -= from
+      if (n > from) {
         bytes.clear()
-        bytes.asShortBuffer().put(samples, 0, n)
-        out.write(bytes.array(), 0, n * 2)
-        written += n
+        bytes.asShortBuffer().put(samples, from, n - from)
+        out.write(bytes.array(), 0, (n - from) * 2)
+        written += n - from
       }
       val step = LiveCopyClock.readyAdvance(written, announced)
       if (step != null) {
@@ -247,8 +293,10 @@ class LiveCopy(
         ready = step
         runCatching { onReady(info()) }
       }
-      val at = now()
-      if (LiveCopyClock.silenceCheckDue(at, micStartedAt, lastCheckAt)) {
+      val at = lastReadEndAt
+      val hinted = silenceHint
+      silenceHint = false
+      if (hinted || LiveCopyClock.silenceCheckDue(at, micStartedAt, lastCheckAt, periodic = !watching)) {
         lastCheckAt = at
         if (LiveCopyClock.silencedDiffer(runCatching { mainSilenced() }.getOrNull(), mic.silenced())) return "silent"
       }
@@ -269,7 +317,7 @@ class LiveCopy(
 
   companion object {
     private const val CHUNK = 1_600
-    private const val PARK_NANOS = 50_000_000L
+    private const val IDLE_NANOS = 20_000_000L
 
     private val active = ConcurrentHashMap<String, LiveCopy>()
 

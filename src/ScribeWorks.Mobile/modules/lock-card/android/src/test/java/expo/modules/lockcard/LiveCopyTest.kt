@@ -19,7 +19,21 @@ private class FakeMic(
   private val onStop: (Int) -> Unit = {},
   private val atLimit: () -> Unit = {},
   private val advanceMs: () -> Unit = {},
+  private val watch: Boolean = false,
+  private val emptyFirst: Int = 0,
 ) : MicInput {
+  private var empties = 0
+  private var changed: (() -> Unit)? = null
+
+  override fun watchSilence(changed: () -> Unit): Boolean {
+    this.changed = changed
+    return watch
+  }
+
+  fun fireChange() {
+    changed?.invoke()
+  }
+
   var starts = 0
   var stops = 0
   var released = false
@@ -31,6 +45,10 @@ private class FakeMic(
   }
 
   override fun read(into: ShortArray): Int {
+    if (empties < emptyFirst) {
+      empties++
+      return 0
+    }
     if (served >= reads) {
       atLimit()
       return 0
@@ -320,6 +338,103 @@ class LiveCopyTest {
     assertTrue(ended.isEmpty())
     assertNull(copy.ended)
     assertTrue(copy.over)
+  }
+
+  @Test
+  fun `twenty quick pauses with a microphone that starts at once stay within 300 ms`() {
+    lateinit var copy: LiveCopy
+    var pauses = 0
+    var segmentStart = 0L
+    var recordedMs = 0L
+    clock = 0
+    val mic = FakeMic(
+      reads = 210,
+      advanceMs = { clock += 100 },
+      // The pause lands 70 ms before the read that carries it returns: that read holds 70 ms too many.
+      onRead = {
+        if (it % 10 == 0 && pauses < 20) {
+          pauses++
+          val at = clock - 70
+          recordedMs += at - segmentStart
+          copy.pause(at)
+        }
+      },
+      onStop = {
+        if (it < 20) {
+          clock += 500
+          segmentStart = clock
+          copy.resume(clock)
+        }
+      },
+      atLimit = { copy.stop() },
+    )
+    copy = build(openMic = { mic })
+
+    copy.start(0)
+
+    val expected = recordedMs + 1_000
+    assertEquals(19_600L, expected)
+    assertTrue(Math.abs(copy.lengthMs - expected) <= 300)
+    assertEquals(21, mic.starts)
+  }
+
+  @Test
+  fun `a fast microphone clock is not cut back by a pause that carried no extra audio`() {
+    lateinit var copy: LiveCopy
+    clock = 0
+    val mic = FakeMic(
+      reads = 20,
+      advanceMs = { clock += 90 },
+      onRead = { if (it == 10) copy.pause(clock) },
+      onStop = { if (it == 0) copy.resume(clock) },
+      atLimit = { copy.stop() },
+    )
+    copy = build(openMic = { mic })
+
+    copy.start(0)
+
+    // 20 reads of 100 ms of samples while the clock moved 90 ms per read: nothing past the pause is taken back.
+    assertEquals(2_000L, copy.lengthMs)
+  }
+
+  @Test
+  fun `a change callback ends the copy with silent at once, without waiting for the periodic check`() {
+    lateinit var mic: FakeMic
+    lateinit var copy: LiveCopy
+    clock = 1_000
+    mic = FakeMic(reads = 100, silent = true, watch = true, onRead = { if (it == 3) mic.fireChange() }, atLimit = { copy.stop() })
+    copy = build(openMic = { mic }, mainSilenced = { false })
+
+    copy.start(1_000)
+
+    assertEquals(listOf("a" to "silent"), ended)
+    assertTrue(mic.released)
+  }
+
+  @Test
+  fun `with a change callback the first check after 1 s still runs`() {
+    lateinit var copy: LiveCopy
+    clock = 1_000
+    val mic = FakeMic(reads = 400, silent = true, watch = true, advanceMs = { clock += 100 }, atLimit = { copy.stop() })
+    copy = build(openMic = { mic }, mainSilenced = { false })
+
+    copy.start(1_000)
+
+    // The first check after 1 s found a difference.
+    assertEquals(listOf("a" to "silent"), ended)
+  }
+
+  @Test
+  fun `reads that return nothing do not end the copy or lose what follows`() {
+    lateinit var copy: LiveCopy
+    clock = 1_000
+    val mic = FakeMic(reads = 5, emptyFirst = 3, atLimit = { copy.stop() })
+    copy = build(openMic = { mic })
+
+    copy.start(1_000)
+
+    assertEquals(500L, copy.lengthMs)
+    assertTrue(ended.isEmpty())
   }
 
   @Test
