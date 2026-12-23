@@ -101,6 +101,8 @@ export function createTranscribeStage({
       // What was decoded while recording is asked for by a run with no lines yet. It is never asked for inside an engine
       // turn: the wait is for a job that holds one.
       let head: HeadStart | null = null;
+      // A record is used once: a run that starts with lines (after a kill, say) never reads it, and drops it.
+      if (!restarted && done.length > 0) await headStarts.clear(rec.externalId);
       if (restarted || done.length === 0) {
         head = await headStarts.finish(rec.externalId, signal);
         // A recording deleted while we waited is not written to again.
@@ -138,6 +140,12 @@ export function createTranscribeStage({
       // A run stopped or paused before a line is stored leaves the record for the next one.
       let stored = 0;
       let keepHead = false;
+      let headCleared = false;
+      const dropHead = async () => {
+        if (!head || headCleared) return;
+        headCleared = true;
+        await headStarts.clear(rec.externalId);
+      };
 
       // The transcriber ends its run when this aborts, which is how a low battery stops it between phrases.
       const stop = new AbortController();
@@ -166,8 +174,12 @@ export function createTranscribeStage({
           turns,
           signal: stop.signal,
           onSegment: (segment) => {
-            stored++;
-            appending = appending.then(() => repo.appendSegments(rec.id, [segment]));
+            const first = ++stored === 1;
+            // Cleared before the first line is stored: a kill in between only loses the head start.
+            appending = appending.then(async () => {
+              if (first) await dropHead();
+              await repo.appendSegments(rec.id, [segment]);
+            });
             checkPower();
           },
           onProgress: (fraction) => {
@@ -222,7 +234,7 @@ export function createTranscribeStage({
       } finally {
         signal.removeEventListener('abort', abortOnSignal);
         await appending.catch(() => undefined);
-        if (head && !keepHead) await headStarts.clear(rec.externalId);
+        if (!keepHead) await dropHead();
       }
     },
   };

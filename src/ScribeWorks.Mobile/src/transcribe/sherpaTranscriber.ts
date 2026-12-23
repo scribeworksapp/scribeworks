@@ -3,8 +3,9 @@ import type { Transcriber } from '../core/transcribe/Transcriber';
 import type { ModelFiles } from '../core/transcribe/ModelStore';
 import { speakerOf } from '../core/speakers/turnCut';
 import { phraseCapMs } from '../speech/phraseCap';
-import { createPhraseSegmenter } from '../speech/phraseSegmenter';
+import { createPhraseSegmenter, TARGET_RATE } from '../speech/phraseSegmenter';
 import type { Decoder, Phrase } from '../speech/types';
+import type { PcmChunk } from '../core/audio/AudioDecoder';
 import { createAfterDecode } from './afterDecode';
 import { decodePhrase } from './decodePhrase';
 import { countWords } from './countWords';
@@ -16,6 +17,9 @@ export interface SherpaTranscriberDeps {
 
 // The language when the engine never reported one (a recording that was all silence).
 const UNKNOWN_LANGUAGE = 'und';
+
+// How much audio before the switch-over the phrase finder listens to.
+const WARM_MS = 10_000;
 
 // Pulls PCM from the decoder at fromMs, cuts it into phrases, decodes each piece and reports what survives the
 // after-decode step as segments. A signal that aborts ends the run after the piece being decoded, delivers the lines
@@ -90,12 +94,26 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
               after.push({ segment, levelDb: piece.levelDb });
             }
           }
-          for await (const chunk of decoder.decode(rec.audioUri ?? '', {
-            fromMs: readFromMs,
-            signal,
-          })) {
+          // From the middle of a recording the phrase finder does not know the room yet: it listens to the audio just before
+          // the switch-over for its noise level, and cuts no phrase from it.
+          const warmMs = headStart ? Math.min(WARM_MS, readFromMs) : 0;
+          // Nothing left to read when the switch-over is at or past the end.
+          const atEnd =
+            headStart !== undefined && rec.durationMs > 0 && readFromMs >= rec.durationMs;
+          const chunks = atEnd
+            ? (async function* (): AsyncGenerator<PcmChunk> {})()
+            : decoder.decode(rec.audioUri ?? '', { fromMs: readFromMs - warmMs, signal });
+          for await (const chunk of chunks) {
             if (signal.aborted) break;
-            segmenter.push(chunk.samples);
+            const before = Math.max(
+              0,
+              Math.min(
+                chunk.samples.length,
+                Math.round(((readFromMs - chunk.startMs) * TARGET_RATE) / 1000),
+              ),
+            );
+            if (headStart && before > 0) segmenter.warm(chunk.samples.subarray(0, before));
+            segmenter.push(headStart ? chunk.samples.subarray(before) : chunk.samples);
             await drain();
             if (signal.aborted) break;
           }

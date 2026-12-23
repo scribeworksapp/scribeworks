@@ -39,7 +39,7 @@ function run(options: {
   const segments: Segment[] = [];
   const progress: number[] = [];
   const done = createSherpaTranscriber({ createDecoder: async () => engine }).transcribe(
-    { durationMs: 10_000, audioUri: 'file:///a.m4a' } as LocalRecording,
+    { durationMs: 30_000, audioUri: 'file:///a.m4a' } as LocalRecording,
     {
       decoder,
       model: { id: 'm' } as unknown as ModelFiles,
@@ -66,17 +66,17 @@ describe('sherpaTranscriber with a head start', () => {
         piece({ startMs: 100.5, endMs: 1500.4, text: 'one.' }),
         piece({ startMs: 2500, endMs: 3000.5, text: 'two.', language: undefined }),
       ],
-      coveredToMs: 3000.6,
+      coveredToMs: 12_000.6,
       turns,
     });
     const result = await done;
-    // fromMs is ignored; the read starts at the rounded switch-over.
-    expect(reads).toEqual([3001]);
+    // fromMs is ignored; the read starts 10 s before the rounded switch-over, to warm the phrase finder.
+    expect(reads).toEqual([2001]);
     expect(segments).toEqual([
       { startMs: 101, endMs: 1500, text: 'one.', language: 'en', speaker: 1 },
       { startMs: 2500, endMs: 3001, text: 'two.', speaker: 2 },
     ]);
-    expect(progress[0]).toBeCloseTo(0.30006);
+    expect(progress[0]).toBeCloseTo(0.4);
     expect(result).toMatchObject({ words: 2, decodeMs: 0 });
   });
 
@@ -105,5 +105,25 @@ describe('sherpaTranscriber with a head start', () => {
     });
     await done;
     expect(segments).toEqual([]);
+  });
+
+  it('WithASwitchOverInTheFirst10s_ReadsFrom0', async () => {
+    const { done, reads } = run({ pieces: [piece({})], coveredToMs: 4000 });
+    await done;
+    expect(reads).toEqual([0]);
+  });
+
+  it('WithASwitchOverAtOrPastTheEnd_ReadsNoAudio', async () => {
+    const at = run({ pieces: [piece({})], coveredToMs: 30_000 });
+    await at.done;
+    expect(at.reads).toEqual([]);
+    const past = run({ pieces: [piece({})], coveredToMs: 30_400 });
+    await past.done;
+    expect(past.reads).toEqual([]);
+    expect(past.segments).toHaveLength(1);
+    // Just short of the end it still reads.
+    const short = run({ pieces: [piece({})], coveredToMs: 29_999 });
+    await short.done;
+    expect(short.reads).toEqual([19_999]);
   });
 });

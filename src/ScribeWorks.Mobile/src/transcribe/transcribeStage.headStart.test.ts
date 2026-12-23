@@ -202,6 +202,9 @@ async function setup(options: {
   return { repo, recording, run, starts, headStarts, power };
 }
 
+// Where the stage opens the decoder: 10 s before the switch-over, to warm the phrase finder.
+const warm = (switchMs: number) => Math.max(0, switchMs - 10_000);
+
 const lines = (segments: Segment[]) =>
   segments.map((s) => ({ text: s.text, startMs: s.startMs, endMs: s.endMs, speaker: s.speaker }));
 
@@ -241,7 +244,7 @@ describe('transcribeStage with a head start', () => {
     ]);
     // The switch falls in the middle of the pause (13 800 to 14 520); the second phrase is decoded again and joins
     // the first, which was held, not flushed.
-    expect(split.starts).toEqual([14_160]);
+    expect(split.starts).toEqual([warm(14_160)]);
     expect(seen.seen.decodes).toEqual([5480, 1260]);
     expect(done).toMatchObject({ stage: 'transcribed', words: 3 });
   });
@@ -308,13 +311,14 @@ describe('transcribeStage with a head start', () => {
   });
 
   it('Transcribe_WhenTheRecordIsExactly500msLonger_IsUsed', async () => {
-    const { starts, headStarts, run } = await setup({
+    const seen = lengthEngine();
+    const { headStarts, run } = await setup({
       pcm: three,
+      engine: seen.engine,
       head: record(pieces(three, 2), { coveredToMs: msOf(three) + 500 }),
     });
     await run();
-    expect(starts).toHaveLength(1);
-    expect(starts[0]).not.toBe(0);
+    expect(seen.seen.decodes).toEqual([1380, 1480]);
     expect(headStarts.clears).toEqual(['r1']);
   });
 
@@ -334,7 +338,7 @@ describe('transcribeStage with a head start', () => {
     });
     await run();
     // The first piece has the language of the row and stays. Covered to the start of the second, less the margin.
-    expect(starts).toEqual([live[1]!.startMs - 150]);
+    expect(starts).toEqual([warm(live[1]!.startMs - 150)]);
     expect(seen.seen.codes).toEqual([['th'], ['th']]);
     // Decoded again from a new start, so the times of the later lines can move by a frame.
     const after = await repo.segments(recording.id);
@@ -380,35 +384,38 @@ describe('transcribeStage with a head start', () => {
     it.each([300, -300])(
       'Transcribe_WithDenseSpeechAnd300msOff_LosesAtMost160ms (m4a %i ms later)',
       async (late) => {
-        const live = pieces(dense, 1);
-        expect(live[0]!.endMs).toBe(14_500);
-        // The recorder writes the copy and the m4a 300 ms apart: the m4a at T holds what the copy held at T - late.
-        const m4a = shifted(dense, late);
-        const heard: number[] = [];
-        const engine: Decoder = {
-          modelId: MODEL,
-          decode: async (samples) => {
-            heard.push(copyPositionOf(samples, dense));
-            return { text: 'speech', language: 'en', ms: 1 };
-          },
-          release: async () => undefined,
-        };
-        const { run, starts } = await setup({
-          pcm: m4a,
-          engine,
-          head: record(live),
-          durationMs: msOf(dense),
-        });
-        await run();
-        // No pause to switch in: 150 ms before the end of the piece.
-        expect(starts).toEqual([14_350]);
-        // The m4a at 14 350 holds the copy at 14 350 - late. The copy up to 14 500 is already in the lines, so what is
-        // lost is the copy between 14 500 and where the first phrase after the switch begins.
-        const holds = 14_350 - late;
-        expect(Math.max(0, holds - 14_500)).toBeLessThanOrEqual(160);
-        // The phrase finder can start a few frames in, when it is cold and the audio is at a dip.
-        expect(heard[0]! - holds).toBeGreaterThanOrEqual(0);
-        expect(heard[0]! - holds).toBeLessThanOrEqual(100);
+        // Several switch points: the lead-in decides where the cap cuts the speech and so where the switch falls.
+        for (const lead of [500, 537, 574, 611, 648, 685, 722, 759]) {
+          const copy = concat(hiss(lead, 0.002), noisy(30_000), hiss(1200, 0.002, 2));
+          const live = pieces(copy, 1);
+          const switchMs = Math.round(live[0]!.endMs - 150);
+          // The recorder writes the copy and the m4a 300 ms apart: the m4a at T holds what the copy held at T - late.
+          const heard: number[] = [];
+          const engine: Decoder = {
+            modelId: MODEL,
+            decode: async (samples) => {
+              heard.push(copyPositionOf(samples, copy));
+              return { text: 'speech', language: 'en', ms: 1 };
+            },
+            release: async () => undefined,
+          };
+          const { run, starts } = await setup({
+            pcm: shifted(copy, late),
+            engine,
+            head: record(live),
+            durationMs: msOf(copy),
+          });
+          await run();
+          // No pause to switch in: 150 ms before the end of the piece, and the decoder opens 10 s earlier.
+          expect(starts).toEqual([warm(switchMs)]);
+          // The m4a at the switch holds the copy at switchMs - late. The copy up to the end of the piece is in the
+          // lines, so the loss is the copy between the end of the piece and where the first phrase begins.
+          const holds = switchMs - late;
+          expect(Math.max(0, holds - live[0]!.endMs)).toBeLessThanOrEqual(160);
+          // The phrase finder knows the room, so it starts within a frame or two of the switch.
+          expect(heard[0]! - holds).toBeGreaterThanOrEqual(0);
+          expect(heard[0]! - holds).toBeLessThanOrEqual(40);
+        }
       },
     );
   });
@@ -425,7 +432,7 @@ describe('transcribeStage with a head start', () => {
     });
     const done = await run();
     expect(seen.seen.decodes).toEqual([]);
-    expect(starts).toEqual([all[2]!.endMs - 150]);
+    expect(starts).toEqual([warm(all[2]!.endMs - 150)]);
     expect(done).toMatchObject({ stage: 'transcribed', progress: 1 });
     // The third piece does not join: the line would be over 30 s.
     expect(lines(await repo.segments(recording.id))).toEqual([
@@ -485,7 +492,6 @@ describe('transcribeStage with a head start', () => {
     expect(lines(await repo.segments(recording.id))).toEqual(asToday);
     expect(starts).toHaveLength(2);
     expect(starts[0]).toBe(starts[1]);
-    expect(starts[0]).not.toBe(0);
     expect(headStarts.clears).toEqual(['r1']);
     // The record's decode time and hints, once, and the engine's own 7 ms for each of the two phrases decoded.
     expect(done.transcription).toMatchObject({ transcribingMs: 1014, vocabularyHints: true });
@@ -529,13 +535,14 @@ describe('transcribeStage with a head start', () => {
   });
 
   it('Transcribe_AfterTranscribeAgain_StartsFromNothing', async () => {
+    const seen = lengthEngine();
     const { repo, recording, run, starts, headStarts } = await setup({
       pcm: three,
+      engine: seen.engine,
       head: record(pieces(three, 2)),
     });
     await run();
-    expect(starts).toHaveLength(1);
-    expect(starts[0]).not.toBe(0);
+    expect(seen.seen.decodes).toEqual([1380, 1480]);
     // Transcribe again: the lines and the run go, and the row is queued.
     await repo.clearSegments(recording.id);
     await repo.update(recording.id, { stage: 'queued', transcription: undefined });
@@ -566,7 +573,7 @@ describe('transcribeStage with a head start', () => {
     expect(done.transcription?.vocabularyHints).toBeFalsy();
   });
 
-  it('Transcribe_WhenARowHasLines_DoesNotAskForAHeadStart', async () => {
+  it('Transcribe_WhenARowHasLines_DoesNotAskForAHeadStartAndClearsIt', async () => {
     const { repo, recording, run, headStarts } = await setup({
       pcm: three,
       head: record(pieces(three, 2)),
@@ -574,7 +581,55 @@ describe('transcribeStage with a head start', () => {
     await repo.appendSegments(recording.id, [{ startMs: 320, endMs: 1600, text: 'w1280' }]);
     await run();
     expect(headStarts.finishes).toEqual([]);
-    expect(headStarts.records.has('r1')).toBe(true);
+    expect(headStarts.clears).toEqual(['r1']);
+    expect(headStarts.records.has('r1')).toBe(false);
+  });
+
+  it('Transcribe_AfterAKillWithLines_TranscribeAgainStartsFromNothing', async () => {
+    // The first run is killed after its first line is stored: the app dies, the row stays transcribing with a line.
+    const seen = lengthEngine();
+    const { repo, recording, run, starts, headStarts } = await setup({
+      pcm: three,
+      engine: seen.engine,
+      head: record(pieces(three, 2)),
+    });
+    let writes = 0;
+    const append = repo.appendSegments;
+    repo.appendSegments = async (id, segments) => {
+      await append(id, segments);
+      if (++writes === 1) throw new Error('killed');
+    };
+    await run();
+    repo.appendSegments = append;
+    // The record went before the line was stored, so it is gone however the run ended.
+    expect(headStarts.records.has('r1')).toBe(false);
+    expect((await repo.segments(recording.id)).length).toBeGreaterThan(0);
+
+    // Transcribe again.
+    await repo.clearSegments(recording.id);
+    await repo.update(recording.id, { stage: 'queued', transcription: undefined });
+    seen.seen.decodes.length = 0;
+    starts.length = 0;
+    await run();
+    expect(starts).toEqual([0]);
+    expect(seen.seen.decodes).toEqual([1280, 1380, 1480]);
+    expect(lines(await repo.segments(recording.id))).toEqual(asToday);
+  });
+
+  it('Transcribe_ClearsTheHeadStartBeforeTheFirstLineIsStored', async () => {
+    const { repo, recording, run, headStarts } = await setup({
+      pcm: three,
+      head: record(pieces(three, 2)),
+    });
+    const append = repo.appendSegments;
+    let recordWhenStored: boolean | undefined;
+    repo.appendSegments = async (id, segments) => {
+      recordWhenStored ??= headStarts.records.has('r1');
+      await append(id, segments);
+    };
+    await run();
+    expect(recordWhenStored).toBe(false);
+    expect((await repo.segments(recording.id)).length).toBe(3);
   });
 
   it('Transcribe_WhenTheRunFails_ClearsTheHeadStart', async () => {

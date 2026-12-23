@@ -61,7 +61,7 @@ describe('pickSwitchOver', () => {
   });
 
   it('SwitchOver_WhenLanguagesDropEveryPiece_StartsAt0', () => {
-    const pieces = [piece(0, 3000, ['en']), piece(3200, 6000, ['en'])];
+    const pieces = [piece(5000, 8000, ['en']), piece(8200, 9000, ['en'])];
     const dropped = dropChangedLanguages({ pieces, coveredToMs: 6000 }, [
       { fromMs: 0, codes: ['th'] },
     ]);
@@ -69,16 +69,17 @@ describe('pickSwitchOver', () => {
     expect(pickSwitchOver(dropped)).toEqual({ pieces: [], coveredToMs: 0 });
   });
 
-  it('SwitchOver_WithNoPiecesButCoveredSilence_IsStillCovered', () => {
+  it('SwitchOver_WithNoPieces_StartsAt0', () => {
+    // Pieces hold only phrases that gave text, so covered silence says nothing about speech the model left out.
     expect(pickSwitchOver({ pieces: [], coveredToMs: 300_000 })).toEqual({
       pieces: [],
-      coveredToMs: 299_850,
+      coveredToMs: 0,
     });
   });
 
   it('SwitchOver_WithCoveredToUnder150ms_NeverGoesBelow0', () => {
-    expect(pickSwitchOver({ pieces: [], coveredToMs: 100 })).toEqual({
-      pieces: [],
+    expect(pickSwitchOver({ pieces: [piece(0, 100)], coveredToMs: 100 })).toEqual({
+      pieces: [piece(0, 100)],
       coveredToMs: 0,
     });
   });
@@ -86,7 +87,9 @@ describe('pickSwitchOver', () => {
   it('SwitchOver_WithFractionalTimes_IsAWholeMillisecond', () => {
     const pieces = [piece(1000, 3000.5), piece(3801.5, 5000)];
     expect(pickSwitchOver({ pieces, coveredToMs: 5000.5 }).coveredToMs).toBe(3401);
-    expect(pickSwitchOver({ pieces: [], coveredToMs: 5000.5 }).coveredToMs).toBe(4851);
+    expect(pickSwitchOver({ pieces: [piece(300, 5000.5)], coveredToMs: 5000.5 }).coveredToMs).toBe(
+      4851,
+    );
   });
 });
 
@@ -104,7 +107,7 @@ describe('dropChangedLanguages', () => {
     });
   });
 
-  it('DropsFromTheFirstPieceThatDiffers_AndCoversOnlyToItsStart', () => {
+  it('DropsFromTheFirstPieceThatDiffers_AndCoversToTheEndOfTheLastKept', () => {
     const pieces = [
       piece(0, 3000, ['en', 'th']),
       piece(4000, 5000, ['en', 'th']),
@@ -113,7 +116,7 @@ describe('dropChangedLanguages', () => {
     ];
     expect(dropChangedLanguages({ pieces, coveredToMs: 10_000 }, spans)).toEqual({
       pieces: pieces.slice(0, 2),
-      coveredToMs: 6500,
+      coveredToMs: 5000,
     });
   });
 
