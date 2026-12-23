@@ -325,4 +325,38 @@ describe('FakeLockCard live copy', () => {
 
     expect(seen).toEqual([[]]);
   });
+
+  it('FakeLockCard_StopLikeNative_HidesTheStopUntilTheCopyEndIsTold', async () => {
+    const { lockCard, id } = await recording();
+    lockCard.advance(70_000);
+    const seen: string[] = [];
+    lockCard.addListener('onLiveAudioEnded', ({ reason }) => {
+      seen.push(`ended ${reason} ${lockCard.getStatus().phase}`);
+      void lockCard.pendingStops().then((stops) => seen.push(`hidden ${stops.length}`));
+    });
+    lockCard.addListener('onStopped', () => {
+      void lockCard.pendingStops().then((stops) => seen.push(`stopped ${stops.length}`));
+    });
+    lockCard.addListener('onStatus', (status) => seen.push(`status ${status.phase}`));
+
+    const stop = lockCard.stopLikeNative({ drifted: true });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(stop.id).toBe(id);
+    expect(seen).toEqual(['ended drifted idle', 'status idle', 'hidden 0', 'stopped 1']);
+    expect(await lockCard.liveCopies()).toEqual([]);
+  });
+
+  it('FakeLockCard_StopLikeNative_WithoutDrift_KeepsTheCopyUntilRemoved', async () => {
+    const { lockCard, ended, id } = await recording();
+    lockCard.advance(40_000);
+
+    lockCard.stopLikeNative();
+
+    expect(ended).toEqual([]);
+    expect(await lockCard.pendingStops()).toHaveLength(1);
+    expect(await lockCard.liveCopies()).toEqual([{ id, durationMs: 40_000 }]);
+    expect(lockCard.getStatus().phase).toBe('idle');
+  });
 });

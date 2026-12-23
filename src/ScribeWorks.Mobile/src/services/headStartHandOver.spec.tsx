@@ -102,40 +102,13 @@ interface RunOptions {
   stop?: 'app' | 'card';
 }
 
-// The fake native reports a readyMs of the recorded time, whatever length its copy has. A real native reports only what
-// it has written, so for a copy that runs behind the m4a (a negative lead) the reports are cut by the lag, here by wrapping
-// the card before the app is built again.
-async function createLaggingJourney(options: Parameters<typeof createJourney>[0], lead: number) {
-  const journey = await createJourney(options);
-  if (lead >= 0) return journey;
-  const { card } = journey;
-  const addListener = card.addListener.bind(card) as (event: string, listener: unknown) => unknown;
-  const getLiveAudio = card.getLiveAudio.bind(card);
-  const honest = <T extends { readyMs: number }>(audio: T): T => ({
-    ...audio,
-    readyMs: audio.readyMs + lead,
-  });
-  Object.assign(card, {
-    addListener: (event: string, listener: (audio: { readyMs: number }) => void) =>
-      event === 'onLiveAudio'
-        ? addListener(event, (audio: { readyMs: number }) => listener(honest(audio)))
-        : addListener(event, listener),
-    getLiveAudio: () => {
-      const audio = getLiveAudio();
-      return audio && honest(audio);
-    },
-  });
-  journey.kill();
-  await journey.restart();
-  return journey;
-}
-
 async function run(options: RunOptions): Promise<Run> {
   const { layout = 'spaced', variant = 0, lead = 0, recordMs = JOURNEY_MS } = options;
-  const journey = await createLaggingJourney(
-    { switchOn: options.switchOn, copyLeadMs: lead, audio: { layout, variant } },
-    lead,
-  );
+  const journey = await createJourney({
+    switchOn: options.switchOn,
+    copyLeadMs: lead,
+    audio: { layout, variant },
+  });
   const id = await journey.startRecording();
   await journey.record(recordMs);
   return finish(journey, id, options.stop ?? 'app');
@@ -341,7 +314,6 @@ describe('the hand-over at Stop', () => {
       expect(gapAround(on.journey, on.id, on.switchMs)).toBe(true);
       expect(on.journey.engines.secondsOf('decode', { phase: 'afterStop' })).toBeLessThan(200);
       expectEveryBurstHeardOnce(off, on, FRAME_MS);
-      expectEveryBurstHeardOnce(off, on, FRAME_MS);
       expect(on.lines).toHaveLength(off.lines.length);
       expect(shape(on.lines)).toEqual(shape(off.lines));
       for (const [i, line] of on.lines.entries()) {
@@ -416,6 +388,10 @@ describe('the hand-over at Stop', () => {
     expect(worst).toBeLessThanOrEqual(160);
     for (const burst of heldEarly)
       expect(deltaOf(off, early, burst.tag)).toBeLessThanOrEqual(FRAME_MS);
+    // Lost speech makes no line twice: at most one burst has an extra line.
+    const extraEarly = early.lines.length - off.lines.length;
+    expect(extraEarly).toBeGreaterThanOrEqual(0);
+    expect(extraEarly).toBeLessThanOrEqual(1);
 
     // The m4a 300 ms behind the copy (the copy's speech is 300 ms ahead): up to 300 ms and the 150 ms margin are in both,
     // one word at most comes twice, and nothing is lost.
@@ -434,7 +410,8 @@ describe('the hand-over at Stop', () => {
   it('HandOver_StoppedBehindAnOlderRecording_StillWorks', async () => {
     const off = await baseline();
     const journey = await createJourney({ switchOn: true });
-    // Android with While the phone is locked on: the head start works in the background, the pipeline does not.
+    // The app is in the background: the head start works while recording, the pipeline does not. (On Android with While
+    // the phone is locked on, a locked-sync window would open after Stop; the set-up does not model that.)
     await journey.lockedSync.set({ transcribeWhileLocked: true });
     journey.setAppState('background');
     const older = await journey.startRecording();
