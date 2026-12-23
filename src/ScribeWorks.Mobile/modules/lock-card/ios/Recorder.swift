@@ -31,6 +31,8 @@ final class LockCardRecorder: NSObject {
   private var controlReloadPending = false
 
   private static let lingerSeconds: TimeInterval = 15 * 60
+  /// Not an event for JS: `withLock` lifts the hold on the pending stop when it reaches this one in the queue.
+  private static let liftStopHoldMarker = "liftStopHold"
 
   /// C1 states built under `lock` in the step of the transition, so `sentAtMs` order is transition order; `withLock`
   /// hands them to `WatchPublisher` after unlocking, which drops one older than what it already passed on.
@@ -49,6 +51,8 @@ final class LockCardRecorder: NSObject {
   private var utcOffsetMinutes = 0
   private var activity: RecordingActivity?
   private var startedFrom = StartedFrom.app
+  /// The readable copy of this recording, if the switch was on. Its own threads and lock: nothing it does waits on `lock`.
+  private var liveCopy: LiveCopy?
 
   override private init() {
     super.init()
@@ -92,7 +96,13 @@ final class LockCardRecorder: NSObject {
       pendingWatchStates = []
     }
     if reloadControl { LockStartStore.reloadControl() }
-    for (name, payload) in events { sink?(name, payload) }
+    for (name, payload) in events {
+      if name == Self.liftStopHoldMarker {
+        if let held = payload["id"] as? String { LiveCopyHost.shared.liftStop(id: held) }
+      } else {
+        sink?(name, payload)
+      }
+    }
     for state in watchStates { WatchPublisher.shared.publish(state) }
     for note in notes { NotificationCenter.default.post(name: note, object: nil) }
     return result
@@ -153,6 +163,7 @@ final class LockCardRecorder: NSObject {
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
         throw RecorderException("The microphone could not start")
       }
+      let recordRunningAt = now
 
       recorder = newRecorder
       id = newId
@@ -162,6 +173,15 @@ final class LockCardRecorder: NSObject {
       clock.start(at: now)
       phase = "recording"
       startedFrom = from
+      // Returns at once: the copy opens the microphone on its own queue, after this call, holding no lock.
+      liveCopy = LiveCopyHost.shared.begin(
+        id: newId, startedAtMs: startedAtMs, utcOffsetMinutes: utcOffsetMinutes, startedFrom: from.rawValue,
+        recordRunningAt: recordRunningAt,
+        mainLevel: { [weak newRecorder] in
+          guard let newRecorder, newRecorder.isRecording else { return nil }
+          newRecorder.updateMeters()
+          return Double(newRecorder.averagePower(forChannel: 0))
+        })
       phaseChangedLocked()
 
       if #available(iOS 17.0, *) {
@@ -195,6 +215,7 @@ final class LockCardRecorder: NSObject {
       guard phase == "paused", let recorder else { throw RecorderException("Not paused") }
       try AVAudioSession.sharedInstance().setActive(true)
       guard recorder.record() else { throw RecorderException("The microphone could not resume") }
+      liveCopy?.resume(recordRunningAt: now)
       clock.resume(at: now)
       phase = "recording"
       phaseChangedLocked()
@@ -214,7 +235,13 @@ final class LockCardRecorder: NSObject {
   }
 
   func stop(expectedRecordingId: String? = nil) throws -> PendingStop {
-    try withLock {
+    // The pending stop is hidden from `pendingStops()` from before it is written until the copy's end has been sent and
+    // just before `onStopped` (JS reads the list when it gets that), or until this throws: the `defer` lifts it on any way out.
+    var heldStopId: String?
+    defer {
+      if let heldStopId { LiveCopyHost.shared.liftStop(id: heldStopId) }
+    }
+    return try withLock {
       guard WatchCommandGate.matches(expected: expectedRecordingId, running: self.id) else {
         throw RecorderException("Not the running recording")
       }
@@ -222,6 +249,13 @@ final class LockCardRecorder: NSObject {
         throw RecorderException("Not recording")
       }
       let at = now
+      // First call of the copy's Stop: returns at once and closes the copy's microphone, so the time of the write
+      // below is not recorded and a failed write leaves nothing open. The second call is after the write.
+      if liveCopy != nil {
+        LiveCopyHost.shared.holdStop(id: id)
+        heldStopId = id
+      }
+      liveCopy?.halt(at: at)
       clock.pause(at: at)
       recorder.stop()
       let durationMs = max(1, clock.elapsedMs(at: at))
@@ -232,12 +266,26 @@ final class LockCardRecorder: NSObject {
       // Written before anyone is told, so a kill right after loses nothing (C2).
       try PendingStops.shared.append(stop)
 
+      // Second call, after the stop is on disk and before `resetLocked` turns the session off: at most 500 ms. The copy
+      // stays in `liveCopy` until here, so a second Stop after a failed write still gets this far.
+      let finishedCopy = liveCopy
+      liveCopy = nil
+      let liveEnd = finishedCopy?.settle(mainFileMs: { Self.fileDurationMs(of: fileURL) })
+      if let finishedCopy { LiveCopyHost.shared.release(finishedCopy) }
+
       let bookmarkCount = clock.bookmarksMs.count
       let finishedActivity = activity
       resetLocked()
       // Delivered by withLock after unlocking, in this order.
-      queueEvent("onStopped", stop.asDictionary)
-      queueEvent("onStatus", statusLocked())
+      for step in LiveCopyStopOrder.steps(copyEnded: liveEnd != nil) {
+        switch step {
+        case .liveAudioEnded:
+          if let liveEnd { queueEvent("onLiveAudioEnded", ["id": id, "reason": liveEnd.rawValue]) }
+        case .liftHold: queueEvent(Self.liftStopHoldMarker, ["id": id])
+        case .stopped: queueEvent("onStopped", stop.asDictionary)
+        case .status: queueEvent("onStatus", statusLocked())
+        }
+      }
       pendingNotifications.append(.scribeWorksRecordingStopped)
       finishedActivity?.finish(
         elapsedSeconds: Double(durationMs) / 1000, bookmarkCount: bookmarkCount,
@@ -249,6 +297,13 @@ final class LockCardRecorder: NSObject {
   func discard() throws {
     try withLock {
       guard phase != "idle", let recorder, let fileURL else { return }
+      if let finishedCopy = liveCopy {
+        // First, as Stop does with `halt`: the copy's thread reads the main meters no more once the recorder stops.
+        // Waits for the queue, at most 500 ms. Gone from the list before idle is reported.
+        finishedCopy.discard()
+        LiveCopyHost.shared.release(finishedCopy)
+        liveCopy = nil
+      }
       recorder.stop()
       try? FileManager.default.removeItem(at: fileURL)
       let finishedActivity = activity
@@ -336,7 +391,9 @@ final class LockCardRecorder: NSObject {
 
   private func pauseLocked() {
     recorder?.pause()
-    clock.pause(at: now)
+    let pausedAt = now
+    liveCopy?.pause(at: pausedAt)
+    clock.pause(at: pausedAt)
     phase = "paused"
     phaseChangedLocked()
     publishChange()
@@ -365,6 +422,14 @@ final class LockCardRecorder: NSObject {
     startedFrom = .app
     phaseChangedLocked()
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+  }
+
+  /// The finished m4a's own length, never the clock's.
+  private static func fileDurationMs(of url: URL) -> Int? {
+    guard let file = try? AVAudioFile(forReading: url) else { return nil }
+    let rate = file.processingFormat.sampleRate
+    guard rate > 0 else { return nil }
+    return Int((Double(file.length) / rate * 1000).rounded())
   }
 
   private func statusLocked() -> [String: Any?] {
