@@ -434,7 +434,7 @@ final class LiveCopy {
     var status = AudioQueueNewInput(&format, liveCopyInputCallback, userData, nil, nil, 0, &created)
     guard status == noErr, let newQueue = created else {
       os_log("live copy: new input %d", log: liveCopyLog, type: .error, status)
-      tag.release()
+      releaseLater(tag)
       return nil
     }
     for _ in 0..<Self.bufferCount {
@@ -443,14 +443,14 @@ final class LiveCopy {
       guard status == noErr, let buffer = allocated else {
         os_log("live copy: allocate %d", log: liveCopyLog, type: .error, status)
         AudioQueueDispose(newQueue, true)
-        tag.release()
+        releaseLater(tag)
         return nil
       }
       status = AudioQueueEnqueueBuffer(newQueue, buffer, 0, nil)
       guard status == noErr else {
         os_log("live copy: enqueue %d", log: liveCopyLog, type: .error, status)
         AudioQueueDispose(newQueue, true)
-        tag.release()
+        releaseLater(tag)
         return nil
       }
     }
@@ -458,7 +458,7 @@ final class LiveCopy {
     guard status == noErr else {
       os_log("live copy: listener %d", log: liveCopyLog, type: .error, status)
       AudioQueueDispose(newQueue, true)
-      tag.release()
+      releaseLater(tag)
       return nil
     }
     queueTag = tag
@@ -476,8 +476,14 @@ final class LiveCopy {
     if status != noErr { os_log("live copy: stop %d", log: liveCopyLog, type: .error, status) }
     status = AudioQueueDispose(old, true)
     if status != noErr { os_log("live copy: dispose %d", log: liveCopyLog, type: .error, status) }
-    queueTag?.release()
+    if let tag = queueTag { releaseLater(tag) }
     queueTag = nil
+  }
+
+  /// The callbacks' user data is released a second after the queue was disposed, on `control`, so a callback that came
+  /// late can't touch freed memory. It holds only the tag, no microphone and no file; a new recording has its own copy.
+  private func releaseLater(_ tag: Unmanaged<QueueTag>) {
+    control.asyncAfter(deadline: .now() + .seconds(1)) { tag.release() }
   }
 
   // MARK: - Buffers (AudioQueue's thread)
@@ -497,7 +503,8 @@ final class LiveCopy {
     stateLock.lock()
     var action = LiveCopyQueuePolicy.Action.ignore
     if status == noErr {
-      policy.healthy(queue: number)
+      // Only a buffer with sound data shows that the queue works: a stopping queue hands back empty ones.
+      if byteCount > 0 { policy.healthy(queue: number) }
     } else {
       action = policy.trouble(queue: number, paused: isPaused, closing: closing, rememberWhenPaused: true)
     }
