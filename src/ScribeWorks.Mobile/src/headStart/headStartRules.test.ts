@@ -268,6 +268,14 @@ describe('Rules: every line of C6 on its own', () => {
     expect(rig.rules.mayRun()).toBe(true);
   });
 
+  it('Rules_WhenAndroidStateIsUnknown_CountsItAsOpen', async () => {
+    const rig = await setup({ platform: 'android', appState: 'unknown' });
+    await rig.locked.set({ transcribeWhileLocked: false });
+    expect(rig.rules.mayRun()).toBe(true);
+    rig.env.state = 'background';
+    expect(rig.rules.mayRun()).toBe(false);
+  });
+
   it('Rules_WhenIphoneIsInactive_SaysNo', async () => {
     const rig = await setup({ platform: 'ios', appState: 'active' });
     await flips(
@@ -537,6 +545,15 @@ describe('Rules: refresh', () => {
     await rig.rules.refresh();
     expect(reads).toBe(1);
     expect(rig.server.asked).toBe(asked + 1);
+  });
+
+  it('Rules_WhenRefreshComesAfterStop_NeverCallsNative', async () => {
+    const rig = await setup();
+    rig.stop();
+    await rig.settings.set({ whileRecording: false });
+    await rig.rules.refresh();
+    await flush();
+    expect(rig.nativeCalls).toEqual([true]);
   });
 
   it('Rules_WhenServerAnswersOutOfOrder_KeepsTheNewestQuestion', async () => {

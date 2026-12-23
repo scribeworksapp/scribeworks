@@ -100,7 +100,7 @@ export function createHeadStartRules(deps: HeadStartRulesDeps): HeadStartRules {
     },
     async refresh() {
       await Promise.all([power.refresh().catch(() => undefined), askServer()]);
-      if (loaded) syncNative();
+      if (loaded && env) syncNative();
     },
     mayRun,
   };
