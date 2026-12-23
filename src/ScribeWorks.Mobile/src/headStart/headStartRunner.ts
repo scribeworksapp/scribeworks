@@ -337,7 +337,10 @@ export function createHeadStartRunner(deps: HeadStartsDeps): HeadStartRunner {
       const stopRules = rules.start(env);
       const subscriptions = [
         lockCard.addListener('onLiveAudio', onLiveAudio),
-        lockCard.addListener('onLiveAudioEnded', ({ id }) => void clear(id)),
+        lockCard.addListener('onLiveAudioEnded', ({ id, reason }) => {
+          console.warn(`Head start copy of ${id} ended: ${reason}`);
+          void clear(id);
+        }),
         lockCard.addListener('onStopped', ({ id }) => {
           const rec = recs.get(id);
           if (!rec) return;

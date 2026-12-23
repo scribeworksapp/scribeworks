@@ -708,10 +708,20 @@ describe('nativeMicSource: the readable copy', () => {
     expect((await repo.list())[0]?.mimeType).toBe(check.accepted ? check.mimeType : null);
   });
 
-  it('Drain_AfterAKill_ClearsTheHeadStartOfTheCopy', async () => {
-    const { mic, headStarts, id } = await recordAndKill();
+  it('Drain_AfterAKill_KeepsTheHeadStartOfTheCopy', async () => {
+    const { mic, headStarts, repo } = await recordAndKill({}, 11 * 60_000);
     await mic.drain();
-    expect(headStarts.clears).toEqual([id]);
+    expect((await repo.list())[0]?.mimeType).toBe('audio/wav');
+    expect(headStarts.clears).toEqual([]);
+  });
+
+  it('Drain_AfterAKillWhileRecovering_KeepsTheHeadStartOfTheCopy', async () => {
+    const { mic, lockCard, headStarts, repo, id } = await recordAndKill({}, 11 * 60_000);
+    lockCard.killDuringRecover(id);
+    await lockCard.recoverLiveCopy(id);
+    await mic.drain();
+    expect((await repo.list())[0]?.mimeType).toBe('audio/wav');
+    expect(headStarts.clears).toEqual([]);
   });
 
   it('Drain_WhenStoppedNormally_KeepsTheHeadStart', async () => {
@@ -870,6 +880,18 @@ describe('nativeMicSource: the readable copy', () => {
       const row = await mic.stop();
       expect(row.transcribeOn).toBeDefined();
       expect(headStarts.clears).toEqual([row.externalId]);
+    });
+
+    it('Save_WhenARecoveredRecordingIsTranscribedByTheServer_ClearsTheHeadStart', async () => {
+      const t = setup({ repo: stamped(createMemoryRepo(), true) });
+      await t.lockCard.setLiveCopyEnabled(true);
+      await t.mic.start();
+      t.lockCard.advance(FIVE_S);
+      const id = t.lockCard.getStatus().id as string;
+      t.lockCard.kill();
+      await t.restart().drain();
+      expect((await t.repo.list())[0]?.mimeType).toBe('audio/wav');
+      expect(t.headStarts.clears).toEqual([id]);
     });
 
     it('Save_WhenThePhoneTranscribes_KeepsTheHeadStart', async () => {
