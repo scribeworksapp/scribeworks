@@ -1,0 +1,140 @@
+import XCTest
+
+@testable import WatchLogic
+
+/// Each test names one rule of C1. Remove the rule it names from `LiveCopyFiles` and that test fails:
+/// - testAHeaderLeftUnfinishedByAKillIsRepaired: `repairHeader`
+/// - testListLeavesOutTheOneBeingWritten: the `activeId` check
+/// - the recover tests: the order and the guards of `recoverSteps`
+/// - testRemoveDeletesTheCopyAndIgnoresUnknownAndUnsafeIds: `remove` and `isValidId`
+final class LiveCopyFilesTests: XCTestCase {
+  private var folder: URL!
+  private let idA = "0a1b2c3d-0000-4000-8000-000000000001"
+  private let idB = "0a1b2c3d-0000-4000-8000-000000000002"
+  private let idC = "0a1b2c3d-0000-4000-8000-000000000003"
+
+  override func setUpWithError() throws {
+    folder = FileManager.default.temporaryDirectory.appendingPathComponent("live-copy-tests-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  }
+
+  override func tearDownWithError() throws {
+    try? FileManager.default.removeItem(at: folder)
+  }
+
+  private func writeCopy(_ id: String, milliseconds: Int, extraBytes: Int = 0, header: Data? = nil) throws {
+    var data = header ?? LiveCopyFiles.header(dataBytes: 0)
+    data.append(Data(repeating: 1, count: milliseconds * LiveCopyFiles.bytesPerMs + extraBytes))
+    try data.write(to: LiveCopyFiles.wavURL(id, in: folder))
+  }
+
+  private func le32(_ data: Data, at offset: Int) -> Int {
+    (0..<4).reduce(0) { $0 | Int(data[offset + $1]) << (8 * $1) }
+  }
+
+  func testTheHeaderOfAnEmptyCopyIsAWavOf16BitMono16kHz() {
+    let header = LiveCopyFiles.header(dataBytes: 64_000)
+    XCTAssertEqual(header.count, LiveCopyFiles.dataOffset)
+    XCTAssertEqual(String(decoding: header[0..<4], as: UTF8.self), "RIFF")
+    XCTAssertEqual(le32(header, at: 4), 36 + 64_000)
+    XCTAssertEqual(String(decoding: header[8..<16], as: UTF8.self), "WAVEfmt ")
+    XCTAssertEqual(le32(header, at: 16), 16)
+    XCTAssertEqual(Int(header[20]), 1)
+    XCTAssertEqual(Int(header[22]), 1)
+    XCTAssertEqual(le32(header, at: 24), 16_000)
+    XCTAssertEqual(le32(header, at: 28), 32_000)
+    XCTAssertEqual(Int(header[32]), 2)
+    XCTAssertEqual(Int(header[34]), 16)
+    XCTAssertEqual(String(decoding: header[36..<40], as: UTF8.self), "data")
+    XCTAssertEqual(le32(header, at: 40), 64_000)
+  }
+
+  func testAHeaderLeftUnfinishedByAKillIsRepaired() throws {
+    // A kill leaves the sizes of the first write (0) and maybe half a sample at the end.
+    try writeCopy(idA, milliseconds: 90_000, extraBytes: 1)
+    let url = LiveCopyFiles.wavURL(idA, in: folder)
+    XCTAssertEqual(le32(try Data(contentsOf: url), at: 40), 0)
+
+    let durationMs = try LiveCopyFiles.repairHeader(at: url)
+
+    XCTAssertEqual(durationMs, 90_000)
+    let repaired = try Data(contentsOf: url)
+    XCTAssertEqual(le32(repaired, at: 40), 90_000 * 32)
+    XCTAssertEqual(le32(repaired, at: 4), 36 + 90_000 * 32)
+    XCTAssertEqual(repaired.count, 44 + 90_000 * 32, "the torn sample is dropped")
+    XCTAssertEqual(try LiveCopyFiles.repairHeader(at: url), 90_000, "doing it again changes nothing")
+    XCTAssertEqual(try Data(contentsOf: url), repaired)
+  }
+
+  func testAFileShorterThanItsHeaderCannotBeRepaired() throws {
+    let url = LiveCopyFiles.wavURL(idA, in: folder)
+    try Data(repeating: 0, count: 10).write(to: url)
+    XCTAssertThrowsError(try LiveCopyFiles.repairHeader(at: url))
+  }
+
+  func testListLeavesOutTheOneBeingWritten() throws {
+    try writeCopy(idA, milliseconds: 1_000)
+    try writeCopy(idB, milliseconds: 2_500)
+    try writeCopy(idC, milliseconds: 40_000)
+    try Data("{}".utf8).write(to: LiveCopyFiles.metaURL(idA, in: folder))
+    try Data(repeating: 0, count: 100).write(to: folder.appendingPathComponent("not-a-copy.txt"))
+
+    XCTAssertEqual(
+      LiveCopyFiles.list(in: folder, excluding: idB),
+      [LiveCopyEntry(id: idA, durationMs: 1_000), LiveCopyEntry(id: idC, durationMs: 40_000)])
+    XCTAssertEqual(LiveCopyFiles.list(in: folder, excluding: nil).count, 3, "the filter is what leaves it out")
+    XCTAssertEqual(LiveCopyFiles.list(in: folder.appendingPathComponent("missing"), excluding: nil), [])
+  }
+
+  func testRemoveDeletesTheCopyAndIgnoresUnknownAndUnsafeIds() throws {
+    try writeCopy(idA, milliseconds: 1_000)
+    try writeCopy(idB, milliseconds: 1_000)
+    try LiveCopyFiles.writeMeta(
+      LiveCopyMeta(id: idA, startedAtMs: 1, utcOffsetMinutes: 0, startedFrom: "app"), in: folder)
+
+    LiveCopyFiles.remove(id: idA, in: folder)
+    LiveCopyFiles.remove(id: "no-such-copy", in: folder)
+    LiveCopyFiles.remove(id: "../live-copy-tests", in: folder)
+
+    XCTAssertEqual(LiveCopyFiles.list(in: folder, excluding: nil).map(\.id), [idB])
+    XCTAssertNil(LiveCopyFiles.readMeta(id: idA, in: folder))
+    XCTAssertFalse(LiveCopyFiles.isValidId("../x"))
+    XCTAssertFalse(LiveCopyFiles.isValidId(""))
+    XCTAssertTrue(LiveCopyFiles.isValidId(idA))
+  }
+
+  func testTheMetaRoundTrips() throws {
+    let meta = LiveCopyMeta(id: idA, startedAtMs: 1_765_000_000_000, utcOffsetMinutes: -300, startedFrom: "lockScreen")
+    try LiveCopyFiles.writeMeta(meta, in: folder)
+    XCTAssertEqual(LiveCopyFiles.readMeta(id: idA, in: folder), meta)
+    XCTAssertNil(LiveCopyFiles.readMeta(id: idB, in: folder))
+  }
+
+  func testTheStepsOfRecoveringAreAppendMoveDeleteTheM4a() {
+    XCTAssertEqual(
+      LiveCopyFiles.recoverSteps(id: idA, liveWavExists: true, pending: []),
+      [.appendPendingStop, .moveWav, .deleteM4a])
+    XCTAssertEqual(
+      LiveCopyFiles.recoverSteps(
+        id: idA, liveWavExists: true, pending: [PendingRef(id: idB, fileUri: "file:///d/recordings/\(idB).m4a")]),
+      [.appendPendingStop, .moveWav, .deleteM4a],
+      "another recording's pending stop is no reason to wait")
+  }
+
+  func testOnlyTheMoveIsLeftWhenAPendingStopForTheWavExists() {
+    let pending = [PendingRef(id: idA, fileUri: "file:///d/recordings/\(idA).wav")]
+    XCTAssertEqual(LiveCopyFiles.recoverSteps(id: idA, liveWavExists: true, pending: pending), [.moveWav])
+    XCTAssertEqual(
+      LiveCopyFiles.recoverSteps(id: idA, liveWavExists: false, pending: pending), [],
+      "the move is already done")
+  }
+
+  func testNothingIsDoneWhenAnotherPendingStopHasTheId() {
+    let pending = [PendingRef(id: idA, fileUri: "file:///d/recordings/\(idA).m4a")]
+    XCTAssertEqual(LiveCopyFiles.recoverSteps(id: idA, liveWavExists: true, pending: pending), [])
+  }
+
+  func testNothingIsDoneForAnUnknownId() {
+    XCTAssertEqual(LiveCopyFiles.recoverSteps(id: idA, liveWavExists: false, pending: []), [])
+  }
+}

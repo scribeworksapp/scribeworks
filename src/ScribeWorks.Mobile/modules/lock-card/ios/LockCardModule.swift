@@ -11,9 +11,11 @@ public final class LockCardModule: Module {
     OnCreate {
       LockStartStore.markReady()
       LockCardRecorder.shared.setEmit { [weak self] name, body in self?.sendEvent(name, body) }
+      LiveCopyHost.shared.sink.set { [weak self] name, body in self?.sendEvent(name, body) }
     }
     OnDestroy {
       LockCardRecorder.shared.setEmit(nil)
+      LiveCopyHost.shared.sink.set(nil)
     }
 
     AsyncFunction("start") { () -> [String: Any?] in try LockCardRecorder.shared.start() }
@@ -25,12 +27,11 @@ public final class LockCardModule: Module {
 
     Function("getStatus") { () -> [String: Any?] in LockCardRecorder.shared.status() }
 
-    // TODO: the real readable copy replaces these.
-    AsyncFunction("setLiveCopyEnabled") { (_: Bool) in }
-    Function("getLiveAudio") { () -> [String: Any?]? in nil }
-    AsyncFunction("liveCopies") { () -> [[String: Any]] in [] }
-    AsyncFunction("removeLiveCopy") { (_: String) in }
-    AsyncFunction("recoverLiveCopy") { (_: String) in }
+    AsyncFunction("setLiveCopyEnabled") { (enabled: Bool) in LiveCopyStore.setEnabled(enabled) }
+    Function("getLiveAudio") { () -> [String: Any?]? in LiveCopyHost.shared.liveAudio() }
+    AsyncFunction("liveCopies") { () -> [[String: Any]] in LiveCopyHost.shared.copies() }
+    AsyncFunction("removeLiveCopy") { (id: String) in LiveCopyHost.shared.remove(id: id) }
+    AsyncFunction("recoverLiveCopy") { (id: String) in try LiveCopyHost.shared.recover(id: id) }
 
     AsyncFunction("pendingStops") { () -> [[String: Any]] in
       try PendingStops.shared.list().map { $0.asDictionary }

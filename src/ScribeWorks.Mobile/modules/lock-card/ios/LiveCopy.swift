@@ -1,0 +1,605 @@
+import AVFoundation
+import AudioToolbox
+import Foundation
+import os.log
+
+private let liveCopyLog = OSLog(subsystem: "app.scribeworks.mobile", category: "live-copy")
+
+/// Why a copy stopped early (C1). The recording itself carries on.
+enum LiveCopyEnd: String {
+  case failed
+  case silent
+  case drifted
+  case noSpace
+}
+
+/// The switch (App Group defaults, like `LockStartStore`) and the folders. Off by default.
+enum LiveCopyStore {
+  static let enabledKey = "liveCopy.enabled"
+  static let minFreeToStartBytes: Int64 = 500_000_000
+  static let minFreeWhileRecordingBytes: Int64 = 200_000_000
+
+  static var enabled: Bool {
+    UserDefaults(suiteName: LockStartStore.groupId)?.bool(forKey: enabledKey) ?? false
+  }
+
+  static func setEnabled(_ value: Bool) {
+    UserDefaults(suiteName: LockStartStore.groupId)?.set(value, forKey: enabledKey)
+  }
+
+  static var documents: URL {
+    FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+  }
+
+  static var liveFolder: URL { documents.appendingPathComponent("live", isDirectory: true) }
+  static var recordingsFolder: URL { documents.appendingPathComponent("recordings", isDirectory: true) }
+
+  static func freeBytes() -> Int64? {
+    let attributes = try? FileManager.default.attributesOfFileSystem(forPath: documents.path)
+    return (attributes?[.systemFreeSize] as? NSNumber)?.int64Value
+  }
+}
+
+/// Where the copy's events go: straight to the module, with a small lock of its own. The recorder's lock is never
+/// involved, so the copy's thread never waits on it.
+final class LiveCopySink {
+  private let lock = NSLock()
+  private var emit: ((String, [String: Any?]) -> Void)?
+
+  func set(_ newEmit: ((String, [String: Any?]) -> Void)?) {
+    lock.lock()
+    emit = newEmit
+    lock.unlock()
+  }
+
+  func send(_ name: String, _ payload: [String: Any?]) {
+    lock.lock()
+    let target = emit
+    lock.unlock()
+    target?(name, payload)
+  }
+}
+
+/// The one copy being written, and what the module asks about copies. Its own small lock; nothing here calls the
+/// recorder.
+final class LiveCopyHost {
+  static let shared = LiveCopyHost()
+
+  let sink = LiveCopySink()
+  private let lock = NSLock()
+  private var current: LiveCopy?
+
+  /// Never throws and never waits: the copy opens the microphone on its own queue. Nil when the switch is off.
+  func begin(
+    id: String, startedAtMs: Int, utcOffsetMinutes: Int, startedFrom: String, recordRunningAt: TimeInterval,
+    mainLevel: @escaping () -> Double?
+  ) -> LiveCopy? {
+    guard LiveCopyStore.enabled else { return nil }
+    let meta = LiveCopyMeta(
+      id: id, startedAtMs: startedAtMs, utcOffsetMinutes: utcOffsetMinutes, startedFrom: startedFrom)
+    let copy = LiveCopy(meta: meta, recordRunningAt: recordRunningAt, sink: sink, mainLevel: mainLevel)
+    lock.lock()
+    current = copy
+    lock.unlock()
+    copy.begin()
+    return copy
+  }
+
+  func release(_ copy: LiveCopy) {
+    lock.lock()
+    if current === copy { current = nil }
+    lock.unlock()
+  }
+
+  private var currentCopy: LiveCopy? {
+    lock.lock()
+    defer { lock.unlock() }
+    return current
+  }
+
+  func liveAudio() -> [String: Any?]? {
+    currentCopy?.liveAudio
+  }
+
+  func copies() -> [[String: Any]] {
+    LiveCopyFiles.list(in: LiveCopyStore.liveFolder, excluding: currentCopy?.id).map {
+      ["id": $0.id, "durationMs": $0.durationMs]
+    }
+  }
+
+  func remove(id: String) {
+    guard id != currentCopy?.id else { return }
+    LiveCopyFiles.remove(id: id, in: LiveCopyStore.liveFolder)
+  }
+
+  func recover(id: String) throws {
+    guard id != currentCopy?.id else { return }
+    try LiveCopyRecovery.recover(id: id, store: PendingStops.shared)
+  }
+}
+
+/// Turns a leftover copy into an ordinary pending stop whose file is `<documents>/recordings/<id>.wav`. The order of
+/// the steps is `LiveCopyFiles.recoverSteps`.
+enum LiveCopyRecovery {
+  static func recover(
+    id: String, store: PendingStops, live: URL = LiveCopyStore.liveFolder,
+    recordings: URL = LiveCopyStore.recordingsFolder
+  ) throws {
+    guard LiveCopyFiles.isValidId(id) else { return }
+    let manager = FileManager.default
+    let liveWav = LiveCopyFiles.wavURL(id, in: live)
+    let target = recordings.appendingPathComponent("\(id).wav")
+    let pending = try store.list().map { PendingRef(id: $0.id, fileUri: $0.fileUri) }
+    let steps = LiveCopyFiles.recoverSteps(
+      id: id, liveWavExists: manager.fileExists(atPath: liveWav.path), pending: pending)
+    for step in steps {
+      switch step {
+      case .appendPendingStop:
+        guard let meta = LiveCopyFiles.readMeta(id: id, in: live),
+          let size = (try manager.attributesOfItem(atPath: liveWav.path)[.size] as? NSNumber)?.intValue
+        else { return }
+        try store.append(
+          PendingStop(
+            id: id, fileUri: target.absoluteString,
+            durationMs: max(1, LiveCopyFiles.durationMs(forFileSize: size)), startedAtMs: meta.startedAtMs,
+            utcOffsetMinutes: meta.utcOffsetMinutes, bookmarksMs: [],
+            startedFrom: StartedFrom(rawValue: meta.startedFrom) ?? .app))
+      case .moveWav:
+        try LiveCopyFiles.repairHeader(at: liveWav)
+        try manager.createDirectory(at: recordings, withIntermediateDirectories: true)
+        if manager.fileExists(atPath: target.path) { try manager.removeItem(at: target) }
+        try manager.moveItem(at: liveWav, to: target)
+        try? manager.removeItem(at: LiveCopyFiles.metaURL(id, in: live))
+      case .deleteM4a:
+        try? manager.removeItem(at: recordings.appendingPathComponent("\(id).m4a"))
+      }
+    }
+  }
+}
+
+private let liveCopyInputCallback: AudioQueueInputCallback = { userData, queue, buffer, _, _, _ in
+  guard let userData else { return }
+  Unmanaged<LiveCopy>.fromOpaque(userData).takeUnretainedValue().handleBuffer(queue: queue, buffer: buffer)
+}
+
+private let liveCopyRunningListener: AudioQueuePropertyListenerProc = { userData, queue, _ in
+  guard let userData else { return }
+  Unmanaged<LiveCopy>.fromOpaque(userData).takeUnretainedValue().runningChanged(queue: queue)
+}
+
+/// One readable copy of the recording in progress: an input `AudioQueue` at 16 kHz mono 16-bit appended to
+/// `<Documents>/live/<id>.wav` on a serial queue of its own.
+///
+/// It never changes the audio session, never calls into `LockCardRecorder` and never takes its lock. Every failure ends
+/// the copy, never the recording: nothing here throws to the recorder, and the recorder's calls (`pause`, `resume`,
+/// `stop`, `discard`) take only `stateLock`, which no thread holds while it does anything but flip a flag.
+///
+/// Threads: `control` starts, pauses and disposes the queue; `writer` owns the file, the clock and the loudness;
+/// AudioQueue's own thread only copies a buffer and re-enqueues it.
+final class LiveCopy {
+  static let bufferBytes: UInt32 = 3_200
+  static let bufferCount = 3
+  static let windowSamples = LiveCopyClock.readyStepMs * LiveCopyClock.samplesPerMs
+  static let stopWait: DispatchTimeInterval = .milliseconds(300)
+
+  let id: String
+  private let meta: LiveCopyMeta
+  private let sink: LiveCopySink
+  private let mainLevel: () -> Double?
+  private let folder = LiveCopyStore.liveFolder
+  private let control = DispatchQueue(label: "app.scribeworks.live-copy.control")
+  private let writer = DispatchQueue(label: "app.scribeworks.live-copy.writer")
+  private let stopSignal = DispatchSemaphore(value: 0)
+
+  private let stateLock = NSLock()
+  private var opened = false
+  private var stopped = false
+  private var paused = false
+  private var ended = false
+  private var publishedReadyMs = 0
+  private var publishedDurationMs = 0
+
+  // Only on `control`.
+  private var queue: AudioQueueRef?
+
+  // Only on `writer`.
+  private var clock = LiveCopyClock()
+  private var handle: FileHandle?
+  private var loudness = LiveCopyLoudness()
+  private var windowCount = 0
+  private var lastBufferAt: TimeInterval = 0
+  private var finished = false
+
+  init(meta: LiveCopyMeta, recordRunningAt: TimeInterval, sink: LiveCopySink, mainLevel: @escaping () -> Double?) {
+    self.id = meta.id
+    self.meta = meta
+    self.sink = sink
+    self.mainLevel = mainLevel
+    clock.segmentBegan(runningAt: recordRunningAt)
+    lastBufferAt = recordRunningAt
+  }
+
+  private var wavURL: URL { LiveCopyFiles.wavURL(id, in: folder) }
+
+  /// Returns at once; the microphone is opened on the copy's own queue.
+  func begin() {
+    control.async { self.startOnControl() }
+  }
+
+  var liveAudio: [String: Any?]? {
+    stateLock.lock()
+    defer { stateLock.unlock() }
+    guard opened, !ended, !stopped else { return nil }
+    return [
+      "id": id, "uri": wavURL.absoluteString, "dataOffset": LiveCopyFiles.dataOffset, "readyMs": publishedReadyMs
+    ]
+  }
+
+  private var isStopped: Bool {
+    stateLock.lock()
+    defer { stateLock.unlock() }
+    return stopped || ended
+  }
+
+  private var isPaused: Bool {
+    stateLock.lock()
+    defer { stateLock.unlock() }
+    return paused
+  }
+
+  // MARK: - Start
+
+  private func startOnControl() {
+    guard !isStopped else { return }
+    if let free = LiveCopyStore.freeBytes(), free < LiveCopyStore.minFreeToStartBytes {
+      stateLock.lock()
+      ended = true
+      stateLock.unlock()
+      return
+    }
+    do {
+      try openFile()
+    } catch {
+      os_log("live copy: file: %{public}@", log: liveCopyLog, type: .error, String(describing: error))
+      finishEarly(.failed)
+      return
+    }
+    guard !isStopped else {
+      discardFiles()
+      return
+    }
+    guard let newQueue = makeQueue() else {
+      finishEarly(.failed)
+      return
+    }
+    queue = newQueue
+    let status = AudioQueueStart(newQueue, nil)
+    guard status == noErr else {
+      os_log("live copy: start %d", log: liveCopyLog, type: .error, status)
+      disposeQueue()
+      finishEarly(.failed)
+      return
+    }
+    if isStopped {
+      disposeQueue()
+      discardFiles()
+    } else if isPaused {
+      _ = AudioQueuePause(newQueue)
+    }
+  }
+
+  private func openFile() throws {
+    let manager = FileManager.default
+    var directory = folder
+    try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try? directory.setResourceValues(values)
+    try LiveCopyFiles.writeMeta(meta, in: folder)
+    guard manager.createFile(atPath: wavURL.path, contents: LiveCopyFiles.header(dataBytes: 0)) else {
+      throw CocoaError(.fileWriteUnknown)
+    }
+    let opened = try FileHandle(forWritingTo: wavURL)
+    _ = try opened.seekToEnd()
+    writer.async { self.handle = opened }
+    stateLock.lock()
+    self.opened = true
+    stateLock.unlock()
+  }
+
+  private func makeQueue() -> AudioQueueRef? {
+    var format = AudioStreamBasicDescription(
+      mSampleRate: 16_000, mFormatID: kAudioFormatLinearPCM,
+      mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked, mBytesPerPacket: 2,
+      mFramesPerPacket: 1, mBytesPerFrame: 2, mChannelsPerFrame: 1, mBitsPerChannel: 16, mReserved: 0)
+    let userData = Unmanaged.passUnretained(self).toOpaque()
+    var created: AudioQueueRef?
+    var status = AudioQueueNewInput(&format, liveCopyInputCallback, userData, nil, nil, 0, &created)
+    guard status == noErr, let newQueue = created else {
+      os_log("live copy: new input %d", log: liveCopyLog, type: .error, status)
+      return nil
+    }
+    for _ in 0..<Self.bufferCount {
+      var allocated: AudioQueueBufferRef?
+      status = AudioQueueAllocateBuffer(newQueue, Self.bufferBytes, &allocated)
+      guard status == noErr, let buffer = allocated else {
+        os_log("live copy: allocate %d", log: liveCopyLog, type: .error, status)
+        AudioQueueDispose(newQueue, true)
+        return nil
+      }
+      status = AudioQueueEnqueueBuffer(newQueue, buffer, 0, nil)
+      guard status == noErr else {
+        os_log("live copy: enqueue %d", log: liveCopyLog, type: .error, status)
+        AudioQueueDispose(newQueue, true)
+        return nil
+      }
+    }
+    status = AudioQueueAddPropertyListener(newQueue, kAudioQueueProperty_IsRunning, liveCopyRunningListener, userData)
+    guard status == noErr else {
+      os_log("live copy: listener %d", log: liveCopyLog, type: .error, status)
+      AudioQueueDispose(newQueue, true)
+      return nil
+    }
+    return newQueue
+  }
+
+  /// On `control`.
+  private func disposeQueue() {
+    guard let old = queue else { return }
+    queue = nil
+    var status = AudioQueueStop(old, true)
+    if status != noErr { os_log("live copy: stop %d", log: liveCopyLog, type: .error, status) }
+    status = AudioQueueDispose(old, true)
+    if status != noErr { os_log("live copy: dispose %d", log: liveCopyLog, type: .error, status) }
+  }
+
+  // MARK: - Buffers (AudioQueue's thread)
+
+  fileprivate func handleBuffer(queue: AudioQueueRef, buffer: AudioQueueBufferRef) {
+    let arrivedAt = ProcessInfo.processInfo.systemUptime
+    let byteCount = Int(buffer.pointee.mAudioDataByteSize)
+    let data = byteCount > 0 ? Data(bytes: buffer.pointee.mAudioData, count: byteCount) : Data()
+    stateLock.lock()
+    let keep = !paused && !ended
+    let closing = stopped
+    stateLock.unlock()
+    let status = AudioQueueEnqueueBuffer(queue, buffer, 0, nil)
+    if status != noErr, !closing {
+      os_log("live copy: re-enqueue %d", log: liveCopyLog, type: .error, status)
+      finishEarly(.failed)
+    }
+    guard keep, !data.isEmpty else { return }
+    writer.async { self.write(data, arrivedAt: arrivedAt) }
+  }
+
+  /// On `writer`.
+  private func write(_ data: Data, arrivedAt: TimeInterval) {
+    guard !finished, let handle else { return }
+    let sampleCount = data.count / 2
+    guard sampleCount > 0 else { return }
+    let samples = data.prefix(sampleCount * 2)
+    lastBufferAt = arrivedAt
+    let firstSampleAt = arrivedAt - Double(sampleCount) / Double(LiveCopyClock.samplesPerMs * 1000)
+    let zeros = clock.zeroSamplesBeforeFirst(at: firstSampleAt)
+    do {
+      var remaining = zeros * 2
+      while remaining > 0 {
+        let chunk = min(remaining, 65_536)
+        try handle.write(contentsOf: Data(count: chunk))
+        remaining -= chunk
+      }
+      try handle.write(contentsOf: samples)
+    } catch {
+      finishEarly(Self.endReason(for: error))
+      return
+    }
+    clock.append(samples: sampleCount)
+    stateLock.lock()
+    publishedDurationMs = clock.durationMs
+    stateLock.unlock()
+
+    let copyDb = samples.withUnsafeBytes { raw in
+      LiveCopyLoudness.decibels(of: raw.bindMemory(to: Int16.self))
+    }
+    loudness.add(copyDb: copyDb, mainDb: mainLevel())
+    windowCount += sampleCount
+
+    if let ready = clock.newReadyMs() {
+      stateLock.lock()
+      let live = !stopped && !ended
+      if live { publishedReadyMs = ready }
+      stateLock.unlock()
+      if live {
+        sink.send(
+          "onLiveAudio",
+          ["id": id, "uri": wavURL.absoluteString, "dataOffset": LiveCopyFiles.dataOffset, "readyMs": ready])
+      }
+    }
+    if windowCount >= Self.windowSamples {
+      windowCount = 0
+      if loudness.closeWindow() {
+        finishEarly(.silent)
+      } else if let free = LiveCopyStore.freeBytes(), free < LiveCopyStore.minFreeWhileRecordingBytes {
+        finishEarly(.noSpace)
+      }
+    }
+  }
+
+  private static func endReason(for error: Error) -> LiveCopyEnd {
+    let nsError = error as NSError
+    if nsError.domain == NSCocoaErrorDomain && nsError.code == NSFileWriteOutOfSpaceError { return .noSpace }
+    if nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(ENOSPC) { return .noSpace }
+    return .failed
+  }
+
+  // MARK: - The queue stops by itself
+
+  fileprivate func runningChanged(queue changed: AudioQueueRef) {
+    guard Self.isRunning(changed) == false else { return }
+    stateLock.lock()
+    let closing = stopped
+    let skip = ended || paused
+    stateLock.unlock()
+    if closing {
+      stopSignal.signal()
+      return
+    }
+    guard !skip else { return }
+    control.async { self.restartQueue(lost: changed) }
+  }
+
+  private static func isRunning(_ target: AudioQueueRef) -> Bool? {
+    var running: UInt32 = 0
+    var size = UInt32(MemoryLayout<UInt32>.size)
+    guard AudioQueueGetProperty(target, kAudioQueueProperty_IsRunning, &running, &size) == noErr else { return nil }
+    return running != 0
+  }
+
+  /// A route change or a reset of the media services stopped the queue: one new try, the gap filled with zeros.
+  private func restartQueue(lost: AudioQueueRef) {
+    guard !isStopped, !isPaused, let current = queue, current == lost, Self.isRunning(current) == false else {
+      return
+    }
+    disposeQueue()
+    writer.async { self.clock.segmentBegan(runningAt: self.lastBufferAt) }
+    guard let replacement = makeQueue() else {
+      finishEarly(.failed)
+      return
+    }
+    queue = replacement
+    let status = AudioQueueStart(replacement, nil)
+    guard status == noErr else {
+      os_log("live copy: restart %d", log: liveCopyLog, type: .error, status)
+      disposeQueue()
+      finishEarly(.failed)
+      return
+    }
+    if isStopped { disposeQueue() }
+  }
+
+  // MARK: - With the recorder
+
+  func pause() {
+    stateLock.lock()
+    let live = !stopped && !ended
+    if live { paused = true }
+    stateLock.unlock()
+    guard live else { return }
+    control.async {
+      guard let current = self.queue else { return }
+      let status = AudioQueuePause(current)
+      if status != noErr {
+        os_log("live copy: pause %d", log: liveCopyLog, type: .error, status)
+        self.finishEarly(.failed)
+      }
+    }
+  }
+
+  func resume(recordRunningAt: TimeInterval) {
+    stateLock.lock()
+    let live = !stopped && !ended
+    if live { paused = false }
+    stateLock.unlock()
+    guard live else { return }
+    writer.async { self.clock.segmentBegan(runningAt: recordRunningAt) }
+    control.async {
+      guard let current = self.queue, !self.isStopped else { return }
+      let status = AudioQueueStart(current, nil)
+      if status != noErr {
+        os_log("live copy: resume %d", log: liveCopyLog, type: .error, status)
+        self.finishEarly(.failed)
+      }
+    }
+  }
+
+  /// Waits at most 300 ms for the last buffer, then compares the copy's length with the finished main file's own
+  /// (`mainFileMs`, called after the copy stopped). Returns why the copy ended now, or nil: it finished, never opened,
+  /// or ended earlier and already said so.
+  func stop(mainFileMs: () -> Int?) -> LiveCopyEnd? {
+    stateLock.lock()
+    let first = !stopped
+    let wasEnded = ended
+    let wasOpened = opened
+    let wasPaused = paused
+    stopped = true
+    stateLock.unlock()
+    guard first else { return nil }
+    guard wasOpened, !wasEnded else {
+      control.async { self.disposeQueue() }
+      return nil
+    }
+
+    let deadline = DispatchTime.now() + Self.stopWait
+    control.async {
+      guard let current = self.queue else {
+        self.stopSignal.signal()
+        return
+      }
+      let status = AudioQueueStop(current, false)
+      if status != noErr {
+        os_log("live copy: stop %d", log: liveCopyLog, type: .error, status)
+        self.stopSignal.signal()
+      }
+    }
+    if !wasPaused { _ = stopSignal.wait(timeout: deadline) }
+    let drained = DispatchSemaphore(value: 0)
+    writer.async {
+      self.closeFile()
+      drained.signal()
+    }
+    _ = drained.wait(timeout: deadline)
+    control.async { self.disposeQueue() }
+
+    stateLock.lock()
+    let copyMs = publishedDurationMs
+    stateLock.unlock()
+    if let fileMs = mainFileMs(), !LiveCopyClock.drifted(copyMs: copyMs, fileMs: fileMs) { return nil }
+    discardFiles()
+    return .drifted
+  }
+
+  /// Returns at once; the copy is gone from the folder before this returns, so it is out of the list before idle.
+  func discard() {
+    stateLock.lock()
+    stopped = true
+    stateLock.unlock()
+    control.async { self.disposeQueue() }
+    discardFiles()
+  }
+
+  // MARK: - Ending
+
+  /// The copy ends, the recording carries on. Once, and not after a stop: the recorder reports that itself.
+  private func finishEarly(_ reason: LiveCopyEnd) {
+    stateLock.lock()
+    let already = ended || stopped
+    if !already { ended = true }
+    stateLock.unlock()
+    guard !already else { return }
+    control.async { self.disposeQueue() }
+    discardFiles()
+    sink.send("onLiveAudioEnded", ["id": id, "reason": reason.rawValue])
+  }
+
+  /// Deletes the copy's files now, and again once the writer has let go of the file.
+  private func discardFiles() {
+    LiveCopyFiles.remove(id: id, in: folder)
+    writer.async {
+      self.closeFile(finalize: false)
+      LiveCopyFiles.remove(id: self.id, in: self.folder)
+    }
+  }
+
+  /// On `writer`. Writes the real sizes into the header and closes the file.
+  private func closeFile(finalize: Bool = true) {
+    guard !finished else { return }
+    finished = true
+    guard let open = handle else { return }
+    handle = nil
+    if finalize {
+      try? open.seek(toOffset: 0)
+      try? open.write(contentsOf: LiveCopyFiles.header(dataBytes: clock.samples * 2))
+    }
+    try? open.close()
+  }
+}

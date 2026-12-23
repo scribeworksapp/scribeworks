@@ -49,6 +49,8 @@ final class LockCardRecorder: NSObject {
   private var utcOffsetMinutes = 0
   private var activity: RecordingActivity?
   private var startedFrom = StartedFrom.app
+  /// The readable copy of this recording, if the switch was on. Its own threads and lock: nothing it does waits on `lock`.
+  private var liveCopy: LiveCopy?
 
   override private init() {
     super.init()
@@ -153,6 +155,7 @@ final class LockCardRecorder: NSObject {
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
         throw RecorderException("The microphone could not start")
       }
+      let recordRunningAt = now
 
       recorder = newRecorder
       id = newId
@@ -162,6 +165,15 @@ final class LockCardRecorder: NSObject {
       clock.start(at: now)
       phase = "recording"
       startedFrom = from
+      // Returns at once: the copy opens the microphone on its own queue, after this call, holding no lock.
+      liveCopy = LiveCopyHost.shared.begin(
+        id: newId, startedAtMs: startedAtMs, utcOffsetMinutes: utcOffsetMinutes, startedFrom: from.rawValue,
+        recordRunningAt: recordRunningAt,
+        mainLevel: { [weak newRecorder] in
+          guard let newRecorder, newRecorder.isRecording else { return nil }
+          newRecorder.updateMeters()
+          return Double(newRecorder.averagePower(forChannel: 0))
+        })
       phaseChangedLocked()
 
       if #available(iOS 17.0, *) {
@@ -195,6 +207,7 @@ final class LockCardRecorder: NSObject {
       guard phase == "paused", let recorder else { throw RecorderException("Not paused") }
       try AVAudioSession.sharedInstance().setActive(true)
       guard recorder.record() else { throw RecorderException("The microphone could not resume") }
+      liveCopy?.resume(recordRunningAt: now)
       clock.resume(at: now)
       phase = "recording"
       phaseChangedLocked()
@@ -232,10 +245,17 @@ final class LockCardRecorder: NSObject {
       // Written before anyone is told, so a kill right after loses nothing (C2).
       try PendingStops.shared.append(stop)
 
+      // After the stop is on disk, and before `resetLocked` turns the session off. At most 300 ms for the last buffer.
+      let finishedCopy = liveCopy
+      liveCopy = nil
+      let liveEnd = finishedCopy?.stop(mainFileMs: { Self.fileDurationMs(of: fileURL) })
+      if let finishedCopy { LiveCopyHost.shared.release(finishedCopy) }
+
       let bookmarkCount = clock.bookmarksMs.count
       let finishedActivity = activity
       resetLocked()
       // Delivered by withLock after unlocking, in this order.
+      if let liveEnd { queueEvent("onLiveAudioEnded", ["id": id, "reason": liveEnd.rawValue]) }
       queueEvent("onStopped", stop.asDictionary)
       queueEvent("onStatus", statusLocked())
       pendingNotifications.append(.scribeWorksRecordingStopped)
@@ -251,6 +271,12 @@ final class LockCardRecorder: NSObject {
       guard phase != "idle", let recorder, let fileURL else { return }
       recorder.stop()
       try? FileManager.default.removeItem(at: fileURL)
+      if let finishedCopy = liveCopy {
+        // Gone from the list before idle is reported.
+        finishedCopy.discard()
+        LiveCopyHost.shared.release(finishedCopy)
+        liveCopy = nil
+      }
       let finishedActivity = activity
       resetLocked()
       queueEvent("onStatus", statusLocked())
@@ -336,6 +362,7 @@ final class LockCardRecorder: NSObject {
 
   private func pauseLocked() {
     recorder?.pause()
+    liveCopy?.pause()
     clock.pause(at: now)
     phase = "paused"
     phaseChangedLocked()
@@ -365,6 +392,14 @@ final class LockCardRecorder: NSObject {
     startedFrom = .app
     phaseChangedLocked()
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+  }
+
+  /// The finished m4a's own length, never the clock's.
+  private static func fileDurationMs(of url: URL) -> Int? {
+    guard let file = try? AVAudioFile(forReading: url) else { return nil }
+    let rate = file.processingFormat.sampleRate
+    guard rate > 0 else { return nil }
+    return Int((Double(file.length) / rate * 1000).rounded())
   }
 
   private func statusLocked() -> [String: Any?] {
