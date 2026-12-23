@@ -150,6 +150,7 @@ describe('settings sections', () => {
         'Find speakers on this phone',
         'Haptics',
         'Only while charging',
+        'Start while recording',
         'While the phone is locked',
         'Upload audio',
         'Use mobile data',
