@@ -48,6 +48,7 @@ import {
   accessLabel,
   sharedMeta,
   sourceChips,
+  type RowGroup,
 } from './recordingRows';
 
 // P2: every recording from every source in one list, with source chips and a device card while one is nearby (D8).
@@ -385,7 +386,7 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
                   <RecordingRow
                     key={item.id}
                     item={item}
-                    withDay={group.key !== 'today'}
+                    group={group.key}
                     first={i === 0}
                     waitingForModel={waitingForModel}
                   />
@@ -443,22 +444,22 @@ function SourceTile({ kind }: { kind: SourceKind }) {
   );
 }
 
-// One two-line row: the title with the state pill on the right, and the meta line under it. It opens the recording
-// page with a preview, so the page draws its header in the first frame.
+// One row: the title across the whole width, on two lines when it needs them, and under it the meta line with the state
+// pill on the right. It opens the recording page with a preview, so the page draws its header in the first frame.
 function RecordingRow({
   item,
-  withDay,
+  group,
   first,
   waitingForModel,
 }: {
   item: LocalRecording;
-  withDay: boolean;
+  group: RowGroup['key'];
   first: boolean;
   waitingForModel: boolean;
 }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const meta = rowMeta(item, withDay);
+  const meta = rowMeta(item, group);
   // A row the server transcribes never waits for the phone's model.
   const waitsForModel = waitingForModel && !item.transcribeOn;
   const progressing =
@@ -472,7 +473,7 @@ function RecordingRow({
       recordingHref({
         id: item.id,
         title: item.title,
-        when: rowWhen(item, withDay),
+        when: rowWhen(item, group),
         duration: durationLabel(item.durationMs),
         sourceKind: item.sourceKind,
         sourceName: item.sourceName,
@@ -496,45 +497,48 @@ function RecordingRow({
       <View style={styles.rowText}>
         <Text
           testID={`recording-title-${item.id}`}
-          numberOfLines={1}
+          numberOfLines={2}
           style={[type.body, styles.bold, { color: colors.ink }]}
         >
           {item.title}
         </Text>
-        {item.startedFrom === 'lockScreen' ? (
-          <View style={styles.metaLine}>
+        <View style={styles.rowTop}>
+          {item.startedFrom === 'lockScreen' ? (
+            <View style={[styles.metaLine, styles.rowTitle]}>
+              <Text
+                numberOfLines={1}
+                style={[type.small, styles.metaText, { color: colors.inkMuted }]}
+              >
+                {meta}
+              </Text>
+              <LockScreenTag leadingDot />
+            </View>
+          ) : item.stage === 'failed' && item.error ? (
             <Text
               numberOfLines={1}
-              style={[type.small, styles.metaText, { color: colors.inkMuted }]}
+              style={[type.small, styles.rowTitle, { color: colors.inkMuted }]}
+            >
+              <Text style={{ color: colors.danger }}>{item.error.message}</Text>
+              {` · ${meta}`}
+            </Text>
+          ) : (
+            <Text
+              testID={`recording-meta-${item.id}`}
+              numberOfLines={1}
+              style={[type.small, styles.rowTitle, { color: colors.inkMuted }]}
             >
               {meta}
             </Text>
-            <LockScreenTag leadingDot />
-          </View>
-        ) : item.stage === 'failed' && item.error ? (
-          <Text numberOfLines={1} style={[type.small, { color: colors.inkMuted }]}>
-            <Text style={{ color: colors.danger }}>{item.error.message}</Text>
-            {` · ${meta}`}
-          </Text>
-        ) : (
-          <Text
-            testID={`recording-meta-${item.id}`}
-            numberOfLines={1}
-            style={[type.small, { color: colors.inkMuted }]}
-          >
-            {meta}
-          </Text>
-        )}
-      </View>
-      <View>
-        <StatePill
-          stage={item.stage}
-          progress={item.progress}
-          waitingForModel={waitsForModel}
-          failedIn={item.error?.stage}
-          forServer={item.transcribeOn !== undefined}
-          server={item.server}
-        />
+          )}
+          <StatePill
+            stage={item.stage}
+            progress={item.progress}
+            waitingForModel={waitsForModel}
+            failedIn={item.error?.stage}
+            forServer={item.transcribeOn !== undefined}
+            server={item.server}
+          />
+        </View>
       </View>
       {progressing && (
         <View style={styles.rowBar}>

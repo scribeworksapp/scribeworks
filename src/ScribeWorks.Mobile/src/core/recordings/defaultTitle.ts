@@ -8,3 +8,10 @@ export function defaultTitle(sourceName: string, recordedAt: string): string {
   const [, , month, day, hour, minute] = match;
   return `${sourceName} · ${Number(day)} ${months[Number(month) - 1]} ${hour}:${minute}`;
 }
+
+const automatic = /^[^·]+ · \d{1,2} [A-Z][a-z]{2} \d{2}:\d{2}$/;
+
+// True for a name defaultTitle gives: nobody chose it. The server's AutomaticTitle.cs keeps the same pattern.
+export function isAutomaticTitle(title: string): boolean {
+  return automatic.test(title.trim());
+}

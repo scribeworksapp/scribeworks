@@ -317,6 +317,16 @@ export function describeRecordingsRepoContract(
       expect((await repo.get(recording.id))?.server).toBeUndefined();
     });
 
+    it('keeps the title the server had', async () => {
+      const { recording } = await repo.add(input({ externalId: 'server-title' }));
+      expect(recording.serverTitle).toBeUndefined();
+      await repo.update(recording.id, { title: 'Launch dates', serverTitle: 'Launch dates' });
+      expect(await repo.get(recording.id)).toMatchObject({
+        title: 'Launch dates',
+        serverTitle: 'Launch dates',
+      });
+    });
+
     it('subscribe notifies on every change until unsubscribed', async () => {
       let calls = 0;
       const unsubscribe = repo.subscribe(() => calls++);

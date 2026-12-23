@@ -181,6 +181,13 @@ export function createHttpRecordingsApi(
       const { body } = await send(`/api/recordings/${encodeURIComponent(serverId)}/summary`);
       return readSummary(JSON.parse(body) as SummaryCard);
     },
+    async listMine() {
+      const { body } = await send('/api/recordings?owner=mine');
+      return (JSON.parse(body) as SharedRecordingsPage).rows.map(({ id, title }) => ({
+        id,
+        title,
+      }));
+    },
     async listShared() {
       const { body } = await send('/api/recordings?owner=others');
       return readSharedRecordings(JSON.parse(body) as SharedRecordingsPage);

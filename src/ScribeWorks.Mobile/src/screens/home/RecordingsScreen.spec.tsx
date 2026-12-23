@@ -311,7 +311,7 @@ describe('home', () => {
 
     expect(await screen.findByText('TODAY')).toBeOnTheScreen();
     expect(screen.getByText('THIS WEEK')).toBeOnTheScreen();
-    expect(screen.getByText('Recorder · Wed · 12:44 · 18:04')).toBeOnTheScreen();
+    expect(screen.getByText('Recorder · Wed 12:44 · 18:04')).toBeOnTheScreen();
     expect(screen.getByText('Recorder · 07:15 · 18:04')).toBeOnTheScreen();
   });
 });
@@ -603,6 +603,24 @@ describe('RecordingsScreen', () => {
     expect(await screen.findByTestId(`recording-row-${recording.id}`)).toHaveStyle({
       minHeight: 58,
     });
+  });
+
+  it('RecordingsScreen: a long name takes two lines and an earlier row says its date', async () => {
+    const repo = createFakeRecordingsRepo();
+    const title = 'Dependency upgrades, lint rules, and audio import follow-ups';
+    const { recording } = await repo.add({
+      ...base,
+      title,
+      recordedAt: '2026-11-20T10:05:00+07:00',
+    });
+    await renderHome(repo);
+
+    const shown = await screen.findByTestId(`recording-title-${recording.id}`);
+    expect(shown).toHaveTextContent(title);
+    expect(shown.props.numberOfLines).toBe(2);
+    expect(screen.getByTestId(`recording-meta-${recording.id}`)).toHaveTextContent(
+      'Recorder · 20 Nov 10:05 · 18:04',
+    );
   });
 
   it('RecordingsScreen: the record button plays the medium haptic', async () => {

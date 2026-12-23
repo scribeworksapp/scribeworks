@@ -138,6 +138,8 @@ The model proposes a title in the same call that writes the summary. The format 
 
 A recording nobody named has an automatic name, the source and the time, such as "Phone mic · 18 Dec 11:32". When its summary is ready, ScribeWorks renames it to the model's title. It does this once: after that the recording has a real name, and a regenerate only offers its new title. A recording with no summary, for example one that is too short, keeps its automatic name. When the server starts, it also renames recordings that still have an automatic name and whose summary already has a title.
 
+The phone reads these names when the app opens or comes back to the foreground, and when a live update says one of its recordings changed. A recording renamed on the phone after it was uploaded keeps that name on the phone, and the rename isn't sent to the server.
+
 A name someone typed, and the file name of an imported recording, are never replaced. For those the owner's recording page offers the title, while all of these hold:
 
 - the summary is ready;

@@ -33,6 +33,7 @@ export function durationLabel(ms: number): string {
 }
 
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dayMs = 86_400_000;
 
 // The calendar day written in an ISO string, in the string's own offset, as a day number.
@@ -66,19 +67,22 @@ export function groupRows(rows: LocalRecording[], now: Date): RowGroup[] {
   return groups.filter((g) => g.rows.length > 0);
 }
 
-// "Plaud · 07:15 · 18:04", or "WhatsApp · Tue · 12:44 · 12:44" outside today: the clock time and the weekday are read
-// from the ISO string in its own offset.
-export function rowMeta(row: LocalRecording, withDay = false): string {
-  const time = /T(\d{2}:\d{2})/.exec(row.recordedAt)?.[1] ?? '';
-  const weekday = withDay ? weekdays[(dayOf(row.recordedAt) + 4) % 7] : '';
-  return [row.sourceName, weekday, time, durationLabel(row.durationMs)].filter(Boolean).join(' · ');
+// "Plaud · 07:15 · 18:04", "WhatsApp · Tue 12:44 · 12:44" this week, or "Phone mic · 11 Dec 16:01 · 21:38" before that.
+export function rowMeta(row: LocalRecording, group: RowGroup['key'] = 'today'): string {
+  return [row.sourceName, rowWhen(row, group), durationLabel(row.durationMs)].join(' · ');
 }
 
-// "07:15", or "Wed 12:44" outside today: when the recording page's header says it was made.
-export function rowWhen(row: LocalRecording, withDay = false): string {
+// "07:15" today, "Wed 12:44" this week, "11 Dec 16:01" before that: a weekday alone doesn't say which week. Read from the
+// ISO string in its own offset. The recording page's header says it too.
+export function rowWhen(row: LocalRecording, group: RowGroup['key'] = 'today'): string {
   const time = /T(\d{2}:\d{2})/.exec(row.recordedAt)?.[1] ?? '';
-  const weekday = withDay ? weekdays[(dayOf(row.recordedAt) + 4) % 7] : '';
-  return [weekday, time].filter(Boolean).join(' ');
+  if (group === 'today') return time;
+  const date = new Date(dayOf(row.recordedAt) * dayMs);
+  const day =
+    group === 'week'
+      ? weekdays[date.getUTCDay()]
+      : `${date.getUTCDate()} ${months[date.getUTCMonth()]}`;
+  return `${day} ${time}`;
 }
 
 // The pill on a shared row. An access level this build doesn't know gets the server's own words for how it was shared,

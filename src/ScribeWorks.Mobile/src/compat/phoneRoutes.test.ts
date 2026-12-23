@@ -142,6 +142,7 @@ const samples: Record<string, unknown[]> = {
   'recordings.putAudio': ['rec-1', 'file:///audio.m4a', 'audio/mp4'],
   'recordings.me': [],
   'recordings.getSummary': ['rec-1'],
+  'recordings.listMine': [],
   'recordings.listShared': [],
   'recordings.getRecording': ['rec-1'],
   'recordings.audioSource': ['rec-1'],
