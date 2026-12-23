@@ -56,6 +56,7 @@ Your vocabulary: only GigaSpeech 2 Thai uses it as hints while transcribing. See
 - Licence: Apache 2.0, as the model page states in its header: [huggingface.co/yfyeung/icefall-asr-gigaspeech2-th-zipformer-2024-06-20](https://huggingface.co/yfyeung/icefall-asr-gigaspeech2-th-zipformer-2024-06-20). Licence text: [apache.org/licenses/LICENSE-2.0](https://www.apache.org/licenses/LICENSE-2.0).
 - Downloaded from: [huggingface.co/yfyeung/icefall-asr-gigaspeech2-th-zipformer-2024-06-20](https://huggingface.co/yfyeung/icefall-asr-gigaspeech2-th-zipformer-2024-06-20), the int8 files.
 - Size: 157 MB.
+- Phrases: up to 28 seconds, where the other models get 15, because in tests the longer phrases cut the characters it got wrong from 32.7% to 25.6% on the tuning meetings.
 - Languages: Thai.
 - Can't do: other languages. English words inside Thai speech may come out wrong: it can write them as Thai letters or leave them out. It doesn't say which language it heard, so every line is Thai. It uses your vocabulary as hints while transcribing.
 
