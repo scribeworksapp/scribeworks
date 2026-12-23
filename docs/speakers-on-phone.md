@@ -16,6 +16,7 @@ The progress is one bar over the whole run. The list pill, the recording page an
 
 ## Windows and the join
 
+- **Windows found while recording are 5 minutes long** (Start while recording, see [process-while-recording.md](process-while-recording.md)). After Stop the rest is found in 10 minute windows, so the two lengths mix in one recording. The join does not care: it takes every saved window as it is. While recording, the join used for cutting phrases leaves out the fold; after Stop it is the usual one.
 - Each 10 minute window is diarized on its own with pyannote segmentation 3.0. Each speaker in a window gets a centroid: the L2-normalised mean of CAM++ embeddings over up to 20 of that speaker's longest turns of 1 second or more.
 - When the last window is saved, all the centroids are joined by average-linkage agglomerative clustering at cosine 0.5 (D21). This pass is what fixes the over-splitting of whole-file diarization.
 - **The fold (D24, D39).** A cluster with under 2% of the speech or under 10 seconds in total is folded into the speaker whose centroid is nearest, and its turns are relabelled. When People is set, the fold runs first and the remaining clusters are then cut to that number.
