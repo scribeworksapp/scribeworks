@@ -64,17 +64,36 @@ describe('FakeLockCard live copy', () => {
 
   it('FakeLockCard_WhenKilled_LeavesTheCopyAndNoPendingStop', async () => {
     const { lockCard, ready, ended, id } = await recording();
+    const statuses: string[] = [];
+    const stops: string[] = [];
+    lockCard.addListener('onStatus', (status) => statuses.push(status.phase));
+    lockCard.addListener('onStopped', (stop) => stops.push(stop.id));
+    await lockCard.pause();
+    await lockCard.resume();
     lockCard.advance(70_000);
     const sent = ready.length;
+    expect(statuses).toEqual(['paused', 'recording']);
+    expect(sent).toBe(2);
+    await lockCard.stop();
+    expect(stops).toEqual([id]);
+    expect(statuses).toEqual(['paused', 'recording', 'idle']);
+    await lockCard.start();
+    lockCard.advance(70_000);
+    const sentBefore = ready.length;
+    expect(sentBefore).toBeGreaterThan(sent);
+    const statusesBefore = statuses.length;
+    const newId = lockCard.getStatus().id as string;
 
     lockCard.kill();
     lockCard.advance(60_000);
 
     expect(lockCard.getStatus().phase).toBe('idle');
     expect(lockCard.getLiveAudio()).toBeNull();
-    expect(await lockCard.pendingStops()).toEqual([]);
-    expect(await lockCard.liveCopies()).toEqual([{ id, durationMs: 70_000 }]);
-    expect(ready).toHaveLength(sent);
+    expect((await lockCard.pendingStops()).map((stop) => stop.id)).toEqual([id]);
+    expect((await lockCard.liveCopies()).map((copy) => copy.id)).toEqual([id, newId]);
+    expect(ready).toHaveLength(sentBefore);
+    expect(statuses).toHaveLength(statusesBefore);
+    expect(stops).toEqual([id]);
     expect(ended).toEqual([]);
   });
 
@@ -150,8 +169,10 @@ describe('FakeLockCard live copy', () => {
     await lockCard.recoverLiveCopy(id);
     expect(await lockCard.pendingStops()).toHaveLength(1);
     expect(lockCard.movedFiles.size).toBe(0);
+    expect((await lockCard.liveCopies()).map((copy) => copy.id)).toEqual([id]);
 
     await lockCard.recoverLiveCopy(id);
+    expect(await lockCard.liveCopies()).toEqual([]);
     expect(await lockCard.pendingStops()).toHaveLength(1);
     expect([...lockCard.movedFiles]).toEqual([`file:///documents/recordings/${id}.wav`]);
   });
@@ -165,5 +186,143 @@ describe('FakeLockCard live copy', () => {
     expect(lockCard.getLiveAudio()).toBeNull();
     expect(await lockCard.liveCopies()).toEqual([]);
     expect(await lockCard.pendingStops()).toEqual([]);
+  });
+
+  it('FakeLockCard_WhenCopyRemovedAfterKilledRecover_ARecoverMovesNothing', async () => {
+    const { lockCard, id } = await recording();
+    lockCard.advance(70_000);
+    lockCard.kill();
+    lockCard.killDuringRecover(id);
+    await lockCard.recoverLiveCopy(id);
+
+    await lockCard.removeLiveCopy(id);
+    await lockCard.recoverLiveCopy(id);
+
+    expect(lockCard.movedFiles.size).toBe(0);
+  });
+
+  it('FakeLockCard_WhenAListenerEndsTheCopyDuringAdvance_StopsAfterThatEvent', async () => {
+    const { lockCard, ready } = await recording();
+    lockCard.addListener('onLiveAudio', (audio) => {
+      if (audio.readyMs === 60_000) lockCard.endLiveCopy('failed');
+    });
+
+    lockCard.advance(300_000);
+
+    expect(ready.map((audio) => audio.readyMs)).toEqual([30_000, 60_000]);
+    expect(lockCard.getLiveAudio()).toBeNull();
+  });
+
+  it('FakeLockCard_WhenKilled_DropsEveryListener', async () => {
+    const { lockCard } = await recording();
+    const oldEvents: string[] = [];
+    lockCard.addListener('onStatus', () => oldEvents.push('onStatus'));
+    lockCard.addListener('onStopped', () => oldEvents.push('onStopped'));
+    lockCard.addListener('onLiveAudio', () => oldEvents.push('onLiveAudio'));
+    lockCard.addListener('onLiveAudioEnded', () => oldEvents.push('onLiveAudioEnded'));
+    lockCard.kill();
+
+    const newEvents = new Set<string>();
+    lockCard.addListener('onStatus', () => newEvents.add('onStatus'));
+    lockCard.addListener('onStopped', () => newEvents.add('onStopped'));
+    lockCard.addListener('onLiveAudio', () => newEvents.add('onLiveAudio'));
+    lockCard.addListener('onLiveAudioEnded', () => newEvents.add('onLiveAudioEnded'));
+    await lockCard.start();
+    lockCard.advance(30_000);
+    lockCard.endLiveCopy('failed');
+    await lockCard.stop();
+
+    expect(oldEvents).toEqual([]);
+    expect([...newEvents].sort()).toEqual(
+      ['onLiveAudio', 'onLiveAudioEnded', 'onStatus', 'onStopped'].sort(),
+    );
+  });
+
+  it('FakeLockCard_WhenAListenerStartsANewRecordingDuringAdvance_TheNewCopyGetsNothingOfIt', async () => {
+    const { lockCard, ready, id } = await recording();
+    let newId: string | null = null;
+    lockCard.addListener('onLiveAudio', () => {
+      if (newId) return;
+      lockCard.emitStoppedFromCard();
+      void lockCard.start().then((status) => (newId = status.id));
+    });
+
+    lockCard.advance(300_000);
+    await Promise.resolve();
+
+    expect(ready.map((audio) => audio.id)).toEqual([id]);
+    expect(newId).not.toBeNull();
+    expect(lockCard.getLiveAudio()).toMatchObject({ id: newId, readyMs: 0 });
+  });
+
+  it('FakeLockCard_LiveCopies_LeavesOutTheRunningCopy', async () => {
+    const { lockCard, id } = await recording();
+    lockCard.advance(30_000);
+
+    expect(await lockCard.liveCopies()).toEqual([]);
+    await lockCard.removeLiveCopy(id);
+    await lockCard.recoverLiveCopy(id);
+
+    expect(lockCard.getLiveAudio()?.id).toBe(id);
+    expect(await lockCard.pendingStops()).toEqual([]);
+    await lockCard.stop();
+    expect(await lockCard.liveCopies()).toEqual([{ id, durationMs: 30_000 }]);
+  });
+
+  it('FakeLockCard_WhenKilled_TheSwitchSurvives', async () => {
+    const { lockCard } = await recording();
+    lockCard.kill();
+
+    await lockCard.start();
+
+    expect(lockCard.getLiveAudio()).not.toBeNull();
+  });
+
+  it('FakeLockCard_WhenARecoveredRecordingStartedOnTheLockScreen_KeepsThat', async () => {
+    const lockCard = createFakeLockCard({ now: () => T0 });
+    await lockCard.setLiveCopyEnabled(true);
+    const { id } = await lockCard.startFromLockScreen();
+    lockCard.advance(30_000);
+    lockCard.kill();
+
+    await lockCard.recoverLiveCopy(id as string);
+
+    expect((await lockCard.pendingStops())[0].startedFrom).toBe('lockScreen');
+  });
+
+  it('FakeLockCard_WhenKilled_BookmarksDoNotReachTheNextRecording', async () => {
+    const { lockCard } = await recording();
+    lockCard.advance(1000);
+    await lockCard.bookmark();
+    lockCard.kill();
+
+    await lockCard.start();
+    lockCard.advance(1000);
+    const stop = await lockCard.stop();
+
+    expect(stop.bookmarksMs).toEqual([]);
+  });
+
+  it('FakeLockCard_WhenStopped_HasNoLiveAudioInsideOnStopped', async () => {
+    const { lockCard } = await recording();
+    const seen: (LiveAudio | null)[] = [];
+    lockCard.addListener('onStopped', () => seen.push(lockCard.getLiveAudio()));
+
+    await lockCard.stop();
+
+    expect(seen).toEqual([null]);
+  });
+
+  it('FakeLockCard_WhenDiscarded_TheCopyIsGoneBeforeIdleIsReported', async () => {
+    const { lockCard } = await recording();
+    const seen: unknown[] = [];
+    lockCard.addListener('onStatus', (status) => {
+      if (status.phase === 'idle') void lockCard.liveCopies().then((copies) => seen.push(copies));
+    });
+
+    await lockCard.discard();
+    await Promise.resolve();
+
+    expect(seen).toEqual([[]]);
   });
 });
