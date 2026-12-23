@@ -1,4 +1,4 @@
-import type { HeadStart, HeadStarts } from '../core/headStart/HeadStart';
+import { HEAD_START_SLACK_MS, type HeadStart, type HeadStarts } from '../core/headStart/HeadStart';
 import type { Stage } from '../core/pipeline/Pipeline';
 import { transcribeAccepts } from '../core/pipeline/Pipeline';
 import { transcriptionMayStart } from '../core/speakers/speakerState';
@@ -31,9 +31,6 @@ export interface TranscribeStageDeps {
   // The finish time, ISO 8601 with an offset. Defaults to the clock.
   now?: () => string;
 }
-
-// The copy and the recording's own length can differ by this much before the head start is not trusted (C1).
-const HEAD_START_SLACK_MS = 500;
 
 // Transcribes a queued or battery-paused recording. Segments are appended as they come, so a stop for any reason
 // resumes from the last segment's end.

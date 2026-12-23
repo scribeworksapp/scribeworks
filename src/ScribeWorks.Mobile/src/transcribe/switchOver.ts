@@ -33,8 +33,8 @@ export function dropChangedLanguages(
 
 // Where the transcription takes over from the head start. The last piece that starts at least MIN_GAP_MS after the one
 // before it ends (the recording's start counts as a piece ending at 0) is dropped with every later piece, and the
-// switch is in the middle of that gap; with no piece left, or none to begin with, it is 0. Without such a gap in the last 2 minutes every piece
-// is kept and the switch is MARGIN_MS before coveredToMs, never below 0.
+// switch is in the middle of that gap; with no piece left, or none to begin with, it is 0. Without such a gap in the
+// last 2 minutes every piece is kept and the switch is MARGIN_MS before coveredToMs, never below 0.
 export function pickSwitchOver({ pieces, coveredToMs }: HeadStartCover): HeadStartCover {
   if (pieces.length === 0) return { pieces: [], coveredToMs: 0 };
   const lowest = coveredToMs - LOOK_BACK_MS;
