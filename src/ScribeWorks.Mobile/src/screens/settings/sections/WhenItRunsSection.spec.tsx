@@ -231,6 +231,14 @@ describe('LockedSyncSection', () => {
       expect(screen.getByText('As soon as a recording stops')).toBeOnTheScreen();
     });
 
+    it('WhenToTranscribe_LongText_WrapsInsteadOfBeingCut', async () => {
+      const t = await setup();
+      await t.render();
+      await fireEvent.press(await ready());
+      const text = screen.getByText('Starts while you record, finishes after you stop');
+      expect(text.props.numberOfLines).toBeUndefined();
+    });
+
     it('Search_FindsStartWhileRecording', async () => {
       const t = await setup();
       const entries = section.search.map((entry) => ({

@@ -93,6 +93,7 @@ function WhenToTranscribeRow() {
           ? 'Starts while you record, finishes after you stop'
           : 'As soon as a recording stops'
       }
+      wrapDescription
       value="Right away"
     />
   );
