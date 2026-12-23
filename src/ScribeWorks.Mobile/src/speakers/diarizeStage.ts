@@ -1,4 +1,4 @@
-import type { HeadStart, HeadStarts } from '../core/headStart/HeadStart';
+import { HEAD_START_SLACK_MS, type HeadStart, type HeadStarts } from '../core/headStart/HeadStart';
 import type { VoicePrintStore } from '../core/voice/VoicePrintStore';
 import type { AudioDecoder, PcmChunk } from '../core/audio/AudioDecoder';
 import type { Stage, StageContext } from '../core/pipeline/Pipeline';
@@ -80,9 +80,6 @@ async function* windowChunks(
   }
 }
 
-// How far past the recording the early windows may reach: the readable copy and the m4a can differ by this much.
-const HEAD_START_SLACK_MS = 500;
-
 // The windows from the head start when they run from 0 without a gap and end no later than the recording plus the slack.
 function usableWindows(headStart: HeadStart, durationMs: number): WindowResult[] | null {
   let at = 0;
@@ -136,7 +133,12 @@ export async function diarizeRow(
   // The wait for the head start is not a try, and the row stays as it is while it lasts. It is outside the engine turn:
   // the head start's job may be waiting for that turn itself.
   let fromHeadStart = 0;
-  if ((await windows.load(rec.id)).length === 0) {
+  // A windows file that can't be read means no head start; the loop below meets it as it does on main.
+  const savedBefore = await windows.load(rec.id).then(
+    (found) => found.length,
+    () => null,
+  );
+  if (savedBefore === 0) {
     const headStart = await deps.headStarts.finish(rec.externalId, signal);
     const fresh = await repo.get(rec.id);
     if (!fresh?.speakers || fresh.deletedAt) return;
@@ -144,8 +146,14 @@ export async function diarizeRow(
     if (headStart) {
       const usable = usableWindows(headStart, rec.durationMs);
       if (usable) {
-        for (const window of usable) await windows.append(rec.id, window);
-        fromHeadStart = usable.length === 0 ? 0 : usable[usable.length - 1]!.endMs;
+        try {
+          for (const window of usable) await windows.append(rec.id, window);
+          fromHeadStart = usable.length === 0 ? 0 : usable[usable.length - 1]!.endMs;
+        } catch {
+          // Stored in part or not at all: go on as without a head start. Neither step counts as a try.
+          await windows.clear(rec.id).catch(() => undefined);
+          await deps.headStarts.clear(rec.externalId);
+        }
       } else {
         await deps.headStarts.clear(rec.externalId);
       }

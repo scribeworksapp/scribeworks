@@ -446,6 +446,45 @@ describe('diarize stage after a head start', () => {
     expect((await t.get()).speakers?.state).toBe('pending');
   });
 
+  it('Diarize_WithAnUnreadableWindowsFile_EndsAsOnMain', async () => {
+    const headStarts = createFakeHeadStarts({ 'ext-1': headStartOf(live(5 * MIN, 10 * MIN)) });
+    const t = await setup({ row: rowOf(10), headStarts, results });
+    t.windows.load = async () => {
+      throw new Error('Unexpected end of JSON');
+    };
+    await expect(t.run()).resolves.toBeUndefined();
+    const rec = await t.get();
+    expect(rec.stage).toBe('queued');
+    expect(rec.speakers).toMatchObject({ state: 'failed', where: 'server', tries: 2 });
+    expect(headStarts.finishes).toEqual([]);
+    expect(headStarts.clears).toEqual([]);
+    expect(t.diarizer.calls).toBe(0);
+  });
+
+  it('Diarize_WhenTheHeadStartCannotBeStored_GoesOnWithout', async () => {
+    const headStarts = createFakeHeadStarts({ 'ext-1': headStartOf(live(5 * MIN, 10 * MIN)) });
+    const t = await setup({ row: rowOf(12), headStarts, results });
+    const asked = spyOnWindows(t.diarizer);
+    const append = t.windows.append.bind(t.windows);
+    let calls = 0;
+    t.windows.append = async (id, window) => {
+      if (++calls === 2) throw new Error('No space left on device');
+      return append(id, window);
+    };
+    await t.run();
+    expect(calls).toBeGreaterThan(2);
+    expect(asked.map((w) => w.index)).toEqual([0, 1]);
+    expect(asked).toEqual([
+      { index: 0, startMs: 0, endMs: 600_000 },
+      { index: 1, startMs: 600_000, endMs: 720_000 },
+    ]);
+    expect(headStarts.clears).toEqual(['ext-1']);
+    const rec = await t.get();
+    expect(rec.speakers).toMatchObject({ state: 'done', tries: 1 });
+    expect(rec.speakers?.error).toBeUndefined();
+    expect((await t.windows.load(t.id)).map((w) => w.endMs)).toEqual([600_000, 1_200_000]);
+  });
+
   it('Diarize_ResumesARowOf10MinuteWindows', async () => {
     const headStarts = createFakeHeadStarts({ 'ext-1': headStartOf(live(5 * MIN, 10 * MIN)) });
     const t = await setup({ row: rowOf(25), headStarts });
