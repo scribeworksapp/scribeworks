@@ -9,11 +9,22 @@ import { withChange, type LanguageSpan } from '../../core/languages/spans';
 import { defaultTitle } from '../../core/recordings/defaultTitle';
 import type { RecordingsRepo } from '../../core/recordings/RecordingsRepo';
 import type { LocalRecording } from '../../core/recordings/types';
-import type { LockCardNative, PendingStop, RecorderStatus } from '../../../modules/lock-card';
+import type {
+  LiveCopy,
+  LockCardNative,
+  PendingStop,
+  RecorderStatus,
+} from '../../../modules/lock-card';
 import { recordedAt } from './recordedAt';
 
 const SOURCE_NAME = 'Phone mic';
 const MIME_TYPE = 'audio/mp4';
+const WAV_MIME_TYPE = 'audio/wav';
+// A leftover copy shorter than this is not worth a recording.
+const MIN_RECOVERED_MS = 1000;
+
+const isWav = (uri: string) => uri.endsWith('.wav');
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // The JS side of the native recorder: permission, passthrough controls, and saving every stop (SCR-556 D7).
 export function createNativeMicSource(
@@ -29,7 +40,7 @@ export function createNativeMicSource(
     defaultSpans(): readonly LanguageSpan[];
   },
 ): MicSource {
-  const { repo, pipeline, micPermission, fileExists, defaultSpans } = deps;
+  const { repo, pipeline, headStarts, micPermission, fileExists, defaultSpans } = deps;
   const titles = new Map<string, string>();
   // The languages of each recording by time, keyed by the native recording's id; kept in memory like titles.
   const spans = new Map<string, readonly LanguageSpan[]>();
@@ -69,24 +80,105 @@ export function createNativeMicSource(
       recordedAt: at,
       durationMs: stop.durationMs,
       audioUri: stop.fileUri,
-      mimeType: MIME_TYPE,
+      mimeType: isWav(stop.fileUri) ? WAV_MIME_TYPE : MIME_TYPE,
       bookmarksMs: stop.bookmarksMs,
       languages: [...(spans.get(stop.id) ?? defaultSpans())],
       ...(stop.startedFrom === 'lockScreen' ? { startedFrom: 'lockScreen' as const } : {}),
     });
+    try {
+      await lockCard.removeLiveCopy(stop.id);
+    } catch (error) {
+      console.warn(`Copy of ${stop.id} not removed, left for the next drain: ${messageOf(error)}`);
+    }
+    // The server transcribes this one, so the head start is of no use. A recovered recording never had its copy checked
+    // against the recorder's file at Stop, so what was done from the copy can't be trusted either.
+    if (recording.transcribeOn || isWav(stop.fileUri)) await headStarts.clear(stop.id);
     if (stopping) saved.set(stop.id, recording);
     pipeline.kick();
     await lockCard.ackStop(stop.id);
     forget(stop.id);
   }
 
+  // Every copy that is not being written, or none when native can't list them.
+  async function leftoverCopies(): Promise<LiveCopy[]> {
+    try {
+      return await lockCard.liveCopies();
+    } catch (error) {
+      console.warn(`Leftover copies not listed: ${messageOf(error)}`);
+      return [];
+    }
+  }
+
+  // What to do with a copy that no pending stop holds: drop it when its recording is saved already or too short to
+  // matter, otherwise make it the recording.
+  async function settleCopy(copy: LiveCopy): Promise<'removed' | 'recovered' | 'failed'> {
+    try {
+      if (copy.durationMs < MIN_RECOVERED_MS || (await repo.hasExternalId('mic', copy.id))) {
+        await lockCard.removeLiveCopy(copy.id);
+        return 'removed';
+      }
+      await lockCard.recoverLiveCopy(copy.id);
+      return 'recovered';
+    } catch (error) {
+      console.warn(`Copy ${copy.id} not settled, left for the next drain: ${messageOf(error)}`);
+      return 'failed';
+    }
+  }
+
+  // A recovery that died after it made the pending stop and before it moved the file leaves a stop whose file is not
+  // there. Saving it as it is would drop it, so finish the move first.
+  async function finishRecovery(stop: PendingStop): Promise<'done' | 'skipped' | 'failed'> {
+    try {
+      // Once a stop is acked native can't tell its recording was saved, so a saved one is never recovered.
+      if (await repo.hasExternalId('mic', stop.id)) return 'skipped';
+      await lockCard.recoverLiveCopy(stop.id);
+      return 'done';
+    } catch (error) {
+      console.warn(
+        `Recovery of ${stop.id} not finished, kept for the next drain: ${messageOf(error)}`,
+      );
+      return 'failed';
+    }
+  }
+
+  async function needsRecovery(stop: PendingStop): Promise<boolean> {
+    if (!isWav(stop.fileUri)) return false;
+    try {
+      return !(await fileExists(stop.fileUri));
+    } catch {
+      return false;
+    }
+  }
+
+  // The copies are listed before the stops: a recording that stops in between is then a stop, never a leftover copy that
+  // would be saved a second time.
   async function drainOnce(): Promise<void> {
-    for (const stop of await lockCard.pendingStops()) {
+    const copies = await leftoverCopies();
+    let stops = await lockCard.pendingStops();
+    const held = new Set<string>();
+    let changed = false;
+    const stopIds = new Set(stops.map((stop) => stop.id));
+    for (const copy of copies) {
+      if (stopIds.has(copy.id)) continue;
+      const outcome = await settleCopy(copy);
+      if (outcome === 'recovered') changed = true;
+      // It may have made its pending stop and died before moving the file: that stop waits for the next drain.
+      if (outcome === 'failed') held.add(copy.id);
+    }
+    for (const stop of stops) {
+      if (!(await needsRecovery(stop))) continue;
+      const outcome = await finishRecovery(stop);
+      if (outcome === 'done') changed = true;
+      if (outcome === 'failed') held.add(stop.id);
+    }
+    if (changed) stops = await lockCard.pendingStops();
+    for (const stop of stops) {
+      if (held.has(stop.id)) continue;
       try {
         await save(stop);
       } catch (error) {
         console.warn(
-          `Pending stop ${stop.id} not saved, kept for the next drain: ${error instanceof Error ? error.message : String(error)}`,
+          `Pending stop ${stop.id} not saved, kept for the next drain: ${messageOf(error)}`,
         );
       }
     }

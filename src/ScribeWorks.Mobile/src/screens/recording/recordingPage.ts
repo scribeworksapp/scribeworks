@@ -22,6 +22,7 @@ import { isPhoneFallback } from './speakers/PhoneSpeakersNotice';
 import { useSpeakers, type UseSpeakers } from './speakers/useSpeakers';
 import { hasSummaryToRead } from './summary/SummaryTab';
 import { useSummary, type SummaryView } from './summary/useSummary';
+import { discardRecordingData } from './discardRecordingData';
 import { readRecordingPreview, type RecordingPreview } from './recordingPreview';
 import type { RecordingTab } from './RecordingTabs';
 import { subscribeWhileShown } from '../subscribeWhileShown';
@@ -166,6 +167,7 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
     webhooks,
     speakers,
     speakerWindows,
+    headStarts,
     uploadSettings,
     speakerRetry,
     authHeaders,
@@ -449,11 +451,17 @@ export function useRecordingPage(now: () => Date): RecordingPageState {
       setDeleteError(message(error));
       return;
     }
-    if (rec.audioUri) {
-      const file = new File(rec.audioUri);
-      if (file.exists) file.delete();
-    }
-    await speakerWindows.clear(rec.id);
+    await discardRecordingData(
+      {
+        deleteFile(uri) {
+          const file = new File(uri);
+          if (file.exists) file.delete();
+        },
+        speakerWindows,
+        headStarts,
+      },
+      rec,
+    );
     router.back();
   };
 
