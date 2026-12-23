@@ -6,7 +6,7 @@ public final class LockCardModule: Module {
   public func definition() -> ModuleDefinition {
     Name("LockCard")
 
-    Events("onStatus", "onStopped")
+    Events("onStatus", "onStopped", "onLiveAudio", "onLiveAudioEnded")
 
     OnCreate {
       LockStartStore.markReady()
@@ -24,6 +24,13 @@ public final class LockCardModule: Module {
     AsyncFunction("discard") { () in try LockCardRecorder.shared.discard() }
 
     Function("getStatus") { () -> [String: Any?] in LockCardRecorder.shared.status() }
+
+    // TODO: the real readable copy replaces these.
+    AsyncFunction("setLiveCopyEnabled") { (_: Bool) in }
+    Function("getLiveAudio") { () -> [String: Any?]? in nil }
+    AsyncFunction("liveCopies") { () -> [[String: Any]] in [] }
+    AsyncFunction("removeLiveCopy") { (_: String) in }
+    AsyncFunction("recoverLiveCopy") { (_: String) in }
 
     AsyncFunction("pendingStops") { () -> [[String: Any]] in
       try PendingStops.shared.list().map { $0.asDictionary }
