@@ -764,6 +764,91 @@ describe('nativeMicSource: the readable copy', () => {
     expect(await repo.list()).toHaveLength(1);
   });
 
+  // A stop that no mic source of this runtime saw happen: a recording stopped, and the app was killed before it saved.
+  async function stopUnseen(lockCard: ReturnType<typeof setup>['lockCard'], ms = FIVE_S) {
+    await lockCard.start();
+    lockCard.advance(ms);
+    return lockCard.stop();
+  }
+
+  it('Drain_WhenKilledBeforeTheLengthCheck_ClearsTheHeadStartBeforeTheRowExists', async () => {
+    let headStarts: ReturnType<typeof setup>['headStarts'] | undefined;
+    const base = createMemoryRepo();
+    const clearedWhenAdded: string[][] = [];
+    const repo: RecordingsRepo = {
+      ...base,
+      add: (input) => {
+        clearedWhenAdded.push([...(headStarts?.clears ?? [])]);
+        return base.add(input);
+      },
+    };
+    const t = setup({ repo });
+    headStarts = t.headStarts;
+    await t.lockCard.setLiveCopyEnabled(true);
+    t.lockCard.kill();
+    const stop = await stopUnseen(t.lockCard);
+    expect(stop.fileUri.endsWith('.m4a')).toBe(true);
+    await t.restart().drain();
+    expect(clearedWhenAdded).toEqual([[stop.id]]);
+    expect(await repo.list()).toHaveLength(1);
+    expect(t.headStarts.clears).toEqual([stop.id]);
+  });
+
+  it('Drain_WhenStoppedFromTheCard_KeepsTheHeadStart', async () => {
+    const { mic, lockCard, headStarts, repo } = setup();
+    await lockCard.setLiveCopyEnabled(true);
+    await mic.start();
+    lockCard.advance(FIVE_S);
+    lockCard.emitStoppedFromCard();
+    await mic.drain();
+    expect(await repo.list()).toHaveLength(1);
+    expect(headStarts.clears).toEqual([]);
+  });
+
+  it('Drain_WhenTheSecondReadOfStopsFails_StillSavesTheOrdinaryStops', async () => {
+    const { lockCard, repo, id, restart } = await recordAndKill();
+    lockCard.kill();
+    const other = await stopUnseen(lockCard);
+    const mic = restart();
+    const realStops = lockCard.pendingStops.bind(lockCard);
+    let reads = 0;
+    lockCard.pendingStops = async () => {
+      reads++;
+      if (reads === 2) throw new Error('io');
+      return realStops();
+    };
+    await mic.drain();
+    expect(reads).toBe(2);
+    expect((await repo.list()).map((row) => row.externalId)).toEqual([other.id]);
+    // The recovered one waits, and is saved once by the next drain.
+    expect((await lockCard.pendingStops()).map((stop) => stop.id)).toEqual([id]);
+    await mic.drain();
+    expect((await repo.list()).map((row) => row.externalId).sort()).toEqual([id, other.id].sort());
+  });
+
+  it('Drain_WhenTheSecondReadOfStopsFails_StillSavesTheOrdinaryStops_AfterAHalfRecoveredStop', async () => {
+    const { lockCard, repo, id, restart } = await recordAndKill();
+    lockCard.kill();
+    lockCard.killDuringRecover(id);
+    await lockCard.recoverLiveCopy(id);
+    const other = await stopUnseen(lockCard);
+    const mic = restart();
+    const realStops = lockCard.pendingStops.bind(lockCard);
+    let reads = 0;
+    lockCard.pendingStops = async () => {
+      reads++;
+      if (reads === 2) throw new Error('io');
+      return realStops();
+    };
+    await mic.drain();
+    expect(reads).toBe(2);
+    expect((await repo.list()).map((row) => row.externalId)).toEqual([other.id]);
+    // The recovered one waits, and is saved once by the next drain.
+    expect((await lockCard.pendingStops()).map((stop) => stop.id)).toEqual([id]);
+    await mic.drain();
+    expect((await repo.list()).map((row) => row.externalId).sort()).toEqual([id, other.id].sort());
+  });
+
   describe('when the server transcribes', () => {
     const stamped = (repo: RecordingsRepo, on: boolean): RecordingsRepo => ({
       ...repo,

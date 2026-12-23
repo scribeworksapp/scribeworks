@@ -47,6 +47,9 @@ export function createNativeMicSource(
   const changeListeners = new Set<(status: RecorderStatus) => void>();
   // Rows saved while an in-app stop() is waiting, so it can return its own; cleared when that stop() ends.
   const saved = new Map<string, LocalRecording>();
+  // Native ids this runtime saw stop, by onStopped or by its own stop(). A pending stop with another id was found after
+  // the app was killed, possibly before native compared the copy's length with the finished file.
+  const reported = new Set<string>();
   let stopping = false;
   let running: Promise<void> | null = null;
   let again = false;
@@ -54,6 +57,7 @@ export function createNativeMicSource(
   function forget(id: string): void {
     titles.delete(id);
     spans.delete(id);
+    reported.delete(id);
   }
 
   // The first time JS sees a recording's id in an active status, it starts with the defaults then (D22).
@@ -70,6 +74,8 @@ export function createNativeMicSource(
       forget(stop.id);
       return;
     }
+    // Before the row exists: the pipeline may pick the row up as soon as it is there. Clearing too often only costs time.
+    if (!reported.has(stop.id)) await headStarts.clear(stop.id);
     const at = recordedAt(stop.startedAtMs, stop.utcOffsetMinutes);
     const typed = titles.get(stop.id)?.trim();
     const { recording } = await repo.add({
@@ -90,9 +96,8 @@ export function createNativeMicSource(
     } catch (error) {
       console.warn(`Copy of ${stop.id} not removed, left for the next drain: ${messageOf(error)}`);
     }
-    // The server transcribes this one, so the head start is of no use. A recovered recording never had its copy checked
-    // against the recorder's file at Stop, so what was done from the copy can't be trusted either.
-    if (recording.transcribeOn || isWav(stop.fileUri)) await headStarts.clear(stop.id);
+    // The server transcribes this one, so the head start is of no use.
+    if (recording.transcribeOn) await headStarts.clear(stop.id);
     if (stopping) saved.set(stop.id, recording);
     pipeline.kick();
     await lockCard.ackStop(stop.id);
@@ -156,22 +161,30 @@ export function createNativeMicSource(
     const copies = await leftoverCopies();
     let stops = await lockCard.pendingStops();
     const held = new Set<string>();
-    let changed = false;
+    const recovered = new Set<string>();
     const stopIds = new Set(stops.map((stop) => stop.id));
     for (const copy of copies) {
       if (stopIds.has(copy.id)) continue;
       const outcome = await settleCopy(copy);
-      if (outcome === 'recovered') changed = true;
+      if (outcome === 'recovered') recovered.add(copy.id);
       // It may have made its pending stop and died before moving the file: that stop waits for the next drain.
       if (outcome === 'failed') held.add(copy.id);
     }
     for (const stop of stops) {
       if (!(await needsRecovery(stop))) continue;
       const outcome = await finishRecovery(stop);
-      if (outcome === 'done') changed = true;
+      if (outcome === 'done') recovered.add(stop.id);
       if (outcome === 'failed') held.add(stop.id);
     }
-    if (changed) stops = await lockCard.pendingStops();
+    if (recovered.size > 0) {
+      try {
+        stops = await lockCard.pendingStops();
+      } catch (error) {
+        // The first list is still right for the stops that were not touched; the recovered ones wait for the next drain.
+        console.warn(`Pending stops not read again: ${messageOf(error)}`);
+        stops = stops.filter((stop) => !recovered.has(stop.id));
+      }
+    }
     for (const stop of stops) {
       if (held.has(stop.id)) continue;
       try {
@@ -204,7 +217,8 @@ export function createNativeMicSource(
   }
 
   lockCard.addListener('onStatus', observe);
-  lockCard.addListener('onStopped', () => {
+  lockCard.addListener('onStopped', (stop) => {
+    reported.add(stop.id);
     drain().catch((error) => console.warn(`Draining pending stops failed: ${String(error)}`));
   });
 
@@ -240,6 +254,7 @@ export function createNativeMicSource(
       stopping = true;
       try {
         const stop = await lockCard.stop();
+        reported.add(stop.id);
         await drain();
         const recording = saved.get(stop.id);
         if (!recording) throw new Error(`Recording ${stop.id} was not saved; it stays pending`);
