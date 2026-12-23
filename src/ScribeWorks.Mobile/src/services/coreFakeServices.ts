@@ -1,5 +1,7 @@
 import { createFakeLiveConnection } from '@scribeworks/core/testing';
 import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
+import { createFakeHeadStartSettings } from '../core/headStart/fakeHeadStartSettings';
+import { createFakeHeadStartRunner } from '../core/headStart/fakeHeadStarts';
 import { createFakeHapticsSettings } from '../core/haptics/fakeHapticsSettings';
 import { createFakeLockCardPresenter } from '../core/lockedSync/fakeLockCardPresenter';
 import { createFakeLockedSync } from '../core/lockedSync/fakeLockedSync';
@@ -122,6 +124,8 @@ export function createCoreFakeServices(): Services {
     syncVoicePrint: async () => undefined,
     lockedSync: createFakeLockedSync(),
     lockedSyncSettings: createFakeLockedSyncSettings(),
+    headStartSettings: createFakeHeadStartSettings(),
+    headStarts: createFakeHeadStartRunner(),
     thermal: createFakeThermal(),
     mobileDataOnce: createMobileDataOnce(),
     lockCardPresenter: createFakeLockCardPresenter(),

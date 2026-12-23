@@ -1,3 +1,4 @@
+import type { HeadStarts } from '../core/headStart/HeadStart';
 import type { VoicePrintStore } from '../core/voice/VoicePrintStore';
 import type { AudioDecoder, PcmChunk } from '../core/audio/AudioDecoder';
 import type { Stage, StageContext } from '../core/pipeline/Pipeline';
@@ -39,6 +40,8 @@ export interface DiarizeStageDeps {
   thermal: ThermalPolicy;
   // The owner's voice print on this phone, if any.
   voicePrints: VoicePrintStore;
+  // What the head start did while recording.
+  headStarts: HeadStarts;
   // Null when the phone does not say.
   deviceRamBytes: number | null;
 }

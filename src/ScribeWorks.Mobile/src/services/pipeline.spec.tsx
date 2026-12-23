@@ -1,3 +1,4 @@
+import { createFakeHeadStarts } from '../core/headStart/fakeHeadStarts';
 import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
 import type { Stage } from '../core/pipeline/Pipeline';
 import { createMemoryRepo } from '../core/recordings/memoryRepo';
@@ -158,6 +159,7 @@ describe('HostedPipeline', () => {
     const settings = createFakeUploadSettings();
     const stages = [
       createDiarizeStage({
+        headStarts: createFakeHeadStarts(),
         repo,
         decoder,
         engine: noEngine,
@@ -170,6 +172,7 @@ describe('HostedPipeline', () => {
         deviceRamBytes: null,
       }),
       createTranscribeStage({
+        headStarts: createFakeHeadStarts(),
         transcriber: createFakeTranscriber(),
         decoder,
         models: createFakeModelStore(),

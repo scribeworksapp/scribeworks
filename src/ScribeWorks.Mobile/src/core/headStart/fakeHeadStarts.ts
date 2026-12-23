@@ -1,4 +1,5 @@
-import type { HeadStart, HeadStarts } from './HeadStart';
+import type { HostEnv } from '../../lockedSync/host';
+import type { HeadStart, HeadStartRunner, HeadStarts } from './HeadStart';
 
 export interface FakeHeadStarts extends HeadStarts {
   // What finish() gives for each recording; absent = null.
@@ -43,4 +44,25 @@ export function createFakeHeadStarts(records: Record<string, HeadStart> = {}): F
     },
   };
   return fake;
+}
+
+export interface FakeHeadStartRunner extends FakeHeadStarts, HeadStartRunner {
+  started: HostEnv[];
+  stops: number;
+}
+
+// What Services holds under headStarts.
+export function createFakeHeadStartRunner(
+  records: Record<string, HeadStart> = {},
+): FakeHeadStartRunner {
+  const runner: FakeHeadStartRunner = {
+    ...createFakeHeadStarts(records),
+    started: [],
+    stops: 0,
+    start(env) {
+      runner.started.push(env);
+      return () => void runner.stops++;
+    },
+  };
+  return runner;
 }
