@@ -37,6 +37,7 @@ import noSummaryGolden from '../../contracts/summaries/summary-card-none.json';
 import readyOwnersGolden from '../../contracts/summaries/summary-card-ready-owners.json';
 import runningGolden from '../../contracts/summaries/summary-card-running.json';
 import type { LanguageList } from '../src/core/languages/list';
+import { createFakeHeadStartSettings } from '../src/core/headStart/fakeHeadStartSettings';
 import { createFakeModelStore } from '../src/core/transcribe/fakeTranscribe';
 import { createFakeAiApi } from '../src/core/ai/fakeAiApi';
 import { createFakeSessionStore } from '../src/core/session/fakeSessionStore';
@@ -822,6 +823,15 @@ export async function seedSettingsProxy(): Promise<Partial<Services>> {
 export async function seedSharedList(): Promise<Partial<Services>> {
   harness.params = { shared: '1' };
   return seedHome();
+}
+
+// P6: signed in, Parakeet selected, and Start while recording saved as on. The harness reports no memory, which never
+// blocks the switch.
+export async function seedWhileRecording(): Promise<Partial<Services>> {
+  const models = createFakeModelStore();
+  await models.select('parakeet-tdt-0.6b-int8');
+  const headStartSettings = createFakeHeadStartSettings({ whileRecording: true });
+  return { ...(await seedSignedIn()), models, headStartSettings };
 }
 
 // The model store with the given language list and speech model selected, for the languages scenarios.
