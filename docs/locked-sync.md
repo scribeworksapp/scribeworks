@@ -63,6 +63,7 @@ Settings › Processing & upload has these rows:
 
 - **While the phone is locked** ("Transcribe and upload without unlocking") is on by default. Off means nothing runs after Stop until you open the app, and no card stays behind.
 - **Only while charging** ("Saves battery; waits for a charger") is off by default. When on, locked sync runs only if the phone is charging. On Android, if it is unplugged the card reads `Waits for charging` and plugging in starts the work. On iPhone nothing is scheduled, and the recording syncs when you open the app.
+- **Start while recording** (Settings › Processing & upload, off by default) is the head start in `docs/process-while-recording.md`. It obeys **Only while charging**, the 20% battery rule and the heat pause. It obeys **While the phone is locked** on Android: with that off, Android does the early work only while the app is on the screen. On iPhone it ignores **While the phone is locked** and never works in the background. It ignores **Upload audio** and **Use mobile data**, because it uploads nothing.
 - **Lock-screen card** is in Settings › Recording. It is a read-only row that says whether the system lets us show it: Notifications on Android, Live Activities on iPhone. Tap it to open the system setting.
 
 ScribeWorks asks for notification permission the first time you record. When it's off, the Record screen shows a banner, and recording still works.

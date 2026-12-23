@@ -26,6 +26,18 @@ function stampFor(deps: TranscribeOnStampDeps): TranscribeOn | null {
   return chosen ? { where: 'server', model: chosen.ref, modelLabel: chosen.name } : null;
 }
 
+// True when a recording added now would be stamped for the server, once both stores have loaded.
+export async function serverWillTranscribe(deps: TranscribeOnStampDeps): Promise<boolean> {
+  await loaded(deps);
+  return stampFor(deps) !== null;
+}
+
+// Calls the listener when either store changes, so it can ask serverWillTranscribe again.
+export function onServerChoice(deps: TranscribeOnStampDeps, listener: () => void): () => void {
+  const stops = [deps.settings.subscribe(listener), deps.options.subscribe(listener)];
+  return () => stops.forEach((stop) => stop());
+}
+
 // Wraps repo.add so a recording added while the person has server transcription on carries transcribeOn.
 export function withTranscribeOnStamp(
   repo: RecordingsRepo,

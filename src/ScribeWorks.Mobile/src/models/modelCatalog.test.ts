@@ -23,6 +23,15 @@ describe('model catalog', () => {
     ]);
   });
 
+  it('allows Parakeet, SenseVoice and the Thai model while recording, and not Whisper', () => {
+    expect(modelCatalog.map((m) => [m.info.id, m.info.whileRecording === true])).toEqual([
+      ['whisper-small', false],
+      ['gigaspeech2-thai', true],
+      ['sense-voice-small', true],
+      ['parakeet-tdt-0.6b-int8', true],
+    ]);
+  });
+
   it('gives every file a checksum, a size and an https URL with a fixed revision', () => {
     for (const { files } of modelCatalog) {
       for (const file of files) {

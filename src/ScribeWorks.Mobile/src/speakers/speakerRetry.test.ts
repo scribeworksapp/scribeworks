@@ -1,3 +1,4 @@
+import { createFakeHeadStarts } from '../core/headStart/fakeHeadStarts';
 import { describe, expect, it, vi } from 'vitest';
 import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
 import { createMemoryRepo } from '../core/recordings/memoryRepo';
@@ -62,6 +63,7 @@ async function setup(
   const api = createFakeRecordingsApi();
   const models = createFakeModelStore();
   const retry = createSpeakerRetry({
+    headStarts: createFakeHeadStarts(),
     repo,
     decoder: createFakeAudioDecoder(),
     engine: {

@@ -1,3 +1,4 @@
+import { createFakeHeadStarts } from '../core/headStart/fakeHeadStarts';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { createFakeAuthHeaderSource } from '../auth/fakeAuthHeaderSource';
 import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
@@ -130,6 +131,7 @@ async function setup() {
     repo,
     stages: [
       createDiarizeStage({
+        headStarts: createFakeHeadStarts(),
         repo,
         decoder: createFakeAudioDecoder(),
         engine: {
@@ -145,6 +147,7 @@ async function setup() {
         deviceRamBytes: null,
       }),
       createTranscribeStage({
+        headStarts: createFakeHeadStarts(),
         transcriber,
         decoder: createFakeAudioDecoder(),
         models,
@@ -167,6 +170,7 @@ async function setup() {
   });
   const lockCard = createFakeLockCard({ now: () => T0 });
   const mic = createNativeMicSource(lockCard, {
+    headStarts: createFakeHeadStarts(),
     repo,
     pipeline,
     micPermission: {

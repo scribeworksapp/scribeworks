@@ -1,7 +1,9 @@
-import type { LockedSyncSettings } from '../core/lockedSync/LockedSyncSettings';
 import { createFileLockedSyncSettingsPort } from '../lockedSync/fileLockedSyncSettings';
-import { createStoredLockedSyncSettings } from '../lockedSync/storedLockedSyncSettings';
+import {
+  createStoredLockedSyncSettings,
+  type StoredLockedSyncSettings,
+} from '../lockedSync/storedLockedSyncSettings';
 
-export function createLockedSyncSettings(): LockedSyncSettings {
+export function createLockedSyncSettings(): StoredLockedSyncSettings {
   return createStoredLockedSyncSettings(createFileLockedSyncSettingsPort());
 }

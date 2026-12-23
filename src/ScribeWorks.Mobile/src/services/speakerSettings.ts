@@ -1,7 +1,9 @@
-import type { SpeakerSettings } from '../core/speakers/SpeakerSettings';
 import { createFileSpeakerSettingsPort } from '../speakers/fileSpeakerSettingsPort';
-import { createStoredSpeakerSettings } from '../speakers/storedSpeakerSettings';
+import {
+  createStoredSpeakerSettings,
+  type StoredSpeakerSettings,
+} from '../speakers/storedSpeakerSettings';
 
-export function createSpeakerSettings(): SpeakerSettings {
+export function createSpeakerSettings(): StoredSpeakerSettings {
   return createStoredSpeakerSettings(createFileSpeakerSettingsPort());
 }

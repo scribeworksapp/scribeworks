@@ -10,6 +10,7 @@ import { Platform } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { RootStack } from '../src/navigation/RootStack';
 import { SystemBars } from '../src/navigation/SystemBars';
+import { HeadStartHost } from '../src/services/HeadStartHost';
 import { LockedSyncHost } from '../src/services/LockedSyncHost';
 import { PipelineHost } from '../src/services/PipelineHost';
 import { ServicesProvider } from '../src/services/ServicesProvider';
@@ -55,6 +56,7 @@ export default function RootLayout() {
         <ServicesProvider>
           <PipelineHost />
           <LockedSyncHost />
+          <HeadStartHost />
           <SessionGate>
             <ShareIntentRedirect />
             <SetupLauncher />

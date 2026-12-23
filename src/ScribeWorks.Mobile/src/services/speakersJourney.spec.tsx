@@ -1,3 +1,4 @@
+import { createFakeHeadStarts } from '../core/headStart/fakeHeadStarts';
 import { createFakeAudioDecoder } from '../core/audio/fakeAudioDecoder';
 import { createMemoryRepo } from '../core/recordings/memoryRepo';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
@@ -79,6 +80,7 @@ function setup(
   const stagesRepo = options.wrapRepo ? options.wrapRepo(repo) : repo;
   const stages = [
     createDiarizeStage({
+      headStarts: createFakeHeadStarts(),
       repo: stagesRepo,
       decoder,
       engine,
@@ -91,6 +93,7 @@ function setup(
       deviceRamBytes: null,
     }),
     createTranscribeStage({
+      headStarts: createFakeHeadStarts(),
       transcriber: minuteTranscriber(),
       decoder,
       models: createFakeModelStore(),

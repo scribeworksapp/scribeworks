@@ -24,6 +24,8 @@ import type { RecordingsApi } from '../core/upload/RecordingsApi';
 import type { HapticsSettings } from '../core/haptics/HapticsSettings';
 import type { UploadSettings } from '../core/upload/UploadSettings';
 import type { LockCardPresenter } from '../core/lockedSync/LockCardPresenter';
+import type { HeadStartRunner } from '../core/headStart/HeadStart';
+import type { HeadStartSettings } from '../core/headStart/HeadStartSettings';
 import type { LockedSyncSettings } from '../core/lockedSync/LockedSyncSettings';
 import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
 import type { MobileDataOnce } from '../core/upload/MobileDataOnce';
@@ -114,6 +116,9 @@ export interface Services {
   // mobile data once, and the words of the lock-screen card.
   lockedSync: LockedSyncNative;
   lockedSyncSettings: LockedSyncSettings;
+  // Processing during a recording (SCR-1131): the switch in Settings, and what the steps after Stop ask for.
+  headStartSettings: HeadStartSettings;
+  headStarts: HeadStartRunner;
   thermal: ThermalPolicy;
   mobileDataOnce: MobileDataOnce;
   lockCardPresenter: LockCardPresenter;

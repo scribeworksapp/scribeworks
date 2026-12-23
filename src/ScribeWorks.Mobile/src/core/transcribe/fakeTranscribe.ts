@@ -56,6 +56,7 @@ const fakeCatalog: ModelInfo[] = [
     shortName: 'GigaSpeech 2 Thai',
     sizeLabel: '157 MB',
     engine: 'transducer',
+    whileRecording: true,
     languages: ['th'],
   },
   {
@@ -64,6 +65,7 @@ const fakeCatalog: ModelInfo[] = [
     shortName: 'SenseVoice',
     sizeLabel: '240 MB',
     engine: 'sense_voice',
+    whileRecording: true,
     languages: ['zh', 'en', 'ja', 'ko', 'yue'],
   },
   {
@@ -72,6 +74,7 @@ const fakeCatalog: ModelInfo[] = [
     shortName: 'Parakeet',
     sizeLabel: '671 MB',
     engine: 'nemo_transducer',
+    whileRecording: true,
     languages: [
       'bg',
       'hr',
