@@ -1,4 +1,4 @@
-import type { HeadStarts } from '../core/headStart/HeadStart';
+import type { HeadStart, HeadStarts } from '../core/headStart/HeadStart';
 import type { Stage } from '../core/pipeline/Pipeline';
 import { transcribeAccepts } from '../core/pipeline/Pipeline';
 import { transcriptionMayStart } from '../core/speakers/speakerState';
@@ -11,6 +11,8 @@ import type { Transcriber } from '../core/transcribe/Transcriber';
 import { recordingSpans } from '../core/transcribe/modelLanguages';
 import { mainLanguage } from '../core/languages/heard';
 import { countWords } from './countWords';
+import { dropChangedLanguages, pickSwitchOver } from './switchOver';
+import type { HeadStartCover } from './switchOver';
 
 // D12: below this level, and not charging, transcription waits.
 export const PAUSE_BELOW_LEVEL = 0.2;
@@ -30,6 +32,9 @@ export interface TranscribeStageDeps {
   now?: () => string;
 }
 
+// The copy and the recording's own length can differ by this much before the head start is not trusted (C1).
+const HEAD_START_SLACK_MS = 500;
+
 // Transcribes a queued or battery-paused recording. Segments are appended as they come, so a stop for any reason
 // resumes from the last segment's end.
 export function createTranscribeStage({
@@ -38,6 +43,7 @@ export function createTranscribeStage({
   models,
   power,
   thermal,
+  headStarts,
   device,
   now = () => new Date().toISOString(),
 }: TranscribeStageDeps): Stage {
@@ -92,6 +98,55 @@ export function createTranscribeStage({
       // Written to the row so every later step (and the upload) reads the spans this run used.
       if (!rec.languages) await repo.update(rec.id, { languages });
 
+      // What was decoded while recording is asked for by a run with no lines yet. It is never asked for inside an engine
+      // turn: the wait is for a job that holds one.
+      let head: HeadStart | null = null;
+      // A record is used once: a run that starts with lines (after a kill, say) never reads it, and drops it.
+      if (!restarted && done.length > 0) await headStarts.clear(rec.externalId);
+      if (restarted || done.length === 0) {
+        head = await headStarts.finish(rec.externalId, signal);
+        // A recording deleted while we waited is not written to again.
+        const row = await repo.get(rec.id);
+        if (!row || row.deletedAt) {
+          if (head) await headStarts.clear(rec.externalId);
+          return;
+        }
+      }
+      // The record is used only when it fits this run; otherwise it is dropped and the run is as without one.
+      let handOver: HeadStartCover | undefined;
+      if (head) {
+        const longest = rec.durationMs + HEAD_START_SLACK_MS;
+        const fits =
+          head.modelId === selected &&
+          head.cut === (turns ? 'turns' : 'none') &&
+          head.coveredToMs <= longest &&
+          (head.pieces.at(-1)?.endMs ?? 0) <= longest;
+        if (fits) handOver = pickSwitchOver(dropChangedLanguages(head, languages));
+        else {
+          await headStarts.clear(rec.externalId);
+          head = null;
+        }
+      }
+      // The record's decode time and hints are counted in the run that spends its pieces; a run that leaves the record
+      // for the next one counts nothing, so they are counted once.
+      const withHead = (r: TranscriptionRun): TranscriptionRun => {
+        if (!head || !handOver?.pieces.length) return r;
+        return {
+          ...r,
+          transcribingMs: r.transcribingMs + head.decodeMs,
+          vocabularyHints: (r.vocabularyHints ?? false) || head.vocabularyHints,
+        };
+      };
+      // A run stopped or paused before a line is stored leaves the record for the next one.
+      let stored = 0;
+      let keepHead = false;
+      let headCleared = false;
+      const dropHead = async () => {
+        if (!head || headCleared) return;
+        headCleared = true;
+        await headStarts.clear(rec.externalId);
+      };
+
       // The transcriber ends its run when this aborts, which is how a low battery stops it between phrases.
       const stop = new AbortController();
       const abortOnSignal = () => stop.abort();
@@ -115,10 +170,16 @@ export function createTranscribeStage({
           model,
           languages,
           fromMs,
+          ...(handOver ? { headStart: handOver } : {}),
           turns,
           signal: stop.signal,
           onSegment: (segment) => {
-            appending = appending.then(() => repo.appendSegments(rec.id, [segment]));
+            const first = ++stored === 1;
+            // Cleared before the first line is stored: a kill in between only loses the head start.
+            appending = appending.then(async () => {
+              if (first) await dropHead();
+              await repo.appendSegments(rec.id, [segment]);
+            });
             checkPower();
           },
           onProgress: (fraction) => {
@@ -134,6 +195,8 @@ export function createTranscribeStage({
         };
         // A stop from outside (a locked-sync window ending, the app coming to the front) keeps the time spent.
         if (signal.aborted) {
+          keepHead = stored === 0;
+          if (!keepHead) run = withHead(run);
           await repo.update(rec.id, { transcription: run });
           throw new Error('Transcription was stopped.');
         }
@@ -143,6 +206,8 @@ export function createTranscribeStage({
           ...(paused === 'hot' ? { heatPauses: run.heatPauses + 1 } : {}),
         };
         if (paused) {
+          keepHead = stored === 0;
+          if (!keepHead) run = withHead(run);
           await repo.update(rec.id, {
             stage: paused === 'battery' ? 'paused_battery' : 'paused_hot',
             transcription: run,
@@ -150,6 +215,7 @@ export function createTranscribeStage({
           return;
         }
         // The main language comes from every line, including those of an earlier run that was stopped (D6).
+        run = withHead(run);
         const lines = await repo.segments(rec.id);
         const words = lines.reduce((n, s) => n + countWords(s.text), 0);
         await repo.update(rec.id, {
@@ -168,6 +234,7 @@ export function createTranscribeStage({
       } finally {
         signal.removeEventListener('abort', abortOnSignal);
         await appending.catch(() => undefined);
+        if (!keepHead) await dropHead();
       }
     },
   };
