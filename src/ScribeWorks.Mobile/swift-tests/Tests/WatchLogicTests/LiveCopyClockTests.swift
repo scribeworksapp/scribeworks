@@ -338,6 +338,15 @@ final class LiveCopyClockTests: XCTestCase {
 
   // MARK: - The hold on the pending stop
 
+  func testTheHoldIsLiftedAfterTheCopyEndedAndBeforeOnStopped() {
+    let withEnd = LiveCopyStopOrder.steps(copyEnded: true)
+    XCTAssertEqual(withEnd, [.liveAudioEnded, .liftHold, .stopped, .status])
+    let lift = withEnd.firstIndex(of: .liftHold)!
+    XCTAssertLessThan(withEnd.firstIndex(of: .liveAudioEnded)!, lift)
+    XCTAssertLessThan(lift, withEnd.firstIndex(of: .stopped)!, "JS reads the list when it gets onStopped")
+    XCTAssertEqual(LiveCopyStopOrder.steps(copyEnded: false), [.liftHold, .stopped, .status])
+  }
+
   func testAStopIsHeldUntilItIsLiftedAndOnlyThatOne() {
     var hold = LiveCopyStopHold()
     XCTAssertFalse(hold.holds("a"), "before Stop")

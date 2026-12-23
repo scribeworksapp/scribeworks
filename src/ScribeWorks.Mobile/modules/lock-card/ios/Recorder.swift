@@ -31,6 +31,8 @@ final class LockCardRecorder: NSObject {
   private var controlReloadPending = false
 
   private static let lingerSeconds: TimeInterval = 15 * 60
+  /// Not an event for JS: `withLock` lifts the hold on the pending stop when it reaches this one in the queue.
+  private static let liftStopHoldMarker = "liftStopHold"
 
   /// C1 states built under `lock` in the step of the transition, so `sentAtMs` order is transition order; `withLock`
   /// hands them to `WatchPublisher` after unlocking, which drops one older than what it already passed on.
@@ -94,7 +96,13 @@ final class LockCardRecorder: NSObject {
       pendingWatchStates = []
     }
     if reloadControl { LockStartStore.reloadControl() }
-    for (name, payload) in events { sink?(name, payload) }
+    for (name, payload) in events {
+      if name == Self.liftStopHoldMarker {
+        if let held = payload["id"] as? String { LiveCopyHost.shared.liftStop(id: held) }
+      } else {
+        sink?(name, payload)
+      }
+    }
     for state in watchStates { WatchPublisher.shared.publish(state) }
     for note in notes { NotificationCenter.default.post(name: note, object: nil) }
     return result
@@ -227,8 +235,8 @@ final class LockCardRecorder: NSObject {
   }
 
   func stop(expectedRecordingId: String? = nil) throws -> PendingStop {
-    // The pending stop is hidden from `pendingStops()` from before it is written until `withLock` has sent the events
-    // (the copy's end, then `onStopped`), or until this throws: whichever way out, the `defer` lifts it.
+    // The pending stop is hidden from `pendingStops()` from before it is written until the copy's end has been sent and
+    // just before `onStopped` (JS reads the list when it gets that), or until this throws: the `defer` lifts it on any way out.
     var heldStopId: String?
     defer {
       if let heldStopId { LiveCopyHost.shared.liftStop(id: heldStopId) }
@@ -269,9 +277,15 @@ final class LockCardRecorder: NSObject {
       let finishedActivity = activity
       resetLocked()
       // Delivered by withLock after unlocking, in this order.
-      if let liveEnd { queueEvent("onLiveAudioEnded", ["id": id, "reason": liveEnd.rawValue]) }
-      queueEvent("onStopped", stop.asDictionary)
-      queueEvent("onStatus", statusLocked())
+      for step in LiveCopyStopOrder.steps(copyEnded: liveEnd != nil) {
+        switch step {
+        case .liveAudioEnded:
+          if let liveEnd { queueEvent("onLiveAudioEnded", ["id": id, "reason": liveEnd.rawValue]) }
+        case .liftHold: queueEvent(Self.liftStopHoldMarker, ["id": id])
+        case .stopped: queueEvent("onStopped", stop.asDictionary)
+        case .status: queueEvent("onStatus", statusLocked())
+        }
+      }
       pendingNotifications.append(.scribeWorksRecordingStopped)
       finishedActivity?.finish(
         elapsedSeconds: Double(durationMs) / 1000, bookmarkCount: bookmarkCount,

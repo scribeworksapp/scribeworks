@@ -299,3 +299,20 @@ struct LiveCopyQueuePolicy {
     return .rebuild
   }
 }
+
+/// The order in which Stop tells the outside: the copy's end (if it ended now), then the hold on the pending stop is
+/// lifted, then `onStopped`, then the status. JS reads `pendingStops()` when it gets `onStopped`, so the stop must be
+/// in the list by then, and it must not be before the copy's end was told.
+enum LiveCopyStopStep: Equatable {
+  case liveAudioEnded
+  case liftHold
+  case stopped
+  case status
+}
+
+enum LiveCopyStopOrder {
+  static func steps(copyEnded: Bool) -> [LiveCopyStopStep] {
+    let told: [LiveCopyStopStep] = copyEnded ? [.liveAudioEnded] : []
+    return told + [.liftHold, .stopped, .status]
+  }
+}
