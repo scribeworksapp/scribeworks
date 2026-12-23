@@ -283,7 +283,7 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
       if (!active || !copy) return;
       copy.durationMs = status.elapsedMs;
       const target = Math.floor(status.elapsedMs / LIVE_STEP_MS) * LIVE_STEP_MS;
-      while (active && active.readyMs < target) {
+      while (active?.id === copy.id && active.readyMs < target) {
         active.readyMs += LIVE_STEP_MS;
         const audio = liveAudio() as LiveAudio;
         liveListeners.forEach((listener) => listener({ ...audio }));

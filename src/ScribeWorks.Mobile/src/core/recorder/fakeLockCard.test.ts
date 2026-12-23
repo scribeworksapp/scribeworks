@@ -214,17 +214,45 @@ describe('FakeLockCard live copy', () => {
   });
 
   it('FakeLockCard_WhenKilled_DropsEveryListener', async () => {
-    const { lockCard, ready, id } = await recording();
+    const { lockCard } = await recording();
+    const oldEvents: string[] = [];
+    lockCard.addListener('onStatus', () => oldEvents.push('onStatus'));
+    lockCard.addListener('onStopped', () => oldEvents.push('onStopped'));
+    lockCard.addListener('onLiveAudio', () => oldEvents.push('onLiveAudio'));
+    lockCard.addListener('onLiveAudioEnded', () => oldEvents.push('onLiveAudioEnded'));
     lockCard.kill();
+
+    const newEvents = new Set<string>();
+    lockCard.addListener('onStatus', () => newEvents.add('onStatus'));
+    lockCard.addListener('onStopped', () => newEvents.add('onStopped'));
+    lockCard.addListener('onLiveAudio', () => newEvents.add('onLiveAudio'));
+    lockCard.addListener('onLiveAudioEnded', () => newEvents.add('onLiveAudioEnded'));
     await lockCard.start();
-    const fresh: LiveAudio[] = [];
-    lockCard.addListener('onLiveAudio', (audio) => fresh.push(audio));
-
     lockCard.advance(30_000);
+    lockCard.endLiveCopy('failed');
+    await lockCard.stop();
 
-    expect(ready).toEqual([]);
-    expect(fresh).toHaveLength(1);
-    expect(fresh[0].id).not.toBe(id);
+    expect(oldEvents).toEqual([]);
+    expect([...newEvents].sort()).toEqual(
+      ['onLiveAudio', 'onLiveAudioEnded', 'onStatus', 'onStopped'].sort(),
+    );
+  });
+
+  it('FakeLockCard_WhenAListenerStartsANewRecordingDuringAdvance_TheNewCopyGetsNothingOfIt', async () => {
+    const { lockCard, ready, id } = await recording();
+    let newId: string | null = null;
+    lockCard.addListener('onLiveAudio', () => {
+      if (newId) return;
+      lockCard.emitStoppedFromCard();
+      void lockCard.start().then((status) => (newId = status.id));
+    });
+
+    lockCard.advance(300_000);
+    await Promise.resolve();
+
+    expect(ready.map((audio) => audio.id)).toEqual([id]);
+    expect(newId).not.toBeNull();
+    expect(lockCard.getLiveAudio()).toMatchObject({ id: newId, readyMs: 0 });
   });
 
   it('FakeLockCard_LiveCopies_LeavesOutTheRunningCopy', async () => {
