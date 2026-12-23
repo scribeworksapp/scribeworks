@@ -105,7 +105,8 @@ export function createLiveJobs(deps: HeadStartLiveJobsDeps): LiveJobs {
                   segmenter.push(chunk.samples);
                   readToMs = chunk.startMs + chunk.samples.length / 16;
                   await drain();
-                  if (!going) break;
+                  // A long silent stretch decodes nothing, so keepGoing is also asked once per chunk read.
+                  if (!going || !(going = input.keepGoing())) break;
                 }
                 return { pieces, coveredToMs, decodeMs, vocabularyHints: engine.hotwords === true };
               } finally {

@@ -287,6 +287,25 @@ describe('live jobs', () => {
     expect(whole.coveredToMs).toBeGreaterThan(result.coveredToMs);
   });
 
+  it('LiveJobs_WhenKeepGoingSaysNoInSilence_StopsReadingAfterTheChunk', async () => {
+    // Ten minutes of room tone: no phrase, so only the per-chunk question can stop the read.
+    const { jobs, source, calls } = setup({ speech: [] });
+    let asked = 0;
+    const result = await jobs
+      .transcription('parakeet', 0)
+      .advance(input(600_000, { keepGoing: () => ++asked < 3 }));
+    // 3 asks: before the engine loads, after chunk 1, after chunk 2 (no)
+    expect(asked).toBe(3);
+    expect(source.reads.map((r) => r.offset)).toHaveLength(2);
+    expect(result).toEqual({ pieces: [], coveredToMs: 0, decodeMs: 0, vocabularyHints: true });
+    expect(calls.released).toBe(1);
+
+    // Control: when it keeps saying yes, the whole stretch is read (20 chunks of 30 s).
+    const whole = setup({ speech: [] });
+    await whole.jobs.transcription('parakeet', 0).advance(input(600_000));
+    expect(whole.source.reads).toHaveLength(20);
+  });
+
   it('LiveJobs_WhenSilent_ReturnsNoPiecesAndKeepsCoveredTo', async () => {
     const { jobs, calls } = setup();
     // 0 to 2 s is room tone only.

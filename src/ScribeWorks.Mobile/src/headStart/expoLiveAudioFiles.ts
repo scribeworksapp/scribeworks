@@ -1,10 +1,10 @@
-import { File } from 'expo-file-system';
+import { File, FileMode } from 'expo-file-system';
 import type { LiveAudioFiles } from './liveAudioReader';
 
 // The copy of the recording in progress, opened read only.
 export const expoLiveAudioFiles: LiveAudioFiles = {
   async open(uri) {
-    const handle = new File(uri).open();
+    const handle = new File(uri).open(FileMode.ReadOnly);
     return {
       async read(offset, length) {
         handle.offset = offset;
