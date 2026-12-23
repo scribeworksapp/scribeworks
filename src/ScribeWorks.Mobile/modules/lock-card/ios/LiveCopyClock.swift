@@ -1,40 +1,76 @@
 import Foundation
 
 /// Where the readable copy is on the recording's timeline. Pure: the caller passes monotonic readings in seconds
-/// (`ProcessInfo.systemUptime`). Sample n is at n / 16 ms. At the start of each stretch of recording, the copy writes zeros
-/// for the time between the main recorder running and the copy's first sample; in between it only counts samples, so a
-/// slow microphone clock moves the copy and the m4a alike.
+/// (`ProcessInfo.systemUptime`). Sample n is at n / 16 ms.
+///
+/// The main recording's position is the recorded time of the earlier stretches plus the time since the main recorder
+/// was running in this one. At the first sample of a stretch (and after the queue was started again) the copy is
+/// brought to that position: zeros when it is behind, samples dropped when it is ahead. In between it only counts
+/// samples, so a slow microphone clock moves the copy and the m4a alike.
 struct LiveCopyClock {
   static let samplesPerMs = 16
   static let readyStepMs = 30_000
   static let driftLimitMs = 500
 
+  /// What to do with one buffer: write `zeros` zero samples, then the buffer without its first `skip` samples.
+  struct Placement: Equatable {
+    var zeros: Int
+    var skip: Int
+  }
+
   private(set) var samples = 0
-  private var segmentRunningAt: TimeInterval?
+  private var stretchStart: TimeInterval?
+  private var recordedBeforeMs = 0
+  private var awaitingFirst = false
+  private var dropRemaining = 0
   private var announcedReadyMs = 0
 
   var durationMs: Int { samples / Self.samplesPerMs }
 
-  /// A stretch of recording begins: at the start, after a resume, after the queue was started again. `runningAt` is
-  /// when the main recorder was running (the time `record()` returned), or when the last sample ended.
+  /// A stretch of recording begins: at the start and after a resume. `runningAt` is when the main recorder was
+  /// running (the time `record()` returned).
   mutating func segmentBegan(runningAt: TimeInterval) {
-    segmentRunningAt = runningAt
+    stretchStart = runningAt
+    awaitingFirst = true
+    dropRemaining = 0
   }
 
-  /// The zero samples to write before the first real sample of the stretch, whose first sample was taken at
-  /// `firstSampleAt`. Counted as written. 0 for any later call, and when the sample is not later than `runningAt`.
-  mutating func zeroSamplesBeforeFirst(at firstSampleAt: TimeInterval) -> Int {
-    guard let runningAt = segmentRunningAt else { return 0 }
-    segmentRunningAt = nil
-    let gapMs = Int(((firstSampleAt - runningAt) * 1000).rounded())
-    guard gapMs > 0 else { return 0 }
-    let zeros = gapMs * Self.samplesPerMs
-    samples += zeros
-    return zeros
+  /// The main recorder paused at `at`. The stretch counts even when no sample came in it. Buffers that arrive until the
+  /// next `segmentBegan` are dropped.
+  mutating func pause(at: TimeInterval) {
+    guard let start = stretchStart else { return }
+    recordedBeforeMs += max(0, Int(((at - start) * 1000).rounded()))
+    stretchStart = nil
+    awaitingFirst = false
+    dropRemaining = 0
   }
 
-  mutating func append(samples count: Int) {
-    samples += max(0, count)
+  /// The queue was started again: bring the copy to the recorded position at its first sample.
+  mutating func realign() {
+    guard stretchStart != nil else { return }
+    awaitingFirst = true
+  }
+
+  /// A buffer of `sampleCount` samples whose first sample was taken at `firstSampleAt`. The caller writes what this
+  /// says; the real samples that are kept are counted here.
+  mutating func place(sampleCount: Int, firstSampleAt: TimeInterval) -> Placement {
+    guard let start = stretchStart else { return Placement(zeros: 0, skip: sampleCount) }
+    var zeros = 0
+    if awaitingFirst {
+      awaitingFirst = false
+      let sinceRunningMs = max(0, Int(((firstSampleAt - start) * 1000).rounded()))
+      let behind = (recordedBeforeMs + sinceRunningMs) * Self.samplesPerMs - samples
+      if behind > 0 {
+        zeros = behind
+        samples += zeros
+      } else {
+        dropRemaining = -behind
+      }
+    }
+    let skip = min(dropRemaining, sampleCount)
+    dropRemaining -= skip
+    samples += sampleCount - skip
+    return Placement(zeros: zeros, skip: skip)
   }
 
   /// Recorded time up to which the file can be read: whole steps of 30 s, so it only grows.
@@ -54,16 +90,20 @@ struct LiveCopyClock {
   }
 }
 
-/// The loudness of the copy and of the main recording over one window. When one is at digital silence and the other
-/// is louder than -60 dBFS, the system has silenced one of the two captures.
+/// The loudness of the copy and of the main recording, one window at a time. iOS gives no signal per capture, so the
+/// sound is all there is: when one is at digital silence and the other is louder than -60 dBFS in two windows in a
+/// row, the system has silenced one of the two captures.
 struct LiveCopyLoudness {
   static let silentDb = -100.0
   static let audibleDb = -60.0
   static let floorDb = -160.0
+  static let windowSamples = 16_000
+  static let windowsInARow = 2
 
   private var copyMax = LiveCopyLoudness.floorDb
   private var mainMax = LiveCopyLoudness.floorDb
   private var mainSeen = false
+  private var inARow = 0
 
   mutating func add(copyDb: Double, mainDb: Double?) {
     copyMax = max(copyMax, copyDb)
@@ -73,13 +113,17 @@ struct LiveCopyLoudness {
     }
   }
 
-  /// Ends the window: true when exactly one capture was silent and the other audible. Starts a new window.
+  /// Ends the window and starts a new one. True once the windows in a row that differ reach two.
   mutating func closeWindow() -> Bool {
-    defer { self = LiveCopyLoudness() }
-    guard mainSeen else { return false }
     let copySilent = copyMax <= Self.silentDb
     let mainSilent = mainMax <= Self.silentDb
-    return (copySilent && mainMax > Self.audibleDb) || (mainSilent && copyMax > Self.audibleDb)
+    let differs =
+      mainSeen && ((copySilent && mainMax > Self.audibleDb) || (mainSilent && copyMax > Self.audibleDb))
+    copyMax = Self.floorDb
+    mainMax = Self.floorDb
+    mainSeen = false
+    inARow = differs ? inARow + 1 : 0
+    return inARow >= Self.windowsInARow
   }
 
   /// Root mean square of 16-bit samples in dBFS; -160 for none or all zeros.
@@ -93,5 +137,58 @@ struct LiveCopyLoudness {
     let rms = (sum / Double(samples.count)).squareRoot() / 32768
     guard rms > 0 else { return floorDb }
     return max(floorDb, 20 * log10(rms))
+  }
+}
+
+/// The order of Stop for the copy, apart from the queue and the files. Stop is two calls, with the write of the pending
+/// stop between them:
+/// 1. `halt`, before the main recorder stops: returns at once, and the caller stops the queue then, so the time of the
+///    write is not recorded and a failed write leaves no microphone open.
+/// 2. `settle`, after the pending stop is written: one answer, from what the caller got back within the deadline.
+/// A call 1 that comes again (a second Stop after a failed write) does nothing; a call 2 that comes again after it
+/// answered gives the same answer, and a result that arrives after the deadline changes nothing.
+struct LiveCopyStopFlow {
+  enum Outcome: Equatable {
+    /// No copy to compare: it never opened, or it ended earlier and said so.
+    case none
+    case finished
+    case drifted
+  }
+
+  /// The wait for closing the file and reading the m4a's length, together.
+  static let deadlineMs = 500
+  /// How long `pendingStops` leaves the id out when `settle` never comes (a failed write).
+  static let holdSeconds = 2.0
+
+  private(set) var haltedAt: TimeInterval?
+  private(set) var outcome: Outcome?
+
+  /// True the first time only: then the caller stops the queue.
+  mutating func halt(at: TimeInterval) -> Bool {
+    guard haltedAt == nil else { return false }
+    haltedAt = at
+    return true
+  }
+
+  /// Between `halt` and the answer, for at most `holdSeconds`. A new process starts with a flow that holds nothing.
+  func holdsBack(at now: TimeInterval) -> Bool {
+    guard let halted = haltedAt, outcome == nil else { return false }
+    return now - halted < Self.holdSeconds
+  }
+
+  /// `closedInTime`: the file was closed within the deadline. `fileMs`: the m4a's own length, nil when it was not read
+  /// within the deadline or could not be.
+  mutating func settle(hadCopy: Bool, closedInTime: Bool, copyMs: Int, fileMs: Int?) -> Outcome {
+    if let outcome { return outcome }
+    let answer: Outcome
+    if !hadCopy {
+      answer = .none
+    } else if closedInTime, let fileMs, !LiveCopyClock.drifted(copyMs: copyMs, fileMs: fileMs) {
+      answer = .finished
+    } else {
+      answer = .drifted
+    }
+    outcome = answer
+    return answer
   }
 }

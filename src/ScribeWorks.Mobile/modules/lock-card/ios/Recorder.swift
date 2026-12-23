@@ -235,6 +235,9 @@ final class LockCardRecorder: NSObject {
         throw RecorderException("Not recording")
       }
       let at = now
+      // First call of the copy's Stop: returns at once and closes the copy's microphone, so the time of the write
+      // below is not recorded and a failed write leaves nothing open. The second call is after the write.
+      liveCopy?.halt(at: at)
       clock.pause(at: at)
       recorder.stop()
       let durationMs = max(1, clock.elapsedMs(at: at))
@@ -245,10 +248,11 @@ final class LockCardRecorder: NSObject {
       // Written before anyone is told, so a kill right after loses nothing (C2).
       try PendingStops.shared.append(stop)
 
-      // After the stop is on disk, and before `resetLocked` turns the session off. At most 300 ms for the last buffer.
+      // Second call, after the stop is on disk and before `resetLocked` turns the session off: at most 500 ms. The copy
+      // stays in `liveCopy` until here, so a second Stop after a failed write still gets this far.
       let finishedCopy = liveCopy
       liveCopy = nil
-      let liveEnd = finishedCopy?.stop(mainFileMs: { Self.fileDurationMs(of: fileURL) })
+      let liveEnd = finishedCopy?.settle(mainFileMs: { Self.fileDurationMs(of: fileURL) })
       if let finishedCopy { LiveCopyHost.shared.release(finishedCopy) }
 
       let bookmarkCount = clock.bookmarksMs.count
@@ -362,8 +366,9 @@ final class LockCardRecorder: NSObject {
 
   private func pauseLocked() {
     recorder?.pause()
-    liveCopy?.pause()
-    clock.pause(at: now)
+    let pausedAt = now
+    liveCopy?.pause(at: pausedAt)
+    clock.pause(at: pausedAt)
     phase = "paused"
     phaseChangedLocked()
     publishChange()

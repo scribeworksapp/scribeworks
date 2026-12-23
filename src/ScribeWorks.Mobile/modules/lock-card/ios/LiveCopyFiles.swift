@@ -133,6 +133,48 @@ enum LiveCopyFiles {
     return try? JSONDecoder().decode(LiveCopyMeta.self, from: data)
   }
 
+  /// What a kill leaves behind in the live folder, apart from the copy being written: a json with no copy (a kill after
+  /// the move), a copy too short to have a header. Removed, and their ids returned.
+  @discardableResult
+  static func sweep(in folder: URL, excluding activeId: String?) -> [String] {
+    let manager = FileManager.default
+    guard let names = try? manager.contentsOfDirectory(atPath: folder.path) else { return [] }
+    var removed = [String]()
+    for name in names.sorted() {
+      let id: String
+      if name.hasSuffix(".json") {
+        id = String(name.dropLast(5))
+        guard isValidId(id), id != activeId, !manager.fileExists(atPath: wavURL(id, in: folder).path) else {
+          continue
+        }
+      } else if name.hasSuffix(".wav") {
+        id = String(name.dropLast(4))
+        guard isValidId(id), id != activeId,
+          let attributes = try? manager.attributesOfItem(atPath: folder.appendingPathComponent(name).path),
+          let size = (attributes[.size] as? NSNumber)?.intValue, size < dataOffset
+        else { continue }
+      } else {
+        continue
+      }
+      remove(id: id, in: folder)
+      removed.append(id)
+    }
+    return removed
+  }
+
+  /// The json, or when it is missing or unreadable what can be told from the copy itself: it was created when the
+  /// recording started, and no recording was started from the lock screen then. Nil when the copy isn't there.
+  static func metaOrFallback(id: String, in folder: URL, utcOffsetMinutes: Int) -> LiveCopyMeta? {
+    if let meta = readMeta(id: id, in: folder) { return meta }
+    guard isValidId(id),
+      let attributes = try? FileManager.default.attributesOfItem(atPath: wavURL(id, in: folder).path),
+      let created = (attributes[.creationDate] as? Date) ?? (attributes[.modificationDate] as? Date)
+    else { return nil }
+    return LiveCopyMeta(
+      id: id, startedAtMs: Int((created.timeIntervalSince1970 * 1000).rounded()),
+      utcOffsetMinutes: utcOffsetMinutes, startedFrom: "app")
+  }
+
   /// What is left to do to make the copy `id` a recording. Append the pending stop, move the file, delete the m4a.
   /// A pending stop for this `.wav` while the copy is still in the live folder is a kill between the first two steps:
   /// only the move is left. Any other pending stop with the id (the m4a's), or a copy that isn't there, leaves nothing.

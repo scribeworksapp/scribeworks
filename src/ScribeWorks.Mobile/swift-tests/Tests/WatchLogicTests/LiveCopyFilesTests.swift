@@ -6,6 +6,7 @@ import XCTest
 /// - testAHeaderLeftUnfinishedByAKillIsRepaired: `repairHeader`
 /// - testListLeavesOutTheOneBeingWritten: the `activeId` check
 /// - the recover tests: the order and the guards of `recoverSteps`
+/// - testSweep...: the two cases of `sweep`; testAnUnreadableJson...: `metaOrFallback`
 /// - testRemoveDeletesTheCopyAndIgnoresUnknownAndUnsafeIds: `remove` and `isValidId`
 final class LiveCopyFilesTests: XCTestCase {
   private var folder: URL!
@@ -101,6 +102,42 @@ final class LiveCopyFilesTests: XCTestCase {
     XCTAssertFalse(LiveCopyFiles.isValidId("../x"))
     XCTAssertFalse(LiveCopyFiles.isValidId(""))
     XCTAssertTrue(LiveCopyFiles.isValidId(idA))
+  }
+
+  func testSweepRemovesAJsonWithNoCopyAndACopyTooShortForAHeaderButNotTheActiveOne() throws {
+    try writeCopy(idA, milliseconds: 1_000)
+    try LiveCopyFiles.writeMeta(LiveCopyMeta(id: idA, startedAtMs: 1, utcOffsetMinutes: 0, startedFrom: "app"), in: folder)
+    // A kill after the move left only the json.
+    try LiveCopyFiles.writeMeta(LiveCopyMeta(id: idB, startedAtMs: 1, utcOffsetMinutes: 0, startedFrom: "app"), in: folder)
+    // The copy being written has its json first and its wav a moment later.
+    try LiveCopyFiles.writeMeta(LiveCopyMeta(id: idC, startedAtMs: 1, utcOffsetMinutes: 0, startedFrom: "app"), in: folder)
+    let short = "0a1b2c3d-0000-4000-8000-000000000004"
+    try Data(repeating: 0, count: 10).write(to: LiveCopyFiles.wavURL(short, in: folder))
+
+    let removed = LiveCopyFiles.sweep(in: folder, excluding: idC)
+
+    XCTAssertEqual(Set(removed), [idB, short])
+    XCTAssertNotNil(LiveCopyFiles.readMeta(id: idA, in: folder), "a copy with its json stays")
+    XCTAssertNotNil(LiveCopyFiles.readMeta(id: idC, in: folder), "the active copy stays")
+    XCTAssertNil(LiveCopyFiles.readMeta(id: idB, in: folder))
+    XCTAssertEqual(LiveCopyFiles.list(in: folder, excluding: nil).map(\.id), [idA])
+  }
+
+  func testAnUnreadableJsonDoesNotKeepACopyFromBecomingARecording() throws {
+    try writeCopy(idA, milliseconds: 1_000)
+    try Data("{not json".utf8).write(to: LiveCopyFiles.metaURL(idA, in: folder))
+    let before = Date().timeIntervalSince1970 * 1000
+
+    let meta = try XCTUnwrap(LiveCopyFiles.metaOrFallback(id: idA, in: folder, utcOffsetMinutes: 120))
+
+    XCTAssertEqual(meta.id, idA)
+    XCTAssertEqual(meta.utcOffsetMinutes, 120)
+    XCTAssertEqual(meta.startedFrom, "app")
+    XCTAssertEqual(Double(meta.startedAtMs), before, accuracy: 60_000, "taken from when the copy was created")
+    XCTAssertNil(LiveCopyFiles.metaOrFallback(id: idB, in: folder, utcOffsetMinutes: 0), "no copy, no meta")
+    let good = LiveCopyMeta(id: idA, startedAtMs: 42, utcOffsetMinutes: -60, startedFrom: "lockScreen")
+    try LiveCopyFiles.writeMeta(good, in: folder)
+    XCTAssertEqual(LiveCopyFiles.metaOrFallback(id: idA, in: folder, utcOffsetMinutes: 120), good)
   }
 
   func testTheMetaRoundTrips() throws {

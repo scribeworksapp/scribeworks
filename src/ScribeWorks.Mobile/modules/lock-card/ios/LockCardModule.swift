@@ -34,7 +34,8 @@ public final class LockCardModule: Module {
     AsyncFunction("recoverLiveCopy") { (id: String) in try LiveCopyHost.shared.recover(id: id) }
 
     AsyncFunction("pendingStops") { () -> [[String: Any]] in
-      try PendingStops.shared.list().map { $0.asDictionary }
+      // Not the one whose copy is still being settled: its end (drifted or not) goes out before the stop is seen.
+      try PendingStops.shared.list().filter { !LiveCopyHost.shared.holdsBack(id: $0.id) }.map { $0.asDictionary }
     }
     AsyncFunction("ackStop") { (id: String) in
       try PendingStops.shared.ack(id: id)

@@ -2,41 +2,61 @@ import XCTest
 
 @testable import WatchLogic
 
-/// Each test names one rule of C1. Remove the rule it names from `LiveCopyClock` and that test fails:
-/// - testALateFirstSampleIsFilledWithZeros: `zeroSamplesBeforeFirst`
+/// Each test names one rule of C1 and the line of `LiveCopyClock.swift`, `LiveCopyLoudness` or `LiveCopyStopFlow` that
+/// breaks it:
+/// - testALateFirstSampleIsFilledWithZeros: the `behind > 0` branch of `place`
 /// - testAClockThatIsOffForThreeHoursIsNotDriftWhenBothFilesAgree: `drifted` compares the two files, not the wall clock
-/// - testAPauseAddsNothingAndTheGapAfterItIsFilled: zeros only at the first sample of a stretch
+/// - testAPauseAddsNothingAndTheGapAfterItIsFilled: `recordedBeforeMs += ...` in `pause`
+/// - testTwentyQuickPausesThatLoseTheTailKeepTheCopyOnPosition and ...ThatKeepTooMuch...: the zeros and the `dropRemaining`
+///   of `place` at the first sample of each stretch
+/// - testAPauseBeforeTheFirstSampleKeepsTheRecordedTime: `pause` counts a stretch that had no sample
+/// - testABufferOutsideAStretchIsDropped: the `guard let start = stretchStart` in `place`
 /// - testReadyMsOnlyGrowsInStepsOf30Seconds: `readyMs` and `newReadyMs`
 /// - testDriftIsMoreThan500Ms: the limit
-/// - the loudness tests: `LiveCopyLoudness.closeWindow`
+/// - the loudness tests: the `inARow` counter and the thresholds of `closeWindow`
+/// - the stop flow tests: `halt`, `holdsBack`, `settle`
 final class LiveCopyClockTests: XCTestCase {
+  private let bufferSamples = 1_600
+
+  private func feed(_ clock: inout LiveCopyClock, samples: Int, at firstSampleAt: TimeInterval = 0) {
+    _ = clock.place(sampleCount: samples, firstSampleAt: firstSampleAt)
+  }
+
   func testALateFirstSampleIsFilledWithZeros() {
     var clock = LiveCopyClock()
     clock.segmentBegan(runningAt: 100)
-    XCTAssertEqual(clock.zeroSamplesBeforeFirst(at: 100.25), 4_000)
-    XCTAssertEqual(clock.durationMs, 250)
-    clock.append(samples: 1_600)
+    let placement = clock.place(sampleCount: bufferSamples, firstSampleAt: 100.25)
+    XCTAssertEqual(placement, LiveCopyClock.Placement(zeros: 4_000, skip: 0))
     XCTAssertEqual(clock.durationMs, 350)
+    XCTAssertEqual(clock.place(sampleCount: bufferSamples, firstSampleAt: 100.35).zeros, 0)
+    XCTAssertEqual(clock.durationMs, 450)
   }
 
-  func testAFirstSampleBeforeTheRecorderRanGetsNoZerosAndNoneLater() {
+  func testAFirstSampleBeforeTheRecorderRanIsNotAGapAndOnlyTheFirstOneIsPlaced() {
     var clock = LiveCopyClock()
     clock.segmentBegan(runningAt: 100)
-    XCTAssertEqual(clock.zeroSamplesBeforeFirst(at: 99.9), 0)
-    XCTAssertEqual(clock.zeroSamplesBeforeFirst(at: 105), 0)
-    XCTAssertEqual(clock.samples, 0)
+    XCTAssertEqual(clock.place(sampleCount: bufferSamples, firstSampleAt: 99.9).zeros, 0)
+    XCTAssertEqual(clock.place(sampleCount: bufferSamples, firstSampleAt: 105).zeros, 0)
+    XCTAssertEqual(clock.durationMs, 200)
   }
 
-  func testWithNoStretchBegunThereAreNoZeros() {
+  func testABufferOutsideAStretchIsDropped() {
     var clock = LiveCopyClock()
-    XCTAssertEqual(clock.zeroSamplesBeforeFirst(at: 50), 0)
+    XCTAssertEqual(clock.place(sampleCount: bufferSamples, firstSampleAt: 50).skip, bufferSamples)
+    clock.segmentBegan(runningAt: 60)
+    feed(&clock, samples: bufferSamples, at: 60)
+    clock.pause(at: 61)
+    let late = clock.place(sampleCount: bufferSamples, firstSampleAt: 61.05)
+    XCTAssertEqual(late, LiveCopyClock.Placement(zeros: 0, skip: bufferSamples))
+    XCTAssertEqual(clock.durationMs, 100)
   }
 
   func testAClockThatIsOffForThreeHoursIsNotDriftWhenBothFilesAgree() {
     var clock = LiveCopyClock()
+    clock.segmentBegan(runningAt: 0)
     let threeHoursMs = 10_800_000
     let micMs = threeHoursMs + threeHoursMs / 10_000
-    clock.append(samples: micMs * LiveCopyClock.samplesPerMs)
+    feed(&clock, samples: micMs * LiveCopyClock.samplesPerMs)
     XCTAssertEqual(clock.durationMs, micMs)
     XCTAssertFalse(LiveCopyClock.drifted(copyMs: clock.durationMs, fileMs: micMs))
     XCTAssertTrue(
@@ -47,37 +67,95 @@ final class LiveCopyClockTests: XCTestCase {
   func testAPauseAddsNothingAndTheGapAfterItIsFilled() {
     var clock = LiveCopyClock()
     clock.segmentBegan(runningAt: 10)
-    XCTAssertEqual(clock.zeroSamplesBeforeFirst(at: 10.1), 1_600)
-    clock.append(samples: 16_000)
-    let beforePause = clock.samples
-    // The pause: the caller does nothing to the clock, however long it lasts.
-    XCTAssertEqual(clock.samples, beforePause)
+    XCTAssertEqual(clock.place(sampleCount: 16_000, firstSampleAt: 10.1).zeros, 1_600)
+    // The main recorder ran 1 s, then paused for a long time.
+    clock.pause(at: 11)
+    let beforeResume = clock.samples
+    XCTAssertEqual(clock.samples, beforeResume)
     clock.segmentBegan(runningAt: 500)
-    XCTAssertEqual(clock.zeroSamplesBeforeFirst(at: 500.3), 4_800)
-    XCTAssertEqual(clock.samples, beforePause + 4_800)
+    // The main file is at 1000 ms; the copy at 1100 ms is ahead by the 100 ms that the pause cut off: the first
+    // buffer is placed at 1000 + 300 ms, so 200 ms of zeros follow the copy.
+    let placement = clock.place(sampleCount: bufferSamples, firstSampleAt: 500.3)
+    XCTAssertEqual(placement, LiveCopyClock.Placement(zeros: 3_200, skip: 0))
+    XCTAssertEqual(clock.durationMs, 1_400)
+  }
+
+  /// A stretch of 1 s of the main recording, then a short pause, 20 times. The copy loses `lossMs` of each stretch's
+  /// end (behind) or keeps `lossMs` too much (ahead, negative). Its first sample of each stretch must land at the
+  /// recorded position, within 300 ms and in fact exactly.
+  private func twentyPauses(lossMs: Int) {
+    var clock = LiveCopyClock()
+    var uptime = 100.0
+    var recordedMs = 0
+    for stretch in 0..<20 {
+      clock.segmentBegan(runningAt: uptime)
+      let firstSampleAt = uptime + 0.05
+      let expectedStartMs = recordedMs + 50
+      let placement = clock.place(sampleCount: bufferSamples, firstSampleAt: firstSampleAt)
+      let startedAtMs = clock.durationMs - (bufferSamples - placement.skip) / LiveCopyClock.samplesPerMs
+      XCTAssertLessThanOrEqual(abs(startedAtMs - expectedStartMs), 300, "stretch \(stretch)")
+      XCTAssertEqual(clock.durationMs, expectedStartMs + 100, "stretch \(stretch) is exactly on position")
+      // The rest of the stretch: from 150 ms to 1000 ms, less or plus what the copy gets wrong at the end.
+      let restMs = 850 - lossMs
+      feed(&clock, samples: restMs * LiveCopyClock.samplesPerMs)
+      clock.pause(at: uptime + 1.0)
+      recordedMs += 1_000
+      uptime += 1.0 + 0.04
+    }
+  }
+
+  func testTwentyQuickPausesThatLoseTheTailKeepTheCopyOnPosition() {
+    twentyPauses(lossMs: 100)
+  }
+
+  func testTwentyQuickPausesThatKeepTooMuchKeepTheCopyOnPosition() {
+    twentyPauses(lossMs: -60)
+  }
+
+  func testAPauseBeforeTheFirstSampleKeepsTheRecordedTime() {
+    var clock = LiveCopyClock()
+    clock.segmentBegan(runningAt: 10)
+    clock.pause(at: 12.5)
+    XCTAssertEqual(clock.samples, 0)
+    clock.segmentBegan(runningAt: 20)
+    let placement = clock.place(sampleCount: bufferSamples, firstSampleAt: 20)
+    XCTAssertEqual(placement.zeros, 2_500 * LiveCopyClock.samplesPerMs)
+    XCTAssertEqual(clock.durationMs, 2_600)
+  }
+
+  func testTheQueueStartedAgainIsBroughtToThePositionAtItsFirstSample() {
+    var clock = LiveCopyClock()
+    clock.segmentBegan(runningAt: 0)
+    feed(&clock, samples: bufferSamples, at: 0)
+    clock.realign()
+    let placement = clock.place(sampleCount: bufferSamples, firstSampleAt: 0.5)
+    XCTAssertEqual(placement.zeros, 500 * LiveCopyClock.samplesPerMs - bufferSamples)
+    XCTAssertEqual(clock.durationMs, 600)
   }
 
   func testReadyMsOnlyGrowsInStepsOf30Seconds() {
     var clock = LiveCopyClock()
+    clock.segmentBegan(runningAt: 0)
     XCTAssertEqual(clock.readyMs, 0)
     XCTAssertNil(clock.newReadyMs())
-    clock.append(samples: 30 * 16_000 - 1)
+    feed(&clock, samples: 30 * 16_000 - 1)
     XCTAssertEqual(clock.readyMs, 0)
     XCTAssertNil(clock.newReadyMs())
-    clock.append(samples: 1)
+    feed(&clock, samples: 1)
     XCTAssertEqual(clock.readyMs, 30_000)
     XCTAssertEqual(clock.newReadyMs(), 30_000)
     XCTAssertNil(clock.newReadyMs())
-    clock.append(samples: 29 * 16_000)
+    feed(&clock, samples: 29 * 16_000)
     XCTAssertEqual(clock.readyMs, 30_000)
     XCTAssertNil(clock.newReadyMs())
-    clock.append(samples: 16_000 + 7)
+    feed(&clock, samples: 16_000 + 7)
     XCTAssertEqual(clock.newReadyMs(), 60_000)
 
     var seen = [Int]()
     var steady = LiveCopyClock()
+    steady.segmentBegan(runningAt: 0)
     for _ in 0..<400 {
-      steady.append(samples: 7_919)
+      feed(&steady, samples: 7_919)
       seen.append(steady.readyMs)
     }
     XCTAssertEqual(seen, seen.sorted())
@@ -91,42 +169,65 @@ final class LiveCopyClockTests: XCTestCase {
     XCTAssertFalse(LiveCopyClock.drifted(copyMs: 59_500, fileMs: 60_000))
   }
 
-  func testOneSilencedCaptureEndsTheCopy() {
+  // MARK: - Loudness
+
+  func testOneSilencedCaptureInTwoWindowsInARowEndsTheCopy() {
     var window = LiveCopyLoudness()
     window.add(copyDb: -160, mainDb: -30)
+    XCTAssertFalse(window.closeWindow(), "one window is not enough")
     window.add(copyDb: -160, mainDb: -25)
     XCTAssertTrue(window.closeWindow(), "the copy is silenced and the main recording is not")
 
-    window.add(copyDb: -30, mainDb: -160)
-    XCTAssertTrue(window.closeWindow(), "the main recording is silenced and the copy is not")
+    var other = LiveCopyLoudness()
+    other.add(copyDb: -30, mainDb: -160)
+    XCTAssertFalse(other.closeWindow())
+    other.add(copyDb: -30, mainDb: -160)
+    XCTAssertTrue(other.closeWindow(), "the main recording is silenced and the copy is not")
+  }
+
+  func testAWindowThatDoesNotDifferStartsTheCountAgain() {
+    var window = LiveCopyLoudness()
+    window.add(copyDb: -160, mainDb: -30)
+    XCTAssertFalse(window.closeWindow())
+    window.add(copyDb: -30, mainDb: -30)
+    XCTAssertFalse(window.closeWindow())
+    window.add(copyDb: -160, mainDb: -30)
+    XCTAssertFalse(window.closeWindow(), "the first window after a good one")
+    window.add(copyDb: -160, mainDb: -30)
+    XCTAssertTrue(window.closeWindow())
   }
 
   func testBothQuietOrBothSilentOrEitherLoudEnoughIsNotSilence() {
     var window = LiveCopyLoudness()
-    window.add(copyDb: -160, mainDb: -160)
+    for _ in 0..<3 {
+      window.add(copyDb: -160, mainDb: -160)
+      XCTAssertFalse(window.closeWindow())
+    }
+    for _ in 0..<3 {
+      window.add(copyDb: -70, mainDb: -75)
+      XCTAssertFalse(window.closeWindow())
+    }
+    for _ in 0..<3 {
+      window.add(copyDb: -160, mainDb: -60)
+      XCTAssertFalse(window.closeWindow(), "-60 is not louder than -60")
+    }
+    window.add(copyDb: -160, mainDb: -59)
     XCTAssertFalse(window.closeWindow())
-    window.add(copyDb: -70, mainDb: -75)
-    XCTAssertFalse(window.closeWindow())
-    window.add(copyDb: -160, mainDb: -60)
-    XCTAssertFalse(window.closeWindow(), "-60 is not louder than -60")
     window.add(copyDb: -160, mainDb: -59)
     XCTAssertTrue(window.closeWindow())
   }
 
   func testAWindowThatNeverSawTheMainLevelHasNoVerdictAndOneLoudBufferIsEnough() {
     var window = LiveCopyLoudness()
-    window.add(copyDb: -160, mainDb: nil)
-    XCTAssertFalse(window.closeWindow())
-    window.add(copyDb: -160, mainDb: -20)
-    window.add(copyDb: -20, mainDb: -20)
-    XCTAssertFalse(window.closeWindow(), "the copy was heard in the window")
-  }
-
-  func testAClosedWindowStartsAgain() {
-    var window = LiveCopyLoudness()
-    window.add(copyDb: -160, mainDb: -20)
-    XCTAssertTrue(window.closeWindow())
-    XCTAssertFalse(window.closeWindow())
+    for _ in 0..<3 {
+      window.add(copyDb: -160, mainDb: nil)
+      XCTAssertFalse(window.closeWindow())
+    }
+    for _ in 0..<3 {
+      window.add(copyDb: -160, mainDb: -20)
+      window.add(copyDb: -20, mainDb: -20)
+      XCTAssertFalse(window.closeWindow(), "the copy was heard in the window")
+    }
   }
 
   func testDecibelsOfSamples() {
@@ -137,5 +238,61 @@ final class LiveCopyClockTests: XCTestCase {
     let half = [Int16](repeating: 16_384, count: 100)
     XCTAssertEqual(half.withUnsafeBufferPointer { LiveCopyLoudness.decibels(of: $0) }, -6.02, accuracy: 0.01)
     XCTAssertEqual([Int16]().withUnsafeBufferPointer { LiveCopyLoudness.decibels(of: $0) }, -160)
+  }
+
+  // MARK: - The order of Stop
+
+  func testHaltComesOnceAndASecondStopAfterAFailedWriteStillSettles() {
+    var flow = LiveCopyStopFlow()
+    XCTAssertTrue(flow.halt(at: 10), "first Stop: the queue is stopped now")
+    // The write of the pending stop throws: settle is not called.
+    XCTAssertNil(flow.outcome)
+    XCTAssertFalse(flow.halt(at: 12), "second Stop: nothing to stop again")
+    XCTAssertEqual(flow.settle(hadCopy: true, closedInTime: true, copyMs: 60_100, fileMs: 60_000), .finished)
+  }
+
+  func testTheSecondCallAnswersOnceAndLaterAnswersAreTheSame() {
+    var flow = LiveCopyStopFlow()
+    _ = flow.halt(at: 0)
+    XCTAssertEqual(flow.settle(hadCopy: true, closedInTime: true, copyMs: 60_000, fileMs: 60_501), .drifted)
+    XCTAssertEqual(
+      flow.settle(hadCopy: true, closedInTime: true, copyMs: 60_000, fileMs: 60_000), .drifted,
+      "a late, better result changes nothing")
+  }
+
+  func testAFileThatWasNotClosedOrAnM4aLengthThatWasNotReadInTimeIsDrifted() {
+    var notClosed = LiveCopyStopFlow()
+    XCTAssertEqual(notClosed.settle(hadCopy: true, closedInTime: false, copyMs: 60_000, fileMs: 60_000), .drifted)
+    var noLength = LiveCopyStopFlow()
+    XCTAssertEqual(noLength.settle(hadCopy: true, closedInTime: true, copyMs: 60_000, fileMs: nil), .drifted)
+    var whole = LiveCopyStopFlow()
+    XCTAssertEqual(whole.settle(hadCopy: true, closedInTime: true, copyMs: 60_000, fileMs: 60_500), .finished)
+  }
+
+  func testNoCopyToCompareGivesNone() {
+    var flow = LiveCopyStopFlow()
+    XCTAssertEqual(flow.settle(hadCopy: false, closedInTime: false, copyMs: 0, fileMs: nil), .none)
+  }
+
+  func testThePendingStopIsHeldBackOnlyBetweenHaltAndTheAnswerAndNeverForGood() {
+    var flow = LiveCopyStopFlow()
+    XCTAssertFalse(flow.holdsBack(at: 5), "before Stop")
+    _ = flow.halt(at: 10)
+    XCTAssertTrue(flow.holdsBack(at: 10.4))
+    XCTAssertTrue(flow.holdsBack(at: 11.9))
+    XCTAssertFalse(flow.holdsBack(at: 12.0), "a write that failed, so no answer ever comes")
+    var answered = LiveCopyStopFlow()
+    _ = answered.halt(at: 10)
+    _ = answered.settle(hadCopy: true, closedInTime: true, copyMs: 1, fileMs: 1)
+    XCTAssertFalse(answered.holdsBack(at: 10.1))
+  }
+
+  func testAKillAtAnyStepLeavesANewProcessWithNothingHeldBack() {
+    var killedAfterHalt = LiveCopyStopFlow()
+    _ = killedAfterHalt.halt(at: 10)
+    XCTAssertTrue(killedAfterHalt.holdsBack(at: 10.1))
+    // The process dies here; the next one starts a flow of its own.
+    XCTAssertFalse(LiveCopyStopFlow().holdsBack(at: 10.1))
+    XCTAssertNil(LiveCopyStopFlow().outcome)
   }
 }
