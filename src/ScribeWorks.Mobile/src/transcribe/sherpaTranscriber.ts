@@ -25,13 +25,15 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
   return {
     async transcribe(
       rec,
-      { decoder, model, languages, fromMs, turns, signal, onSegment, onProgress },
+      { decoder, model, languages, fromMs, headStart, turns, signal, onSegment, onProgress },
     ) {
       const engine = await createDecoder(model);
       try {
         const queue: Phrase[] = [];
+        // Times can be fractional (turn cuts fall on half milliseconds); the lines and the read start are whole ms.
+        const readFromMs = headStart ? Math.round(headStart.coveredToMs) : fromMs;
         const segmenter = createPhraseSegmenter(
-          fromMs,
+          readFromMs,
           (phrase) => queue.push(phrase),
           phraseCapMs(model.id),
         );
@@ -72,7 +74,26 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
         };
 
         try {
-          for await (const chunk of decoder.decode(rec.audioUri ?? '', { fromMs, signal })) {
+          if (headStart) {
+            if (rec.durationMs > 0)
+              onProgress(Math.min(1, Math.max(0, headStart.coveredToMs / rec.durationMs)));
+            // The joiner is not flushed after the pieces, so a line can join across the switch-over.
+            for (const piece of headStart.pieces) {
+              if (signal.aborted) break;
+              const segment: Segment = {
+                startMs: Math.round(piece.startMs),
+                endMs: Math.round(piece.endMs),
+                text: piece.text,
+              };
+              if (piece.language) segment.language = piece.language;
+              if (turns) segment.speaker = speakerOf(piece.startMs, piece.endMs, turns);
+              after.push({ segment, levelDb: piece.levelDb });
+            }
+          }
+          for await (const chunk of decoder.decode(rec.audioUri ?? '', {
+            fromMs: readFromMs,
+            signal,
+          })) {
             if (signal.aborted) break;
             segmenter.push(chunk.samples);
             await drain();
