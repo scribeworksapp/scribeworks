@@ -36,6 +36,9 @@ const START_REACH_FRAMES = PREROLL_FRAMES + START_FRAMES;
 
 export interface PhraseSegmenter {
   push(samples: Float32Array): void;
+  // Gives the room's noise level audio from before the origin, before any push: no phrase starts in it, takes pre-roll
+  // from it or has its times moved. For a run that starts in the middle of a recording, where the level is not known.
+  warm(samples: Float32Array): void;
   // Ends an open phrase (the audio ran out).
   flush(): void;
   // For tests and diagnostics.
@@ -179,8 +182,8 @@ export function createPhraseSegmenter(
     levels = restLevels;
   };
 
-  const frameIn = (frame: Float32Array) => {
-    // The level after a first-order high-pass, rounded to 32 bits as the harness's twin does.
+  // The level of a frame after a first-order high-pass, rounded to 32 bits as the harness's twin does.
+  const levelOf = (frame: Float32Array): number => {
     let sum = 0;
     for (let k = 0; k < frame.length; k++) {
       const x = frame[k]!;
@@ -188,7 +191,11 @@ export function createPhraseSegmenter(
       previous = x;
       sum += y * y;
     }
-    const level = Math.sqrt(sum / FRAME_SAMPLES);
+    return Math.sqrt(sum / FRAME_SAMPLES);
+  };
+
+  const frameIn = (frame: Float32Array) => {
+    const level = levelOf(frame);
     const index = framesSeen;
     framesSeen++;
     floor = room.add(level);
@@ -264,6 +271,10 @@ export function createPhraseSegmenter(
         at += FRAME_SAMPLES;
       }
       pending = all.slice(at);
+    },
+    warm(samples) {
+      for (let at = 0; samples.length - at >= FRAME_SAMPLES; at += FRAME_SAMPLES)
+        floor = room.add(levelOf(samples.subarray(at, at + FRAME_SAMPLES)));
     },
     flush() {
       if (inPhrase) {

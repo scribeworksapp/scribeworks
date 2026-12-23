@@ -25,6 +25,14 @@ class LockCardModule : Module() {
     override fun onStopped(stop: PendingStop) {
       sendEvent("onStopped", stop.toMap())
     }
+
+    override fun onLiveAudio(audio: LiveAudioInfo) {
+      sendEvent("onLiveAudio", audio.toMap())
+    }
+
+    override fun onLiveAudioEnded(id: String, reason: String) {
+      sendEvent("onLiveAudioEnded", mapOf("id" to id, "reason" to reason))
+    }
   }
 
   private fun send(action: String) {
@@ -73,14 +81,19 @@ class LockCardModule : Module() {
 
     Function("getStatus") { RecorderController.status() }
 
-    // TODO: the real readable copy replaces these.
-    AsyncFunction("setLiveCopyEnabled") { _: Boolean -> }
-    Function("getLiveAudio") { null as Map<String, Any?>? }
-    AsyncFunction("liveCopies") { emptyList<Map<String, Any?>>() }
-    AsyncFunction("removeLiveCopy") { _: String -> }
-    AsyncFunction("recoverLiveCopy") { _: String -> }
+    AsyncFunction("setLiveCopyEnabled") { enabled: Boolean -> LiveCopyPrefs.setEnabled(context, enabled) }
 
-    AsyncFunction("pendingStops") { PendingStops.list(context).map { it.toMap() } }
+    Function("getLiveAudio") { RecorderController.liveAudio()?.toMap() }
+
+    AsyncFunction("liveCopies") {
+      RecorderController.liveCopies(context).map { mapOf("id" to it.id, "durationMs" to it.durationMs) }
+    }
+
+    AsyncFunction("removeLiveCopy") { id: String -> RecorderController.removeLiveCopy(context, id) }
+
+    AsyncFunction("recoverLiveCopy") { id: String -> RecorderController.recoverLiveCopy(context, id) }
+
+    AsyncFunction("pendingStops") { RecorderController.pendingStops(context).map { it.toMap() } }
 
     AsyncFunction("ackStop") { id: String -> PendingStops.ack(context, id) }
 

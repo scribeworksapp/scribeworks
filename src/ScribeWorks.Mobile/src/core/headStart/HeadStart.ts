@@ -3,6 +3,8 @@ import type { WindowResult } from '../speakers/Diarizer';
 
 // C2: what the phone did while recording, one record per recording. Times are positions in the main recording's file.
 export const LIVE_WINDOW_MS = 300_000;
+// The readable copy and the m4a can differ by this much, so a head start may reach this far past the recording.
+export const HEAD_START_SLACK_MS = 500;
 
 export interface HeadStartPiece {
   startMs: number;

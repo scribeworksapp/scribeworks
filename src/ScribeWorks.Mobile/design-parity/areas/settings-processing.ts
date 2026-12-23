@@ -4,6 +4,7 @@ import type { Scenario } from '../scenario';
 
 export const names = [
   'p6-settings-locked-sync',
+  'p6-settings-while-recording',
   'p5-upload-and-privacy',
   'what-leaves-sheet',
 ] as const;
@@ -21,6 +22,14 @@ export const scenarios: Record<(typeof names)[number], Scenario> = {
     screen: (s) => s.GroupScreen,
     params: { group: 'processing' },
     seed: (s) => s.seedSignedIn,
+    after: (s) => s.scrollToLockedSync,
+    nav: { title: 'Processing & upload', back: true },
+  }),
+  // P6: the same screen with Parakeet selected and Start while recording on, the state most people see.
+  'p6-settings-while-recording': scenario({
+    screen: (s) => s.GroupScreen,
+    params: { group: 'processing' },
+    seed: (s) => s.seedWhileRecording,
     after: (s) => s.scrollToLockedSync,
     nav: { title: 'Processing & upload', back: true },
   }),
