@@ -233,6 +233,25 @@ describe('headStartRunner', () => {
     expect(await finishOf(t.runner, id!)).toBeNull();
   });
 
+  it('Runner_WhenCopyEndsAsDriftedAfterTheRecorderIsIdle_ClearsTheRecord', async () => {
+    const t = await setup();
+    t.start();
+    const { id } = await t.card.start();
+    t.card.advance(WINDOW);
+    await settle();
+    expect(await t.store.ids()).toEqual([id]);
+
+    // Native's order at Stop: the recorder is idle and the stop still hidden when the copy's end is told.
+    const seen: string[] = [];
+    t.card.addListener('onLiveAudioEnded', () => seen.push(t.card.getStatus().phase));
+    t.card.stopLikeNative({ drifted: true });
+    await settle();
+
+    expect(seen).toEqual(['idle']);
+    expect(await t.store.ids()).toEqual([]);
+    expect(await finishOf(t.runner, id!)).toBeNull();
+  });
+
   it('Runner_WhenCopyEnds_LogsTheIdAndTheReasonOnce', async () => {
     const t = await setup();
     t.start();

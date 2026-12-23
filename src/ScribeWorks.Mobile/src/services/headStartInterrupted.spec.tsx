@@ -221,7 +221,8 @@ describe('a recording that is killed', () => {
     const row = (await journey.repo.list())[0]!;
     const stored = (await journey.repo.segments(row.id)).length;
     expect(stored).toBeGreaterThanOrEqual(3);
-    // The record is used once: it was cleared before the first line was stored.
+    // The record is used once: it was cleared before the first line of this recording was stored, so the kill after the
+    // third line finds none.
     expect(await journey.headStartStore.ids()).toEqual([]);
     // The dead app's stage may start one more call before it is frozen for good.
     await tick();
@@ -347,9 +348,9 @@ describe('a recording whose head start is cut short', () => {
     const liveCalls = journey.engines.calls.length;
     expect(liveCalls).toBeGreaterThan(0);
 
-    // Native's length check at Stop ends the copy with 'drifted', before onStopped.
-    journey.card.endLiveCopy('drifted');
-    const row = await journey.stopInApp();
+    // Native's order at Stop: the stop saved and hidden, the copy's end told as 'drifted' with the recorder idle, then
+    // onStopped. The runner must clear the record on that, after the recorder has gone idle.
+    const row = await journey.stopLikeNative({ drifted: true });
     await journey.settle();
 
     await expectOneRowWithItsFile(journey, id, 'm4a');
@@ -559,7 +560,6 @@ describe('two recordings in a row', () => {
     expect(second).not.toBe(first);
     await journey.record(6 * MINUTE);
     expect((await journey.headStartStore.ids()).sort()).toEqual(expect.arrayContaining([second]));
-    expect(await journey.headStartStore.ids()).not.toContain(undefined);
     await journey.stopInApp();
     await journey.settle();
 

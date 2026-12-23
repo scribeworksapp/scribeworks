@@ -15,6 +15,10 @@ type Method = Exclude<keyof LockCardNative, 'addListener' | 'getStatus' | 'getLi
 export interface FakeLockCard extends LockCardNative {
   // Simulates a Stop pressed on the lock-screen card: the same path as stop(), without the call.
   emitStoppedFromCard(): PendingStop;
+  // A stop in native's order (Android): the stop is saved and the recorder goes idle with the stop hidden from
+  // pendingStops(); with `drifted` the copy is dropped and onLiveAudioEnded('drifted') is sent; then the stop is shown,
+  // onStopped, then onStatus idle. Stop(), emitStoppedFromCard() and the rest keep their own order.
+  stopLikeNative(options?: { drifted?: boolean }): PendingStop;
   // Simulates a tile or control start: like start(), but the next stop carries 'lockScreen'.
   startFromLockScreen(): Promise<RecorderStatus>;
   // Sets what lockStartStatus() returns.
@@ -66,6 +70,7 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
   const killedDuringRecover = new Set<string>();
   const movedFiles = new Set<string>();
   const stops: PendingStop[] = [];
+  const hidden = new Set<string>();
   const failures = new Map<Method, Error>();
   const statusListeners = new Set<(status: RecorderStatus) => void>();
   const stoppedListeners = new Set<(stop: PendingStop) => void>();
@@ -198,7 +203,7 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
     getStatus: () => ({ ...status }),
     async pendingStops() {
       guard('pendingStops');
-      return stops.map((stop) => ({ ...stop }));
+      return stops.filter((stop) => !hidden.has(stop.id)).map((stop) => ({ ...stop }));
     },
     async ackStop(id) {
       guard('ackStop');
@@ -267,6 +272,31 @@ export function createFakeLockCard(options: { now?: () => number } = {}): FakeLo
       const set = sets[event] as Set<unknown>;
       set.add(listener);
       return { remove: () => void set.delete(listener) };
+    },
+    stopLikeNative({ drifted = false } = {}) {
+      requireActive('stop');
+      const stop: PendingStop = {
+        id: status.id as string,
+        fileUri: `file:///documents/recordings/${status.id}.m4a`,
+        durationMs: Math.max(1, status.elapsedMs),
+        startedAtMs,
+        utcOffsetMinutes: 0,
+        bookmarksMs: [...marks],
+        startedFrom,
+      };
+      stops.push(stop);
+      hidden.add(stop.id);
+      active = null;
+      status = { ...idle };
+      marks = [];
+      if (drifted) {
+        copies.delete(stop.id);
+        endedListeners.forEach((listener) => listener({ id: stop.id, reason: 'drifted' }));
+      }
+      hidden.delete(stop.id);
+      stoppedListeners.forEach((listener) => listener(stop));
+      emitStatus();
+      return stop;
     },
     emitStoppedFromCard() {
       requireActive('card stop');

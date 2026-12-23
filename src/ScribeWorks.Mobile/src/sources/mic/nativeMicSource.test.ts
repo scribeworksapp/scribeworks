@@ -556,6 +556,24 @@ describe('nativeMicSource: the readable copy', () => {
     expect(await repo.list()).toHaveLength(1);
   });
 
+  it('Save_WhenNativeReportsAStop_RemovesTheCopyAsPartOfSavingWithoutAnotherDrain', async () => {
+    const { mic, lockCard, repo } = setup();
+    const calls = spyOnCopies(lockCard);
+    await lockCard.setLiveCopyEnabled(true);
+    await mic.start();
+    lockCard.advance(FIVE_S);
+    const id = lockCard.getStatus().id as string;
+
+    // Native saves the stop and reports it; nothing in this test calls drain() afterwards.
+    lockCard.stopLikeNative();
+    for (let i = 0; i < 5; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+
+    expect(await repo.list()).toHaveLength(1);
+    expect(calls).toEqual([`removeLiveCopy:${id}`]);
+    expect(await lockCard.liveCopies()).toEqual([]);
+    expect(await lockCard.pendingStops()).toEqual([]);
+  });
+
   it('Drain_WhenRemovingTheCopyFails_KeepsTheRowAndTheNextDrainRemovesTheCopy', async () => {
     const { mic, lockCard, repo } = setup();
     await lockCard.setLiveCopyEnabled(true);

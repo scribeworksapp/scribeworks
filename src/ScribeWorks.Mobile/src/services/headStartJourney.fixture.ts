@@ -699,6 +699,9 @@ export interface Journey {
   stopInApp(): Promise<LocalRecording>;
   // Stop on the lock card: the same path as a stop pressed there. Gives the row.
   stopFromCard(): Promise<LocalRecording>;
+  // A Stop in native's order (card.stopLikeNative): the stop hidden while the copy's end is told, `drifted` if asked, then
+  // onStopped. Waits like stopFromCard() and gives the row.
+  stopLikeNative(options?: { drifted?: boolean }): Promise<LocalRecording>;
   // Waits until the recorder's stops are saved and the pipeline is idle.
   settle(): Promise<void>;
 
@@ -822,6 +825,41 @@ export async function createJourney(options: JourneyOptions = {}): Promise<Journ
   card.recoverLiveCopy = async (id) => {
     await original.recoverLiveCopy(id);
     if (card.movedFiles.has(recordingUri(id, 'wav'))) copyGone.add(id);
+  };
+
+  // A native copy reports what it has written, in whole 30 s, never the recorded time. The fake reports the recorded time,
+  // which is right for a copy that is level with or ahead of the m4a; for one that runs behind (a negative lead) the
+  // report is the copy's own length rounded down to 30 s, and a step the copy has not made yet is not reported.
+  const STEP_MS = 30_000;
+  const lastReported = new Map<string, number>();
+  const honest = <T extends { id: string; readyMs: number }>(audio: T): T => {
+    if (copyLeadMs >= 0) return audio;
+    const readyMs = Math.floor(Math.max(0, audio.readyMs + copyLeadMs) / STEP_MS) * STEP_MS;
+    return { ...audio, readyMs };
+  };
+  const addListener = card.addListener.bind(card) as (event: string, listener: unknown) => unknown;
+  const getLiveAudio = card.getLiveAudio.bind(card);
+  Object.assign(card, {
+    addListener: (event: string, listener: (audio: { id: string; readyMs: number }) => void) =>
+      event === 'onLiveAudio'
+        ? addListener(event, (audio: { id: string; readyMs: number }) => {
+            const told = honest(audio);
+            if (copyLeadMs < 0 && told.readyMs <= (lastReported.get(told.id) ?? 0)) return;
+            lastReported.set(told.id, told.readyMs);
+            listener(told);
+          })
+        : addListener(event, listener),
+    getLiveAudio: () => {
+      const audio = getLiveAudio();
+      return audio && honest(audio);
+    },
+  });
+  const stopLikeNative = card.stopLikeNative.bind(card);
+  card.stopLikeNative = (stopOptions) => {
+    const { id } = card.getStatus();
+    const stop = stopLikeNative(stopOptions);
+    if (stopOptions?.drifted && id) copyGone.add(id);
+    return stop;
   };
 
   // The copy file, as File.open(mode) gives it: what is written so far, readable from any offset.
@@ -1000,6 +1038,17 @@ export async function createJourney(options: JourneyOptions = {}): Promise<Journ
   app = build();
 
   const noSignal = () => new AbortController().signal;
+  // The app saves a stop that native reported by itself (onStopped drains); the kit only waits for the row, it does not
+  // drain for the app.
+  const savedRow = async (nativeId: string) => {
+    let row = await rowOf(nativeId);
+    for (let i = 0; i < 50 && !row; i++) {
+      await flush();
+      row = await rowOf(nativeId);
+    }
+    if (!row) throw new Error(`Recording ${nativeId} was not saved`);
+    return row;
+  };
   const rowOf = async (nativeId: string) =>
     (await repo.list()).find((row) => row.externalId === nativeId);
 
@@ -1064,14 +1113,16 @@ export async function createJourney(options: JourneyOptions = {}): Promise<Journ
     async stopFromCard() {
       const { id } = card.getStatus();
       card.emitStoppedFromCard();
-      await app.mic.drain();
-      const row = await rowOf(id!);
-      if (!row) throw new Error(`Recording ${id} was not saved`);
-      return row;
+      return savedRow(id!);
+    },
+    async stopLikeNative(stopOptions) {
+      const { id } = card.getStatus();
+      card.stopLikeNative(stopOptions);
+      return savedRow(id!);
     },
     async settle() {
       for (let i = 0; i < 3; i++) {
-        await app.mic.drain();
+        await flush();
         await app.pipeline.idle();
         await flush();
       }
