@@ -75,7 +75,8 @@ export function createNativeMicSource(
       return;
     }
     // Before the row exists: the pipeline may pick the row up as soon as it is there. Clearing too often only costs time.
-    if (!reported.has(stop.id)) await headStarts.clear(stop.id);
+    // A recovered .wav is the copy itself, so what was done from it fits and stays.
+    if (!isWav(stop.fileUri) && !reported.has(stop.id)) await headStarts.clear(stop.id);
     const at = recordedAt(stop.startedAtMs, stop.utcOffsetMinutes);
     const typed = titles.get(stop.id)?.trim();
     const { recording } = await repo.add({

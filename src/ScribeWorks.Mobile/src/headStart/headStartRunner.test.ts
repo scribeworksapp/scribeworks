@@ -233,6 +233,19 @@ describe('headStartRunner', () => {
     expect(await finishOf(t.runner, id!)).toBeNull();
   });
 
+  it('Runner_WhenCopyEnds_LogsTheIdAndTheReasonOnce', async () => {
+    const t = await setup();
+    t.start();
+    const { id } = await t.card.start();
+    t.card.advance(WINDOW);
+    await settle();
+    expect(warn).not.toHaveBeenCalled();
+
+    t.card.endLiveCopy('drifted');
+    await settle();
+    expect(warn.mock.calls).toEqual([[`Head start copy of ${id} ended: drifted`]]);
+  });
+
   it('Runner_WhenJobThrows_KeepsWhatWasSaved', async () => {
     const t = await setup({
       script: { advances: [[piece(0, 290_000, 'secret words')]] },
