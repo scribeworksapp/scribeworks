@@ -15,7 +15,11 @@ import {
   createTranscriptionOptionsStore,
   type TranscriptionOptionsStore,
 } from '../core/transcription/TranscriptionOptionsStore';
-import { withTranscribeOnStamp } from './withTranscribeOnStamp';
+import {
+  onServerChoice,
+  serverWillTranscribe,
+  withTranscribeOnStamp,
+} from './withTranscribeOnStamp';
 
 const input = (externalId = 'r1'): NewRecording => ({
   sourceKind: 'plaud',
@@ -194,5 +198,49 @@ describe('withTranscribeOnStamp', () => {
     expect(first.recording.transcribeOn).toEqual(own);
     const again = await repo.add(input());
     expect(again.created).toBe(false);
+  });
+});
+
+describe('serverWillTranscribe', () => {
+  const depsFor = (settings: Partial<ServerTranscriptionSettingsValue>, options = fakeOptions) => ({
+    settings: createFakeServerTranscriptionSettings(settings),
+    options: optionsStore(options),
+  });
+
+  it('ServerWillTranscribe_WhenAddWouldStamp_IsTrue', async () => {
+    expect(await serverWillTranscribe(depsFor({ on: true }))).toBe(true);
+  });
+
+  it('ServerWillTranscribe_WhenAddWouldNotStamp_IsFalse', async () => {
+    expect(await serverWillTranscribe(depsFor({ on: false }))).toBe(false);
+    expect(await serverWillTranscribe(depsFor({ on: true }, fakeOptionsOff))).toBe(false);
+  });
+
+  it('waits for the stores to load, and survives one that rejects', async () => {
+    const deps = depsFor({ on: true });
+    const options = { ...deps.options, ready: () => Promise.reject(new Error('boom')) };
+    expect(await serverWillTranscribe({ ...deps, options })).toBe(true);
+  });
+
+  it('OnServerChoice_FiresForEitherStore', async () => {
+    const settings = createFakeServerTranscriptionSettings({ on: true });
+    let optionsListener: () => void = () => undefined;
+    const options: TranscriptionOptionsStore = {
+      ...optionsStore(fakeOptions),
+      subscribe: (listener) => {
+        optionsListener = listener;
+        return () => (optionsListener = () => undefined);
+      },
+    };
+    let fired = 0;
+    const stop = onServerChoice({ settings, options }, () => fired++);
+    await settings.set({ on: false });
+    expect(fired).toBe(1);
+    optionsListener();
+    expect(fired).toBe(2);
+    stop();
+    await settings.set({ on: true });
+    optionsListener();
+    expect(fired).toBe(2);
   });
 });
