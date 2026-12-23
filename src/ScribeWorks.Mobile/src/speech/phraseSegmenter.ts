@@ -1,11 +1,12 @@
 // Ported from SlideWorks' phraseSegmenter.ts, for audio that is already decoded rather than live: no growing partial
-// phrases, a 15 s cap, and a cut at the quietest point in the last 2 s of a phrase that reaches the cap.
+// phrases, a cap (capMs, 15 s unless the caller gives one), and a cut at the quietest point in the last 2 s of a phrase
+// that reaches the cap.
 //
 // An energy voice detector in JS that cuts 16 kHz mono audio into phrases. The level of a frame is measured after a
 // first-order high-pass, so rumble does not hide speech. The room's level is the 10th percentile of the last 10 s of
 // frame levels, speech included: speech starts when a few frames in a row rise over twice that, and a frame counts as
 // silent when it drops under 1.4 times it. A pause of TRAILING_SILENCE_FRAMES ends the phrase. A phrase that reaches
-// MAX_PHRASE_SAMPLES is cut at its quietest moment in the last SPLIT_WINDOW_FRAMES (between words, not mid-word), and
+// the cap is cut at its quietest moment in the last SPLIT_WINDOW_FRAMES (between words, not mid-word), and
 // the audio after the cut carries straight on as the next phrase, so nothing is lost or repeated.
 //
 // A finished phrase is held, with the silence after it, until the next one starts: if that is within MERGE_GAP_MS and
@@ -84,7 +85,9 @@ interface Piece {
 export function createPhraseSegmenter(
   originMs: number,
   onPhrase: (phrase: Phrase) => void,
+  capMs = (MAX_PHRASE_SAMPLES * 1000) / TARGET_RATE,
 ): PhraseSegmenter {
+  const capSamples = Math.round((capMs * TARGET_RATE) / 1000);
   let floor = INITIAL_FLOOR;
   const room = createRollingFloor();
   let pending = new Float32Array(0);
@@ -126,7 +129,7 @@ export function createPhraseSegmenter(
   // A piece is finished: it joins the held phrase when it started within the gap and the whole fits the cap.
   const finish = (end: number) => {
     const piece: Piece = { start, end, frames: chunks };
-    if (held && joining && (end - held.start) * FRAME_SAMPLES <= MAX_PHRASE_SAMPLES) {
+    if (held && joining && (end - held.start) * FRAME_SAMPLES <= capSamples) {
       held = { start: held.start, end, frames: [...held.frames, ...joining, ...piece.frames] };
     } else {
       release();
@@ -234,12 +237,12 @@ export function createPhraseSegmenter(
     if (silentRun >= TRAILING_SILENCE_FRAMES) {
       finish(framesSeen);
       inPhrase = false;
-    } else if (chunks.length * FRAME_SAMPLES >= MAX_PHRASE_SAMPLES) {
+    } else if (chunks.length * FRAME_SAMPLES >= capSamples) {
       split();
     } else if (
       held &&
       joining &&
-      (framesSeen - SPLIT_WINDOW_FRAMES - held.start) * FRAME_SAMPLES > MAX_PHRASE_SAMPLES
+      (framesSeen - SPLIT_WINDOW_FRAMES - held.start) * FRAME_SAMPLES > capSamples
     ) {
       // This piece ends at the current frame at the earliest, or up to SPLIT_WINDOW_FRAMES before it when the cap cuts
       // it: however it ends, the two can no longer fit the cap.
