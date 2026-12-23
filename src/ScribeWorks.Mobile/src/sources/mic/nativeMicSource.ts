@@ -21,7 +21,7 @@ export function createNativeMicSource(
   deps: {
     repo: RecordingsRepo;
     pipeline: Pipeline;
-    // What the head start did while recording; the stop that saves a recording will hand it on.
+    // Told to clear a recording's head start when the recording is discarded.
     headStarts: HeadStarts;
     micPermission: MicPermissionPort;
     fileExists(uri: string): Promise<boolean>;

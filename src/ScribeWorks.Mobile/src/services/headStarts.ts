@@ -4,7 +4,7 @@ import type { HeadStartRules } from '../core/headStart/HeadStartRules';
 import type { LiveJobs } from '../core/headStart/LiveJobs';
 import type { LanguageSpan } from '../core/languages/spans';
 import type { RecordingsRepo } from '../core/recordings/RecordingsRepo';
-import type { SpeakerSettings } from '../core/speakers/SpeakerSettings';
+import type { StoredSpeakerSettings } from '../speakers/storedSpeakerSettings';
 import type { ModelDownloads, ModelStore } from '../core/transcribe/ModelStore';
 
 export interface HeadStartsDeps {
@@ -15,7 +15,7 @@ export interface HeadStartsDeps {
   store: HeadStartStore;
   models: ModelStore;
   speakerModels: ModelDownloads;
-  speakerSettings: SpeakerSettings;
+  speakerSettings: StoredSpeakerSettings;
   // The languages of the recording in progress by time.
   languages(): readonly LanguageSpan[];
 }

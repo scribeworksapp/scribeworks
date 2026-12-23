@@ -1,7 +1,7 @@
 import type { LockCardNative } from '../../modules/lock-card';
 import type { HeadStartRules } from '../core/headStart/HeadStartRules';
 import type { HeadStartSettings } from '../core/headStart/HeadStartSettings';
-import type { LockedSyncSettings } from '../core/lockedSync/LockedSyncSettings';
+import type { StoredLockedSyncSettings } from '../lockedSync/storedLockedSyncSettings';
 import type { ModelStore } from '../core/transcribe/ModelStore';
 import type { PowerPolicy } from '../core/transcribe/PowerPolicy';
 import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
@@ -9,7 +9,7 @@ import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
 export interface HeadStartRulesDeps {
   lockCard: LockCardNative;
   settings: HeadStartSettings;
-  lockedSyncSettings: LockedSyncSettings;
+  lockedSyncSettings: StoredLockedSyncSettings;
   models: ModelStore;
   power: PowerPolicy;
   thermal: ThermalPolicy;

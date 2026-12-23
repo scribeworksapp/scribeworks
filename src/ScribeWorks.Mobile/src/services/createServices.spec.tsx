@@ -4,6 +4,7 @@ import { rowWithSpeakers } from '../core/recordings/speakerRows.fixture';
 import type { LocalRecording } from '../core/recordings/types';
 import { isHostedPipeline } from './pipeline';
 import { createServices } from './createServices';
+import { createLiveJobs } from './liveJobs';
 
 // What the fake engines saw: who was inside, and how many at once.
 const mockEngineLog: { events: string[]; inside: number; mostInside: number } = {
@@ -49,6 +50,12 @@ jest.mock('./transcriber', () => ({
       });
     },
   }),
+}));
+jest.mock('./liveJobs', () => ({
+  createLiveJobs: jest.fn(() => ({
+    findSpeakers: async () => null,
+    transcription: () => ({ advance: async () => ({}) }),
+  })),
 }));
 jest.mock('./decoder', () => ({
   createDecoder: () => require('../core/audio/fakeAudioDecoder').createFakeAudioDecoder(),
@@ -170,5 +177,37 @@ describe('createServices', () => {
     expect(mockEngineLog.events).not.toContain('transcribe:start');
     await pipeline.resume();
     expect((await services.repo.get(queued.id))?.stage).toBe('queued');
+  });
+
+  it('the live jobs share the turn with the transcriber, and their engine does not take it again', async () => {
+    const services = createServices();
+    const deps = jest.mocked(createLiveJobs).mock.calls.at(-1)?.[0];
+    if (!deps) throw new Error('createLiveJobs was not called');
+
+    const transcribing = services.transcriber.transcribe(
+      {} as never,
+      { onSegment: () => {}, onProgress: () => {}, signal: new AbortController().signal } as never,
+    );
+    const live = deps.turn.run('live', null, () => mockWork('live', 1));
+    await Promise.all([transcribing, live]);
+
+    expect(mockEngineLog.events).toContain('live:start');
+    expect(mockEngineLog.events).toContain('transcribe:start');
+    expect(mockEngineLog.mostInside).toBe(1);
+
+    const window = { index: 0, startMs: 0, endMs: MIN, chunks: (async function* () {})() };
+    const onDiarizer = deps.turn.run('live', null, () =>
+      deps.speakerEngine.diarizer.diarizeWindow(
+        window,
+        {} as never,
+        () => {},
+        new AbortController().signal,
+      ),
+    );
+    const outcome = await Promise.race([
+      onDiarizer.then(() => 'finished'),
+      new Promise((resolve) => setTimeout(() => resolve('locked up'), 500)),
+    ]);
+    expect(outcome).toBe('finished');
   });
 });
