@@ -61,7 +61,7 @@ something needs you, such as "Microphone not allowed" or "No speech model yet".
 | Speakers & voice | Find speakers on this phone, Speaker models, Voice profile |
 | Clean-up & summaries | Clean up new recordings, Default mode, Show first, AI on your server |
 | Recording | Permissions, Start from the lock screen, Buttons and shortcuts, Lock-screen card, Haptics |
-| Processing & upload | When to transcribe, While the phone is locked, Only while charging, Upload audio, Use mobile data, Keep audio on phone, What leaves this phone |
+| Processing & upload | When to transcribe, Start while recording, While the phone is locked, Only while charging, Upload audio, Use mobile data, Keep audio on phone, What leaves this phone |
 | Connections | Agents, Webhooks |
 | Account & server | Server, This phone, Sign this phone out, Role, Shared with you, Who can join (admins) |
 | About & help | Run setup again, Finish setting up, Guides, Send feedback, Version, Open-source licences, Speech model credits |
@@ -74,6 +74,8 @@ server's environment" and can't be changed there; see [people.md](people.md). AI
 summaries) connects a provider while the server has none, with an OpenRouter key or the address of your own model server
 and the switch "Only hosts that don't keep the text". Once a provider exists, changes are made on the web; see
 [ai-models.md](ai-models.md).
+
+**When to transcribe** and **Start while recording** sit together at the top of Processing & upload (Settings › Processing & upload, and the optional When it runs step of setup). **Start while recording** is off by default and says `Results are ready sooner after you stop.` with `Uses more battery while you record.` on Android or `Works while ScribeWorks is on the screen.` on iPhone. It is greyed out, with the reason, when the selected speech model is Whisper or the phone reports under 5 GB of memory. When it is on, **When to transcribe** reads `Starts while you record, finishes after you stop`. What it does is in [process-while-recording.md](process-while-recording.md).
 
 Where each row is in the code: `src/ScribeWorks.Mobile/src/settings/registry.ts`. The wizard is in
 `src/ScribeWorks.Mobile/src/setup/`, and its card rule is `src/ScribeWorks.Mobile/src/core/setup/cardItems.ts`.
