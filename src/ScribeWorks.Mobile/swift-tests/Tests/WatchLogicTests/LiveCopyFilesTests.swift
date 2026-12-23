@@ -6,6 +6,7 @@ import XCTest
 /// - testAHeaderLeftUnfinishedByAKillIsRepaired: `repairHeader`
 /// - testListLeavesOutTheOneBeingWritten: the `activeId` check
 /// - the recover tests: the order and the guards of `recoverSteps`
+/// - testAnM4aLeftAfterTheMove...: the four guards of `strayM4aIds`
 /// - testSweep...: the two cases of `sweep`; testAnUnreadableJson...: `metaOrFallback`
 /// - testRemoveDeletesTheCopyAndIgnoresUnknownAndUnsafeIds: `remove` and `isValidId`
 final class LiveCopyFilesTests: XCTestCase {
@@ -23,10 +24,12 @@ final class LiveCopyFilesTests: XCTestCase {
     try? FileManager.default.removeItem(at: folder)
   }
 
-  private func writeCopy(_ id: String, milliseconds: Int, extraBytes: Int = 0, header: Data? = nil) throws {
+  private func writeCopy(
+    _ id: String, milliseconds: Int, extraBytes: Int = 0, header: Data? = nil, in directory: URL? = nil
+  ) throws {
     var data = header ?? LiveCopyFiles.header(dataBytes: 0)
     data.append(Data(repeating: 1, count: milliseconds * LiveCopyFiles.bytesPerMs + extraBytes))
-    try data.write(to: LiveCopyFiles.wavURL(id, in: folder))
+    try data.write(to: LiveCopyFiles.wavURL(id, in: directory ?? folder))
   }
 
   private func le32(_ data: Data, at offset: Int) -> Int {
@@ -138,6 +141,32 @@ final class LiveCopyFilesTests: XCTestCase {
     let good = LiveCopyMeta(id: idA, startedAtMs: 42, utcOffsetMinutes: -60, startedFrom: "lockScreen")
     try LiveCopyFiles.writeMeta(good, in: folder)
     XCTAssertEqual(LiveCopyFiles.metaOrFallback(id: idA, in: folder, utcOffsetMinutes: 120), good)
+  }
+
+  func testAnM4aLeftAfterTheMoveIsFoundOnlyWhenAPendingStopNamesTheMovedWav() throws {
+    let recordings = folder.appendingPathComponent("recordings")
+    try FileManager.default.createDirectory(at: recordings, withIntermediateDirectories: true)
+    func touch(_ name: String) throws { try Data([1]).write(to: recordings.appendingPathComponent(name)) }
+    func ref(_ id: String, _ ext: String) -> PendingRef { PendingRef(id: id, fileUri: "file:///d/recordings/\(id).\(ext)") }
+    let live = folder.appendingPathComponent("live")
+    try FileManager.default.createDirectory(at: live, withIntermediateDirectories: true)
+
+    // idA: killed after the move, before the m4a was deleted.
+    try touch("\(idA).wav")
+    try touch("\(idA).m4a")
+    // idB: a good m4a, its pending stop names the m4a.
+    try touch("\(idB).m4a")
+    // idC: pending stop names the wav but the move has not happened (the copy is still in live).
+    try touch("\(idC).wav")
+    try touch("\(idC).m4a")
+    try writeCopy(idC, milliseconds: 100, in: live)
+
+    let stray = LiveCopyFiles.strayM4aIds(
+      pending: [ref(idA, "wav"), ref(idB, "m4a"), ref(idC, "wav")], live: live, recordings: recordings)
+
+    XCTAssertEqual(stray, [idA])
+    XCTAssertEqual(
+      LiveCopyFiles.strayM4aIds(pending: [], live: live, recordings: recordings), [], "no pending stop, no clean-up")
   }
 
   func testTheMetaRoundTrips() throws {

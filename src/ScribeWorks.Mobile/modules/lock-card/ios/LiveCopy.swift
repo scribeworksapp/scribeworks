@@ -111,6 +111,7 @@ final class LiveCopyHost {
 
   func copies() -> [[String: Any]] {
     let active = currentCopy?.id
+    LiveCopyRecovery.finishCleanUp(store: PendingStops.shared)
     LiveCopyFiles.sweep(in: LiveCopyStore.liveFolder, excluding: active)
     return LiveCopyFiles.list(in: LiveCopyStore.liveFolder, excluding: active).map {
       ["id": $0.id, "durationMs": $0.durationMs]
@@ -131,11 +132,23 @@ final class LiveCopyHost {
 /// Turns a leftover copy into an ordinary pending stop whose file is `<documents>/recordings/<id>.wav`. The order of
 /// the steps is `LiveCopyFiles.recoverSteps`.
 enum LiveCopyRecovery {
+  /// A kill after the move and before the m4a was deleted leaves the m4a for good, because the copy is no longer listed.
+  /// Finishes that, and only that.
+  static func finishCleanUp(
+    store: PendingStops, live: URL = LiveCopyStore.liveFolder, recordings: URL = LiveCopyStore.recordingsFolder
+  ) {
+    guard let pending = try? store.list().map({ PendingRef(id: $0.id, fileUri: $0.fileUri) }) else { return }
+    for id in LiveCopyFiles.strayM4aIds(pending: pending, live: live, recordings: recordings) {
+      try? FileManager.default.removeItem(at: recordings.appendingPathComponent("\(id).m4a"))
+    }
+  }
+
   static func recover(
     id: String, store: PendingStops, live: URL = LiveCopyStore.liveFolder,
     recordings: URL = LiveCopyStore.recordingsFolder
   ) throws {
     guard LiveCopyFiles.isValidId(id) else { return }
+    finishCleanUp(store: store, live: live, recordings: recordings)
     let manager = FileManager.default
     let liveWav = LiveCopyFiles.wavURL(id, in: live)
     let target = recordings.appendingPathComponent("\(id).wav")

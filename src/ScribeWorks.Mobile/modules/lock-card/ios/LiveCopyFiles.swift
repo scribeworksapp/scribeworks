@@ -162,6 +162,21 @@ enum LiveCopyFiles {
     return removed
   }
 
+  /// Ids whose killed recording's m4a is still in the recordings folder after the copy was moved: a pending stop names
+  /// the moved `<id>.wav`, that file is there, and the copy is no longer in the live folder. Only then the m4a is junk;
+  /// a pending stop that names the m4a, or a copy still waiting to be moved, leaves it alone.
+  static func strayM4aIds(pending: [PendingRef], live: URL, recordings: URL) -> [String] {
+    let manager = FileManager.default
+    return pending.compactMap { ref -> String? in
+      guard isValidId(ref.id), ref.fileUri.hasSuffix("/\(ref.id).wav"),
+        manager.fileExists(atPath: recordings.appendingPathComponent("\(ref.id).wav").path),
+        !manager.fileExists(atPath: wavURL(ref.id, in: live).path),
+        manager.fileExists(atPath: recordings.appendingPathComponent("\(ref.id).m4a").path)
+      else { return nil }
+      return ref.id
+    }
+  }
+
   /// The json, or when it is missing or unreadable what can be told from the copy itself: it was created when the
   /// recording started, and no recording was started from the lock screen then. Nil when the copy isn't there.
   static func metaOrFallback(id: String, in folder: URL, utcOffsetMinutes: Int) -> LiveCopyMeta? {
