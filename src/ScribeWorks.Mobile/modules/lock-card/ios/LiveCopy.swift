@@ -68,6 +68,7 @@ final class LiveCopyHost {
   let sink = LiveCopySink()
   private let lock = NSLock()
   private var current: LiveCopy?
+  private var hold = LiveCopyStopHold()
 
   /// Never throws and never waits: the copy opens the microphone on its own queue. Nil when the switch is off.
   func begin(
@@ -101,19 +102,31 @@ final class LiveCopyHost {
     currentCopy?.liveAudio
   }
 
-  /// True from Stop's first call until the copy's end is known (at most a few seconds): the pending stop is on disk
-  /// but `drifted` is not told yet, so JS must not see it. Never for good: the hold ends by itself, and a new process
-  /// has none.
+  /// From before the stop is written until the events about it were sent (the recorder lifts it on every way out of
+  /// Stop): `pendingStops()` leaves the id out, so JS sees the copy's end before it sees the stop.
+  func holdStop(id: String) {
+    lock.lock()
+    hold.hold(id)
+    lock.unlock()
+  }
+
+  func liftStop(id: String) {
+    lock.lock()
+    hold.lift(id)
+    lock.unlock()
+  }
+
   func holdsBack(id: String) -> Bool {
-    guard let copy = currentCopy, copy.id == id else { return false }
-    return copy.holdsBack(at: ProcessInfo.processInfo.systemUptime)
+    lock.lock()
+    defer { lock.unlock() }
+    return hold.holds(id)
   }
 
   func copies() -> [[String: Any]] {
-    let active = currentCopy?.id
     LiveCopyRecovery.finishCleanUp(store: PendingStops.shared)
-    LiveCopyFiles.sweep(in: LiveCopyStore.liveFolder, excluding: active)
-    return LiveCopyFiles.list(in: LiveCopyStore.liveFolder, excluding: active).map {
+    // The active id is read again at each delete: a recording that starts in the meantime keeps its files.
+    LiveCopyFiles.sweep(in: LiveCopyStore.liveFolder, excludingActive: { self.currentCopy?.id })
+    return LiveCopyFiles.list(in: LiveCopyStore.liveFolder, excluding: currentCopy?.id).map {
       ["id": $0.id, "durationMs": $0.durationMs]
     }
   }
@@ -194,14 +207,28 @@ enum LiveCopyRecovery {
   }
 }
 
+/// What a queue's callbacks get as their user data: the copy and the number of that queue. Retained by the copy for as
+/// long as the queue exists.
+private final class QueueTag {
+  let copy: LiveCopy
+  let number: Int
+
+  init(copy: LiveCopy, number: Int) {
+    self.copy = copy
+    self.number = number
+  }
+}
+
 private let liveCopyInputCallback: AudioQueueInputCallback = { userData, queue, buffer, _, _, _ in
   guard let userData else { return }
-  Unmanaged<LiveCopy>.fromOpaque(userData).takeUnretainedValue().handleBuffer(queue: queue, buffer: buffer)
+  let tag = Unmanaged<QueueTag>.fromOpaque(userData).takeUnretainedValue()
+  tag.copy.handleBuffer(number: tag.number, queue: queue, buffer: buffer)
 }
 
 private let liveCopyRunningListener: AudioQueuePropertyListenerProc = { userData, queue, _ in
   guard let userData else { return }
-  Unmanaged<LiveCopy>.fromOpaque(userData).takeUnretainedValue().runningChanged(queue: queue)
+  let tag = Unmanaged<QueueTag>.fromOpaque(userData).takeUnretainedValue()
+  tag.copy.runningChanged(number: tag.number, queue: queue)
 }
 
 /// The main recorder's level, read behind a small lock that Stop closes first: after that the meters of a recorder that
@@ -264,9 +291,12 @@ final class LiveCopy {
   private var settleClosed = false
   private var settleFileMs: Int?
   private var settleSealed = false
+  private var policy = LiveCopyQueuePolicy()
+  private var resetObserver: NSObjectProtocol?
 
   // Only on `control`.
   private var queue: AudioQueueRef?
+  private var queueTag: Unmanaged<QueueTag>?
 
   // Only on `writer`.
   private var clock = LiveCopyClock()
@@ -282,6 +312,23 @@ final class LiveCopy {
     self.sink = sink
     self.level = MainLevelGate(read: mainLevel)
     clock.segmentBegan(runningAt: recordRunningAt)
+    // The media services were reset: the queue is gone with them and the copy ends, once. The main recorder is left as
+    // it is on main.
+    resetObserver = NotificationCenter.default.addObserver(
+      forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: nil
+    ) { [weak self] _ in self?.finishEarly(.failed) }
+  }
+
+  deinit {
+    removeResetObserver()
+  }
+
+  private func removeResetObserver() {
+    stateLock.lock()
+    let token = resetObserver
+    resetObserver = nil
+    stateLock.unlock()
+    if let token { NotificationCenter.default.removeObserver(token) }
   }
 
   private var wavURL: URL { LiveCopyFiles.wavURL(id, in: folder) }
@@ -298,12 +345,6 @@ final class LiveCopy {
     return [
       "id": id, "uri": wavURL.absoluteString, "dataOffset": LiveCopyFiles.dataOffset, "readyMs": publishedReadyMs
     ]
-  }
-
-  func holdsBack(at now: TimeInterval) -> Bool {
-    stateLock.lock()
-    defer { stateLock.unlock() }
-    return flow.holdsBack(at: now)
   }
 
   private var isStopped: Bool {
@@ -378,16 +419,22 @@ final class LiveCopy {
     stateLock.unlock()
   }
 
+  /// On `control`. The new queue has the next number.
   private func makeQueue() -> AudioQueueRef? {
     var format = AudioStreamBasicDescription(
       mSampleRate: 16_000, mFormatID: kAudioFormatLinearPCM,
       mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked, mBytesPerPacket: 2,
       mFramesPerPacket: 1, mBytesPerFrame: 2, mChannelsPerFrame: 1, mBitsPerChannel: 16, mReserved: 0)
-    let userData = Unmanaged.passUnretained(self).toOpaque()
+    stateLock.lock()
+    let number = policy.newQueue()
+    stateLock.unlock()
+    let tag = Unmanaged.passRetained(QueueTag(copy: self, number: number))
+    let userData = tag.toOpaque()
     var created: AudioQueueRef?
     var status = AudioQueueNewInput(&format, liveCopyInputCallback, userData, nil, nil, 0, &created)
     guard status == noErr, let newQueue = created else {
       os_log("live copy: new input %d", log: liveCopyLog, type: .error, status)
+      tag.release()
       return nil
     }
     for _ in 0..<Self.bufferCount {
@@ -396,12 +443,14 @@ final class LiveCopy {
       guard status == noErr, let buffer = allocated else {
         os_log("live copy: allocate %d", log: liveCopyLog, type: .error, status)
         AudioQueueDispose(newQueue, true)
+        tag.release()
         return nil
       }
       status = AudioQueueEnqueueBuffer(newQueue, buffer, 0, nil)
       guard status == noErr else {
         os_log("live copy: enqueue %d", log: liveCopyLog, type: .error, status)
         AudioQueueDispose(newQueue, true)
+        tag.release()
         return nil
       }
     }
@@ -409,39 +458,67 @@ final class LiveCopy {
     guard status == noErr else {
       os_log("live copy: listener %d", log: liveCopyLog, type: .error, status)
       AudioQueueDispose(newQueue, true)
+      tag.release()
       return nil
     }
+    queueTag = tag
     return newQueue
   }
 
-  /// On `control`.
+  /// On `control`. The queue is retired first, so the buffers that our own stop hands back start nothing.
   private func disposeQueue() {
     guard let old = queue else { return }
     queue = nil
+    stateLock.lock()
+    policy.retire()
+    stateLock.unlock()
     var status = AudioQueueStop(old, true)
     if status != noErr { os_log("live copy: stop %d", log: liveCopyLog, type: .error, status) }
     status = AudioQueueDispose(old, true)
     if status != noErr { os_log("live copy: dispose %d", log: liveCopyLog, type: .error, status) }
+    queueTag?.release()
+    queueTag = nil
   }
 
   // MARK: - Buffers (AudioQueue's thread)
 
-  fileprivate func handleBuffer(queue: AudioQueueRef, buffer: AudioQueueBufferRef) {
+  fileprivate func handleBuffer(number: Int, queue: AudioQueueRef, buffer: AudioQueueBufferRef) {
     let arrivedAt = ProcessInfo.processInfo.systemUptime
     let byteCount = Int(buffer.pointee.mAudioDataByteSize)
     let data = byteCount > 0 ? Data(bytes: buffer.pointee.mAudioData, count: byteCount) : Data()
     stateLock.lock()
-    let keep = !paused && !ended
-    let idle = paused || stopped || ended
+    let current = policy.isCurrent(number)
+    let isPaused = paused
+    let closing = stopped || ended
     stateLock.unlock()
+    // A buffer from a queue that was retired (our own stop, or an older queue) is not taken again and not written.
+    guard current else { return }
     let status = AudioQueueEnqueueBuffer(queue, buffer, 0, nil)
-    if status != noErr, !idle {
-      // The system stopped the queue under us: the one restart, not the end.
-      os_log("live copy: re-enqueue %d", log: liveCopyLog, type: .error, status)
-      control.async { self.restartQueue(lost: queue, requireStopped: false) }
+    stateLock.lock()
+    var action = LiveCopyQueuePolicy.Action.ignore
+    if status == noErr {
+      policy.healthy(queue: number)
+    } else {
+      action = policy.trouble(queue: number, paused: isPaused, closing: closing, rememberWhenPaused: true)
     }
-    guard keep, !data.isEmpty else { return }
+    stateLock.unlock()
+    if status != noErr { os_log("live copy: re-enqueue %d", log: liveCopyLog, type: .error, status) }
+    perform(action, queue: number)
+    guard !isPaused, !closing, !data.isEmpty else { return }
     writer.async { self.write(data, arrivedAt: arrivedAt) }
+  }
+
+  /// Both ways a queue gets into trouble end up here: wait 300 ms (a call or a route change gets its pause first), one
+  /// restart waiting at a time, and the copy ends as `failed` when the one restart did not help.
+  private func perform(_ action: LiveCopyQueuePolicy.Action, queue number: Int) {
+    switch action {
+    case .ignore:
+      break
+    case .restartAfterDelay:
+      control.asyncAfter(deadline: .now() + Self.restartDelay) { self.restartDue(queue: number) }
+    case .end:
+      finishEarly(.failed)
+    }
   }
 
   /// On `writer`.
@@ -512,16 +589,17 @@ final class LiveCopy {
 
   // MARK: - The queue stops by itself
 
-  fileprivate func runningChanged(queue changed: AudioQueueRef) {
-    guard Self.isRunning(changed) == false else { return }
+  fileprivate func runningChanged(number: Int, queue changed: AudioQueueRef) {
     stateLock.lock()
-    let skip = stopped || ended || paused
+    let current = policy.isCurrent(number) && !stopped && !ended
+    let isPaused = paused
     stateLock.unlock()
-    guard !skip else { return }
-    // A call or Siri stops the queue a moment before the recorder's own pause reaches the copy: wait for it.
-    control.asyncAfter(deadline: .now() + Self.restartDelay) {
-      self.restartQueue(lost: changed, requireStopped: true)
-    }
+    guard current, Self.isRunning(changed) == false else { return }
+    stateLock.lock()
+    let action = policy.trouble(
+      queue: number, paused: isPaused, closing: stopped || ended, rememberWhenPaused: false)
+    stateLock.unlock()
+    perform(action, queue: number)
   }
 
   private static func isRunning(_ target: AudioQueueRef) -> Bool? {
@@ -531,11 +609,16 @@ final class LiveCopy {
     return running != 0
   }
 
-  /// A route change or a call stopped the queue: one new try, the gap filled with zeros. Does nothing when the copy is
-  /// paused or stopped by then.
-  private func restartQueue(lost: AudioQueueRef, requireStopped: Bool) {
-    guard !isStopped, !isPaused, let current = queue, current == lost else { return }
-    if requireStopped, Self.isRunning(current) == true { return }
+  /// On `control`, 300 ms after the trouble.
+  private func restartDue(queue number: Int) {
+    stateLock.lock()
+    let go = policy.restartDue(queue: number, paused: paused, closing: stopped || ended)
+    stateLock.unlock()
+    if go { rebuildQueue() }
+  }
+
+  /// On `control`. A new queue in place of the old one; the gap is filled with zeros at its first sample.
+  private func rebuildQueue() {
     disposeQueue()
     writer.async { self.clock.realign() }
     guard let replacement = makeQueue() else {
@@ -566,8 +649,11 @@ final class LiveCopy {
       guard let current = self.queue else { return }
       let status = AudioQueuePause(current)
       if status != noErr {
+        // The system may have stopped the queue already (a call): remember it, and resume makes a new one.
         os_log("live copy: pause %d", log: liveCopyLog, type: .error, status)
-        self.finishEarly(.failed)
+        self.stateLock.lock()
+        self.policy.markBroken()
+        self.stateLock.unlock()
       }
     }
   }
@@ -580,13 +666,30 @@ final class LiveCopy {
     guard live else { return }
     writer.async { self.clock.segmentBegan(runningAt: recordRunningAt) }
     control.async {
-      guard let current = self.queue, !self.isStopped else { return }
-      let status = AudioQueueStart(current, nil)
-      if status != noErr {
-        os_log("live copy: resume %d", log: liveCopyLog, type: .error, status)
-        self.restartQueue(lost: current, requireStopped: false)
+      guard !self.isStopped else { return }
+      var next = self.resumeNeeds()
+      if next == .keep, let current = self.queue {
+        let status = AudioQueueStart(current, nil)
+        if status != noErr {
+          os_log("live copy: resume %d", log: liveCopyLog, type: .error, status)
+          self.stateLock.lock()
+          self.policy.markBroken()
+          self.stateLock.unlock()
+          next = self.resumeNeeds()
+        }
+      }
+      switch next {
+      case .keep: break
+      case .rebuild: self.rebuildQueue()
+      case .end: self.finishEarly(.failed)
       }
     }
+  }
+
+  private func resumeNeeds() -> LiveCopyQueuePolicy.ResumeAction {
+    stateLock.lock()
+    defer { stateLock.unlock() }
+    return policy.resumeNeeds()
   }
 
   /// Stop, first call: before the main recorder stops. Returns at once. Stops the queue now, so what comes between here
@@ -599,6 +702,7 @@ final class LiveCopy {
     if first { stopped = true }
     stateLock.unlock()
     guard first else { return }
+    removeResetObserver()
     control.async { self.disposeQueue() }
   }
 
@@ -643,13 +747,21 @@ final class LiveCopy {
     return .drifted
   }
 
-  /// Returns at once; the copy is gone from the folder before this returns, so it is out of the list before idle.
+  /// Stops the queue, waiting at most 500 ms as Stop does, and deletes the files: the copy is out of the list before the
+  /// recorder reports idle. Called before the main recorder stops.
   func discard() {
     level.close()
     stateLock.lock()
     stopped = true
     stateLock.unlock()
-    control.async { self.disposeQueue() }
+    removeResetObserver()
+    let group = DispatchGroup()
+    group.enter()
+    control.async {
+      self.disposeQueue()
+      group.leave()
+    }
+    _ = group.wait(timeout: .now() + .milliseconds(LiveCopyStopFlow.deadlineMs))
     discardFiles()
   }
 
@@ -662,6 +774,7 @@ final class LiveCopy {
     if !already { ended = true }
     stateLock.unlock()
     guard !already else { return }
+    removeResetObserver()
     control.async { self.disposeQueue() }
     discardFiles()
     sink.send("onLiveAudioEnded", ["id": id, "reason": reason.rawValue])

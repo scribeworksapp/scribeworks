@@ -43,6 +43,8 @@ struct LiveCopyClock {
   mutating func pause(at: TimeInterval) {
     guard let start = stretchStart else { return }
     recordedBeforeMs += max(0, Int(((at - start) * 1000).rounded()))
+    // Samples still to be dropped are samples the copy is ahead by: the next gap is measured from there.
+    lastEndMs += Double(dropRemaining) / Double(Self.samplesPerMs)
     stretchStart = nil
     awaitingFirst = false
     dropRemaining = 0
@@ -161,9 +163,6 @@ struct LiveCopyStopFlow {
 
   /// The wait for closing the file and reading the m4a's length, together.
   static let deadlineMs = 500
-  /// How long `pendingStops` leaves the id out when `settle` never comes (a failed write).
-  static let holdSeconds = 2.0
-
   private(set) var haltedAt: TimeInterval?
   private(set) var outcome: Outcome?
 
@@ -172,12 +171,6 @@ struct LiveCopyStopFlow {
     guard haltedAt == nil else { return false }
     haltedAt = at
     return true
-  }
-
-  /// Between `halt` and the answer, for at most `holdSeconds`. A new process starts with a flow that holds nothing.
-  func holdsBack(at now: TimeInterval) -> Bool {
-    guard let halted = haltedAt, outcome == nil else { return false }
-    return now - halted < Self.holdSeconds
   }
 
   /// `closedInTime`: the file was closed within the deadline. `fileMs`: the m4a's own length, nil when it was not read
@@ -194,5 +187,115 @@ struct LiveCopyStopFlow {
     }
     outcome = answer
     return answer
+  }
+}
+
+/// The pending stops that `pendingStops()` leaves out: from before the stop is written until the events about it were
+/// sent. No time limit, because the caller lifts it on every way out.
+struct LiveCopyStopHold {
+  private var ids = Set<String>()
+
+  mutating func hold(_ id: String) {
+    ids.insert(id)
+  }
+
+  mutating func lift(_ id: String) {
+    ids.remove(id)
+  }
+
+  func holds(_ id: String) -> Bool {
+    ids.contains(id)
+  }
+}
+
+/// Which queue of the copy is current, and whether and when to make a new one. The queues are numbered and compared by
+/// number: the address of a disposed queue can come back for the next one. Held under the copy's small lock, so
+/// everything here is a decision and nothing waits.
+///
+/// - `retire` before the copy stops a queue itself, so the buffers that stop hands back start nothing.
+/// - One restart waits at a time. One restart per trouble: a restart whose queue has not handed one good buffer back
+///   before the next trouble ends the copy (`healthy` resets the count).
+/// - A queue that broke while paused is remembered, and `resumeNeeds` says to make a new one then.
+struct LiveCopyQueuePolicy {
+  static let maxRestarts = 1
+
+  enum Action: Equatable {
+    case ignore
+    case restartAfterDelay
+    case end
+  }
+
+  enum ResumeAction: Equatable {
+    case keep
+    case rebuild
+    case end
+  }
+
+  private(set) var number = 0
+  private var active = false
+  private(set) var broken = false
+  private(set) var waiting = false
+  private(set) var restartsUsed = 0
+
+  func isCurrent(_ queue: Int) -> Bool {
+    active && queue == number
+  }
+
+  mutating func newQueue() -> Int {
+    number += 1
+    active = true
+    broken = false
+    waiting = false
+    return number
+  }
+
+  mutating func retire() {
+    active = false
+    waiting = false
+  }
+
+  /// The queue handed back a buffer and took it again: it works.
+  mutating func healthy(queue: Int) {
+    guard isCurrent(queue) else { return }
+    restartsUsed = 0
+    broken = false
+  }
+
+  mutating func markBroken() {
+    broken = true
+  }
+
+  /// The queue stopped by itself or refused a buffer. `closing`: the copy is being stopped. While paused the trouble
+  /// starts nothing; `rememberWhenPaused` says whether it is a sign that the queue is broken (a refused buffer) or not
+  /// (pausing makes a queue report that it is not running).
+  mutating func trouble(queue: Int, paused: Bool, closing: Bool, rememberWhenPaused: Bool) -> Action {
+    guard isCurrent(queue), !closing else { return .ignore }
+    if paused {
+      if rememberWhenPaused { broken = true }
+      return .ignore
+    }
+    guard !waiting else { return .ignore }
+    guard restartsUsed < Self.maxRestarts else { return .end }
+    waiting = true
+    return .restartAfterDelay
+  }
+
+  /// The 300 ms are over. True: make a new queue now.
+  mutating func restartDue(queue: Int, paused: Bool, closing: Bool) -> Bool {
+    waiting = false
+    guard isCurrent(queue), !closing else { return false }
+    if paused {
+      broken = true
+      return false
+    }
+    restartsUsed += 1
+    return true
+  }
+
+  mutating func resumeNeeds() -> ResumeAction {
+    guard broken else { return .keep }
+    guard restartsUsed < Self.maxRestarts else { return .end }
+    restartsUsed += 1
+    return .rebuild
   }
 }

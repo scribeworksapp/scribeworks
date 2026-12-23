@@ -136,7 +136,7 @@ enum LiveCopyFiles {
   /// What a kill leaves behind in the live folder, apart from the copy being written: a json with no copy (a kill after
   /// the move), a copy too short to have a header. Removed, and their ids returned.
   @discardableResult
-  static func sweep(in folder: URL, excluding activeId: String?) -> [String] {
+  static func sweep(in folder: URL, excludingActive activeId: () -> String?) -> [String] {
     let manager = FileManager.default
     guard let names = try? manager.contentsOfDirectory(atPath: folder.path) else { return [] }
     var removed = [String]()
@@ -144,12 +144,12 @@ enum LiveCopyFiles {
       let id: String
       if name.hasSuffix(".json") {
         id = String(name.dropLast(5))
-        guard isValidId(id), id != activeId, !manager.fileExists(atPath: wavURL(id, in: folder).path) else {
+        guard isValidId(id), id != activeId(), !manager.fileExists(atPath: wavURL(id, in: folder).path) else {
           continue
         }
       } else if name.hasSuffix(".wav") {
         id = String(name.dropLast(4))
-        guard isValidId(id), id != activeId,
+        guard isValidId(id), id != activeId(),
           let attributes = try? manager.attributesOfItem(atPath: folder.appendingPathComponent(name).path),
           let size = (attributes[.size] as? NSNumber)?.intValue, size < dataOffset
         else { continue }

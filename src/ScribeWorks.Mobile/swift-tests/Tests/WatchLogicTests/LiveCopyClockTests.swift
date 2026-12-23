@@ -15,7 +15,8 @@ import XCTest
 /// - testReadyMsOnlyGrowsInStepsOf30Seconds: `readyMs` and `newReadyMs`
 /// - testDriftIsMoreThan500Ms: the limit
 /// - the loudness tests: the `inARow` counter and the thresholds of `closeWindow`
-/// - the stop flow tests: `halt`, `holdsBack`, `settle`
+/// - the stop flow tests: `halt`, `settle`; the hold tests: `LiveCopyStopHold`; the policy tests: `LiveCopyQueuePolicy`
+///   (the `isCurrent` number, `retire` before our own stop, `waiting`, `restartsUsed`, `broken`)
 final class LiveCopyClockTests: XCTestCase {
   private let bufferSamples = 1_600
 
@@ -169,6 +170,23 @@ final class LiveCopyClockTests: XCTestCase {
     XCTAssertEqual(clock.durationMs, 600)
   }
 
+  func testAPauseWhileSamplesAreStillToBeDroppedIsMeasuredFromWhereTheCopyIs() {
+    var clock = LiveCopyClock()
+    clock.segmentBegan(runningAt: 0)
+    _ = clock.place(sampleCount: 16_000, firstSampleAt: 0)
+    clock.pause(at: 1.0)
+    clock.segmentBegan(runningAt: 10)
+    // A stale buffer taken 50 ms before the recorder ran again: 800 samples to drop, 400 of them in this buffer.
+    XCTAssertEqual(
+      clock.place(sampleCount: 400, firstSampleAt: 9.95), LiveCopyClock.Placement(zeros: 0, skip: 400))
+    clock.pause(at: 10.0)
+    clock.segmentBegan(runningAt: 20)
+    // The copy never moved from 1000 ms, which is where the main recording is: nothing to fill.
+    XCTAssertEqual(
+      clock.place(sampleCount: bufferSamples, firstSampleAt: 20), LiveCopyClock.Placement(zeros: 0, skip: 0))
+    XCTAssertEqual(clock.durationMs, 1_100)
+  }
+
   func testReadyMsOnlyGrowsInStepsOf30Seconds() {
     var clock = LiveCopyClock()
     clock.segmentBegan(runningAt: 0)
@@ -310,25 +328,141 @@ final class LiveCopyClockTests: XCTestCase {
     XCTAssertEqual(flow.settle(hadCopy: false, closedInTime: false, copyMs: 0, fileMs: nil), .none)
   }
 
-  func testThePendingStopIsHeldBackOnlyBetweenHaltAndTheAnswerAndNeverForGood() {
-    var flow = LiveCopyStopFlow()
-    XCTAssertFalse(flow.holdsBack(at: 5), "before Stop")
-    _ = flow.halt(at: 10)
-    XCTAssertTrue(flow.holdsBack(at: 10.4))
-    XCTAssertTrue(flow.holdsBack(at: 11.9))
-    XCTAssertFalse(flow.holdsBack(at: 12.0), "a write that failed, so no answer ever comes")
-    var answered = LiveCopyStopFlow()
-    _ = answered.halt(at: 10)
-    _ = answered.settle(hadCopy: true, closedInTime: true, copyMs: 1, fileMs: 1)
-    XCTAssertFalse(answered.holdsBack(at: 10.1))
+  func testAKillAfterHaltLeavesANewProcessWithNoAnswerAndNoHold() {
+    var killedAfterHalt = LiveCopyStopFlow()
+    XCTAssertTrue(killedAfterHalt.halt(at: 10))
+    // The process dies here; the next one starts a flow and a hold of its own.
+    XCTAssertNil(LiveCopyStopFlow().outcome)
+    XCTAssertFalse(LiveCopyStopHold().holds("a"))
   }
 
-  func testAKillAtAnyStepLeavesANewProcessWithNothingHeldBack() {
-    var killedAfterHalt = LiveCopyStopFlow()
-    _ = killedAfterHalt.halt(at: 10)
-    XCTAssertTrue(killedAfterHalt.holdsBack(at: 10.1))
-    // The process dies here; the next one starts a flow of its own.
-    XCTAssertFalse(LiveCopyStopFlow().holdsBack(at: 10.1))
-    XCTAssertNil(LiveCopyStopFlow().outcome)
+  // MARK: - The hold on the pending stop
+
+  func testAStopIsHeldUntilItIsLiftedAndOnlyThatOne() {
+    var hold = LiveCopyStopHold()
+    XCTAssertFalse(hold.holds("a"), "before Stop")
+    hold.hold("a")
+    XCTAssertTrue(hold.holds("a"))
+    XCTAssertFalse(hold.holds("b"))
+    hold.lift("a")
+    XCTAssertFalse(hold.holds("a"))
+  }
+
+  func testLiftingNothingChangesNothingAndASecondStopHoldsAgain() {
+    var hold = LiveCopyStopHold()
+    hold.lift("a")
+    hold.hold("a")
+    hold.lift("a")
+    hold.lift("a")
+    XCTAssertFalse(hold.holds("a"), "the write failed and Stop lifted it")
+    hold.hold("a")
+    XCTAssertTrue(hold.holds("a"), "the second Stop")
+  }
+
+  func testAHoldHasNoTimeLimit() {
+    // The old rule let go 2 s after halt, in the middle of a long write. There is no clock in the hold at all.
+    var hold = LiveCopyStopHold()
+    hold.hold("a")
+    XCTAssertTrue(hold.holds("a"))
+    XCTAssertTrue(hold.holds("a"))
+  }
+
+  // MARK: - Which queue, and when to make a new one
+
+  func testABufferFromAnOlderQueueIsIgnoredEvenWithTheSameAddress() {
+    var policy = LiveCopyQueuePolicy()
+    let first = policy.newQueue()
+    policy.retire()
+    let second = policy.newQueue()
+    XCTAssertNotEqual(first, second)
+    XCTAssertTrue(policy.isCurrent(second))
+    XCTAssertFalse(policy.isCurrent(first))
+    XCTAssertEqual(
+      policy.trouble(queue: first, paused: false, closing: false, rememberWhenPaused: true), .ignore)
+    XCTAssertFalse(policy.waiting)
+  }
+
+  func testBuffersHandedBackByOurOwnStopStartNothing() {
+    var policy = LiveCopyQueuePolicy()
+    let queue = policy.newQueue()
+    policy.retire()
+    XCTAssertEqual(
+      policy.trouble(queue: queue, paused: false, closing: false, rememberWhenPaused: true), .ignore)
+    XCTAssertFalse(policy.waiting)
+    var closing = LiveCopyQueuePolicy()
+    let live = closing.newQueue()
+    XCTAssertEqual(closing.trouble(queue: live, paused: false, closing: true, rememberWhenPaused: true), .ignore)
+  }
+
+  func testOneRestartWaitsAtATimeAndItIsDueOnce() {
+    var policy = LiveCopyQueuePolicy()
+    let queue = policy.newQueue()
+    XCTAssertEqual(
+      policy.trouble(queue: queue, paused: false, closing: false, rememberWhenPaused: true), .restartAfterDelay)
+    XCTAssertEqual(
+      policy.trouble(queue: queue, paused: false, closing: false, rememberWhenPaused: false), .ignore,
+      "a refused buffer and a stop together post one restart")
+    XCTAssertTrue(policy.restartDue(queue: queue, paused: false, closing: false))
+    XCTAssertEqual(policy.restartsUsed, 1)
+  }
+
+  func testOneRestartInTotalUntilTheNewQueueHandsBackAGoodBuffer() {
+    var policy = LiveCopyQueuePolicy()
+    var queue = policy.newQueue()
+    XCTAssertEqual(
+      policy.trouble(queue: queue, paused: false, closing: false, rememberWhenPaused: true), .restartAfterDelay)
+    XCTAssertTrue(policy.restartDue(queue: queue, paused: false, closing: false))
+    policy.retire()
+    queue = policy.newQueue()
+    XCTAssertEqual(
+      policy.trouble(queue: queue, paused: false, closing: false, rememberWhenPaused: true), .end,
+      "the new queue's first buffer is refused: the copy ends as failed, no storm")
+    policy.healthy(queue: queue)
+    XCTAssertEqual(
+      policy.trouble(queue: queue, paused: false, closing: false, rememberWhenPaused: true), .restartAfterDelay,
+      "a queue that worked gets its restart again")
+  }
+
+  func testAQueueThatBrokeWhilePausedIsRememberedAndResumeMakesANewOne() {
+    var policy = LiveCopyQueuePolicy()
+    let queue = policy.newQueue()
+    XCTAssertEqual(
+      policy.trouble(queue: queue, paused: true, closing: false, rememberWhenPaused: false), .ignore)
+    XCTAssertFalse(policy.broken, "pausing makes a queue report that it is not running")
+    XCTAssertEqual(policy.resumeNeeds(), .keep)
+    XCTAssertEqual(
+      policy.trouble(queue: queue, paused: true, closing: false, rememberWhenPaused: true), .ignore)
+    XCTAssertTrue(policy.broken, "a refused buffer is a sign")
+    XCTAssertEqual(policy.resumeNeeds(), .rebuild)
+    policy.retire()
+    let next = policy.newQueue()
+    XCTAssertFalse(policy.broken)
+    policy.markBroken()
+    XCTAssertEqual(policy.resumeNeeds(), .end, "the one restart is used until a good buffer")
+    policy.healthy(queue: next)
+    XCTAssertFalse(policy.broken)
+    XCTAssertEqual(policy.resumeNeeds(), .keep)
+  }
+
+  func testARestartThatIsDueWhilePausedOrClosingMakesNothingAndPausedRemembersIt() {
+    var paused = LiveCopyQueuePolicy()
+    let queue = paused.newQueue()
+    _ = paused.trouble(queue: queue, paused: false, closing: false, rememberWhenPaused: true)
+    XCTAssertFalse(paused.restartDue(queue: queue, paused: true, closing: false))
+    XCTAssertTrue(paused.broken)
+    XCTAssertFalse(paused.waiting)
+    XCTAssertEqual(paused.restartsUsed, 0)
+
+    var closing = LiveCopyQueuePolicy()
+    let other = closing.newQueue()
+    _ = closing.trouble(queue: other, paused: false, closing: false, rememberWhenPaused: true)
+    XCTAssertFalse(closing.restartDue(queue: other, paused: false, closing: true))
+
+    var replaced = LiveCopyQueuePolicy()
+    let old = replaced.newQueue()
+    _ = replaced.trouble(queue: old, paused: false, closing: false, rememberWhenPaused: true)
+    replaced.retire()
+    _ = replaced.newQueue()
+    XCTAssertFalse(replaced.restartDue(queue: old, paused: false, closing: false), "the queue it was for is gone")
   }
 }

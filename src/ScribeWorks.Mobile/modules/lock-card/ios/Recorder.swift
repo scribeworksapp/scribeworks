@@ -227,7 +227,13 @@ final class LockCardRecorder: NSObject {
   }
 
   func stop(expectedRecordingId: String? = nil) throws -> PendingStop {
-    try withLock {
+    // The pending stop is hidden from `pendingStops()` from before it is written until `withLock` has sent the events
+    // (the copy's end, then `onStopped`), or until this throws: whichever way out, the `defer` lifts it.
+    var heldStopId: String?
+    defer {
+      if let heldStopId { LiveCopyHost.shared.liftStop(id: heldStopId) }
+    }
+    return try withLock {
       guard WatchCommandGate.matches(expected: expectedRecordingId, running: self.id) else {
         throw RecorderException("Not the running recording")
       }
@@ -237,6 +243,10 @@ final class LockCardRecorder: NSObject {
       let at = now
       // First call of the copy's Stop: returns at once and closes the copy's microphone, so the time of the write
       // below is not recorded and a failed write leaves nothing open. The second call is after the write.
+      if liveCopy != nil {
+        LiveCopyHost.shared.holdStop(id: id)
+        heldStopId = id
+      }
       liveCopy?.halt(at: at)
       clock.pause(at: at)
       recorder.stop()
@@ -273,14 +283,15 @@ final class LockCardRecorder: NSObject {
   func discard() throws {
     try withLock {
       guard phase != "idle", let recorder, let fileURL else { return }
-      recorder.stop()
-      try? FileManager.default.removeItem(at: fileURL)
       if let finishedCopy = liveCopy {
-        // Gone from the list before idle is reported.
+        // First, as Stop does with `halt`: the copy's thread reads the main meters no more once the recorder stops.
+        // Waits for the queue, at most 500 ms. Gone from the list before idle is reported.
         finishedCopy.discard()
         LiveCopyHost.shared.release(finishedCopy)
         liveCopy = nil
       }
+      recorder.stop()
+      try? FileManager.default.removeItem(at: fileURL)
       let finishedActivity = activity
       resetLocked()
       queueEvent("onStatus", statusLocked())

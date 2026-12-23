@@ -117,7 +117,7 @@ final class LiveCopyFilesTests: XCTestCase {
     let short = "0a1b2c3d-0000-4000-8000-000000000004"
     try Data(repeating: 0, count: 10).write(to: LiveCopyFiles.wavURL(short, in: folder))
 
-    let removed = LiveCopyFiles.sweep(in: folder, excluding: idC)
+    let removed = LiveCopyFiles.sweep(in: folder, excludingActive: { idC })
 
     XCTAssertEqual(Set(removed), [idB, short])
     XCTAssertNotNil(LiveCopyFiles.readMeta(id: idA, in: folder), "a copy with its json stays")
