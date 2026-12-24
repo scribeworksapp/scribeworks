@@ -55,6 +55,14 @@ test('two long voices of one window join at a likeness of 0.75', () => {
   assert.equal(people(windows([[a, 60], [b, 60]])), 1);
 });
 
+test('two long voices of one window join at a likeness of exactly 0.7', () => {
+  // 7 of 10: the cosine comes out as the very number 0.7.
+  const w = windows([[[1, 0, 0, 0], 60], [[7, 7, 1, 1], 60]]);
+  assert.equal(people(w), 1);
+  rule.configure({ apartThreshold: 0.7000001 });
+  assert.equal(people(w), 2, 'the pair sits right on the limit');
+});
+
 test('45 s is long and 44 s is not', () => {
   const [a, b] = voices(2, 0.65);
   assert.equal(people(windows([[a, 45], [b, 45]])), 2);

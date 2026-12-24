@@ -21,6 +21,7 @@ sys.path.insert(0, str(HERE))
 import runner  # noqa: E402  (first: it puts spikes/scr-1355 on the path)
 import finder  # noqa: E402
 import problems  # noqa: E402
+import score  # noqa: E402
 import scoring  # noqa: E402
 import sets  # noqa: E402
 import verdict  # noqa: E402
@@ -239,6 +240,68 @@ def people() -> int:
     return 0
 
 
+# ---------------------------------------------------------------- where the Thai words are lost
+
+SILENT_S, SILENT_CHARS = 3.0, 20
+
+
+def char_errors(meeting, run):
+    """Per character of the Thai reference, as the scorer counts them: (its middle time, errors on it, 1 if missing)."""
+    refs = score.reference_tokens(json.loads(Path(meeting["reference"]).read_text()), "th")
+    pairs = score.align([r[0] for r in refs], [h[0] for h in score.TOKENS["th"]([line["text"] for line in run["lines"]])])
+    wrong, missing = np.ones(len(refs), int), np.ones(len(refs), int)
+    for what, i, _ in pairs:
+        if i is not None:
+            wrong[i], missing[i] = what != "equal", what == "delete"
+    return np.array([(r[1] + r[2]) / 2 for r in refs]), wrong + score.added_to(pairs, len(refs)), missing
+
+
+def silences(times, pieces) -> list[tuple]:
+    """(piece length in s, mask of the reference characters) for every stretch of SILENT_S or more inside a piece where the
+    model gives no token although the reference has SILENT_CHARS characters or more. The model gives token starts only."""
+    out = []
+    for p in pieces:
+        edge = p["start"]
+        for at in [*(p["start"] + t for t in p["times"]), p["end"]]:
+            mask = (times >= edge) & (times < at)
+            if at - edge >= SILENT_S and mask.sum() >= SILENT_CHARS:
+                out.append((p["end"] - p["start"], mask))
+            edge = max(edge, at)
+    return out
+
+
+def silence_figures(meetings, app_runs, rule_runs) -> dict:
+    """Both arms compared over the same characters: those in a silence of either arm."""
+    total = {"chars": 0, "extra": 0, "extra_in_silences": 0, "app_stretches": 0, "rule_stretches": 0,
+             "app_missing": 0, "app_missing_in_silences": 0, "meetings": {}, "lengths": []}
+    for m, a, b in zip(meetings, app_runs, rule_runs):
+        times, err_a, missing_a = char_errors(m, a)
+        _, err_b, _ = char_errors(m, b)
+        quiet_a, quiet_b = silences(times, a["pieces"]), silences(times, b["pieces"])
+        none = np.zeros(len(times), bool)
+        in_a = np.logical_or.reduce([none, *(mask for _, mask in quiet_a)])
+        either = np.logical_or.reduce([in_a, *(mask for _, mask in quiet_b)])
+        extra = int(err_b.sum() - err_a.sum())
+        total["chars"] += len(times)
+        total["extra"] += extra
+        total["extra_in_silences"] += int(err_b[either].sum() - err_a[either].sum())
+        total["app_stretches"] += len(quiet_a)
+        total["rule_stretches"] += len(quiet_b)
+        total["app_missing"] += int(missing_a.sum())
+        total["app_missing_in_silences"] += int(missing_a[in_a].sum())
+        total["lengths"] += [length for length, _ in quiet_a + quiet_b]
+        total["meetings"][m["id"]] = {"chars": len(times), "extra": extra, "app": len(quiet_a), "rule": len(quiet_b)}
+    return total
+
+
+def by_recording(base, mine, draws=20000) -> list[float]:
+    """95% interval in points of mine minus base, drawing whole recordings. `base` and `mine`: (denominator, errors) per recording."""
+    a, b = np.array(base, float), np.array(mine, float)
+    pick = np.random.default_rng(scoring.SEED).integers(0, len(a), (draws, len(a)))
+    rate = lambda v: 100 * v[pick, 1].sum(1) / v[pick, 0].sum(1)
+    return [float(x) for x in np.percentile(rate(b) - rate(a), [2.5, 97.5])]
+
+
 # ---------------------------------------------------------------- report
 
 def table(head, rows) -> str:
@@ -293,7 +356,7 @@ def report() -> int:
         f"new-th: an answer with one voice at a time cannot get below {floor(th):.1f}% speaker error, because the reference often marks several people at once.",
     ]
     not_tested = ["the server's C# version of the rule", "several languages switched on", "vocabulary words",
-                  "transcribing while recording (off by default)", "a phone's processor", "Whisper (the rule does not touch the words)"]
+                  "transcribing while recording (off by default)", "a phone's processor", "Whisper: the rule moves the cuts, so its words can change"]
     path = verdict.write(CHANGE, ARM, rows_by, bars, not_tested, notes, frozen_commit=frozen, base_rows_by_set=base_by,
                          affects=["new-en", "new-th"])
     saved = verdict.load(path)
@@ -395,6 +458,31 @@ def report() -> int:
                     sum(p["end"] - p["start"] < 3 for p in pieces), sum(not p["text"] for p in pieces),
                     *(f"{100 * whole[k]:.2f}" for k in ("missing", "wrong", "added"))])
     log.append(table(["Arm", "Pieces", "Mean s", "Under 3 s", "Empty", "Missing", "Wrong", "Added"], out))
+
+    got = silence_figures(th, [ten[m["id"], "app"] for m in th], [ten[m["id"], ARM] for m in th])
+    log.append(f"\n## Where the extra Thai errors sit\n\nA silence is {SILENT_S:g} s or more inside a piece with no token while the reference has "
+               f"{SILENT_CHARS} characters or more there. Both arms are compared over the characters in a silence of either.\n")
+    most = max(got["meetings"], key=lambda k: got["meetings"][k]["extra"])
+    one = got["meetings"][most]
+    log.append(table(["Measure", "Value"], [
+        ["Extra errors, characters", got["extra"]],
+        ["Of those, in silences", f"{got['extra_in_silences']} ({100 * got['extra_in_silences'] / got['extra']:.0f}%, "
+                                  f"{100 * got['extra_in_silences'] / got['chars']:.2f} of {100 * got['extra'] / got['chars']:.2f} points)"],
+        ["Silent stretches: app, rule", f"{got['app_stretches']}, {got['rule_stretches']}"],
+        [f"Silent stretches in {most.replace('Hijack_', '')}: app, rule", f"{one['app']}, {one['rule']}"],
+        ["Pieces with a silence, length in s", f"{min(got['lengths']):.1f} to {max(got['lengths']):.1f}"],
+        ["App's missing characters that are in its silences", f"{got['app_missing_in_silences']} of {got['app_missing']}"],
+        [f"Share of the extra errors in {most.replace('Hijack_', '')}", f"{100 * one['extra'] / got['extra']:.0f}%"],
+        ["Rise without it, points", f"{100 * (got['extra'] - one['extra']) / (got['chars'] - one['chars']):.2f}"]]))
+
+    log.append("\n## Intervals drawn by recording\n\nRule minus app in points, 95%, drawing whole recordings instead of 60 s blocks.\n")
+    sums = lambda meetings, arm: [(f["seconds"]["total"], sum(f["seconds"][k] for k in ("missed", "false_alarm", "confusion")))
+                                  for f in figs(meetings, arm, 10)]
+    chars = lambda arm: [(len(e), e.sum()) for e in (char_errors(m, ten[m["id"], arm])[1] for m in th)]
+    ranges = [("new-th speaker error", by_recording(sums(th, "app"), sums(th, ARM))),
+              ("new-th word error", by_recording(chars("app"), chars(ARM))),
+              ("new-en speaker error", by_recording(sums(by_set["new-en"], "app"), sums(by_set["new-en"], ARM)))]
+    log.append(table(["Figure", "Low", "High"], [[name, f"{low:+.1f}", f"{high:+.1f}"] for name, (low, high) in ranges]))
 
     log.append("\n## People count set by hand (10 minute windows)\n")
     out = []
