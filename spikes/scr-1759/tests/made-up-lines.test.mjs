@@ -22,6 +22,9 @@ test('six repeats become the chosen number and five stay', () => {
     assert.deepEqual(stored(`${times('I think', 6, ', ')}.`, -20, { ...ON, keep }), [`${times('I think', keep, ', ')}.`]);
   }
   assert.deepEqual(stored(`${times('I think', 5, ', ')}.`), [`${times('I think', 5, ', ')}.`]);
+  // With words after them, so a line that is long enough for six copies still keeps five.
+  const five = `${times('I think', 5, ', ')}, and that is all we have for today.`;
+  assert.deepEqual(stored(five), [five]);
 });
 
 test('the higher limits leave six repeats alone', () => {

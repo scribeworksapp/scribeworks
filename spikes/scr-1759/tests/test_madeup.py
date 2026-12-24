@@ -130,6 +130,18 @@ class OffEqualsTheAppOnHost(unittest.TestCase):
         print(f"\n{len(runs)} saved app runs compared")
 
 
+class ProblemOnHost(unittest.TestCase):
+    def test_the_count_finds_cases_and_credits_only_a_run_that_cut_them(self):
+        meeting = sets.recordings("tune-th")[0]
+        base = m.load_run("app", "whisper-small", meeting["id"])
+        run = {**base, "lines": m.replay([base], m.frozen_options())[0]}
+        same = problems.problem("made_up_lines", meeting, base, base)
+        got = problems.problem("made_up_lines", meeting, base, run)
+        self.assertGreater(same["cases"], 0)
+        self.assertEqual((same["fixed"], same["harmed"]), (0, 0))
+        self.assertGreater(got["fixed"], 0)
+
+
 class ProofOnHost(unittest.TestCase):
     def test_new_set_ran_once_after_the_freeze(self):
         rows = [r for r in freeze.history(m.CHANGE) if r["set"].startswith("new")]
