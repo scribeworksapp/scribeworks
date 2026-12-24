@@ -259,6 +259,10 @@ class Internal(Temp):
             for meeting, model in cached:
                 c.llm.complete(c.BACKEND, c.llm.VERBATIM_SYSTEM, f"[0] made up {meeting} {model}\n[2] second made up")
         Server.hits.clear()
+        # A request that leaks past the cache must land on this server, where it is seen.
+        here = mock.patch.dict(c.llm.BACKENDS[c.BACKEND], {"url": url + "/leak"})
+        here.start()
+        self.addCleanup(here.stop)
         return source
 
     def test_internal_replies_come_from_a_copy_of_the_cache(self):
