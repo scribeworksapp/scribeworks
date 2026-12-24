@@ -40,7 +40,7 @@ Every change must also keep words and speakers within 1.0 point of `app`, per se
 | SCR-1751 | `new-th` speaker error down at least 3.0 points with 10 minute windows, and down at all with 5 minute windows | 3 recordings where the app finds too few people |
 | SCR-1751 | With a People count of 2 to 5: never more people than asked for, and speaker error at most 1.0 point worse than the app's with the same count | every recording |
 | SCR-1752 | Of the empty pieces on `new-en` where the reference has speech, at least 50% come back; of the words that come back, at least 60% match the reference | 20 such pieces |
-| SCR-1752 | Of the quiet clips where the retry ran, at most 2% give a stored line | 100 clips where it ran. If the clips task finds fewer than 150 that hold voice, the conductor lowers this to 60 before wave 1, with a comment |
+| SCR-1752 | Of the quiet clips where the retry ran, at most 2% give a stored line | 60 clips where it ran. The plan said 100, and 60 if fewer than 150 quiet clips hold voice. 83 do, so it was lowered on 24 December 2026, before any change was tested |
 | SCR-1753 | On `new-en`: agreement with the reference up at least 0.5 points with the 95% interval above 0; word error not up | 20 filled gaps |
 | SCR-1753 | At most 1 word lost for every 10 recovered | 20 recovered words |
 | SCR-1754 | Listed terms right up at least 10 points with the right list; invented listed terms no more than with no list | 100 spoken listed terms |
