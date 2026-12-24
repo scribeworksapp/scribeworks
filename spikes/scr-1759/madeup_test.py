@@ -6,6 +6,7 @@
     python madeup_test.py prove     after the freeze: the arm on new-en and new-th, from cached decodes (skips what app has not run)
     python madeup_test.py clips     after the freeze: the quiet clips with whisper-small, without and with the rules
     python madeup_test.py verdict   labels the new candidates, reads Joel's answers and writes the verdict
+    python madeup_test.py removed   every line a rule removed on the public new recordings, next to the reference, to read by eye
 
 Everything printed holds counts and ids, never a word of an internal meeting.
 
@@ -39,6 +40,10 @@ CHOICE, written before any figure was looked at (`choose` does it). On tune-inte
 
 WHAT IT CHOSE: none was eligible, so step 4 gave 8 repeats and 2 copies (arms/made-up-lines.json). Step 4 turned out to be a poor
 measure for Thai: it counts characters, and characters inside a stuck loop match the reference by chance. It was kept as written.
+
+SECOND SETTING, fixed after the tuning figures and before anything of `new` or of a clip was labelled or counted: 6 repeats and 2 copies
+(arms/made-up-lines-limit-6.json, change SCR-1756-limit-6). Run once, reported beside the frozen arm against the same bars. The frozen arm
+alone decides the verdict.
 """
 import json
 import sqlite3
@@ -356,9 +361,10 @@ def table_of(cands: list[dict]) -> dict:
 
 
 def queue(cands: list[dict]) -> int:
+    """Only the lines that decide a bar: unclear, and removed by either setting, on a new recording or a judged clip."""
     items = [{"id": c["id"], "meeting": c["meeting"], "start": c["start"], "end": c["end"], "kind": c["kind"], "text": c["text"],
               "question": "Was this really said, this many times?" if c["kind"] == "repeat" else "Was this really said?"}
-             for c in cands]
+             for c in cands if c["label"] == "unclear" and cut_by(c, AIMED) and (c["set"].startswith("new-") and c.get("judged", True))]
     if items:
         listen.add(TOPIC, items)
     return len(items)
@@ -445,7 +451,6 @@ def tune() -> None:
     save("tune", {"table": table, "chosen": chosen, "eligible": eligible})
     print(json.dumps({"counts": table_of(data["candidates"]), "table": table, "chosen": chosen, "eligible": eligible,
                       "missing": data["missing_app_runs"]}, indent=1))
-    print("queued", queue([c for c in data["candidates"] if c["label"] == "unclear"]))
 
 
 def check() -> None:
@@ -455,7 +460,6 @@ def check() -> None:
     table = measure_settings(names, data["candidates"])
     save("check", {"table": table})
     print(json.dumps({"counts": table_of(data["candidates"]), "table": table, "missing": data["missing_app_runs"]}, indent=1))
-    print("queued", queue([c for c in data["candidates"] if c["label"] == "unclear"]))
 
 
 # ---------------------------------------------------------------- the proof
@@ -464,28 +468,49 @@ def new_jobs() -> list[tuple[str, str]]:
     return [(name, model) for name in ("new-en", "new-th") for model in MODELS[name[-2:]]]
 
 
+def options_of(arm: str) -> dict:
+    return json.loads((HERE / "arms" / f"{arm}.json").read_text())["lines"]["options"]
+
+
 def frozen_options() -> dict:
-    return json.loads((HERE / "arms" / f"{FROZEN}.json").read_text())["lines"]["options"]
+    return options_of(FROZEN)
+
+
+def commit_of(arm: str) -> str:
+    """The last commit that touched the arm or its module: its freeze."""
+    return freeze._git(HERE, "log", "-1", "--format=%H", "--", f"arms/{arm}.json", "rules/made-up-lines.ts").stdout.strip()
 
 
 def frozen_commit() -> str:
-    out = freeze._git(HERE, "log", "-1", "--format=%H", "--", f"arms/{FROZEN}.json", "rules/made-up-lines.ts")
-    return out.stdout.strip()
+    return commit_of(FROZEN)
+
+
+def cache_only_pool():
+    """A decode pool that can load no engine: an arm that only changes lines must find every decode saved."""
+    import engine_pool
+
+    def refuse(engine, model, language):
+        raise RuntimeError(f"a {model} piece is not in the decode cache; the lines arm must not decode")
+
+    return engine_pool.EnginePool(run_dir(), factory=refuse, cache_dir=run_dir() / "cache")
 
 
 def prove() -> None:
     import runner
     missing = []
+    pool = cache_only_pool()
     for name, model in new_jobs():
         for meeting in sets.recordings(name):
             base = load_run("app", model, meeting["id"])
             if base is None:
                 missing.append(f"{meeting['id']} {model}")
                 continue
-            got = runner.run(meeting, model, FROZEN, log=lambda *_: None)
-            same = [(p["start"], p["end"], p["text"]) for p in got["pieces"]] == [(p["start"], p["end"], p["text"]) for p in base["pieces"]]
-            print(f"{meeting['id']} {model}: same pieces as app: {same}", flush=True)
-    print("no app run yet:", missing)
+            for arm in (FROZEN, SECOND):
+                got = runner.run(meeting, model, arm, pool=pool, log=lambda *_: None)
+                same = [(p["start"], p["end"], p["text"]) for p in got["pieces"]] == [(p["start"], p["end"], p["text"]) for p in base["pieces"]]
+                print(f"{meeting['id']} {model} {arm}: same pieces as app: {same}", flush=True)
+    print("decodes not in the cache:", pool.misses, "| no app run yet:", missing)
+    pool.close()
 
 
 def quiet_clips() -> list[dict]:
@@ -493,18 +518,23 @@ def quiet_clips() -> list[dict]:
 
 
 def clips() -> None:
+    """The judged clips first, then the rest. `app` decodes; the two line arms read the saved decodes and can't load an engine."""
     import engine_pool
     import runner
     pool = engine_pool.EnginePool(run_dir(), cache_dir=run_dir() / "cache")
+    cached = cache_only_pool()
     try:
-        for n, clip in enumerate(quiet_clips()):
-            for arm in ("app", FROZEN):
-                runner.run_clip(clip, "whisper-small", arm, pool=pool)
+        rows = sorted(quiet_clips(), key=lambda r: not r["judged"])
+        for n, clip in enumerate(rows):
+            runner.run_clip(clip, "whisper-small", "app", pool=pool)
+            for arm in (FROZEN, SECOND):
+                runner.run_clip(clip, "whisper-small", arm, pool=cached)
             if n % 100 == 0:
-                print(f"{datetime.now():%H:%M:%S} {n} clips", flush=True)
+                print(f"{datetime.now():%H:%M:%S} {n} clips, {sum(r['judged'] for r in rows)} judged come first", flush=True)
     finally:
         pool.close()
-    print("all clips done", flush=True)
+        cached.close()
+    print(f"all clips done; app decodes not in the cache {pool.misses}, line arms {cached.misses}", flush=True)
 
 
 # ---------------------------------------------------------------- the verdict
@@ -594,70 +624,93 @@ def funnel(base: dict, limit: int, options: dict) -> dict:
     return dict(out)
 
 
-def verdict_() -> None:
-    frozen = frozen_commit()
-    opts = frozen_options()
+def removed_counts(cands: list[dict], limit: int) -> dict:
+    removed = [c for c in cands if cut_by(c, limit)]
+    return dict(Counter(f"{c['set']}:{c['model']}:{c['label']}" for c in removed))
+
+
+def measure_arm(arm: str, judged: list[dict]) -> dict:
+    """Rows, bars' inputs and the funnel of one arm on the new sets, from its saved runs."""
+    opts = options_of(arm)
     limit = opts["repeatLimit"]
-    data = label_sets(["new-en", "new-th"]) if not results("labels-new").is_file() else json.loads(results("labels-new").read_text())
-    if data["missing_app_runs"]:
-        raise SystemExit(f"app runs missing: {data['missing_app_runs']}")
-    save("labels-new", data)
-    clip_cands, clip_stats = clip_candidates()
-    save("labels-clips", {"candidates": clip_cands, "stats": clip_stats})
-    rows, base_rows, changed = {}, {}, {}
-    funnels = {}
+    rows, base_rows, changed, funnels = {}, {}, {}, {}
     for name, model in new_jobs():
         key = f"{name}:{model}"
         rows[key], base_rows[key] = [], []
         total = Counter()
         for meeting in sets.recordings(name):
-            base, run = load_run("app", model, meeting["id"]), load_run(FROZEN, model, meeting["id"])
+            base, run = load_run("app", model, meeting["id"]), load_run(arm, model, meeting["id"])
             if run is None:
-                raise SystemExit(f"no {FROZEN} run of {meeting['id']} {model}; run `prove`")
+                raise SystemExit(f"no {arm} run of {meeting['id']} {model}; run `prove`")
             base_rows[key].append(scoring.score(meeting, base))
             row = scoring.score(meeting, run, base)
             rows[key].append(row)
             total.update(funnel(base, limit, opts))
             if base["lines"] != run["lines"]:
-                changed[f"{meeting['id']} {model}"] = row["vs_base"]
+                changed[f"{meeting['id']} {model}"] = {**row["vs_base"], "error_points": round(100 * (row["error"] - base_rows[key][-1]["error"]), 3)}
         funnels[key] = dict(total)
+    words = {k: scoring.compare(base_rows[k], rows[k], "words") for k in rows}
+    left_in = Counter(f"{c['set']}:{c['kind']}:{c['label']}" for c in judged if c["set"] != "new-quiet" and not cut_by(c, limit))
+    return {"rows": rows, "base_rows": base_rows, "limit": limit,
+            "figures": {"options": opts, "bars": bars(judged, limit), "removed": removed_counts(with_answers(judged), limit),
+                        "left_in": dict(left_in), "funnel": funnels, "changed_runs": changed,
+                        "words_lost": sum(v["lost"] for v in changed.values()),
+                        "word_error_change": {k: {x: round(v[x], 4) for x in ("diff", "low", "high")} for k, v in words.items()}}}
+
+
+def verdict_() -> None:
+    data = json.loads(results("labels-new").read_text()) if results("labels-new").is_file() else label_sets(["new-en", "new-th"])
+    if data["missing_app_runs"]:
+        raise SystemExit(f"app runs missing: {data['missing_app_runs']}")
+    save("labels-new", data)
+    if results("labels-clips").is_file():
+        saved_clips = json.loads(results("labels-clips").read_text())
+        clip_cands, clip_stats = saved_clips["candidates"], saved_clips["stats"]
+    else:
+        clip_cands, clip_stats = clip_candidates()
+        save("labels-clips", {"candidates": clip_cands, "stats": clip_stats})
     new_cands = data["candidates"]
     judged = new_cands + [c for c in clip_cands if c["judged"]]
-    mine = bars(judged, limit)
-    unclear = [c for c in with_answers(judged) if c["label"] == "unclear"]
-    queued_clips = [c for c in clip_cands if c["meeting"] in set(twelve())]
-    queue([c for c in new_cands if c["label"] == "unclear"])
-    queue_clips(queued_clips)
-    removed = [c for c in with_answers(judged) if cut_by(c, limit)]
-    figures = {"options": opts, "counts": table_of(with_answers(new_cands)), "bars": mine,
-               "removed_labels": dict(Counter(c["label"] for c in removed)),
-               "removed_new_labels": dict(Counter(c["label"] for c in removed if c["set"] != "new-quiet")),
-               "quiet_clips": clip_stats,
-               "quiet_aimed": {n: sum(aimed(c) and keep(c) for c in clip_cands) for n, keep in
-                               (("judged", lambda c: c["judged"]), ("all", lambda c: True),
-                                ("judged without the twelve", lambda c: c["judged"] and c["meeting"] not in set(twelve())))},
-               "quiet_aimed_stretches": len({c["stretch"] for c in clip_cands if aimed(c) and c["judged"]}),
-               "app_quiet_polite": dict(Counter(c["label"] for c in new_cands if c["kind"] == "polite" and c["levelDb"] is not None and c["levelDb"] < -36)),
-               "funnel": funnels, "changed_runs": changed, "unclear": len(unclear),
-               "words_lost": sum(v["lost"] for v in changed.values())}
-    save("figures", figures)
-    notes = [f"Quiet clips: the bar counts judged clips only; aimed lines there {figures['quiet_aimed']}.",
-             "Labels come from references, the other model and the voice measure; nobody has listened yet."]
-    path = verdict.write(CHANGE, FROZEN, rows, mine,
-                         ["the server's C# version of the rule", "a phone (the module avoids Intl.Segmenter but was run in Node only)",
-                          "a phrase repeated across several lines", "several languages switched on and vocabulary words"],
-                         notes, frozen_commit=frozen, base_rows_by_set=base_rows, affects=["new-en", "new-th"])
+    queued = queue(with_answers(judged))
+    arms = {arm: measure_arm(arm, judged) for arm in (FROZEN, SECOND)}
+    not_tested = ["the server's C# version of the rule", "a phone (the module avoids Intl.Segmenter but was run in Node only)",
+                  "a phrase repeated across several lines", "several languages switched on and vocabulary words"]
+    twelve_ids = set(twelve())
+    quiet_aimed = {n: dict(Counter(c["label"] for c in clip_cands if keep(c))) for n, keep in
+                   (("judged", lambda c: c["judged"]), ("all", lambda c: True),
+                    ("judged without the twelve", lambda c: c["judged"] and c["meeting"] not in twelve_ids))}
+    stretches = len({c["stretch"] for c in clip_cands if c["judged"]})
+    notes = [f"Quiet clips: judged clips only; aimed lines there by label {quiet_aimed['judged']}. Not a made-up rate.",
+             "Labels come from references, the other model and the voice measure; nobody has listened yet.",
+             f"8 repeats was chosen by a rule's last step that counts Thai characters, a poor measure. A second setting (6, 2 copies) was "
+             f"fixed from tuning figures and is reported beside this one; it does not decide this verdict."]
+    path = verdict.write(CHANGE, FROZEN, arms[FROZEN]["rows"], arms[FROZEN]["figures"]["bars"], not_tested, notes,
+                         frozen_commit=commit_of(FROZEN), base_rows_by_set=arms[FROZEN]["base_rows"], affects=["new-en", "new-th"])
     saved = verdict.load(path)
-    print(json.dumps({"verdict": saved["verdict"], "bars": saved["bars"], "figures": figures}, indent=1))
+    # The second setting is judged against the same pass marks, and saved with the figures, never as a verdict file.
+    second = arms[SECOND]
+    general = verdict.general_bars(verdict.split_spec(CHANGE)[0], second["rows"], second["base_rows"], [], verdict.models_of(CHANGE))
+    second_bars = verdict.judge_all(verdict.spec_for(CHANGE), general + second["figures"]["bars"], CHANGE)
+    figures = {"verdict": saved["verdict"], "bars": saved["bars"], "second_bars": second_bars,
+               "second_worked_out": verdict.worked_out(second_bars), "frozen": arms[FROZEN]["figures"], "second": second["figures"],
+               "counts_new": table_of(with_answers(new_cands)), "quiet_clips": clip_stats, "quiet_aimed_by_label": quiet_aimed,
+               "quiet_aimed_stretches": stretches, "queued": queued,
+               "from_TS3004c_tail": sum(cut_by(c, AIMED) and c["meeting"] == "TS3004c" and c["start"] >= 2453 for c in new_cands),
+               "app_quiet_polite": dict(Counter(c["label"] for c in new_cands
+                                                if c["kind"] == "polite" and c["levelDb"] is not None and c["levelDb"] < -36))}
+    save("figures", figures)
+    print(json.dumps(figures, indent=1))
 
 
-def queue_clips(cands: list[dict]) -> None:
-    rows = {r["id"]: r for r in quiet_clips()}
-    items = [{"id": c["id"], "meeting": c["meeting"], "start": 0.0, "end": rows[c["meeting"]]["seconds"], "kind": c["kind"],
-              "text": c["text"], "question": "Is anyone really saying this?"} for c in cands]
-    if items:
-        listen.add(TOPIC, items)
+def removed() -> None:
+    """Public recordings only: each removed line with what the reference and the other model have at that time."""
+    rows = {r["id"]: r for r in sets.recordings("new")}
+    for c in json.loads(results("labels-new").read_text())["candidates"]:
+        if not cut_by(c, AIMED):
+            continue
+        ref = " / ".join(e["text"] for e in near(references(rows[c["meeting"]])["hand"], c["start"], c["end"]))
+        print(f"{c['id']} x{c['count']} {c['label']} cut by 8: {cut_by(c, 8)}\n  line: {c['text'][:300]}\n  ref:  {ref[:300]}")
 
 
 if __name__ == "__main__":
-    {"count": count, "tune": tune, "check": check, "prove": prove, "clips": clips, "verdict": verdict_}[sys.argv[1]]()
+    {"count": count, "tune": tune, "check": check, "prove": prove, "clips": clips, "verdict": verdict_, "removed": removed}[sys.argv[1]]()

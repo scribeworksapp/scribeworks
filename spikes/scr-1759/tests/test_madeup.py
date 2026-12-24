@@ -108,6 +108,17 @@ class Verdict(unittest.TestCase):
         self.assertEqual(m.choose({n: row(s["limit"], s["keep"], 0) for n, s in table.items()}), ("b", True))
 
 
+class Queue(unittest.TestCase):
+    def test_only_lines_that_decide_a_bar_are_queued(self):
+        unclear = {"label": "unclear", "evidence": {}}
+        cands = [cand(start=1, **unclear), cand(count=4, start=2, **unclear), cand(start=3, label="real"), cand(start=4, set="tune-en", **unclear),
+                 cand("polite", 1, "Bye.", start=5, **unclear), cand(start=6, set="new-quiet", judged=False, **unclear),
+                 {**cand(start=7, set="new-quiet", judged=True, **unclear), "id": "whisper-small.EN1-1-2-long.0.0"}]
+        with mock.patch.object(m.listen, "add") as add:
+            self.assertEqual(m.queue(cands), 2)
+        self.assertEqual(sorted(i["id"] for call in add.call_args_list for i in call.args[1]), sorted([cands[0]["id"], cands[-1]["id"]]))
+
+
 class Funnel(unittest.TestCase):
     def test_every_difference_from_the_app_is_counted_by_reason(self):
         texts = ["Thanks for watching!", "hello " * 9, "Thank you.", "fine", "Bye. " * 7]
@@ -159,19 +170,20 @@ class ProblemOnHost(unittest.TestCase):
 
 class ProofOnHost(unittest.TestCase):
     def test_new_set_ran_once_after_the_freeze(self):
-        rows = [r for r in freeze.history(m.CHANGE) if r["set"].startswith("new")]
-        self.assertTrue(rows, "the arm has not run on new")
-        self.assertEqual({r["arm"] for r in rows}, {m.FROZEN})
-        self.assertEqual(len({r["arm_hash"] for r in rows}), 1)
-        self.assertEqual(rows[0]["arm_hash"], freeze.arm_hash(m.FROZEN))
-        when = datetime.fromisoformat(freeze._git(HERE, "show", "-s", "--format=%cI", m.frozen_commit()).stdout.strip())
-        for r in rows:
-            self.assertGreater(datetime.fromisoformat(r["at"]), when)
+        froze = {}
+        for arm, change in ((m.FROZEN, m.CHANGE), (m.SECOND, f"{m.CHANGE}-limit-6")):
+            rows = [r for r in freeze.history(change) if r["set"].startswith("new")]
+            self.assertTrue(rows, f"{arm} has not run on new")
+            self.assertEqual({r["arm"] for r in rows}, {arm})
+            self.assertEqual({r["arm_hash"] for r in rows}, {freeze.arm_hash(arm)})
+            froze[arm] = datetime.fromisoformat(freeze._git(HERE, "show", "-s", "--format=%cI", m.commit_of(arm)).stdout.strip())
+            for r in rows:
+                self.assertGreater(datetime.fromisoformat(r["at"]), froze[arm])
         for name in ("labels-new", "labels-clips"):
             found = json.loads(m.results(name).read_text())["candidates"]
             self.assertTrue(found, name)
             for c in found:
-                self.assertGreater(datetime.fromisoformat(c["labelled_at"]), when, name)
+                self.assertGreater(datetime.fromisoformat(c["labelled_at"]), max(froze.values()), name)
 
 
 if __name__ == "__main__":
