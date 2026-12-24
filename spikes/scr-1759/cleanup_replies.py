@@ -18,6 +18,11 @@ A reply is asked for in parts of about PART_TOKENS tokens: the picked lines of o
 splits at its own much larger budget; SCR-1555 found this local model echoes or gives one line on large parts. A reply with no
 readable line is asked again, ATTEMPTS times in all, then its lines are counted as failed. A line a readable reply leaves out is
 counted as missing. `model` in a pair is the speech model; the cleaning model is BACKEND's.
+
+A request may be answered with at most CAP_FACTOR times the tokens of its numbered lines (counted by the model server), and
+never less than CAP_FLOOR. A reply that reaches the cap is kept as it is and not asked again: at temperature 0 the same request
+gives the same loop. It is marked `finish: length` in replies.jsonl, its readable lines are pairs (named in cut-off.json), its
+other lines are counted as cut off, apart from unreadable and missing ones. The server itself sends no limit.
 """
 import argparse
 import hashlib
@@ -50,7 +55,8 @@ ARM = "app"
 BACKEND = "qwen3b"
 PART_TOKENS = 350  # llm_arms.F_PART_TOKENS
 ATTEMPTS = llm.ATTEMPTS
-MAX_TOKENS = 8192
+CAP_FACTOR = 4
+CAP_FLOOR = 512
 CONTAINER = "scr3-llm"
 BASELINE_UNIT = "scr1759-baseline"
 NEED_AVAILABLE_GB = 6
@@ -190,17 +196,29 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def send(url: str, messages: list[dict], meetings: list[str]) -> str:
-    """One chat call, never through a proxy or a redirect. Internal meetings go to this host or nowhere."""
+def _post(url: str, body: dict, meetings: list[str]) -> dict:
+    """One call, never through a proxy or a redirect. Internal meetings go to this host or nowhere."""
     if not meetings:
         raise Refused("a request must name its meetings")
     if set(meetings) & set(INTERNAL_MEETINGS) and urlsplit(url).hostname not in LOOPBACK:
         raise Refused(f"internal meetings {sorted(set(meetings) & set(INTERNAL_MEETINGS))} stay on this host")
-    body = {"model": llm.BACKENDS[BACKEND]["model"], "temperature": 0, "max_tokens": MAX_TOKENS, "messages": messages}
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
     request = urllib.request.Request(url, json.dumps(body).encode(), {"content-type": "application/json"})
     with opener.open(request, timeout=7200) as reply:
-        return json.load(reply)["choices"][0]["message"]["content"] or ""
+        return json.load(reply)
+
+
+def send(url: str, messages: list[dict], meetings: list[str], max_tokens: int) -> tuple[str, str]:
+    """One chat call: (the reply, why it ended: "stop", or "length" at max_tokens)."""
+    body = {"model": llm.BACKENDS[BACKEND]["model"], "temperature": 0, "max_tokens": max_tokens, "messages": messages}
+    choice = _post(url, body, meetings)["choices"][0]
+    return choice["message"]["content"] or "", choice["finish_reason"]
+
+
+def cap_for(url: str, messages: list[dict], meetings: list[str]) -> int:
+    """The most tokens a reply may have, from the server's own count of the numbered lines' tokens."""
+    tokens = _post(url.split("/v1/")[0] + "/tokenize", {"content": messages[-1]["content"]}, meetings)["tokens"]
+    return max(CAP_FLOOR, CAP_FACTOR * len(tokens))
 
 
 def read_rows(path: Path) -> list[dict]:
@@ -226,19 +244,25 @@ def readable(reply: str, part: dict) -> dict[int, str]:
     return llm.parse_lines(reply, {x["index"] for x in part["lines"]})[0]
 
 
+def cut_off(row: dict) -> bool:
+    return row.get("finish") == "length"  # rows saved before there was a cap have no `finish`
+
+
 def settled(part: dict, rows: list[dict]) -> bool:
     mine = [r for r in rows if r["key"] == part["key"]]
-    return len(mine) >= ATTEMPTS or any(readable(r["reply"], part) for r in mine)
+    return len(mine) >= ATTEMPTS or any(cut_off(r) or readable(r["reply"], part) for r in mine)
 
 
-def ask_part(part: dict, rows: list[dict], path: Path, ask, url: str) -> int:
+def ask_part(part: dict, rows: list[dict], path: Path, ask, url: str, cap) -> int:
     """Asks until the part is settled, saving every reply. Returns how many replies were asked for."""
     asked = 0
     while not settled(part, rows):
         start = time.time()
-        reply = ask(url, part["messages"], [part["meeting"]])
+        limit = cap(url, part["messages"], [part["meeting"]])
+        reply, finish = ask(url, part["messages"], [part["meeting"]], limit)
         row = {"key": part["key"], "job": part["job"], "meeting": part["meeting"], "model": part["model"], "mode": part["mode"],
-               "attempt": sum(r["key"] == part["key"] for r in rows), "reply": reply, "seconds": round(time.time() - start, 1)}
+               "attempt": sum(r["key"] == part["key"] for r in rows), "reply": reply, "finish": finish, "max_tokens": limit,
+               "seconds": round(time.time() - start, 1)}
         append_row(path, row)
         rows.append(row)
         asked += 1
@@ -254,34 +278,41 @@ def pair(line: dict, mode: str, clean: str) -> dict:
 
 
 def results(parts: list[dict], rows: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
-    """(pairs, one tally row per line, one tally row per part). A line's state is paired, missing, failed or pending."""
+    """(pairs, one tally row per line, one tally row per part). A line's state is paired, missing, failed, cut_off or pending;
+    a paired line from a reply that was cut off has `cut` set."""
     by_key = {}
     for r in rows:
         by_key.setdefault(r["key"], []).append(r)
     pairs, lines, tallies = [], [], []
     for part in parts:
-        got, unreadable, mine = {}, 0, by_key.get(part["key"], [])
+        got, unreadable, cut, mine = {}, 0, False, by_key.get(part["key"], [])
         for r in mine:
             found = readable(r["reply"], part)
+            if cut_off(r):
+                got, cut = found, True
+                break
             if found:
                 got = found
                 break
             unreadable += 1
-        gave_up = not got and len(mine) >= ATTEMPTS
+        gave_up = not got and not cut and len(mine) >= ATTEMPTS
         label = {k: part[k] for k in ("job", "set", "language", "mode", "model", "meeting")}
         for line in part["lines"]:
             if line["index"] in got:
                 state = "paired"
                 pairs.append(pair(line, part["mode"], got[line["index"]]))
+                if cut:
+                    lines.append({**label, "state": state, "cut": pairs[-1]["id"]})
+                    continue
             else:
-                state = "missing" if got else "failed" if gave_up else "pending"
+                state = "cut_off" if cut else "missing" if got else "failed" if gave_up else "pending"
             lines.append({**label, "state": state})
-        tallies.append({**label, "replies": len(mine), "unreadable": unreadable, "failed": gave_up})
+        tallies.append({**label, "replies": len(mine), "unreadable": unreadable, "failed": gave_up, "cut": cut})
     return pairs, lines, tallies
 
 
 def counts(lines: list[dict], tallies: list[dict], not_ready: dict[str, list[str]]) -> dict:
-    states = ("paired", "missing", "failed", "pending")
+    states = ("paired", "missing", "failed", "cut_off", "pending")
     jobs = {}
     for job in JOBS + [{"name": "internal", "target": None}]:
         mine = [x for x in lines if x["job"] == job["name"]]
@@ -291,7 +322,7 @@ def counts(lines: list[dict], tallies: list[dict], not_ready: dict[str, list[str
     by = {}
     for x in lines:
         key = (x["job"], x["language"], x["mode"], x["model"], x["meeting"])
-        row = by.setdefault(key, dict.fromkeys(("picked", *states, "replies", "unreadable", "failed_parts"), 0))
+        row = by.setdefault(key, dict.fromkeys(("picked", *states, "replies", "unreadable", "failed_parts", "cut_off_replies"), 0))
         row["picked"] += 1
         row[x["state"]] += 1
     for t in tallies:
@@ -299,6 +330,7 @@ def counts(lines: list[dict], tallies: list[dict], not_ready: dict[str, list[str
         row["replies"] += t["replies"]
         row["unreadable"] += t["unreadable"]
         row["failed_parts"] += t["failed"]
+        row["cut_off_replies"] += t.get("cut", False)
     return {"cleaner": llm.BACKENDS[BACKEND]["model"], "part_tokens": PART_TOKENS, "seed": SEED, "jobs": jobs,
             "rows": [dict(zip(("job", "language", "mode", "model", "meeting"), k), **v) for k, v in sorted(by.items())]}
 
@@ -311,6 +343,7 @@ def write_outputs(parts: list[dict], rows: list[dict], internal: tuple, not_read
     tmp.write_text("".join(json.dumps(p, ensure_ascii=False) + "\n" for p in in_pairs + pairs), encoding="utf-8")
     os.replace(tmp, folder / "pairs.jsonl")
     common.write_json(folder / "counts.json", counts(in_lines + lines, in_tallies + tallies, not_ready))
+    common.write_json(folder / "cut-off.json", [x["cut"] for x in lines if "cut" in x])
 
 
 # ---------------------------------------------------------------- internal: repeated from the saved cache
@@ -412,7 +445,7 @@ def baseline_active() -> bool:
 
 # ---------------------------------------------------------------- the job
 
-def run_jobs(folder: Path, internal: tuple, *, ask=send, url=None, load=saved_run, prompt=csharp.prompt,
+def run_jobs(folder: Path, internal: tuple, *, ask=send, cap=cap_for, url=None, load=saved_run, prompt=csharp.prompt,
              more_coming=baseline_active, wait=lambda: time.sleep(IDLE_S), before=lambda: None, idle=lambda: None,
              after=lambda asked: None, say=lambda text: print(text, flush=True)) -> None:
     """Works through JOB_GROUPS. After every part it looks again, so a group whose runs have just arrived goes first."""
@@ -445,10 +478,11 @@ def run_jobs(folder: Path, internal: tuple, *, ask=send, url=None, load=saved_ru
             before()
             part = queue[0]
             start = time.time()
-            n = ask_part(part, rows, path, ask, url)
+            n = ask_part(part, rows, path, ask, url, cap)
             asked += n
             say(f"{part['job']} {part['meeting']} {part['model']}: {len(part['lines'])} lines, {n} replies, "
-                f"{time.time() - start:.0f} s, {len(queue) - 1} parts left in this group")
+                f"{time.time() - start:.0f} s, {len(queue) - 1} parts left in this group"
+                + (f", CUT OFF at {rows[-1]['max_tokens']} tokens" if n and cut_off(rows[-1]) else ""))
             after(asked)
             continue
         if not not_ready:

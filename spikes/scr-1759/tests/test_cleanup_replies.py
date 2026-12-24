@@ -41,13 +41,18 @@ def fake_prompt(parts):
             for p in parts]
 
 
-def echo(url, messages, meetings):
-    return messages[1]["content"]
+def echo(url, messages, meetings, max_tokens):
+    return messages[1]["content"], "stop"
+
+
+def no_server(url, messages, meetings):
+    return 512
 
 
 def run(folder, ask=echo, load=None, **kwargs):
     kwargs.setdefault("say", lambda _: None)
     kwargs.setdefault("more_coming", lambda: False)
+    kwargs.setdefault("cap", no_server)
     c.run_jobs(folder, NO_INTERNAL, ask=ask, url="http://127.0.0.1:1/x", load=load or fake_load(), prompt=fake_prompt, **kwargs)
 
 
@@ -70,10 +75,10 @@ class Pairs(Temp):
     def test_pairs_are_complete(self):
         asked = []
 
-        def skips_the_first_line(url, messages, meetings):
+        def skips_the_first_line(url, messages, meetings, max_tokens):
             lines = messages[1]["content"].split("\n")
             asked.extend(lines)
-            return "\n".join(x + " clean" for x in lines[1:]) if len(lines) > 1 else lines[0] + " clean"
+            return "\n".join(x + " clean" for x in (lines[1:] if len(lines) > 1 else lines)), "stop"
 
         with mock.patch.object(c, "PART_TOKENS", 60):
             run(self.folder, ask=skips_the_first_line)
@@ -90,8 +95,8 @@ class Pairs(Temp):
     def test_nothing_was_checked(self):
         loop = "and so and so and so " * 40
 
-        def loops(url, messages, meetings):
-            return "\n".join(f"{x.split(' ')[0]} {loop}" for x in messages[1]["content"].split("\n"))
+        def loops(url, messages, meetings, max_tokens):
+            return "\n".join(f"{x.split(' ')[0]} {loop}" for x in messages[1]["content"].split("\n")), "stop"
 
         run(self.folder, ask=loops)
         pairs = pairs_in(self.folder)
@@ -101,9 +106,9 @@ class Pairs(Temp):
     def test_an_unreadable_reply_is_tried_three_times_then_counted_as_failed(self):
         calls = Counter()
 
-        def nonsense_for_one_meeting(url, messages, meetings):
+        def nonsense_for_one_meeting(url, messages, meetings, max_tokens):
             calls[messages[0]["content"], messages[1]["content"]] += 1
-            return "I cannot help with that." if meetings == ["ES2011a"] else messages[1]["content"]
+            return ("I cannot help with that." if meetings == ["ES2011a"] else messages[1]["content"]), "stop"
 
         run(self.folder, ask=nonsense_for_one_meeting)
         counts = counts_in(self.folder)
@@ -117,6 +122,41 @@ class Pairs(Temp):
         self.assertFalse([p for p in pairs_in(self.folder) if p["meeting"] == "ES2011a"])
 
 
+class CutOff(Temp):
+    def test_a_cut_off_reply_is_kept_and_not_tried_again(self):
+        calls = Counter()
+
+        def loops_for_two_meetings(url, messages, meetings, max_tokens):
+            calls[messages[0]["content"], messages[1]["content"]] += 1
+            lines = messages[1]["content"].split("\n")
+            if meetings == ["ES2011a"]:  # one line read, then a loop up to the cap
+                return f"{lines[0]} {'again ' * 50}", "length"
+            if meetings == ["ES2011b"]:  # nothing readable at all
+                return "again " * 50, "length"
+            return messages[1]["content"], "stop"
+
+        run(self.folder, ask=loops_for_two_meetings)
+        run(self.folder, ask=loops_for_two_meetings)  # a restart does not ask again either
+        self.assertEqual(set(calls.values()), {1})
+        rows = c.read_rows(self.folder / "replies.jsonl")
+        self.assertEqual({r["finish"] for r in rows if r["meeting"] == "ES2011b"}, {"length"})
+        self.assertEqual({r["reply"] for r in rows if r["meeting"] == "ES2011b"}, {"again " * 50})
+        counts = counts_in(self.folder)
+        for r in counts["rows"]:
+            if r["meeting"] in ("ES2011a", "ES2011b"):
+                paired = r["cut_off_replies"] if r["meeting"] == "ES2011a" else 0
+                self.assertEqual((r["paired"], r["cut_off"]), (paired, r["picked"] - paired))
+                self.assertEqual((r["unreadable"], r["failed"], r["missing"]), (0, 0, 0))
+                self.assertEqual(r["cut_off_replies"], r["replies"])
+            else:
+                self.assertEqual((r["cut_off"], r["cut_off_replies"]), (0, 0))
+        cut = json.loads((self.folder / "cut-off.json").read_text())
+        pairs = pairs_in(self.folder)
+        self.assertTrue(cut)
+        self.assertEqual(sorted(cut), sorted(p["id"] for p in pairs if p["meeting"] == "ES2011a"))
+        self.assertTrue(all(p["clean"].endswith("again") and set(p) == K12 for p in pairs if p["id"] in cut))
+
+
 class Continues(Temp):
     def test_continues(self):
         class Killed(Exception):
@@ -124,15 +164,15 @@ class Continues(Temp):
 
         first, second = [], []
 
-        def dies_at_the_fourth(url, messages, meetings):
+        def dies_at_the_fourth(url, messages, meetings, max_tokens):
             if len(first) == 3:
                 raise Killed
             first.append(json.dumps(messages))
-            return messages[1]["content"]
+            return messages[1]["content"], "stop"
 
-        def records(url, messages, meetings):
+        def records(url, messages, meetings, max_tokens):
             second.append(json.dumps(messages))
-            return messages[1]["content"]
+            return messages[1]["content"], "stop"
 
         with self.assertRaises(Killed):
             run(self.folder, ask=dies_at_the_fourth)
@@ -165,10 +205,10 @@ class Pick(Temp):
         def load(meeting, model):
             return None if (meeting, model) in absent else present(meeting, model)
 
-        def ask(url, messages, meetings):
+        def ask(url, messages, meetings, max_tokens):
             order.append((meetings[0], messages[0]["content"]))
             absent.clear()  # the missing runs arrive during the first reply
-            return messages[1]["content"]
+            return messages[1]["content"], "stop"
 
         run(self.folder, ask=ask, load=load)
         rows = c.read_rows(self.folder / "replies.jsonl")
@@ -197,16 +237,21 @@ class Pick(Temp):
 
 class Server(BaseHTTPRequestHandler):
     hits: list = []
+    bodies: list = []
 
     def do_POST(self):
-        self.rfile.read(int(self.headers["content-length"]))
+        body_in = json.loads(self.rfile.read(int(self.headers["content-length"])))
         type(self).hits.append(self.path)
+        type(self).bodies.append(body_in)
         if self.path == "/redirect":
             self.send_response(307)
             self.send_header("location", "/elsewhere")
             self.end_headers()
             return
-        body = json.dumps({"choices": [{"message": {"content": "[1] ok"}}]}).encode()
+        if self.path == "/tokenize":
+            body = json.dumps({"tokens": list(range(len(body_in["content"])))}).encode()  # one token a letter, as Thai nearly is
+        else:
+            body = json.dumps({"choices": [{"message": {"content": "[1] ok"}, "finish_reason": "length"}]}).encode()
         self.send_response(200)
         self.send_header("content-length", str(len(body)))
         self.end_headers()
@@ -220,7 +265,7 @@ class Internal(Temp):
     MESSAGES = [{"role": "user", "content": "[1] made up"}]
 
     def server(self):
-        Server.hits = []
+        Server.hits, Server.bodies = [], []
         server = ThreadingHTTPServer(("127.0.0.1", 0), Server)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
@@ -233,16 +278,27 @@ class Internal(Temp):
             for url in ("https://openrouter.ai/api/v1/chat/completions", "http://10.0.0.1:18091/v1", "http://127.0.0.1.example.com/v1"):
                 for meetings in (["A"], ["H1701"], ["ES2011a", "B"], []):
                     with self.assertRaises(c.Refused):
-                        c.send(url, self.MESSAGES, meetings)
+                        c.send(url, self.MESSAGES, meetings, 512)
+                    with self.assertRaises(c.Refused):
+                        c.cap_for(url, self.MESSAGES, meetings)
             opener.assert_not_called()
             with self.assertRaisesRegex(OSError, "reached"):  # a public meeting does get to the network
-                c.send("https://openrouter.ai/api/v1/chat/completions", self.MESSAGES, ["ES2011a"])
+                c.send("https://openrouter.ai/api/v1/chat/completions", self.MESSAGES, ["ES2011a"], 512)
         url = self.server()
         with mock.patch.dict(os.environ, {"http_proxy": "http://10.255.255.1:9", "no_proxy": ""}):
-            self.assertEqual(c.send(url + "/v1", self.MESSAGES, ["A"]), "[1] ok")
+            self.assertEqual(c.send(url + "/v1", self.MESSAGES, ["A"], 512), ("[1] ok", "length"))
             with self.assertRaises(c.urllib.request.HTTPError):
-                c.send(url + "/redirect", self.MESSAGES, ["A"])
+                c.send(url + "/redirect", self.MESSAGES, ["A"], 512)
         self.assertEqual(Server.hits, ["/v1", "/redirect"])
+
+    def test_the_cap_is_four_times_the_lines_tokens_with_a_floor_and_goes_with_the_request(self):
+        url = self.server()
+        for letters, cap in ((10, 512), (128, 512), (129, 516), (1000, 4000)):
+            messages = [{"role": "system", "content": "s" * 5000}, {"role": "user", "content": "x" * letters}]
+            self.assertEqual(c.cap_for(url + "/v1/chat/completions", messages, ["ES2011a"]), cap, letters)
+        self.assertEqual(Server.hits[-1], "/tokenize")
+        c.send(url + "/v1/chat/completions", self.MESSAGES, ["ES2011a"], 4000)
+        self.assertEqual(Server.bodies[-1]["max_tokens"], 4000)
 
     def source(self, cached):
         source = self.folder / "old"
@@ -298,7 +354,7 @@ class CountsOnHost(unittest.TestCase):
             self.assertEqual(got["picked"], expected, job["name"])
             self.assertEqual(got["pending"], 0, job["name"])
             self.assertEqual(sum(made[s, job["mode"]] for s in job["sets"]), got["paired"], job["name"])
-            self.assertEqual(got["paired"] + got["missing"] + got["failed"] + got["shortfall"], job["target"], job["name"])
+            self.assertEqual(sum(got[s] for s in ("paired", "missing", "failed", "cut_off", "shortfall")), job["target"], job["name"])
         internal = counts["jobs"]["internal"]
         self.assertEqual(sum(made[s, "Verbatim"] for s in ("tune-internal", "check-internal")), internal["paired"])
         self.assertGreater(internal["paired"], 0)
