@@ -23,7 +23,12 @@ speaker has in the entries within 2 s of the line. The other models are the app'
   polite and ending:  real if a reference holds the phrase. unclear if only another model has it. Otherwise made-up for a public
            recording with words at that time; for an internal one (no hand-made reference) made-up only if it also has under 0.3 s
            of voice or a reference has other words at that time; otherwise unclear.
-  quiet clips: made-up (nobody is annotated as speaking).
+  quiet clips (Contract change 8, written before any clip line was read): a line is not made up just for being there. Only the lines a
+           rule removes (6 or more in a row, and video endings) are labelled; the others are only counted. A made clip (silence, noise,
+           hum) holds no speech: made-up. A clip cut from a meeting: the other model is Parakeet on the same clip, voice is the whole
+           clip's. repeat: real if Parakeet holds r-1 or more; made-up if it holds at most 2, r is at least 3 more, and there is under
+           0.3 s of voice. ending: real if Parakeet holds it, otherwise made-up (a video sign-off is the text's own evidence in a
+           meeting). Anything else is unclear.
 Joel's answer on the listening page replaces "unclear" and nothing else.
 
 CHOICE, written before any figure was looked at (`choose` does it). On tune-internal, tune-en and tune-th, all app runs:
@@ -59,6 +64,7 @@ import verdict  # noqa: E402
 CHANGE = "SCR-1756"
 TOPIC = "made-up-lines"
 FROZEN = "made-up-lines"  # arms/made-up-lines.json
+SECOND = "made-up-lines-limit-6"  # the second setting, fixed from tuning figures, reported beside the frozen one
 ARM_PATTERN = "made-up-"
 LIMITS, KEEPS = (6, 8, 10), (1, 2)
 AIMED = 6
@@ -275,6 +281,26 @@ def label(c: dict, language: str, refs: dict, others: dict, voice_s: float) -> d
         what = "made-up" if (has_words and by_hand) or (not by_hand and (quiet or has_words)) else "unclear"
     return {"label": what, "evidence": {"reference_copies": in_refs, "reference_has_words": words_there,
                                         "other_model_copies": in_models, "voice_s": round(voice_s, 2)}}
+
+
+def clip_label(c: dict, clip: dict, other: list[dict], voice_s: float) -> dict:
+    """A removed line of a quiet clip (Contract change 8): the kind of clip, its voice, the other model and the text decide."""
+    needle = tokens_of("en", c["phrase"])
+    heard_by_other = most_in_a_row(tokens_of("en", " ".join(line["text"] for line in other)), needle)
+    if clip["source"] == "made":
+        what = "made-up"
+    elif not needle:
+        what = "unclear"
+    elif c["kind"] == "ending":
+        what = "real" if heard_by_other else "made-up"
+    elif heard_by_other >= c["count"] - 1:
+        what = "real"
+    elif heard_by_other <= 2 and c["count"] >= heard_by_other + 3 and voice_s < QUIET_VOICE_S:
+        what = "made-up"
+    else:
+        what = "unclear"
+    return {"label": what, "evidence": {"clip_source": clip["source"], "clip_kind": clip["kind"], "voice_s": round(voice_s, 2),
+                                        "other_model_copies": {"parakeet": heard_by_other}, "video_ending": c["kind"] == "ending"}}
 
 
 def voice_of(meeting: dict, found: list[dict]) -> list[float]:
@@ -511,29 +537,37 @@ def twelve() -> list[str]:
 
 
 def clip_candidates() -> tuple[list[dict], dict]:
-    """Candidates of the quiet clips' app runs (every line there is made up), and the lines stored without and with the rules."""
+    """The lines of the quiet clips that a rule removes (6 or more in a row, video endings), each labelled from evidence, and counts
+    only of everything else."""
     rows = quiet_clips()
-    runs = {arm: [load_run(arm, "whisper-small", r["id"], clips=True) for r in rows] for arm in ("app", FROZEN)}
-    absent = sum(a is None or b is None for a, b in zip(runs["app"], runs[FROZEN]))
+    arms = ("app", FROZEN, SECOND)
+    runs = {arm: [load_run(arm, "whisper-small", r["id"], clips=True) for r in rows] for arm in arms}
+    absent = sum(any(runs[arm][k] is None for arm in arms) for k in range(len(rows)))
     if absent:
         raise SystemExit(f"{absent} of {len(rows)} quiet clips have no run; run `clips` first")
-    out = []
     raw = [{**x, "i": k, "start": 0, "end": 0} for k, run in enumerate(runs["app"]) for x in run["raw_lines"]]
-    for c in candidates({"raw_lines": raw}, "whisper-small", "clip"):
+    found = candidates({"raw_lines": raw}, "whisper-small", "clip")
+    out = []
+    for c in (c for c in found if aimed(c)):
         clip = rows[c["i"]]
+        other = load_run("app", "parakeet", clip["id"], clips=True)
+        if other is None:
+            raise SystemExit(f"no Parakeet run of the clip {clip['id']}")
+        voice_s = voice_of({"audio": clip["audio"]}, [{"start": 0.0, "end": clip["seconds"]}])[0]
         out.append({**c, "id": f"whisper-small.{clip['id']}.{c['id'].rsplit('.', 1)[1]}", "meeting": clip["id"], "set": "new-quiet",
-                    "start": 0.0, "end": clip["seconds"], "judged": clip["judged"], "stretch": clip["stretch"], "label": "made-up",
-                    "evidence": {"quiet_clip": "no speech annotated"}, "labelled_at": datetime.now(timezone.utc).isoformat()})
+                    "start": 0.0, "end": clip["seconds"], "judged": clip["judged"], "stretch": clip["stretch"],
+                    **clip_label(c, clip, other["raw_lines"], voice_s), "labelled_at": datetime.now(timezone.utc).isoformat()})
     stats = {}
     twelve_ids = set(twelve())
     for name, keep_row in (("judged", lambda r: r["judged"]), ("judged without the twelve", lambda r: r["judged"] and r["id"] not in twelve_ids),
                            ("all clips", lambda r: True)):
         stats[name] = {}
-        for arm in runs:
+        for arm in arms:
             pick = [(r, run) for r, run in zip(rows, runs[arm]) if keep_row(r)]
             with_line = [r for r, run in pick if run["lines"]]
             stats[name][arm] = {"clips": len(pick), "clips_with_a_line": len(with_line), "lines": sum(len(run["lines"]) for _, run in pick),
                                 "stretches": len({r["stretch"] for r, _ in pick}), "stretches_with_a_line": len({r["stretch"] for r in with_line})}
+    stats["lines left alone, counted only"] = dict(Counter(f"{c['kind']}" for c in found if not aimed(c)))
     return out, stats
 
 

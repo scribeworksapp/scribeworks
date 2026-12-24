@@ -56,6 +56,21 @@ class Labels(unittest.TestCase):
         self.assertEqual(m.heard("en", entries, ["yes"]), 2)
 
 
+class ClipLabels(unittest.TestCase):
+    def test_a_clip_line_is_not_made_up_just_for_being_there(self):
+        meeting, noise = {"source": "ami", "kind": "short"}, {"source": "made", "kind": "silence"}
+        loop, ending = cand(count=8, phrase="I think"), cand("ending", 1, "Thanks for watching.")
+        heard = [{"text": " ".join(["I think"] * 8)}]
+        self.assertEqual(m.clip_label(loop, meeting, heard, 2.0)["label"], "real")
+        self.assertEqual(m.clip_label(loop, meeting, [], 2.0)["label"], "unclear")
+        self.assertEqual(m.clip_label(loop, meeting, [], 0.0)["label"], "made-up")
+        self.assertEqual(m.clip_label(loop, noise, [], 2.0)["label"], "made-up")
+        self.assertEqual(m.clip_label(ending, meeting, [], 2.0)["label"], "made-up")
+        self.assertEqual(m.clip_label(ending, meeting, [{"text": "thanks for watching"}], 0.0)["label"], "real")
+        self.assertEqual(set(m.clip_label(loop, meeting, [], 0.0)["evidence"]),
+                         {"clip_source", "clip_kind", "voice_s", "other_model_copies", "video_ending"})
+
+
 class Verdict(unittest.TestCase):
     def status(self, cands, answers):
         with mock.patch.object(m.listen, "labels", return_value=answers):
