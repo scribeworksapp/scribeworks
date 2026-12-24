@@ -39,7 +39,7 @@ CHANGE = "SCR-1753"
 MODEL = "parakeet"
 ARMS = [f"gap-g{g}-p{p}" for g in (500, 800) for p in (500, 1500)]
 EARLIER_ARM = "gap-g500-p1500"  # SCR-1555's settings
-FROZEN = None  # the arm `tune` picked, written here in the freeze commit
+FROZEN = "gap-g800-p1500"  # the arm `choose` picked on the tune sets (all four were eligible; a tie, the cheaper one)
 CHOOSE_ON = ("tune-internal", "tune-en")
 TIE_POINTS = 0.05
 # SCR-1555's figures for F-same-p1.5@D-gap: rise in agreement in points per reference, words recovered and lost (first reference).
@@ -337,27 +337,41 @@ def timed_tokens(meeting, lines):
 
 
 def lost() -> None:
-    out = {}
-    queue = []
-    for name in ("tune-internal", "check-internal"):
-        counts = {"still-there": 0, "unclear": 0, "gone": 0, "base_words_missing_from_the_run": 0}
-        for meeting in sets.recordings(name):
-            base, run = run_of(meeting, "app"), run_of(meeting, EARLIER_ARM)
-            ref = references(meeting)[0]
-            b, b_lines = timed_tokens(meeting, base["lines"])
-            r, r_lines = timed_tokens(meeting, run["lines"])
-            kept = sum(m.size for m in difflib.SequenceMatcher(None, b, r, autojunk=False).get_matching_blocks())
-            counts["base_words_missing_from_the_run"] += len(b) - kept
-            for what, at in sort_lost(ref, b, r, [line["start"] for line in r_lines], [line["start"] for line in b_lines]):
-                counts[what] += 1
-                if what == "unclear":
-                    line = b_lines[at]
-                    queue.append({"id": f"{meeting['id']}-lost-{at}", "meeting": meeting["id"], "start": line["start"], "end": line["end"],
-                                  "question": "A word of this line was matched before and is not now. Was it said?", "kind": "lost-word",
-                                  "text": line["text"]})
-        out[name] = counts
+    """Both versions: the arm (voice inside the piece) and SCR-1555's whole-recording voice, whose lost words are its 5."""
+    import engine_pool
+    import slots
+    out, queue = {}, {}
+    pool = engine_pool.EnginePool(runner.run_dir())
+    try:
+        for version in ("rule", "whole-voice"):
+            out[version] = {}
+            for name in EARLIER:
+                counts = {"still-there": 0, "unclear": 0, "gone": 0, "base_words_missing_from_the_run": 0}
+                for meeting in sets.recordings(name):
+                    base = run_of(meeting, "app")
+                    if version == "rule":
+                        lines = run_of(meeting, EARLIER_ARM)["lines"]
+                    else:
+                        with slots.slot():
+                            lines = relines(base, whole_voice(meeting, base, pool)[1])
+                    ref = references(meeting)[0]
+                    b, b_lines = timed_tokens(meeting, base["lines"])
+                    r, r_lines = timed_tokens(meeting, lines)
+                    kept = sum(m.size for m in difflib.SequenceMatcher(None, b, r, autojunk=False).get_matching_blocks())
+                    counts["base_words_missing_from_the_run"] += len(b) - kept
+                    for what, at in sort_lost(ref, b, r, [line["start"] for line in r_lines], [line["start"] for line in b_lines]):
+                        counts[what] += 1
+                        if what == "unclear":
+                            line = b_lines[at]
+                            item = f"{meeting['id']}-lost-{at}"
+                            queue[item] = {"id": item, "meeting": meeting["id"], "start": line["start"], "end": line["end"],
+                                           "question": "A word of this line was matched before and is not now. Was it said?",
+                                           "kind": "lost-word", "text": line["text"]}
+                out[version][name] = counts
+    finally:
+        pool.close()
     if queue:
-        listen.add(CHANGE, queue)
+        listen.add(CHANGE, list(queue.values()))
     out["waiting_in_the_listening_queue"] = len(queue)
     save("lost", out)
 
