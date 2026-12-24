@@ -689,7 +689,7 @@ def write_verdict(m: dict) -> None:
         "dropped them, because a neighbouring word was heard differently; if every one of them matched the reference the gain would be "
         f"about {f['gain_if_every_dropped_word_matched']:.2f} points, still under 0.5",
         "one idea, not proven and not tested on new-en: a wider voice test. On tune-en and check-en more gaps were filled and more "
-        "words recovered with voice measured over the whole recording or with no voice test, and more words were lost",
+        "words recovered with voice measured over the whole recording or with no voice test. On check-en both also lost 4 words, against none",
     ]
     path = verdict.write(CHANGE, FROZEN, {"new-en:parakeet": m["rows"]}, bars, NOT_TESTED, notes, frozen_commit=freeze_commit(),
                          base_rows_by_set={"new-en:parakeet": m["base_rows"]}, affects=["new-en"])
