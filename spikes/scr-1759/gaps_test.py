@@ -428,6 +428,11 @@ def prove() -> None:
     write_verdict(measured["new-en"])
 
 
+def judge() -> None:
+    """The verdict again, from the saved runs."""
+    write_verdict(measure("new-en", FROZEN))
+
+
 def write_verdict(m: dict) -> None:
     s = summary(m)
     value, interval = ratio_with_interval(s["lost"], s["recovered"])
@@ -438,6 +443,8 @@ def write_verdict(m: dict) -> None:
         "the interval of words lost per recovered is the exact 95% interval of lost out of lost plus recovered, turned into a ratio",
         "new-en is 7 recordings of 2 groups of people, so its intervals are narrower than the truth",
         f"extra decoding on new-en: {100 * s['extra_share']:.0f}% more audio than today's app",
+        f"agreement rose {s['agree_gain']:.2f} points (95% interval {s['agree_interval'][0]:.2f} to {s['agree_interval'][1]:.2f}); the bar asks for 0.5",
+        "the setting was chosen on tune-internal and tune-en by a rule written before the figures (gaps_test.py)",
     ]
     path = verdict.write(CHANGE, FROZEN, {"new-en:parakeet": m["rows"]}, bars, NOT_TESTED, notes, frozen_commit=freeze_commit(),
                          base_rows_by_set={"new-en:parakeet": m["base_rows"]}, affects=["new-en"])
@@ -445,4 +452,4 @@ def write_verdict(m: dict) -> None:
 
 
 if __name__ == "__main__":
-    {"tune": tune, "repeat": repeat, "voice": voice, "lost": lost, "prove": prove}[sys.argv[1]]()
+    {"tune": tune, "repeat": repeat, "voice": voice, "lost": lost, "prove": prove, "verdict": judge}[sys.argv[1]]()
