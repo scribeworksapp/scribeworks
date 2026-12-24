@@ -62,6 +62,17 @@ Written on 25 December 2026, before any clip was run through the app. The clips 
 - **Twelve judged clips may still hold faint talk:** a talking pitch in over 20% of their frames. They stay in, because laughter has pitch too and is a hard case we want. The bar counts any line on them as made up. A line on one of them also goes to the listening queue, and the result is shown with and without the twelve. If the bar passes only without them, the result says so and stays open until someone has listened. The clips: EN2002b-1774560-1781730-long, EN2001b-0113620-0116710-short, EN2003a-0033560-0041500-long, EN2006a-2542320-2551715-long, EN2006b-0946930-0950890-short, EN2009c-0621225-0623690-short, ES2003b-0024870-0028120-short, ES2007a-0009190-0020270-long, ES2007b-0002010-0008620-long, ES2008d-0591250-0595030-short, ES2013a-0090040-0098000-long, ES2014d-0055020-0062755-long.
 - **Sixteen judged clips are pure digital silence**, blanked by the corpus. None holds voice. A figure over all judged clips says how many of these are in it.
 
+## Vocabulary (SCR-1754)
+
+Written on 25 December 2026, before any request was sent to a cloud model.
+
+- **What the 10 points are judged on:** English terms, and Thai terms in Thai script. English words inside Thai speech are left out of the bar and shown beside it, because writing them in Thai letters is not a hearing mistake. The bars for invented terms and for quiet clips count every listed term.
+- **Which model decides:** the one with a documented word list. The model that takes a prompt gets its own pass or fail in the notes. The model that takes no list is the control: it shows how much the figures move by chance.
+- **What a pass says about names:** names and spelled letters are only 110 of the 756 judged terms, and 48 of those come from one meeting. So a pass is about listed terms in general. Names are claimed only when they also gain at least 10 points with a 95% interval above 0. Otherwise the result says that names were not shown to get better.
+- **No room to gain:** a model that already gets more than 90% of the judged terms right with no list can't gain 10 points. Then the bar is `not-judged` (given with n 0, and the reason in the notes) and the verdict is `needs-more`. It isn't a `failed`.
+- **Interval:** whole recordings are drawn again, English and Thai apart. The figures are shown per recording and per language, so that one recording with many terms can't carry the result unseen.
+- **Not tested:** a model that refuses its list, or fails, in more than 1 in 20 requests, or a run that stopped before its end. That is never a gain of 0.
+
 ## Notes on how the machine copy reads them
 
 - Direction `at-most` and `at-least` include the limit; `above` is strictly more than the limit.
