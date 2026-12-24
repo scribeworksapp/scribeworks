@@ -62,8 +62,10 @@ public static class Program
                     (int)s!["local"]!,
                     s["centroid"] is JsonArray c ? c.Select(x => (double)x!).ToArray() : null,
                     (int)s["speechMs"]!)).ToList())).ToList();
-            var o = item["options"]!;
-            var options = new SpeakerJoin.JoinOptions((double)o["threshold"]!, (int?)o["numClusters"], (double)o["minShare"]!, (double)o["minSeconds"]!);
+            var o = item["options"] ?? throw new UsageException("join: missing 'options'");
+            var options = o is JsonValue && (string?)o == "default"
+                ? SpeakerJoin.JoinOptions.Default(null)
+                : new SpeakerJoin.JoinOptions((double)o["threshold"]!, (int?)o["numClusters"], (double)o["minShare"]!, (double)o["minSeconds"]!);
             var joined = SpeakerJoin.Join(windows, options);
             var speakerOf = new JsonObject();
             foreach (var pair in joined.SpeakerOf.OrderBy(p => p.Key.Window).ThenBy(p => p.Key.Local))
@@ -94,11 +96,14 @@ public static class Program
             ?? throw new UsageException($"unknown guard '{name}' (known: {string.Join(", ", guards.Select(g => g.Name).Order())})");
         var options = JsonSerializer.SerializeToElement(root["options"] ?? new JsonObject());
         var results = new JsonArray();
+        var at = 0;
         foreach (var c in root["cases"]!.AsArray())
         {
-            var mode = ParseMode((string)c!["mode"]!);
-            var (keep, reason) = guard.Judge((string)c["raw"]!, (string)c["clean"]!, mode, options);
-            results.Add(new JsonObject { ["id"] = c["id"]?.DeepClone(), ["keep"] = keep, ["reason"] = reason });
+            // Errors name the case by position, never by its text.
+            var mode = ParseMode(Field(c, "mode", at));
+            var (keep, reason) = guard.Judge(Field(c, "raw", at), Field(c, "clean", at), mode, options);
+            at++;
+            results.Add(new JsonObject { ["id"] = c!["id"]?.DeepClone(), ["keep"] = keep, ["reason"] = reason });
         }
         return results;
     }
@@ -123,6 +128,9 @@ public static class Program
         }
         return results;
     }
+
+    private static string Field(JsonNode? item, string name, int at)
+        => (string?)item?[name] ?? throw new UsageException($"guard case {at}: missing '{name}'");
 
     private static CleanupMode ParseMode(string text)
         => Enum.TryParse<CleanupMode>(text, true, out var mode) && Enum.IsDefined(mode) && !int.TryParse(text, out _)

@@ -1,8 +1,10 @@
 import json
 import subprocess
 import sys
+import os
 import tempfile
 import time
+import uuid
 import unittest
 from pathlib import Path
 
@@ -14,7 +16,7 @@ GOLDEN = HERE.parent.parent / "src/contracts/speakers/join-golden.json"
 
 
 def run_program(*args):
-    return subprocess.run(["dotnet", str(csharp.build()), *args], env=csharp._env(), capture_output=True, text=True, timeout=60)
+    return subprocess.run(["dotnet", str(csharp.build() / "Runner.dll"), *args], env=csharp._env(), capture_output=True, text=True, timeout=60)
 
 
 class CSharpRunner(unittest.TestCase):
@@ -66,6 +68,73 @@ class CSharpRunner(unittest.TestCase):
         self.assertTrue(got[0]["keep"])
         self.assertEqual("kept", got[0]["reason"])
         self.assertTrue((HERE / "cs/Examples/KeepAllGuard.cs").exists())
+
+    def test_a_guard_file_added_edited_restored_and_deleted_is_always_current(self):
+        unique = "t" + uuid.uuid4().hex[:10]
+        path = HERE / "cs" / f"Tmp{unique}.cs"
+
+        def source(keep, reason):
+            return ("using System.Text.Json;\nusing ScribeWorks.WebApi.Features.Cleanup.Engine;\nnamespace Scr1759.Runner;\n"
+                    f"public sealed class Tmp{unique} : IGuard {{ public string Name => \"{unique}\";\n"
+                    f"  public (bool Keep, string Reason) Judge(string raw, string clean, CleanupMode mode, JsonElement options) => ({keep}, \"{reason}\"); }}\n")
+
+        case = {"id": 1, "raw": "a b c", "clean": "a b c", "mode": "Light"}
+        try:
+            with self.assertRaisesRegex(RuntimeError, "unknown guard"):
+                csharp.guard(unique, [case])
+            path.write_text(source("true", "kept"))
+            self.assertEqual([{"id": 1, "keep": True, "reason": "kept"}], csharp.guard(unique, [case]))
+            old_text = source("true", "kept")
+            path.write_text(source("false", "rejected"))
+            self.assertEqual([{"id": 1, "keep": False, "reason": "rejected"}], csharp.guard(unique, [case]))
+            # The older text back, with a file time older than every build so far: a file-time check would miss it.
+            path.write_text(old_text)
+            os.utime(path, (1_000_000_000, 1_000_000_000))
+            self.assertEqual([{"id": 1, "keep": True, "reason": "kept"}], csharp.guard(unique, [case]))
+            # Text never built before, with an old file time too: the compile must not be skipped for it.
+            path.write_text(source("false", "other"))
+            os.utime(path, (1_000_000_000, 1_000_000_000))
+            self.assertEqual([{"id": 1, "keep": False, "reason": "other"}], csharp.guard(unique, [case]))
+        finally:
+            path.unlink(missing_ok=True)
+        with self.assertRaisesRegex(RuntimeError, "unknown guard"):
+            csharp.guard(unique, [case])
+
+    def test_the_build_folder_is_named_by_the_sources(self):
+        before = csharp.source_hash()
+        self.assertEqual(before, csharp.source_hash())
+        self.assertTrue((csharp.build() / "built.ok").exists())
+        self.assertEqual(before, csharp.build().name)
+        path = HERE / "cs" / f"Tmp{uuid.uuid4().hex[:8]}.txt"
+        try:
+            path.write_text("x")
+            self.assertNotEqual(before, csharp.source_hash())
+        finally:
+            path.unlink(missing_ok=True)
+        self.assertEqual(before, csharp.source_hash())
+
+    def test_a_case_with_no_raw_or_clean_gives_a_message_and_exit_1(self):
+        for missing in ("raw", "clean"):
+            case = {"id": 1, "raw": "SECRETWORD one", "clean": "SECRETWORD two", "mode": "Light"}
+            del case[missing]
+            with tempfile.TemporaryDirectory() as tmp:
+                inp, out = Path(tmp) / "in.json", Path(tmp) / "out.json"
+                inp.write_text(json.dumps({"guard": "app", "cases": [case]}))
+                done = run_program("guard", str(inp), str(out))
+                self.assertEqual(1, done.returncode, done.stderr)
+                self.assertIn(f"guard case 0: missing '{missing}'", done.stderr)
+                self.assertNotIn("SECRETWORD", done.stderr)
+                self.assertFalse(out.exists())
+
+    def test_join_takes_the_servers_default_options(self):
+        golden = json.loads(GOLDEN.read_text())["cases"][0]
+        explicit = csharp.join([{"windows": golden["windows"], "options": golden["options"]}])
+        default = csharp.join([{"windows": golden["windows"], "options": "default"}])
+        self.assertEqual(explicit, default)
+        self.assertEqual(2, default[0]["count"])
+        # Settings that do differ from the default must change the answer, so "default" is not ignored.
+        stricter = dict(golden["options"], threshold=1.01)
+        self.assertNotEqual(2, csharp.join([{"windows": golden["windows"], "options": stricter}])[0]["count"])
 
     def test_prompt_is_the_servers(self):
         first = 'You clean up a speech-to-text transcript. It comes as numbered lines like "[12] text".'
