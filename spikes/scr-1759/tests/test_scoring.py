@@ -164,6 +164,97 @@ class RowShape(Folder):
         self.assertEqual(scoring.pooled(rows[:1])["agree_ref"], rows[0]["agree_ref"])
 
 
+class Details(Folder):
+    def held_out(self, name, own, second, agreed):
+        """A held-out internal meeting made up: the row's reference sits in `reference`, the others beside it."""
+        row = made_up.make_row(self.dir / name, name, own, folder_name="reference")
+        for folder, entries in (("reference-whisper", second), ("reference-consensus", agreed)):
+            (self.dir / name / folder).mkdir()
+            (self.dir / name / folder / f"{name}.json").write_text(json.dumps(entries))
+        return row
+
+    @staticmethod
+    def said(text, start=0.0, end=4.0, speaker="p0"):
+        return [{"start": start, "end": end, "speaker": speaker, "text": text}]
+
+    def test_second_and_agreed_are_not_swapped(self):
+        row = self.held_out("HA", self.said("red blue green pink"), self.said("red blue green pink gold gray"),
+                            self.said("red blue plum rose tan"))
+        lines = [{"start": 0, "end": 4, "text": "red blue green pink gold gray", "speaker": "p0"}]
+        refs = scoring.score(row, run_of(row, lines, [[0, 4000, 1]]))["references"]
+        self.assertEqual(refs["second"]["agree_ref"], 1.0)
+        self.assertEqual(refs["second"]["error"], 0.0)
+        self.assertEqual(refs["second"]["ref_tokens"], 6)
+        self.assertLess(refs["agreed"]["agree_ref"], 1.0)
+        self.assertEqual(refs["agreed"]["ref_tokens"], 5)
+        self.assertEqual(refs["benchmark"]["ref_tokens"], 4)
+        self.assertGreater(refs["agreed"]["error"], 0.0)
+
+    def test_unmatched_uses_every_reference(self):
+        row = self.held_out("HB", self.said("red blue green"), self.said("red blue green plum"), self.said("red blue green navy"))
+        line = lambda t: [{"start": 0, "end": 4, "text": t, "speaker": "p0"}]
+        run = run_of(row, line("red blue green plum navy zzzz"), [[0, 4000, 1]])
+        got = scoring.score(row, run, base=run_of(row, line("red blue green"), [[0, 4000, 1]]))["vs_base"]
+        # plum is in the second reference and navy in the agreed one: only the made-up word is unmatched
+        self.assertEqual(got, {"recovered": 0, "lost": 0, "added": 3, "unmatched": 1})
+
+    def test_compare_refuses_rows_scored_against_another_reference(self):
+        a = made_up.make_row(self.dir / "x", "SAME", self.said("red blue green pink"), duration_s=100)
+        b = made_up.make_row(self.dir / "y", "SAME", self.said("red blue green"), duration_s=100)
+        ra = scoring.score(a, run_of(a, [], [[0, 1000, 1]]))
+        rb = scoring.score(b, run_of(b, [], [[0, 1000, 1]]))
+        with self.assertRaisesRegex(ValueError, "references differ"):
+            scoring.compare([ra], [rb])
+        scoring.compare([ra], [ra])  # the same reference is accepted
+
+    def test_error_shares_missing_wrong_added(self):
+        row = made_up.make_row(self.dir, "SH", self.said("red blue green pink gold gray rose tan sky sun"))
+        line = [{"start": 0, "end": 4, "text": "red blue plum pink gold gray rose tan zeta eta iota", "speaker": "p0"}]
+        # reference 10: green, sky and sun are replaced (3 wrong), one word is added; none is missing
+        got = scoring.score(row, run_of(row, line, [[0, 4000, 1]]))
+        self.assertEqual(got["ref_tokens"], 10)
+        self.assertAlmostEqual(got["wrong"] + got["missing"] + got["added"], got["error"])
+        self.assertAlmostEqual(got["wrong"], 0.3)
+        self.assertAlmostEqual(got["added"], 0.1)
+        self.assertAlmostEqual(got["missing"], 0.0)
+        self.assertAlmostEqual(got["error"], 0.4)
+        short = [{"start": 0, "end": 4, "text": "red blue green pink gold gray rose tan", "speaker": "p0"}]
+        got = scoring.score(row, run_of(row, short, [[0, 4000, 1]]))
+        self.assertAlmostEqual(got["missing"], 0.2)
+        self.assertAlmostEqual(got["wrong"], 0.0)
+        self.assertAlmostEqual(got["added"], 0.0)
+
+    def test_blocks_hold_aligned_and_wrong_speaker_per_minute(self):
+        entries = self.said("red blue green pink", 10, 14) + self.said("gold gray rose tan", 70, 74)
+        row = made_up.make_row(self.dir, "BL", entries, duration_s=120)
+        lines = [{"start": 70, "end": 74, "text": "gold gray rose tan", "speaker": "p1"}]
+        got = scoring.score(row, run_of(row, lines, []))
+        b = got["blocks"]
+        self.assertEqual((b["0"]["tokens"], b["0"]["aligned"], b["0"]["wrong_speaker"]), (4, 0, 0))
+        self.assertEqual((b["1"]["tokens"], b["1"]["aligned"]), (4, 4))
+        # the only found speaker is paired with the only real one, so nobody is wrong
+        self.assertEqual(b["1"]["wrong_speaker"], 0)
+        self.assertEqual((b["0"]["ref_matched"], b["1"]["ref_matched"]), (0, 4))
+        self.assertEqual((b["0"]["run_tokens"], b["1"]["run_tokens"]), (0, 4))
+        self.assertEqual(got["aligned"], sum(v["aligned"] for v in b.values()))
+        # two real people, found as one: half the aligned words in the block are wrong
+        entries = [{"start": 70, "end": 72, "speaker": "p0", "text": "gold gray"}, {"start": 72, "end": 74, "speaker": "p1", "text": "rose tan"}]
+        row = made_up.make_row(self.dir, "BL2", entries, duration_s=120)
+        lines = [{"start": 70, "end": 74, "text": "gold gray rose tan", "speaker": "p1"}]
+        got = scoring.score(row, run_of(row, lines, []))
+        self.assertEqual((got["blocks"]["1"]["aligned"], got["blocks"]["1"]["wrong_speaker"]), (4, 2))
+        self.assertEqual(got["blocks"]["0"]["wrong_speaker"], 0)
+
+    def test_a_zero_length_word_at_the_end_does_not_wipe_its_block(self):
+        entries = self.said("red blue green pink", 100, 110) + self.said("tail", 120.0, 120.0)
+        row = made_up.make_row(self.dir, "END", entries, duration_s=120)
+        got = scoring.score(row, run_of(row, [], []))
+        self.assertEqual(sorted(got["blocks"]), ["0", "1"])
+        self.assertEqual(got["blocks"]["1"]["tokens"], 5)
+        self.assertEqual(got["blocks"]["1"]["ref_agree_tokens"], 5)
+        self.assertEqual(sum(v["tokens"] for v in got["blocks"].values()), got["ref_tokens"])
+
+
 class Compare(Folder):
     def rows(self, shares, turns_wrong=()):
         """Three made-up recordings of 20 minutes scored for each share of replaced words."""
@@ -188,6 +279,23 @@ class Compare(Folder):
         self.assertEqual(same["diff"], 0.0)
         self.assertLessEqual(same["low"], 0.0)
         self.assertGreaterEqual(same["high"], 0.0)
+
+    def test_groups_are_their_own_figures_not_the_pooled_one(self):
+        out = {}
+        for k, (group, after) in enumerate((("g1", 0.07), ("g1", 0.07), ("g2", 0.11))):
+            entries = made_up.long_entries(50 + k, minutes=20)
+            row = made_up.make_row(self.dir, f"GR{k}", entries, group=group)
+            turns = made_up.turns_of(entries)
+            out[k] = [scoring.score(row, run_of(row, made_up.lines_with_errors(entries, s, seed=k), turns)) for s in (0.12, after)]
+        base, run = [out[k][0] for k in out], [out[k][1] for k in out]
+        c = scoring.compare(base, run)
+        self.assertAlmostEqual(c["groups"]["g1"]["diff"], -5.0, places=1)
+        self.assertAlmostEqual(c["groups"]["g2"]["diff"], -1.0, places=1)
+        self.assertNotAlmostEqual(c["diff"], c["groups"]["g2"]["diff"], places=0)
+        own = scoring.compare(base[2:], run[2:])
+        self.assertEqual(c["groups"]["g2"]["diff"], own["diff"])
+        self.assertEqual(c["groups"]["g1"]["blocks"], 40)
+        self.assertEqual(c["groups"]["g2"]["blocks"], 20)
 
     def test_compare_interval_has_width_when_the_blocks_differ(self):
         # A difference that is 5 points on average but not in every block must give an interval, not a point.

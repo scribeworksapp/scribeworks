@@ -19,7 +19,8 @@ export function createPiece(_next?: PieceDecoder): PieceDecoder {
       modelId,
     );
     const first = calls[0].piece;
-    const decodedSamples = calls.reduce((sum, call) => sum + call.length, 0);
+    // What each decode says it sent to the engine (it can be more than the samples given: the engine may decode again).
+    const decodedSamples = calls.reduce((sum, call) => sum + call.piece.decodedSamples, 0);
     const notes = { decodes: calls.length, retryKept: result.text !== first.text };
     if (result.text === first.text) {
       return { ...first, ms: result.ms, decodedSamples, notes };
@@ -31,9 +32,12 @@ export function createPiece(_next?: PieceDecoder): PieceDecoder {
     const durations: number[] = [];
     let start = 0;
     for (const { piece, length } of calls.slice(1)) {
-      tokens.push(...piece.tokens);
-      times.push(...piece.times.map((t) => t + start / RATE));
-      durations.push(...piece.durations);
+      // The app leaves a part with no text out of the text, so its tokens stay out too; its length still moves the start.
+      if (piece.text) {
+        tokens.push(...piece.tokens);
+        times.push(...piece.times.map((t) => t + start / RATE));
+        durations.push(...piece.durations);
+      }
       start += length;
     }
     return { text: result.text, language: result.language, ms: result.ms, tokens, times, durations, decodedSamples, notes };

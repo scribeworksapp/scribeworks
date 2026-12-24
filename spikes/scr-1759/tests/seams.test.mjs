@@ -42,16 +42,21 @@ function graded(seconds, seed) {
 }
 
 // A fake engine. `script(samples)` says what it hears; every call is recorded.
-function engine(script) {
+// `options.sent(samples, n)`: what it says it sent to the engine (default: the samples given).
+// `options.language(n)`: the language it reports. `options.stray(n)`: tokens it returns even when it heard nothing.
+function engine(script, options = {}) {
   const calls = [];
   const decode = async (samples) => {
-    const heard = script(samples, calls.length);
+    const n = calls.length;
+    const heard = script(samples, n);
     calls.push(samples.length);
     const words = heard.split(' ').filter(Boolean);
+    const stray = heard === '' ? (options.stray?.(n) ?? []) : [];
     return {
-      text: heard, language: 'en', ms: 5,
-      tokens: words.map((w) => ` ${w}`), times: words.map((_, k) => k * 0.25), durations: words.map(() => 0.2),
-      decodedSamples: samples.length,
+      text: heard, language: options.language?.(n) ?? 'en', ms: 5,
+      tokens: [...words.map((w) => ` ${w}`), ...stray], times: [...words.map((_, k) => k * 0.25), ...stray.map(() => 0)],
+      durations: [...words.map(() => 0.2), ...stray.map(() => 0.1)],
+      decodedSamples: options.sent?.(samples, n) ?? samples.length,
     };
   };
   return { decode, calls };
@@ -128,6 +133,41 @@ test('app-piece: kept parts are joined with their times moved by each part start
   assert.equal(p1 + p2 + p3, c.raw.length);
   assert.equal(got.decodedSamples, c.raw.length * 2);
   assert.equal(got.text, 'part1 x1 y1 part2 x2 y2 part3 x3 y3');
+});
+
+test('decodedSamples adds up what each decode reports, not the samples given', async () => {
+  const c = cases['whisper, retry kept'];
+  // The engine decodes again with added silence on the first call and says so: 3 times the samples it was given.
+  const e = engine(c.script, { sent: (samples, n) => (n === 0 ? samples.length * 3 : samples.length) });
+  const got = await appPiece.createPiece()({ raw: c.raw, gained: c.raw, modelId: c.modelId, decode: e.decode });
+  assert.equal(e.calls.reduce((a, b) => a + b, 0), c.raw.length * 2);
+  assert.equal(got.decodedSamples, c.raw.length * 3 + c.raw.length);
+  const p = cases.parakeet;
+  const one = engine(p.script, { sent: (samples) => samples.length + 4000 });
+  const got1 = await appPiece.createPiece()({ raw: p.raw, gained: p.raw, modelId: p.modelId, decode: one.decode });
+  assert.equal(got1.decodedSamples, p.raw.length + 4000);
+});
+
+test('a retry part with no text adds no tokens but still moves the start of the next part', async () => {
+  const c = cases['whisper, retry kept'];
+  const e = engine((s, n) => (n === 0 ? 'one' : n === 1 ? 'a b c' : n === 2 ? '' : 'd e f'), { stray: () => ['stray'] });
+  const got = await appPiece.createPiece()({ raw: c.raw, gained: c.raw, modelId: c.modelId, decode: e.decode });
+  const [, p1, p2] = e.calls;
+  assert.equal(got.text, 'a b c d e f');
+  assert.deepEqual(got.tokens, [' a', ' b', ' c', ' d', ' e', ' f']);
+  const s3 = (p1 + p2) / RATE;
+  assert.deepEqual(got.times, [0, 0.25, 0.5, s3, s3 + 0.25, s3 + 0.5]);
+  assert.equal(got.durations.length, 6);
+});
+
+test('a kept retry keeps the language the app gives it (the first decode\'s)', async () => {
+  const c = cases['whisper, retry kept'];
+  const e = engine(c.script, { language: (n) => (n === 0 ? 'en' : 'th') });
+  const got = await appPiece.createPiece()({ raw: c.raw, gained: c.raw, modelId: c.modelId, decode: e.decode });
+  assert.equal(got.notes.retryKept, true);
+  assert.equal(got.language, 'en');
+  const want = await retry.decodeWithRetry(plain(engine(c.script, { language: (n) => (n === 0 ? 'en' : 'th') }).decode), c.raw, c.raw, c.modelId);
+  assert.equal(got.language, want.language);
 });
 
 test('createPiece rejects when decode rejects', async () => {

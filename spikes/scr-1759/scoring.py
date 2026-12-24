@@ -7,6 +7,16 @@ older tables have never heard of scores like any other. A Row holds counts, shar
     pooled(rows) -> Row                   rows summed, weighted by their own sizes
     compare(base_rows, rows, metric) -> {"diff", "low", "high", "groups", ...}   in points, with a 95% interval
 
+A Row (K5, as amended: `group`, `aligned` and the counts stay):
+    meeting, set, language, group, unit ("word" | "character"), ref_tokens, found_tokens, aligned,
+    error, missing, wrong, added (shares of ref_tokens), agree_ref, agree_run, wrong_speaker (share of aligned),
+    speaker {total, missed, false_alarm, confusion (seconds), error (share), people_found, people_real},
+    blocks {"<minute>": {tokens, errors, aligned, wrong_speaker, ref_agree_tokens, ref_matched, run_tokens, run_matched,
+                         spk_total, spk_error}},
+    vs_base {recovered, lost, added, unmatched} | None,
+    references {"benchmark" | "second" | "agreed": {agree_ref, agree_run, error, ref_tokens, ref_agree_tokens, ref_matched,
+                                                    run_tokens, run_matched}}   ({} for public recordings)
+
 Words: `score.py`'s error (Thai in characters), and agreement both ways with the aligner SCR-1555's core.py used (difflib on
 `paired.tokens`; characters for Thai). Speakers: the error of spk_lib.error_seconds, copied here so it needs no table.
 """
@@ -104,7 +114,10 @@ def score_words(row, lines, base_lines=None) -> dict:
     out_blocks = {str(k): {f: 0 for f in BLOCK_FIELDS} for k in range(blocks)}
     for k, (tokens, errors, aligned, wrong) in word["blocks"].items():
         b = out_blocks[str(_block(int(k) * BLOCK_S, blocks))]
-        b["tokens"], b["errors"], b["aligned"], b["wrong_speaker"] = tokens, errors, aligned, wrong
+        b["tokens"] += tokens
+        b["errors"] += errors
+        b["aligned"] += aligned
+        b["wrong_speaker"] += wrong
     for ok, at in zip(mine["in_ref"], mine["ref_at"]):
         out_blocks[str(at)]["ref_agree_tokens"] += 1
         out_blocks[str(at)]["ref_matched"] += ok
