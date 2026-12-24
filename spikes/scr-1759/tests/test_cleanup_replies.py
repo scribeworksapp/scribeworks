@@ -1,0 +1,307 @@
+"""SCR-1784: the clean-up replies. All text here is made up; the OnHost class reads the real run and prints counts only."""
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+from collections import Counter
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(HERE))
+
+import cleanup_replies as c  # noqa: E402
+
+K12 = {"id", "meeting", "set", "language", "mode", "model", "raw", "clean"}
+NO_INTERNAL = ([], [], [])
+
+
+def line(at, text):
+    return {"start": float(at), "end": float(at) + 1.0, "text": text, "speaker": 0}
+
+
+def fake_load(count=6, absent=()):
+    """Saved runs with `count` lines of each model's own, one line without a word, and one that both models heard the same."""
+    def load(meeting, model):
+        if (meeting, model) in absent:
+            return None
+        lines = [line(2 * i, f"made up {meeting} {model} words {i}") for i in range(count)]
+        lines.append(line(100, " ... "))
+        lines.append(line(200, "Same here." if model == "whisper-small" else "same, here"))
+        return {"lines": lines}
+    return load
+
+
+def fake_prompt(parts):
+    return [{"id": p["id"], "messages": [{"role": "system", "content": p["mode"]},
+                                         {"role": "user", "content": "\n".join(f"[{x['index']}] {x['text']}" for x in p["lines"])}]}
+            for p in parts]
+
+
+def echo(url, messages, meetings):
+    return messages[1]["content"]
+
+
+def run(folder, ask=echo, load=None, **kwargs):
+    kwargs.setdefault("say", lambda _: None)
+    kwargs.setdefault("more_coming", lambda: False)
+    c.run_jobs(folder, NO_INTERNAL, ask=ask, url="http://127.0.0.1:1/x", load=load or fake_load(), prompt=fake_prompt, **kwargs)
+
+
+def pairs_in(folder):
+    return [json.loads(x) for x in (folder / "pairs.jsonl").read_text().splitlines()]
+
+
+def counts_in(folder):
+    return json.loads((folder / "counts.json").read_text())
+
+
+class Temp(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+
+
+class Pairs(Temp):
+    def test_pairs_are_complete(self):
+        asked = []
+
+        def skips_the_first_line(url, messages, meetings):
+            lines = messages[1]["content"].split("\n")
+            asked.extend(lines)
+            return "\n".join(x + " clean" for x in lines[1:]) if len(lines) > 1 else lines[0] + " clean"
+
+        with mock.patch.object(c, "PART_TOKENS", 60):
+            run(self.folder, ask=skips_the_first_line)
+        pairs, jobs = pairs_in(self.folder), counts_in(self.folder)["jobs"]
+        self.assertTrue(pairs)
+        for p in pairs:
+            self.assertEqual(set(p), K12)
+            self.assertEqual(p["clean"], p["raw"] + " clean")
+        missing = sum(j["missing"] for j in jobs.values())
+        self.assertGreater(missing, 0)
+        self.assertEqual(len(pairs) + missing, len(asked))
+        self.assertEqual(len({p["id"] for p in pairs}), len(pairs))
+
+    def test_nothing_was_checked(self):
+        loop = "and so and so and so " * 40
+
+        def loops(url, messages, meetings):
+            return "\n".join(f"{x.split(' ')[0]} {loop}" for x in messages[1]["content"].split("\n"))
+
+        run(self.folder, ask=loops)
+        pairs = pairs_in(self.folder)
+        self.assertTrue(pairs)
+        self.assertEqual({p["clean"] for p in pairs}, {loop.strip()})
+
+    def test_an_unreadable_reply_is_tried_three_times_then_counted_as_failed(self):
+        calls = Counter()
+
+        def nonsense_for_one_meeting(url, messages, meetings):
+            calls[messages[0]["content"], messages[1]["content"]] += 1
+            return "I cannot help with that." if meetings == ["ES2011a"] else messages[1]["content"]
+
+        run(self.folder, ask=nonsense_for_one_meeting)
+        counts = counts_in(self.folder)
+        bad = [r for r in counts["rows"] if r["meeting"] == "ES2011a"]
+        self.assertEqual({n for (_, text), n in calls.items() if "ES2011a" in text}, {3})
+        self.assertEqual({n for (_, text), n in calls.items() if "ES2011b" in text}, {1})
+        for r in bad:
+            self.assertEqual((r["failed"], r["paired"], r["missing"]), (r["picked"], 0, 0))
+            self.assertEqual(r["unreadable"], 3 * r["failed_parts"])
+            self.assertGreater(r["failed_parts"], 0)
+        self.assertFalse([p for p in pairs_in(self.folder) if p["meeting"] == "ES2011a"])
+
+
+class Continues(Temp):
+    def test_continues(self):
+        class Killed(Exception):
+            pass
+
+        first, second = [], []
+
+        def dies_at_the_fourth(url, messages, meetings):
+            if len(first) == 3:
+                raise Killed
+            first.append(json.dumps(messages))
+            return messages[1]["content"]
+
+        def records(url, messages, meetings):
+            second.append(json.dumps(messages))
+            return messages[1]["content"]
+
+        with self.assertRaises(Killed):
+            run(self.folder, ask=dies_at_the_fourth)
+        self.assertEqual(len(c.read_rows(self.folder / "replies.jsonl")), 3)
+        with (self.folder / "replies.jsonl").open("a") as f:
+            f.write('{"key": "cut off')  # a kill in the middle of a write
+        run(self.folder, ask=records)
+        self.assertTrue(second)
+        self.assertFalse(set(first) & set(second))
+        whole = self.folder / "whole"
+        run(whole)
+        self.assertEqual(len(first) + len(second), len(c.read_rows(whole / "replies.jsonl")))
+        self.assertEqual(sorted(p["id"] for p in pairs_in(self.folder)), sorted(p["id"] for p in pairs_in(whole)))
+
+
+class Pick(Temp):
+    JOB = next(j for j in c.JOBS if j["name"] == "new-en-light")
+
+    def test_a_job_is_not_picked_while_one_run_is_missing(self):
+        run(self.folder, load=fake_load(absent={("ES2011c", "whisper-small")}))
+        counts = counts_in(self.folder)
+        self.assertEqual(counts["jobs"]["new-en-light"]["picked"], 0)
+        self.assertEqual(counts["jobs"]["new-en-light"]["runs_missing"], ["ES2011c:whisper-small"])
+        self.assertGreater(counts["jobs"]["new-th-light"]["picked"], 0)
+
+    def test_a_group_whose_runs_arrive_goes_first(self):
+        absent = {("ES2011c", "whisper-small"), ("Hijack_S001_T057", "thai")}
+        present, order = fake_load(), []
+
+        def load(meeting, model):
+            return None if (meeting, model) in absent else present(meeting, model)
+
+        def ask(url, messages, meetings):
+            order.append((meetings[0], messages[0]["content"]))
+            absent.clear()  # the missing runs arrive during the first reply
+            return messages[1]["content"]
+
+        run(self.folder, ask=ask, load=load)
+        rows = c.read_rows(self.folder / "replies.jsonl")
+        self.assertEqual(rows[0]["job"], "choose-en-light")  # nothing of the first group was ready
+        self.assertEqual([r["job"] for r in rows[1:5]], ["new-en-light", "new-th-light"] * 2)
+
+    def test_lines_without_a_word_are_skipped_and_a_line_both_heard_is_counted_once(self):
+        lines = [x for group in c.candidates(self.JOB, fake_load()).values() for x in group]
+        self.assertFalse([x for x in lines if x["text"].strip() == "..."])
+        same = Counter(x["meeting"] for x in lines if "ame" in x["text"] and "ere" in x["text"])
+        self.assertEqual(set(same.values()), {1})
+        self.assertEqual(len(same), len(c.sets.ids("new-en")))
+        self.assertEqual(len(lines), len(same) * (2 * 6 + 1))
+
+    def test_every_recording_and_model_gets_a_share_and_a_smaller_job_takes_the_first_lines(self):
+        small = c.pick({**self.JOB, "target": 30}, fake_load(40))
+        large = c.pick({**self.JOB, "target": 100}, fake_load(40))
+        self.assertEqual(small, large[:30])
+        share = Counter(x["meeting"] for x in large)
+        self.assertEqual(set(share), set(c.sets.ids("new-en")))
+        self.assertLessEqual(max(share.values()) - min(share.values()), 1)
+        models = Counter((x["meeting"], x["model"]) for x in large)
+        for meeting in share:
+            self.assertLessEqual(abs(models[meeting, "parakeet"] - models[meeting, "whisper-small"]), 1)
+
+
+class Server(BaseHTTPRequestHandler):
+    hits: list = []
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers["content-length"]))
+        type(self).hits.append(self.path)
+        if self.path == "/redirect":
+            self.send_response(307)
+            self.send_header("location", "/elsewhere")
+            self.end_headers()
+            return
+        body = json.dumps({"choices": [{"message": {"content": "[1] ok"}}]}).encode()
+        self.send_response(200)
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+class Internal(Temp):
+    MESSAGES = [{"role": "user", "content": "[1] made up"}]
+
+    def server(self):
+        Server.hits = []
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Server)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_address[1]}"
+
+    def test_internal_lines_never_leave(self):
+        with mock.patch.object(c.urllib.request, "build_opener") as opener:
+            opener.return_value.open.side_effect = OSError("reached the network")
+            for url in ("https://openrouter.ai/api/v1/chat/completions", "http://10.0.0.1:18091/v1", "http://127.0.0.1.example.com/v1"):
+                for meetings in (["A"], ["H1701"], ["ES2011a", "B"], []):
+                    with self.assertRaises(c.Refused):
+                        c.send(url, self.MESSAGES, meetings)
+            opener.assert_not_called()
+            with self.assertRaisesRegex(OSError, "reached"):  # a public meeting does get to the network
+                c.send("https://openrouter.ai/api/v1/chat/completions", self.MESSAGES, ["ES2011a"])
+        url = self.server()
+        with mock.patch.dict(os.environ, {"http_proxy": "http://10.255.255.1:9", "no_proxy": ""}):
+            self.assertEqual(c.send(url + "/v1", self.MESSAGES, ["A"]), "[1] ok")
+            with self.assertRaises(c.urllib.request.HTTPError):
+                c.send(url + "/redirect", self.MESSAGES, ["A"])
+        self.assertEqual(Server.hits, ["/v1", "/redirect"])
+
+    def source(self, cached):
+        source = self.folder / "old"
+        (source / "pieces").mkdir(parents=True)
+        for meeting in c.INTERNAL_MEETINGS:
+            for model in c.INTERNAL_SPEECH_MODELS:
+                pieces = [{"text": f"made up {meeting} {model}"}, {"text": ""}, {"text": "second made up"}]
+                (source / "pieces" / f"{meeting}__{model}.json").write_text(json.dumps({"pieces": pieces}))
+        # Fill the cache through llm.complete itself, answered by the server above, so the keys are its own.
+        url = self.server()
+        with mock.patch.object(c.llm, "CACHE", source / "llm-cache.sqlite"), \
+                mock.patch.dict(c.llm.BACKENDS[c.BACKEND], {"url": url + "/v1"}), \
+                mock.patch.object(c.llm.json, "load", return_value={"choices": [{"message": {"content": "[0] Cached."}}]}):
+            for meeting, model in cached:
+                c.llm.complete(c.BACKEND, c.llm.VERBATIM_SYSTEM, f"[0] made up {meeting} {model}\n[2] second made up")
+        Server.hits.clear()
+        return source
+
+    def test_internal_replies_come_from_a_copy_of_the_cache(self):
+        everything = [(m, s) for m in c.INTERNAL_MEETINGS for s in c.INTERNAL_SPEECH_MODELS]
+        source = self.source(everything)
+        before = (source / "llm-cache.sqlite").read_bytes()
+        pairs, lines, _ = c.internal_replies(source, self.folder / "out")
+        self.assertEqual(len(pairs), len(everything))
+        self.assertEqual({p["clean"] for p in pairs}, {"Cached."})
+        self.assertEqual({p["set"] for p in pairs}, {"tune-internal", "check-internal"})
+        self.assertEqual(Counter(x["state"] for x in lines), {"paired": len(everything), "missing": len(everything)})
+        self.assertEqual((source / "llm-cache.sqlite").read_bytes(), before)
+        self.assertEqual(Server.hits, [])
+
+    def test_an_internal_request_that_is_not_cached_stops_without_being_sent(self):
+        source = self.source([("A", "parakeet")])
+        with self.assertRaisesRegex(c.NotCached, r"A whisper-small part 0 \(2 lines\)"):
+            c.internal_replies(source, self.folder / "out")
+        self.assertEqual(Server.hits, [])
+
+
+class CountsOnHost(unittest.TestCase):
+    """test_counts: the table of the brief, or the shortfall by language and mode, from the real run."""
+
+    def test_counts(self):
+        folder = c.out_dir()
+        counts, pairs = counts_in(folder), pairs_in(folder)
+        made = Counter((p["set"], p["mode"]) for p in pairs)
+        for job in c.JOBS:
+            got = counts["jobs"][job["name"]]
+            self.assertEqual(c.missing_runs(job), [], job["name"])
+            expected = min(job["target"], sum(map(len, c.candidates(job).values())))
+            self.assertEqual(got["picked"], expected, job["name"])
+            self.assertEqual(got["pending"], 0, job["name"])
+            self.assertEqual(sum(made[s, job["mode"]] for s in job["sets"]), got["paired"], job["name"])
+            self.assertEqual(got["paired"] + got["missing"] + got["failed"] + got["shortfall"], job["target"], job["name"])
+        internal = counts["jobs"]["internal"]
+        self.assertEqual(sum(made[s, "Verbatim"] for s in ("tune-internal", "check-internal")), internal["paired"])
+        self.assertGreater(internal["paired"], 0)
+        self.assertEqual(internal["pending"], 0)
+        for p in pairs:
+            self.assertTrue(set(p) == K12 and p["raw"].strip() and p["clean"].strip(), p["id"])
+
+
+if __name__ == "__main__":
+    unittest.main()
