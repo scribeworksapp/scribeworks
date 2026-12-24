@@ -1,0 +1,1 @@
+{"name": "empty-1s", "change": "SCR-1752", "join": null, "piece": [{"module": "rules/empty-retry.ts", "options": {"sideS": 1, "minTotalS": 0}}], "lines": null, "engine": "1.12.35"}
