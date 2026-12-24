@@ -2,11 +2,15 @@
 import filecmp
 import json
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+from scipy.ndimage import uniform_filter1d
+from scipy.signal import butter, sosfiltfilt
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
@@ -14,17 +18,56 @@ os.environ["SCR1759_RESERVE"] = "1"  # these tests prepare and load the reserve'
 import prepare_en as P  # noqa: E402
 import sets  # noqa: E402
 
-NODE = "node"
 OLD = Path(P.E.EN)
 NEW_IDS, RESERVE_IDS = sets.SETS["new-en"], sets.SETS["reserve-en"]
 
 
-def voice_share(wav, ref, *shifts):
-    done = subprocess.run(["nice", "-n", "10", NODE, "tests/voice_share_words.mjs", str(wav), str(ref), *map(str, shifts)], cwd=HERE,
-                          capture_output=True, text=True, timeout=300)
-    if done.returncode:
-        raise AssertionError(f"voice_share_words failed for {Path(wav).name}: exit {done.returncode}")
-    return json.loads(done.stdout)
+H = 100  # steps per second (10 ms)
+FAR_S = 1.5  # shifts further than this from the dip make up the background
+REACH = 10.0  # shifts looked at, in seconds either way
+
+
+# loudness, starts_of, pause_dip and dip_in_fifths are copied from tests/test_prepare_th.py (the pause test of the Thai task), unchanged.
+def loudness(wav: Path):
+    """Loudness in 250 to 3800 Hz in 10 ms steps (log, lightly smoothed), minus its own 3 s mean. Returns (array, seconds)."""
+    x, rate = sf.read(str(wav), dtype="float32")
+    assert rate == 16000 and x.ndim == 1, f"{wav.name}: want 16 kHz mono"
+    x = sosfiltfilt(butter(4, [250, 3800], "band", fs=rate, output="sos"), x)
+    n = len(x) // 160
+    level = uniform_filter1d(np.log10((x[: n * 160].reshape(n, 160) ** 2).mean(1) + 1e-9), 5)
+    return level - uniform_filter1d(level, 3 * H), len(x) / rate
+
+
+def starts_of(rttm: Path) -> list[float]:
+    """When a person starts in the rttm. Times only."""
+    return sorted({float(line.split()[3]) for line in open(rttm)})
+
+
+def pause_dip(level, begins):
+    """Average the loudness around every start and find the shift where it dips most. Returns (shift in s, deviations it stands clear of the
+    background, starts used). A start whose window leaves the recording is skipped."""
+    reach = int(REACH * H)
+    total, used = np.zeros(2 * reach + 1), 0
+    for b in begins:
+        i = int(round(b * H))
+        if i - reach >= 0 and i + reach < len(level):
+            total += level[i - reach: i + reach + 1]
+            used += 1
+    dip = -total / max(used, 1)
+    lags = np.arange(-reach, reach + 1) / H
+    far = np.abs(lags) > FAR_S
+    z = (dip - dip[far].mean()) / dip[far].std()
+    k = int(z.argmax())
+    return float(lags[k]), float(z[k]), used
+
+
+def dip_in_fifths(level, seconds, begins):
+    """The dip of each fifth of the recording: [(shift, deviations)]."""
+    out = []
+    for q in range(5):
+        shift, z, _ = pause_dip(level, [b for b in begins if seconds * q / 5 <= b < seconds * (q + 1) / 5])
+        out.append((shift, z))
+    return out
 
 
 class SameAsTheOldPreparationOnHost(unittest.TestCase):
@@ -68,13 +111,47 @@ class TheSetsOnHost(unittest.TestCase):
         for r in sets.recordings("new-en") + sets.recordings("reserve-en"):
             self.assertEqual(r["heard_before"], want[r["id"]], r["id"])
 
+    @classmethod
+    def meetings(cls):
+        """Loudness, length and start times of all 13 meetings, worked out once. The reserve is read for loudness and times only: nothing is decoded or scored."""
+        if not hasattr(cls, "_meetings"):
+            cls._meetings = {}
+            for row in sets.recordings("new-en") + sets.recordings("reserve-en"):
+                level, seconds = loudness(Path(row["audio"]))
+                cls._meetings[row["id"]] = (level, seconds, starts_of(Path(row["rttm"])))
+        return cls._meetings
+
     def test_words_line_up_with_the_audio(self):
-        base = voice_share(OLD / "audio/TS3004a.wav", OLD / "ref/TS3004a.json", 0, 5)
-        self.assertLess(base[1], base[0] - 0.05, f"measure does not drop when the words are moved 5 s: {base}")
-        for r in sets.recordings("new-en") + sets.recordings("reserve-en"):
-            here, shifted = voice_share(r["audio"], r["reference"], 0, 5)
-            self.assertLess(abs(here - base[0]), 0.10, f"{r['id']}: {here:.3f} vs TS3004a {base[0]:.3f}")
-            self.assertLess(shifted, here, f"{r['id']}: the shifted share did not drop ({here:.3f} -> {shifted:.3f})")
+        """On all 13 meetings the loudness dips where a person starts: the dip is within 0.15 s of 0, at least 10 deviations clear of the
+        background, and each fifth of the meeting has its dip within 0.25 s of 0 (so there is no drift either). Limits as the Thai test."""
+        seen = {}
+        failed = []
+        for mid, (level, seconds, begins) in self.meetings().items():
+            shift, z, used = pause_dip(level, begins)
+            fifths = dip_in_fifths(level, seconds, begins)
+            seen[mid] = (round(shift, 2), round(z), [round(f[0], 2) for f in fifths])
+            if abs(shift) > 0.15:
+                failed.append(f"{mid}: the dip is {shift:+.2f} s from 0")
+            if z < 10:
+                failed.append(f"{mid}: the dip stands only {z:.1f} deviations clear")
+            failed += [f"{mid}: fifth {q + 1} has its dip {fs:+.2f} s from 0" for q, (fs, _) in enumerate(fifths) if abs(fs) > 0.25]
+        print("dip shift, deviations, fifths:", seen)
+        self.assertEqual(failed, [], "\n".join(failed))
+
+    def test_the_pause_test_fails_when_the_timing_is_wrong(self):
+        """The collector works: a 0.5 s offset, a 0.1 percent drift and another meeting's times are each found, on new and reserve meetings."""
+        meetings = self.meetings()
+        ids = list(meetings)
+        for mid in ("ES2011a", "ES2011c", "TS3004c", "IB4001", "IB4010"):
+            level, seconds, begins = meetings[mid]
+            shift, z, _ = pause_dip(level, [t + 0.5 for t in begins])
+            self.assertGreater(abs(shift), 0.15, f"{mid}: a 0.5 s offset passed ({shift:+.2f} s)")
+            drift = [t * 1.001 for t in begins]
+            last = dip_in_fifths(level, seconds, drift)[-1][0]
+            self.assertGreater(abs(last), 0.25, f"{mid}: a 0.1 percent drift passed in the last fifth ({last:+.2f} s)")
+            other = meetings[ids[(ids.index(mid) + 1) % len(ids)]][2]
+            _, wrong_z, _ = pause_dip(level, other)
+            self.assertLess(wrong_z, 10, f"{mid}: another meeting's times stand {wrong_z:.1f} deviations clear")
 
 
 class TheGroups(unittest.TestCase):
