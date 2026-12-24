@@ -143,24 +143,89 @@ class TestFreeze(Repo):
         self.assertEqual(len(rows), 400)
         self.assertEqual(len({r["meeting"] for r in rows}), 400)
 
-    def test_racing_writers_cannot_log_two_hashes_for_one_change(self):
-        names = [f"SCR-r{i}" for i in range(40)]
-        for n in names:
-            self.write_arm(n + "a", {"v": "a"}, change=n)
-            self.write_arm(n + "b", {"v": "b"}, change=n)
-        self.commit()
+    def test_second_hash_waits_for_the_lock_then_is_refused(self):
+        import fcntl
+        self.run_dir.mkdir(parents=True, exist_ok=True)
         code = (
             "import sys, pathlib; sys.path.insert(0, sys.argv[1]); import freeze\n"
-            "base = pathlib.Path(sys.argv[2]); suffix = sys.argv[3]\n"
-            "for n in sys.argv[4:]:\n"
-            "    try: freeze.record(n + suffix, 'new-en', 'm', 'parakeet', base=base)\n"
-            "    except freeze.AlreadyProven: pass\n"
+            "try:\n"
+            "    freeze.record('SCR-1', 'new-en', 'm', 'parakeet', base=pathlib.Path(sys.argv[2]))\n"
+            "except freeze.AlreadyProven:\n"
+            "    sys.exit(7)\n"
         )
-        ps = [subprocess.Popen([sys.executable, "-c", code, str(HERE), str(self.base), s, *names]) for s in "ab"]
-        for p in ps:
-            self.assertEqual(p.wait(timeout=100), 0)
-        for n in names:
-            self.assertEqual(len({r["arm_hash"] for r in freeze.history(n)}), 1, n)
+        with open(str(self.run_dir / "proof-log.jsonl.lock"), "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            p = subprocess.Popen([sys.executable, "-c", code, str(HERE), str(self.base)])
+            self.addCleanup(lambda: p.poll() is None and p.kill())
+            time.sleep(1.5)
+            self.assertIsNone(p.poll(), "record did not wait for the lock")
+            # the other writer logs a different hash while we hold the lock
+            row = {"change": "SCR-1", "arm": "SCR-1", "arm_hash": "0" * 64, "commit": "",
+                   "set": "new-en", "meeting": "m", "model": "parakeet", "at": "t"}
+            with open(self.run_dir / "proof-log.jsonl", "a") as fh:
+                fh.write(json.dumps(row) + "\n")
+            fcntl.flock(lock, fcntl.LOCK_UN)
+        self.assertEqual(p.wait(timeout=30), 7)
+        self.assertEqual(len(freeze.history("SCR-1")), 1)
+
+    def test_copied_app_arm_gets_no_free_pass(self):
+        src = (self.base / "arms" / "app.json").read_text()
+        (self.base / "arms" / "SCR-9.json").write_text(src.replace('"change": "app"', '"change": "SCR-9"'))
+        for fn in (lambda: self.check("SCR-9", "new-en"), lambda: self.record("SCR-9", "new-en"),
+                   lambda: self.hash("SCR-9")):
+            with self.assertRaises(ValueError) as cm:
+                fn()
+            self.assertIn("SCR-9.json", str(cm.exception))
+        self.assertEqual(freeze.history("SCR-9"), [])
+
+    def test_every_import_form_is_followed(self):
+        forms = {
+            "multi": "import {\n  a, // it's here; ok\n  h,\n} from './helper'\n",
+            "nospace": "import {h}from'./helper'\n",
+            "dyn_backtick": "const x = import(`./helper.ts`)\n",
+            "dyn_comment": "const x = import(/* x */ './helper.ts')\n",
+            "side_effect": "import './helper'\n",
+            "reexport": "export * from \"./helper\"\n",
+            "url": "const u = new URL('./data.json', import.meta.url)\n",
+        }
+        (self.base / "rules" / "data.json").write_text("{}\n")
+        self.commit()
+        for name, body in forms.items():
+            with self.subTest(form=name):
+                (self.base / "rules" / "mod.ts").write_text(body)
+                self.commit()
+                dep = "data.json" if name == "url" else "helper.ts"
+                before = self.hash("SCR-1")
+                self.check("SCR-1", "new-en")
+                (self.base / "rules" / dep).write_text(f"changed {name}\n")
+                self.assertNotEqual(before, self.hash("SCR-1"))
+                with self.assertRaises(freeze.NotCommitted):
+                    self.check("SCR-1", "new-en")
+                git(self.top, "checkout", "--", ".")
+
+    def test_unresolvable_path_under_rules_fails_with_the_file(self):
+        for body in ("import {h}from'./gone'\n", "const x = import(`./gone.ts`)\n",
+                     "const u = new URL('./gone.json', import.meta.url)\n"):
+            (self.base / "rules" / "mod.ts").write_text(body)
+            with self.assertRaises(FileNotFoundError) as cm:
+                self.hash("SCR-1")
+            self.assertIn("mod.ts", str(cm.exception))
+        # a relative path that leaves rules/ is the app's, not hashed, not an error
+        (self.base / "rules" / "mod.ts").write_text("import { a } from '../../../src/app'\n")
+        self.hash("SCR-1")
+
+    def test_reserve_is_judged_apart_from_new(self):
+        self.record("SCR-1", "new-en")
+        self.write_arm("SCR-1", {"k": 2})
+        self.commit()
+        with self.assertRaises(freeze.AlreadyProven):
+            self.check("SCR-1", "new-th")
+        self.check("SCR-1", "reserve-en")
+        self.record("SCR-1", "reserve-en")
+        self.write_arm("SCR-1", {"k": 3})
+        self.commit()
+        with self.assertRaises(freeze.AlreadyProven):
+            self.check("SCR-1", "reserve-th")
 
     def test_missing_module_names_the_arm_file(self):
         arm = self.base / "arms" / "bad.json"

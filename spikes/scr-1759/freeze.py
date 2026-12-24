@@ -5,6 +5,9 @@ An arm is `arms/<name>.json` (see the contract K3). `arm_hash` covers the arm
 file, every module it names and the files those modules import from `rules/`.
 The app's own files are not hashed; the commit of `src/` goes in the log as
 its own field.
+
+`new` and `reserve` are judged apart: other values on `reserve` after a run on
+`new` are allowed. The combined run uses its own `together-...` change names.
 """
 import fcntl
 import hashlib
@@ -20,12 +23,10 @@ FROZEN_FAMILIES = ("new", "reserve")
 FREE_FAMILIES = ("tune", "check")
 APP_ARM = "app"
 _EXTS = (".ts", ".mts", ".js", ".mjs", ".json")
-_IMPORT_RES = (
-    re.compile(r"""(?:import|export)\s[^'";]*?\sfrom\s*['"]([^'"]+)['"]"""),
-    re.compile(r"""import\s*['"]([^'"]+)['"]"""),
-    re.compile(r"""import\s*\(\s*['"]([^'"]+)['"]\s*\)"""),
-    re.compile(r"""require\s*\(\s*['"]([^'"]+)['"]\s*\)"""),
-)
+# Every quoted relative path (single, double or backtick quotes), whatever is
+# around it: static, side-effect, re-export, dynamic and new URL() forms, over
+# several lines, with comments inside. Paths that land under rules/ count.
+_QUOTED_REL = re.compile(r"""(['"`])(\.{1,2}/[^'"`\n]*)\1""")
 
 
 class NotCommitted(Exception):
@@ -58,6 +59,8 @@ def _load_arm(arm, base: Path):
         data = json.loads(path.read_text())
     except json.JSONDecodeError as e:
         raise ValueError(f"{path}: not valid JSON ({e.msg} at line {e.lineno})") from None
+    if data.get("name") != path.stem:
+        raise ValueError(f"{path}: name {data.get('name')!r} differs from the file name {path.stem!r}")
     return path, data
 
 
@@ -102,17 +105,14 @@ def _files_of(arm, base: Path) -> list[Path]:
             continue
         found.add(f)
         text = f.read_text()
-        for rx in _IMPORT_RES:
-            for spec in rx.findall(text):
-                if not spec.startswith("."):
-                    continue
-                target = Path(os.path.normpath(f.parent / spec))
-                if rules not in (target, *target.parents):
-                    continue
-                hit = _resolve(target)
-                if hit is None:
-                    raise FileNotFoundError(f"{f} imports {spec}, which is missing under rules/")
-                todo.append(hit.resolve())
+        for _, spec in _QUOTED_REL.findall(text):
+            target = Path(os.path.normpath(f.parent / spec))
+            if rules not in (target, *target.parents):
+                continue
+            hit = _resolve(target)
+            if hit is None:
+                raise FileNotFoundError(f"{f} refers to {spec}, which is missing under rules/")
+            todo.append(hit.resolve())
     return sorted(found)
 
 
