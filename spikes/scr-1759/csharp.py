@@ -1,6 +1,6 @@
 """Calls the server's own C# (K7): speaker join, clean-up guard and clean-up prompt.
 
-The project is built once per Python process, then the built program runs for each call.
+The project is built once for each state of its sources, and every call checks that state first.
 """
 import fcntl
 import hashlib
