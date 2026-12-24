@@ -11,7 +11,16 @@ first module in the arm's list is the outermost), push the lines through the arm
 decode rules and the lines are the app's TypeScript, run by host.mjs; Python cuts, cuts at turns, runs the engine and keeps the files.
 
 Before its first decode a run calls `freeze.check` and then `freeze.record`, and decodes inside `slots.slot()`. A run saved with the
-arm's current `arm_hash` is read back and nothing runs. Anything made from a reserve set goes under `<run>/reserve/`.
+arm's current `arm_hash` and the same `inputs_hash` is read back and nothing runs. `inputs_hash` covers what the arm hash does not:
+the app's source, the rule modules (the app's own included), host.mjs, runner.py, engine_pool.py, loader.mjs, the audio file, the model
+files (size and a quick hash), the speaker models and the engine. A mismatch decodes again (the decode cache still helps); it is
+never a freeze error, because the arm has not changed. Anything made from a reserve set goes under `<run>/reserve/`.
+
+A quiet clip run counts as proof whatever its `from_set`: `run_clip` checks and records in the `new` family (as `new-quiet`), because
+the clips decide pass bars and are run after the freeze. Where a clip's files go (the reserve folder or not) follows its `from_set`.
+
+With `people=N` the runner cuts and decodes again, while the app only relabels lines after transcribing. Speaker figures are the
+same; lines and words of a `-p<N>` run are not what a person would see on a phone.
 
 K4 fields added by this runner: `raw_lines` hold `language` (the joiner needs it), `speakers_only` (true for a run that stopped after
 the speaker join). `pieces[].times` are seconds from the start of the piece, as the DecodedPiece has them. A raw line's `i` is the
@@ -20,6 +29,7 @@ index of its piece; `dropped[].raw_line` is that `i`.
 import argparse
 import base64
 import difflib
+import hashlib
 import json
 import os
 import re
@@ -43,11 +53,17 @@ import cutter  # noqa: E402
 import engine_pool  # noqa: E402
 import finder  # noqa: E402
 import freeze  # noqa: E402
+import models  # noqa: E402
 import sets  # noqa: E402
 import slots  # noqa: E402
 import speakers  # noqa: E402
 
 RATE = 16000
+# What a saved Run depends on besides the arm (see `inputs`). Tests point these at small stand-ins.
+APP_SRC = HERE.parents[1] / "src" / "ScribeWorks.Mobile" / "src"
+RULES = HERE / "rules"
+OWN_FILES = [HERE / "host.mjs", HERE / "runner.py", HERE / "engine_pool.py", HERE / "loader.mjs"]
+CLIP_SET = "new-quiet"
 MODEL_IDS = {"parakeet": "parakeet-tdt-0.6b-int8", "whisper-small": "whisper-small", "thai": "gigaspeech2-thai"}
 LANGUAGES = {"parakeet": ("en",), "whisper-small": ("en", "th"), "thai": ("th",)}
 OLD_SPEAKERS = Path.home() / "_REPOS" / "scr-1355-run" / "cache" / "speakers"
@@ -148,12 +164,33 @@ def run_path(root: Path, arm: str, kind: str, model: str, rec_id: str) -> Path:
     return root / "runs" / f"{arm}-{kind}" / model / f"{rec_id}.json"
 
 
-def _stored(path: Path, hash_: str, speakers_only: bool):
-    """The saved Run when it was made by this arm's current files (and, for a full run, is a full run)."""
+def _tree_hash(root: Path) -> str:
+    h = hashlib.sha256()
+    for f in sorted(p for p in Path(root).rglob("*") if p.is_file() and "__pycache__" not in p.parts and "node_modules" not in p.parts):
+        h.update(str(f.relative_to(root)).encode() + b"\0" + f.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def inputs(audio: str, model: str, engine: str, speaker_models: bool) -> dict:
+    """Everything besides the arm that shapes a Run, each as a hash; `inputs_hash` is the hash of all of them."""
+    out = {"app_src": _tree_hash(APP_SRC), "rules": _tree_hash(RULES), "own": hashlib.sha256(b"".join(
+        f.name.encode() + b"\0" + f.read_bytes() + b"\0" for f in OWN_FILES)).hexdigest(), "audio": common.fingerprint(str(audio)),
+        "engine": engine, "model_files": engine_pool.model_identity(model)}
+    if speaker_models:
+        out["speaker_models"] = {role: engine_pool.file_id(p) for role, p in sorted(models.SPEAKER_FILES.items())}
+    return out
+
+
+def inputs_hash(parts: dict) -> str:
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
+def _stored(path: Path, hash_: str, inputs_: str, speakers_only: bool):
+    """The saved Run when it was made by this arm's current files and the same inputs (and, for a full run, is a full run)."""
     if not path.is_file():
         return None
     saved = json.loads(path.read_text())
-    if saved.get("arm_hash") != hash_ or (saved.get("speakers_only") and not speakers_only):
+    if saved.get("arm_hash") != hash_ or saved.get("inputs_hash") != inputs_ or (saved.get("speakers_only") and not speakers_only):
         return None
     return saved
 
@@ -198,8 +235,8 @@ def round_ms(x) -> int:
     return common.js_round(x)
 
 
-def _empty_run(rec_id, model, arm, hash_, engine, window_min, people, base, audio_s) -> dict:
-    return {"meeting": rec_id, "model": model, "arm": arm, "arm_hash": hash_, "engine": engine, "window_min": window_min,
+def _empty_run(rec_id, model, arm, hash_, parts, engine, window_min, people, base, audio_s) -> dict:
+    return {"meeting": rec_id, "model": model, "arm": arm, "arm_hash": hash_, "inputs_hash": inputs_hash(parts), "inputs": parts, "engine": engine, "window_min": window_min,
             "people_asked": people, "code_commit": freeze.src_commit(base), "made_at": datetime.now(timezone.utc).isoformat(),
             "audio_s": audio_s, "decode_s": 0.0, "decoded_samples": 0, "people": 0, "pieces": [], "raw_lines": [], "dropped": [],
             "lines": [], "turns": []}
@@ -282,7 +319,8 @@ def run(meeting: dict, model: str, arm: str = "app", window_min: float = 10, peo
     hash_ = freeze.arm_hash(arm, base)
     folder = f"w{window_min:g}" + (f"-p{people}" if people else "")
     path = run_path(root, data["name"], folder, model, meeting["id"])
-    saved = _stored(path, hash_, speakers_only)
+    parts = inputs(meeting["audio"], model, data["engine"], True)
+    saved = _stored(path, hash_, inputs_hash(parts), speakers_only)
     if saved is not None:
         return saved
     freeze.check(arm, meeting["set"], base)
@@ -291,7 +329,7 @@ def run(meeting: dict, model: str, arm: str = "app", window_min: float = 10, peo
     own_pool = pool is None
     try:
         with slots.slot():
-            pool = pool or engine_pool.EnginePool(root)
+            pool = pool or engine_pool.EnginePool(run_dir(), cache_dir=root / "cache")
             x = common.load_audio(meeting["audio"])
             _load_arm_into(host, data, base)
             cap_s = phrase_cap_s(model, host)
@@ -300,7 +338,7 @@ def run(meeting: dict, model: str, arm: str = "app", window_min: float = 10, peo
                 windows = finder.find_windows(meeting, window_min, lambda: x, log)
             joined = host.call("join", windows=windows, numClusters=people)
             turns = [(t["startMs"], t["endMs"], t["speaker"]) for t in joined["turns"]]
-            out = _empty_run(meeting["id"], model, data["name"], hash_, data["engine"], window_min, people, base, len(x) / RATE)
+            out = _empty_run(meeting["id"], model, data["name"], hash_, parts, data["engine"], window_min, people, base, len(x) / RATE)
             out["turns"] = [list(t) for t in turns]
             out["people"] = len({t[2] for t in turns})
             if speakers_only:
@@ -322,30 +360,32 @@ def run(meeting: dict, model: str, arm: str = "app", window_min: float = 10, peo
 
 def run_clip(clip: dict, model: str, arm: str = "app", base: Path = HERE, pool: engine_pool.EnginePool | None = None) -> dict:
     """A quiet clip (K11): the whole clip is one piece, with no cutting and no speakers, through the arm's piece and lines modules.
-    K11 gives no language, and the clips are English recordings, so the language is `clip["language"]` when there is one, else `en`.
-    The freeze sees the clip's own set; clips of `quiet-only` recordings are `check` material."""
+    `clip["language"]` is required (K11). The freeze sees every clip run as proof: `check` and `record` in the `new` family
+    (`new-quiet`), whatever the clip's `from_set`. The reserve lock and folder follow `from_set`."""
     base = Path(base)
-    language = clip.get("language", "en")
+    if "language" not in clip:
+        raise ValueError(f"{clip.get('id', '?')}: a quiet clip needs a language (K11)")
+    language = clip["language"]
     if language not in LANGUAGES[model]:
         raise ValueError(f"{model} does not take {language} ({clip['id']})")
-    set_name = "check-quiet-only" if clip["from_set"] == "quiet-only" else clip["from_set"]
-    root = run_dir()
+    root = _root(clip["from_set"])
     data = load_arm(arm, base)
     hash_ = freeze.arm_hash(arm, base)
     path = run_path(root, data["name"], "clips", model, clip["id"])
-    saved = _stored(path, hash_, False)
+    parts = inputs(clip["audio"], model, data["engine"], False)
+    saved = _stored(path, hash_, inputs_hash(parts), False)
     if saved is not None:
         return saved
-    freeze.check(arm, set_name, base)
-    freeze.record(arm, set_name, clip["id"], model, base)
+    freeze.check(arm, CLIP_SET, base)
+    freeze.record(arm, CLIP_SET, clip["id"], model, base)
     host = Host()
     own_pool = pool is None
     try:
         with slots.slot():
-            pool = pool or engine_pool.EnginePool(root)
+            pool = pool or engine_pool.EnginePool(run_dir(), cache_dir=root / "cache")
             x = common.load_audio(clip["audio"])
             _load_arm_into(host, data, base)
-            out = _empty_run(clip["id"], model, data["name"], hash_, data["engine"], None, None, base, len(x) / RATE)
+            out = _empty_run(clip["id"], model, data["name"], hash_, parts, data["engine"], None, None, base, len(x) / RATE)
             decoded = _Pieces(host, pool, data["engine"], model, language)
             decoded.add(x, 0, len(x), 0, len(x) / 16, None)
             return _finish(decoded.finish(out, False), path)
@@ -358,6 +398,15 @@ def run_clip(clip: dict, model: str, arm: str = "app", base: Path = HERE, pool: 
 def _finish(row: dict, path: Path) -> dict:
     common.write_json(path, row)
     return row
+
+
+def recording(rec_id: str) -> dict:
+    """The row of one recording id, asking only for the sets it belongs to (so `tune` ids work before the `new` manifests exist,
+    and a reserve id raises ReserveLocked)."""
+    homes = [name for name, ids in sets.SETS.items() if rec_id in ids]
+    if not homes:
+        raise SystemExit(f"{rec_id}: not a set and not a recording of any set")
+    return next(r for r in sets.recordings(homes[0]) if r["id"] == rec_id)
 
 
 def main(argv=None) -> int:
@@ -375,10 +424,7 @@ def main(argv=None) -> int:
         if name in sets.SETS or name in sets.KINDS:
             rows += sets.recordings(name)
         else:
-            known = {r["id"]: r for kind in sets.KINDS for r in (sets.recordings(kind) if not sets.locked(kind) else [])}
-            if name not in known:
-                raise SystemExit(f"{name}: not a set and not a recording of an unlocked set")
-            rows.append(known[name])
+            rows.append(recording(name))
     for row in rows:
         if row["language"] not in LANGUAGES[args.model]:
             continue

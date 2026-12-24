@@ -18,6 +18,8 @@ sys.path.insert(0, str(HERE))
 import runner  # noqa: E402
 import engine_pool  # noqa: E402
 import freeze  # noqa: E402
+import models  # noqa: E402
+import slots  # noqa: E402
 
 FIXTURE = HERE / "fixtures" / "meeting"
 PY = sys.executable
@@ -96,6 +98,14 @@ class Case(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"windows": json.loads((FIXTURE / "windows.json").read_text()), "complete": True}))
         return row
+
+    def clip(self, from_set="tune-en", **more):
+        import numpy as np
+        import soundfile as sf
+        wav = self.tmp / "quiet.wav"
+        sf.write(wav, np.random.default_rng(1).normal(0, 0.0003, 16000 * 3).astype("float32"), 16000, subtype="FLOAT")
+        return {"id": "q1", "source": "made", "kind": "noise", "from_meeting": None, "from_set": from_set, "start": 0, "end": 3,
+                "seconds": 3, "audio": str(wav), "language": "en", **more}
 
     def pool(self, **kw):
         return engine_pool.EnginePool(runner.run_dir(), factory=FakeEngine(self.log, **kw))
@@ -188,7 +198,8 @@ class DecodeTests(Case):
         module = ("let seen = 0;\nexport function createPiece(next) {\n  return async (input) => {\n    seen++;\n    const piece = await next(input);\n"
                   "    return { ...piece, notes: { ...piece.notes, seen } };\n  };\n}\n")
         base = self.base({"arms/c.json": arm_json("c", [{"module": "rules/c.ts", "options": {}}]), "rules/c.ts": module})
-        clip = {"id": "q1", "source": "made", "kind": "noise", "from_meeting": None, "from_set": "tune-en", "start": 0, "end": 3, "seconds": 3, "audio": str(wav)}
+        clip = {"id": "q1", "source": "made", "kind": "noise", "from_meeting": None, "from_set": "tune-en", "start": 0, "end": 3, "seconds": 3, "audio": str(wav),
+                "language": "en"}
         # The cutter finds no phrase in this noise.
         import cutter
         import core
@@ -304,17 +315,203 @@ class ChildProcessTests(Case):
         self.assertIn(".venv1135", str(caught.exception))
 
 
-class AppArmOnHost(unittest.TestCase):
-    """The `app` arm gives what the earlier harness (SCR-1555's saved pieces) gave, piece by piece, for meeting A."""
+class InputsTests(Case):
+    """A saved run is read back only when everything that shaped it is the same."""
 
-    SCRATCH = Path.home() / "_REPOS" / "scr-1759-run" / "test-scratch"
+    def again(self, change, arm="app", base=HERE, set_name="tune-en"):
+        row = self.row(set_name)
+        first = self.go(arm, base, row=row)
+        self.assertEqual(self.go(arm, base, row=row)["made_at"], first["made_at"], "the same inputs must read the saved run")
+        change()
+        second = self.go(arm, base, row=row)
+        self.assertNotEqual(second["made_at"], first["made_at"], "the changed input must make a new run")
+        self.assertNotEqual(second["inputs_hash"], first["inputs_hash"])
+        self.assertEqual(second["arm_hash"], first["arm_hash"])
+
+    def test_changed_app_source_is_a_new_run(self):
+        src = self.tmp / "src"
+        src.mkdir()
+        (src / "a.ts").write_text("export const a = 1\n")
+        base = self.base({"arms/x.json": arm_json("x")})
+        with mock.patch.object(runner, "APP_SRC", src):
+            # On a `new` set, with a committed arm: a changed source is not AlreadyProven, the arm is the same.
+            self.again(lambda: (src / "a.ts").write_text("export const a = 2\n"), "x", base, "new-en")
+
+    def test_changed_rule_module_is_a_new_run(self):
+        rules = self.tmp / "rules"
+        rules.mkdir()
+        (rules / "app-x.ts").write_text("export const a = 1\n")
+        with mock.patch.object(runner, "RULES", rules):
+            self.again(lambda: (rules / "app-x.ts").write_text("export const a = 2\n"))
+
+    def test_changed_runner_file_is_a_new_run(self):
+        own = self.tmp / "own.py"
+        own.write_text("a = 1\n")
+        with mock.patch.object(runner, "OWN_FILES", [own]):
+            self.again(lambda: own.write_text("a = 2\n"))
+
+    def test_changed_audio_is_a_new_run(self):
+        import soundfile as sf
+        wav = self.tmp / "audio.wav"
+        shutil.copy(FIXTURE / "audio.wav", wav)
+        row = {**self.row(), "audio": str(wav)}
+        # The saved windows are found by the audio's fingerprint, so the changed audio needs its own.
+        first = self.go(row=row)
+        x, rate = sf.read(wav, dtype="float32")
+        x[:1000] = 0
+        sf.write(wav, x, rate, subtype="PCM_16")
+        runner.common.fingerprint.cache_clear()
+        row2 = self.row()
+        row2["audio"] = str(wav)
+        windows = runner._windows_cache(runner.run_dir(), row2, 10)
+        windows.parent.mkdir(parents=True, exist_ok=True)
+        windows.write_text(json.dumps({"windows": json.loads((FIXTURE / "windows.json").read_text()), "complete": True}))
+        second = self.go(row=row2)
+        self.assertNotEqual(second["made_at"], first["made_at"])
+        self.assertNotEqual(second["inputs"]["audio"], first["inputs"]["audio"])
+
+    def test_changed_model_file_is_a_new_run(self):
+        copy = self.tmp / "encoder.onnx"
+        shutil.copy(models.FILES["parakeet"]["encoder"], copy)
+        files = {**models.FILES, "parakeet": {**models.FILES["parakeet"], "encoder": copy}}
+
+        def edit():
+            with open(copy, "r+b") as f:
+                f.write(b"changed!")
+        with mock.patch.object(models, "FILES", files):
+            self.again(edit)
+
+    def test_decode_key_has_the_model_file_and_the_threads(self):
+        x = runner.np.arange(100, dtype="float32")
+        base = engine_pool.Cache.key("1.12.35", "parakeet", "en", x)
+        self.assertEqual(base, engine_pool.Cache.key("1.12.35", "parakeet", "en", x))
+        with mock.patch.object(models, "THREADS", models.THREADS + 1):
+            self.assertNotEqual(base, engine_pool.Cache.key("1.12.35", "parakeet", "en", x))
+        copy = self.tmp / "encoder.onnx"
+        shutil.copy(models.FILES["parakeet"]["encoder"], copy)
+        with open(copy, "r+b") as f:
+            f.write(b"changed!")
+        with mock.patch.object(models, "FILES", {**models.FILES, "parakeet": {**models.FILES["parakeet"], "encoder": copy}}):
+            self.assertNotEqual(base, engine_pool.Cache.key("1.12.35", "parakeet", "en", x))
+
+
+class ReserveTests(Case):
+    def test_a_reserve_run_keeps_to_reserve_and_the_run_folder_for_venvs(self):
+        seen = []
+
+        def engine(version, model, language, run_dir):
+            seen.append(Path(run_dir))
+            return FakeEngine(self.log)
+
+        with mock.patch.dict(os.environ, {"SCR1759_RESERVE": "1"}), mock.patch.object(engine_pool, "RealEngine", engine):
+            row = self.row("reserve-en")
+            out = runner.run(row, "parakeet", "app", log=lambda *_: None)
+        run = runner.run_dir()
+        self.assertGreater(len(out["pieces"]), 3)
+        self.assertEqual(seen, [run])  # engines look for their venv in the run folder, never under reserve/
+        self.assertTrue((run / "reserve" / "cache" / "decodes.sqlite").is_file())
+        self.assertFalse((run / "cache" / "decodes.sqlite").exists())
+        self.assertTrue((run / "reserve" / "runs" / "app-w10" / "parakeet" / "fixture.json").is_file())
+
+    def test_the_other_engine_venv_is_in_the_run_folder(self):
+        run = runner.run_dir()
+        pool = engine_pool.EnginePool(run, cache_dir=run / "reserve" / "cache")
+        with self.assertRaises(engine_pool.EngineMissing) as caught:
+            pool.decode("1.13.5", "parakeet", "en", runner.np.zeros(1600, "float32"))
+        pool.close()
+        self.assertIn(f"{run}/.venv1135", str(caught.exception))
+        self.assertNotIn("reserve", str(caught.exception))
+
+    def test_a_reserve_clip_is_locked_and_goes_to_reserve(self):
+        clip = self.clip(from_set="reserve-en")
+        env = {k: v for k, v in os.environ.items() if k != "SCR1759_RESERVE"}
+        with mock.patch.dict(os.environ, env, clear=True), self.assertRaises(runner.sets.ReserveLocked):
+            runner.run_clip(clip, "parakeet", "app", pool=self.pool())
+        self.assertEqual(self.log, [])
+        with mock.patch.dict(os.environ, {"SCR1759_RESERVE": "1"}):
+            runner.run_clip(clip, "parakeet", "app", pool=self.pool())
+        self.assertTrue((runner.run_dir() / "reserve" / "runs" / "app-clips" / "parakeet" / "q1.json").is_file())
+        self.assertFalse((runner.run_dir() / "runs").exists())
+
+
+class ClipFreezeTests(Case):
+    """Every quiet clip run counts as proof (the `new` family), whatever its from_set."""
+
+    def committed(self, options):
+        return self.base({"arms/c.json": arm_json("c", [{"module": "rules/c.ts", "options": options}]), "rules/c.ts": mark_module("C")})
+
+    def test_a_clip_run_is_logged_as_new(self):
+        base = self.committed({"v": 1})
+        for k, from_set in enumerate(("tune-en", "check-en", "quiet-only", "made")):
+            runner.run_clip({**self.clip(from_set=from_set), "id": f"q{k}"}, "parakeet", "c", base=base, pool=self.pool())
+        self.assertEqual({r["set"] for r in freeze.history("c")}, {"new-quiet"})
+        self.assertEqual(len(freeze.history("c")), 4)
+
+    def test_an_uncommitted_arm_is_refused_on_a_clip(self):
+        base = self.committed({"v": 1})
+        (base / "arms" / "c.json").write_text(arm_json("c", [{"module": "rules/c.ts", "options": {"v": 2}}]))
+        with self.assertRaises(freeze.NotCommitted):
+            runner.run_clip(self.clip(), "parakeet", "c", base=base, pool=self.pool())
+        self.assertEqual(self.log, [])
+
+    def test_other_values_for_the_same_change_are_refused_on_a_clip(self):
+        base = self.committed({"v": 1})
+        runner.run_clip(self.clip(), "parakeet", "c", base=base, pool=self.pool())
+        (base / "arms" / "c.json").write_text(arm_json("c", [{"module": "rules/c.ts", "options": {"v": 2}}]))
+        top = base.parents[1]
+        for cmd in (["add", "-A"], ["commit", "-qm", "other values"]):
+            subprocess.run(["git", "-C", str(top), *cmd], check=True, capture_output=True)
+        self.log.clear()
+        with self.assertRaises(freeze.AlreadyProven):
+            runner.run_clip({**self.clip(), "id": "q2"}, "parakeet", "c", base=base, pool=self.pool())
+        self.assertEqual(self.log, [])
+
+    def test_a_clip_needs_a_language(self):
+        clip = self.clip()
+        del clip["language"]
+        with self.assertRaises(ValueError) as caught:
+            runner.run_clip(clip, "parakeet", "app", pool=self.pool())
+        self.assertIn("q1", str(caught.exception))
+        self.assertEqual(self.log, [])
+
+
+class CommandLineTests(unittest.TestCase):
+    def test_an_id_asks_only_for_its_own_set(self):
+        asked = []
+
+        def rows(name):
+            asked.append(name)
+            return [{"id": i} for i in runner.sets.SETS[name]]
+
+        with mock.patch.object(runner.sets, "recordings", rows):
+            self.assertEqual(runner.recording("ES2004a"), {"id": "ES2004a"})
+        self.assertEqual(asked, ["tune-en"])
+        with self.assertRaises(SystemExit):
+            runner.recording("nonsense")
+
+
+REAL_RUN = Path.home() / "_REPOS" / "scr-1759-run"
+
+
+def real_locks():
+    """The real decode queue, whatever SCR1759_RUN is: a test that decodes on the host takes a real slot, so the host never gets a
+    third decode next to two real runs."""
+    return mock.patch.object(slots, "_locks_dir", lambda: (REAL_RUN / "locks").mkdir(parents=True, exist_ok=True) or REAL_RUN / "locks")
+
+
+class AppArmOnHost(unittest.TestCase):
+    """The `app` arm gives what the earlier harness (SCR-1555's saved pieces) gave, piece by piece, for meeting A. The saved Run is
+    deleted first, so the pieces are made now; only the decode cache (keyed on the samples) is kept."""
+
+    SCRATCH = REAL_RUN / "test-scratch"
 
     def check(self, model, engine_model):
         import sets
         old = json.loads((Path.home() / "_REPOS/scr-1555-run/pieces" / f"A__{engine_model}.json").read_text())["pieces"]
         row = next(r for r in sets.recordings("tune-internal") if r["id"] == "A")
         self.SCRATCH.mkdir(parents=True, exist_ok=True)
-        with mock.patch.dict(os.environ, {"SCR1759_RUN": str(self.SCRATCH)}):
+        (self.SCRATCH / "runs" / "app-w10" / model / "A.json").unlink(missing_ok=True)
+        with mock.patch.dict(os.environ, {"SCR1759_RUN": str(self.SCRATCH)}), real_locks():
             got = runner.run(row, model, "app", log=lambda *_: None)
         mine = [(round(p["start"] * 16000), round(p["end"] * 16000), hashlib.sha256(p["text"].encode()).hexdigest()) for p in got["pieces"]]
         theirs = [(p["a"], p["b"], hashlib.sha256(p["text"].encode()).hexdigest()) for p in old]
@@ -329,9 +526,15 @@ class AppArmOnHost(unittest.TestCase):
     def test_app_arm_equals_the_earlier_harness_whisper(self):
         self.check("whisper-small", "whisper-small")
 
+    def test_on_host_tests_take_the_real_queue(self):
+        with mock.patch.dict(os.environ, {"SCR1759_RUN": str(self.SCRATCH)}), real_locks():
+            self.assertEqual(slots._locks_dir(), REAL_RUN / "locks")
+            with slots.slot():
+                pass
+
 
 class CutterOnHost(unittest.TestCase):
-    def test_python_cutter_matches_the_app_at_the_thai_cap(self):
+    def test_python_cutter_matches_the_app_exactly_at_both_caps(self):
         import numpy as np
         import sets
         import common
@@ -348,8 +551,9 @@ class CutterOnHost(unittest.TestCase):
                     theirs = host.call("cut", file=f.name, capMs=cap_s * 1000)["phrases"]
                 ours = cutter.phrases_for(x, {**core.CUT, "cap_s": cap_s})[0]
                 self.assertEqual(len(ours), len(theirs), f"cap {cap_s}: {len(ours)} phrases here, {len(theirs)} in the app")
+                # Exactly equal: 20 ms moves a phrase's end enough to change what the model hears.
                 worst = max(max(abs(p.start_ms - t[0]), abs(p.end_ms - t[1])) for p, t in zip(ours, theirs))
-                self.assertLessEqual(worst, 20, f"cap {cap_s}: worst cut off by {worst} ms")
+                self.assertEqual(worst, 0, f"cap {cap_s}: worst cut off by {worst} ms")
         finally:
             host.close()
 

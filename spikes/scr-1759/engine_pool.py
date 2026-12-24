@@ -4,7 +4,7 @@
     result = pool.decode("1.12.35", "parakeet", "en", samples)
 
 `result` is {text, lang, tokens, times, durations, seconds, decodedSamples}. The cache is `<run_dir>/cache/decodes.sqlite`; its key
-is the model, the engine version, the options from `models.OPTIONS`, the language and the SHA-256 of the samples, so two processes
+is the model and its files, the thread count, the engine version, the options from `models.OPTIONS`, the language and the SHA-256 of the samples, so two processes
 can share it and a changed piece never meets an old decode. A decode that is not in the cache needs an engine, and only then is
 one loaded. Engine 1.12.35 runs in this process; 1.13.5 runs in its own venv, `<run_dir>/.venv1135`, through `engine.Worker`.
 
@@ -66,6 +66,29 @@ class OtherEngine(worker_engine.Worker):
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
 
+_IDS: dict = {}
+
+
+def file_id(path) -> str:
+    """A quick identity for a big file: its size and the SHA-256 of its first and last megabyte. Kept for the life of the process."""
+    path = Path(path)
+    st = path.stat()
+    key = (str(path), st.st_size, st.st_mtime_ns)
+    if key not in _IDS:
+        h = hashlib.sha256(str(st.st_size).encode())
+        with open(path, "rb") as f:
+            h.update(f.read(1 << 20))
+            f.seek(max(0, st.st_size - (1 << 20)))
+            h.update(f.read(1 << 20))
+        _IDS[key] = h.hexdigest()
+    return _IDS[key]
+
+
+def model_identity(model: str) -> dict:
+    """The files of one speech model, as {role: quick id}: part of every decode's cache key."""
+    return {role: file_id(path) for role, path in sorted(models.FILES[model].items())}
+
+
 class RealEngine:
     """One recogniser. `decode(x)` gives the app's result for one piece, whether the first decode hit Whisper's token limit and the
     padded one ran or not; `decodedSamples` counts every sample that went to the engine."""
@@ -112,7 +135,9 @@ class Cache:
     def key(engine, model, language, samples) -> tuple[str, str]:
         options = json.dumps(models.OPTIONS[model], sort_keys=True)
         sha = hashlib.sha256(np.ascontiguousarray(samples, np.float32).tobytes()).hexdigest()
-        return hashlib.sha256(json.dumps([model, engine, options, language, sha]).encode()).hexdigest(), options
+        # The model's files and the thread count are part of the key too, as a decode can change with either.
+        whole = [model, engine, options, language, sha, models.THREADS, model_identity(model)]
+        return hashlib.sha256(json.dumps(whole, sort_keys=True).encode()).hexdigest(), options
 
     def get(self, key):
         row = self.db.execute("select result from decodes where key = ?", (key,)).fetchone()
@@ -128,6 +153,8 @@ class Cache:
 
 class EnginePool:
     def __init__(self, run_dir, factory=None, cache_dir: Path | None = None):
+        """`run_dir` is always the run folder itself (the other engine's venv is looked for there, also for the reserve sets);
+        `cache_dir` is where `decodes.sqlite` goes, `<run>/reserve/cache` for them."""
         self.run_dir = Path(run_dir)
         self.factory = factory or (lambda engine, model, language: RealEngine(engine, model, language, self.run_dir))
         self.cache = Cache((cache_dir or self.run_dir / "cache") / "decodes.sqlite")
