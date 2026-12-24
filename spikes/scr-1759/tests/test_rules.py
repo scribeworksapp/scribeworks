@@ -897,7 +897,8 @@ class PrivateCheckOnHost(unittest.TestCase):
             sample = plain[:100] + rest[:: len(rest) // need][:need]
             self.assertEqual(len(sample), 200)
             f = Path(d) / "public.md"
-            f.write_text("\n".join(lines[i] for i in sample) + "\n")
+            # The check also reads runs across line ends. These lines never stood next to each other, so a word that is in no source keeps them apart.
+            f.write_text("\nzzqx\n".join(lines[i] for i in sample) + "\n")
             self.assertEqual(private_check.hits(private_check.file_lines(f)), [])
             self.assertEqual(len(private_check.hits(private_check.file_lines(f), exclude_public=False)) > 0, True)
             # A line made of everyday phrases passes; the plain rule flags the ones that also occur in an internal reference.
