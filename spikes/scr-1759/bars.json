@@ -140,7 +140,7 @@
     "parakeet"
    ],
    "case": "quiet clip (K11) where the retry ran; value is the share that give a stored line",
-   "min_n": 60
+   "min_n": 100
   }
  ],
  "SCR-1753": [

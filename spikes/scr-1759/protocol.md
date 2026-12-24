@@ -40,7 +40,7 @@ Every change must also keep words and speakers within 1.0 point of `app`, per se
 | SCR-1751 | `new-th` speaker error down at least 3.0 points with 10 minute windows, and down at all with 5 minute windows | 3 recordings where the app finds too few people |
 | SCR-1751 | With a People count of 2 to 5: never more people than asked for, and speaker error at most 1.0 point worse than the app's with the same count | every recording |
 | SCR-1752 | Of the empty pieces on `new-en` where the reference has speech, at least 50% come back; of the words that come back, at least 60% match the reference | 20 such pieces |
-| SCR-1752 | Of the quiet clips where the retry ran, at most 2% give a stored line | 60 clips where it ran. The plan said 100, and 60 if fewer than 150 quiet clips hold voice. 83 do, so it was lowered on 24 December 2026, before any change was tested |
+| SCR-1752 | Of the quiet clips where the retry ran, at most 2% give a stored line | 100 clips where it ran, counted on judged clips. 155 judged clips hold voice, and the plan asked for 150. See "Quiet clips" below |
 | SCR-1753 | On `new-en`: agreement with the reference up at least 0.5 points with the 95% interval above 0; word error not up | 20 filled gaps |
 | SCR-1753 | At most 1 word lost for every 10 recovered | 20 recovered words |
 | SCR-1754 | Listed terms right up at least 10 points with the right list; invented listed terms no more than with no list | 100 spoken listed terms |
@@ -51,6 +51,16 @@ Every change must also keep words and speakers within 1.0 point of `app`, per se
 | SCR-1756 | No real line removed. An unclear line that is removed makes this `not-judged`, not `failed` | every removed line labelled |
 | SCR-1757 | Same speakers as TypeScript and C# on every saved window; every bad rule fails; under 60 s once built | every public recording outside the reserve |
 | All together | No reserve set worse than `app` by more than 1.0 point; each change fixes at least 80% as many cases (K9) as it does alone on the same recordings | as for the change alone |
+
+## Quiet clips
+
+Written on 25 December 2026, before any clip was run through the app. The clips are in K11 of the plan; `nonspeech.py` makes them.
+
+- **Judged clips only.** A long clip and the short clips cut from the same stretch hold the same sound, so each bar that uses quiet clips (SCR-1752, SCR-1754, SCR-1756) counts only rows with `judged` true, where no sound counts twice. The figure over all clips and the count by stretch are shown next to it.
+- **Meetings with talk nobody wrote down are left out.** A meeting goes when more than 10% of the frames in its short clips have a talking pitch. The 10% was chosen after seeing the share of each meeting, but before any clip was transcribed. Three meetings went (11.3%, 31.5% and 34.6%). The highest share kept is 7.7%.
+- **The minimum for SCR-1752 is 100.** The plan said 100, and 60 if fewer than 150 clips hold voice. A first set had 83, so it was lowered to 60. More meetings were added by a fixed rule (alphabetical order, until 150 judged clips hold voice). The final set has 155, so it is 100 again.
+- **Twelve judged clips may still hold faint talk:** a talking pitch in over 20% of their frames. They stay in, because laughter has pitch too and is a hard case we want. The bar counts any line on them as made up. A line on one of them also goes to the listening queue, and the result is shown with and without the twelve. If the bar passes only without them, the result says so and stays open until someone has listened. The clips: EN2002b-1774560-1781730-long, EN2001b-0113620-0116710-short, EN2003a-0033560-0041500-long, EN2006a-2542320-2551715-long, EN2006b-0946930-0950890-short, EN2009c-0621225-0623690-short, ES2003b-0024870-0028120-short, ES2007a-0009190-0020270-long, ES2007b-0002010-0008620-long, ES2008d-0591250-0595030-short, ES2013a-0090040-0098000-long, ES2014d-0055020-0062755-long.
+- **Sixteen judged clips are pure digital silence**, blanked by the corpus. None holds voice. A figure over all judged clips says how many of these are in it.
 
 ## Notes on how the machine copy reads them
 
