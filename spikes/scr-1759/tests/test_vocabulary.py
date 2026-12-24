@@ -1,12 +1,18 @@
 """SCR-1786. Classes ending in OnHost need the public recordings and their references; the rest need no recording and no model."""
 import base64
 import contextlib
+import fcntl
 import hashlib
+import http.client
 import io
 import json
 import re
+import subprocess
 import sys
 import tempfile
+import threading
+import time
+import traceback
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -131,7 +137,110 @@ class ErrorTest(Case):
         self.assertNotIn(KEY, everything)
 
 
+    def test_a_key_an_http_library_would_quote_is_refused_without_quoting_it(self):
+        for key in (KEY + "\n", KEY + "\r\n", "sk-test 0123456789", "sk-test\t0123456789", "sk-test-\x7f0123456789",
+                    "sk-test-é0123456789", " " + KEY, ""):
+            with self.subTest(repr(key)), self.assertRaises(ValueError) as raised:
+                self.sender(key=key)
+            shown = "".join(traceback.format_exception(raised.exception))
+            self.assertNotIn("0123456789", shown)
+        self.assertEqual(self.fake.connections, 0)
+
+    def test_an_error_from_the_http_library_never_carries_the_key(self):
+        def refuse(connection, method, url, body=None, headers={}):
+            raise ValueError(f"Invalid header value {headers['Authorization']!r}")
+
+        sender = self.sender()
+        with unittest.mock.patch.object(http.client.HTTPConnection, "request", refuse), self.assertRaises(v.RequestFailed) as raised:
+            sender.send(ID, SECOND, ["en"], "keyterms")
+        error = raised.exception
+        self.assertIn("ValueError", str(error))  # the refusal above did happen
+        self.assertEqual((error.__context__, error.__cause__), (None, None))
+        self.assertNotIn(KEY, "".join(traceback.format_exception(error)) + repr(error))
+
+    def test_a_reply_that_holds_the_key_is_not_kept(self):
+        self.fake.script = [(200, {"text": f"you sent {KEY}"})]
+        got = self.sender().send(ID, SECOND, ["en"], "keyterms")
+        self.assertEqual((got["status"], got["kind"], got["text"]), ("failed", "BadResponse", None))
+
+
+CHILD = """
+import json, sys
+import numpy as np
+sys.path.insert(0, sys.argv[1])
+import vocabulary as v
+sender = v.Sender("sk-test", limit_usd=float(sys.argv[2]), ledger=sys.argv[3], models=json.loads(sys.argv[4]), base_url=sys.argv[5])
+print("ready", flush=True)
+sys.stdin.readline()
+sent = 0
+try:
+    while True:
+        sender.send("ES2004a", np.zeros(16000, np.float32), ["en"], "keyterms")
+        sent += 1
+except v.LimitReached:
+    print(sent)
+"""
+
+
 class LimitTest(Case):
+    def child(self, limit):
+        process = subprocess.Popen([sys.executable, "-B", "-c", CHILD, str(HERE), str(limit), str(self.tmp / "ledger.jsonl"),
+                                    json.dumps(MODELS), self.fake.url], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.addCleanup(process.communicate)
+        self.addCleanup(process.kill)
+        self.assertEqual(process.stdout.readline(), "ready\n")
+        return process
+
+    def booked(self):
+        return sum(json.loads(x)["usd"] for x in (self.tmp / "ledger.jsonl").read_text().splitlines())
+
+    def test_two_processes_on_one_ledger_never_pass_the_limit_together(self):
+        def slowly(request):
+            time.sleep(0.01)
+            return 200, {"text": "a", "usage": {"cost": 0.0}}
+
+        self.fake.default = slowly
+        both = [self.child(0.0405), self.child(0.0405)]  # room for 40 requests of 0.001; both are ready before either sends
+        for process in both:
+            process.stdin.write("go\n")
+            process.stdin.flush()
+        sent = [int(process.communicate(timeout=60)[0]) for process in both]
+        self.assertEqual((sum(sent), len(self.fake.requests)), (40, 40), sent)
+        self.assertLessEqual(self.booked(), 0.0405)
+
+    def test_the_ledger_is_locked_while_it_is_added_up_and_booked(self):
+        sender = self.sender()
+        done = threading.Thread(target=sender.send, args=(ID, SECOND, ["en"], "keyterms"), daemon=True)
+        with open(self.tmp / "ledger.jsonl", "a") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            done.start()
+            done.join(0.5)
+            self.assertEqual((done.is_alive(), len(self.fake.requests)), (True, 0))
+        done.join(10)
+        self.assertEqual((done.is_alive(), len(self.fake.requests)), (False, 1))
+
+    def test_a_run_killed_before_the_reply_leaves_the_reservation_booked(self):
+        self.fake.script = ["hang"]
+        process = self.child(1.0)
+        process.stdin.write("go\n")
+        process.stdin.flush()
+        for _ in range(200):
+            if self.fake.requests:
+                break
+            time.sleep(0.05)
+        process.kill()
+        process.wait(10)
+        self.assertEqual(len(self.fake.requests), 1)
+        self.assertAlmostEqual(self.booked(), 0.001)
+        with self.assertRaises(v.LimitReached):
+            self.sender(limit=0.0015).send(ID, SECOND, ["en"], "keyterms")
+
+    def test_a_cheaper_reported_cost_leaves_the_reservation(self):
+        self.fake.script = [(200, {"text": "a", "usage": {"cost": 0.0001}})]
+        self.sender().send(ID, SECOND, ["en"], "keyterms")
+        self.assertAlmostEqual(self.booked(), 0.001)
+
+
     def test_limit_stops_before_the_request(self):
         sender = self.sender(limit=0.0025)
         sender.send(ID, SECOND, ["en"], "keyterms")
@@ -175,6 +284,30 @@ class PrivacyTest(Case):
         self.assertEqual(self.fake.connections, 1)  # the count does count
 
 
+    def test_a_plan_that_names_another_recording_is_refused_before_a_connection(self):
+        good = {"phrases": [{"meeting": ID}], "clips": [{"meeting": "EN2001a", "list": ID}]}
+        v.check_plan(good)
+        with unittest.mock.patch.object(v, "load_plan", lambda: {"clip_meetings": ["ES2011a", "IB4001"]}):  # a saved plan widens nothing
+            for meeting in ("ES2011a", "TS3004b", "Hijack_S001_T057", "IB4001", "Hijack_S004_T029", "H1602", "A"):
+                bad = [{**good, "phrases": [{"meeting": meeting}]}, {**good, "clips": [{"meeting": meeting, "list": ID}]},
+                       {**good, "clips": [{"meeting": "EN2001a", "list": meeting}]}]
+                for plan in bad:
+                    with self.subTest(meeting), self.assertRaises(v.NotPublic):
+                        v.run_plan(self.sender(), {**plan, "models": {"keyterms": {}}}, {}, self.tmp / "r", [], lambda x: x)
+                with self.subTest(meeting), self.assertRaises(v.NotPublic):
+                    self.sender().send(meeting, SECOND, ["en"], "keyterms")
+                todo = [("p", meeting, ID, lambda: SECOND, "en")]
+                with self.subTest(meeting), self.assertRaises(v.NotPublic):
+                    v.run_plan(self.sender(), {**good, "models": {"keyterms": {}}}, {}, self.tmp / "r", todo, lambda x: x)
+        self.assertEqual(self.fake.connections, 0)
+
+    def test_the_fixed_list_is_the_13_recordings_and_nothing_new_or_locked(self):
+        self.assertEqual(sorted(v.RECORDINGS), sorted(i for s in v.PUBLIC_SETS for i in v.sets.SETS[s]))
+        self.assertEqual(len(v.RECORDINGS), 13)
+        other = {i for s, ids in v.sets.SETS.items() if s.startswith(("new-", "reserve-")) for i in ids} | v.INTERNAL
+        self.assertFalse(other & v.public_meetings())
+
+
 class CounterTest(unittest.TestCase):
     EN = [{"start": 10.0, "end": 10.4, "text": "Zorblat"}, {"start": 30.0, "end": 30.4, "text": "L_C_D_"}]
     TH = [{"start": 10.0, "end": 12.0, "text": "เรา กิน ข้าวมันไก่ กัน"}]
@@ -201,6 +334,10 @@ class CounterTest(unittest.TestCase):
             # Thai has no spaces: a term inside a longer run of characters counts.
             "th inside a longer word": (self.one("ข้าวมันไก่ทอด", "ข้าวมันไก่", language="th"), (1, 1, 0)),
             "th latin, other case": (self.one("ไป check อิน", "CHECK", reference=[{"start": 10, "end": 11, "text": "CHECK อิน"}], language="th"), (1, 1, 0)),
+            # A Latin term is a whole word, in Thai text too.
+            "th latin inside a longer word": (self.one("ข้าว riceberry", "RICE", reference=[{"start": 10, "end": 11, "text": "RICE"}], language="th"), (1, 0, 0)),
+            "th latin against thai letters": (self.one("กินriceกัน", "RICE", reference=[{"start": 10, "end": 11, "text": "กินRICE กัน"}], language="th"), (1, 1, 0)),
+            "th latin said only as a longer word": (self.one("rice", "RICE", reference=[{"start": 10, "end": 11, "text": "RICEBERRY"}], language="th"), (0, 0, 1)),
         }
         for name, (got, want) in cases.items():
             with self.subTest(name):
@@ -211,48 +348,72 @@ class CounterTest(unittest.TestCase):
         self.assertAlmostEqual(v.occurrences(reference, "Zorblat", "en")[0], 9.0)
 
 
+def entries(text):
+    return [{"start": i, "end": i + 0.5, "text": w} for i, w in enumerate(text.split())]
+
+
 class ListRulesTest(unittest.TestCase):
-    """The rules on made-up references."""
+    """The rules on made-up references and a made-up corpus."""
 
     def setUp(self):
-        words = lambda text: [{"start": i, "end": i + 0.5, "text": w} for i, w in enumerate(text.split())]
         names = lambda prefix: " ".join(f"{prefix}{c}ble" for c in "abcdefghijkl")
-        self.references = {r: words(f"the common table {names(r[-1] * 3)} Zed{r[-1]} um okay") for r in ("x-a", "x-b", "x-c")}
-        self.references["x-a"] += words("shared said")
-        self.references["x-b"] += words("shared")
-        self.lists = v.build_lists(self.references, {r: "en" for r in self.references}, None)
+        self.references = {r: entries(f"the common table {names(r[-1] * 3)} Zed{r[-1]} um okay") for r in ("x-a", "x-b", "x-c")}
+        self.references["x-a"] += entries("Burnt However twice thrice L_C_D_")
+        # "twice" is in two meetings outside x, "thrice" in three; x's own series does not count. "Burnt" only ever starts a
+        # sentence. "However" is written in lower case somewhere. "Zeda" is a name in many meetings, L_C_D_ letters in many.
+        self.corpus = {
+            "x-a": "We met Zeda . Burnt out", "x-b": "so twice thrice", "x-c": "so twice thrice",
+            "ma": "the common table , however , twice thrice with Zeda and L_C_D_", "mb": "common table twice thrice Zeda L_C_D_",
+            "nc": "common table thrice Zeda L_C_D_", "nd": "Burnt Zeda L_C_D_",
+        }
+        self.lists = v.build_lists(self.references, {r: "en" for r in self.references}, None, self.corpus, {})
 
     def test_only_words_rare_in_the_other_recordings_are_listed(self):
-        right = self.lists["x-a"]["right"]
-        self.assertIn("Zeda", right)
-        self.assertEqual(right[0], "Zeda")  # a name comes first
-        for word in ("common", "table", "shared", "um", "okay", "the"):
+        one = self.lists["x-a"]
+        right, classes = one["right"], one["classes"]
+        for word in ("common", "table", "thrice", "um", "okay", "the"):
             self.assertNotIn(word, right)
+        self.assertEqual((classes["Zeda"], classes["LCD"], classes["twice"], classes["Burnt"], classes["However"]),
+                         ("name", "spelled", "other", "other", "other"))
+        self.assertEqual(set(right[:2]), {"Zeda", "LCD"})  # names and spelled letters first
         for term in right:
             self.assertTrue(v.occurrences(self.references["x-a"], term, "en"), term)
 
+    def test_a_word_only_ever_seen_starting_a_sentence_is_no_name(self):
+        for text, kind in (("out . Burnt out", "other"), ("a Burnt end", "name"), ("a Burnt end . burnt", "other")):
+            got = v.english_candidates({"x-a": entries("Burnt")}, {}, {"x-a": text})["x-a"]
+            self.assertEqual(got, [("Burnt", kind)], text)
+
     def test_wrong_list_is_wrong(self):
-        words = lambda text: [{"start": i, "end": i + 0.5, "text": w} for i, w in enumerate(text.split())]
         names = lambda prefix, n: [f"{prefix}{c}ble" for c in "abcdefghijklmnopqrst"[:n]]
         shared = names("Sss", 10)  # names two recordings say: both may list them, so each is in the other's pool
-        references = {"x-a": words(" ".join(names("Aaa", 5) + shared)), "x-b": words(" ".join(names("Bbb", 5) + shared)),
-                      "x-c": words(" ".join(names("Ccc", 15)))}
-        lists = v.build_lists(references, {r: "en" for r in references}, None)
+        references = {"x-a": entries(" ".join(names("Aaa", 5) + shared)), "x-b": entries(" ".join(names("Bbb", 5) + shared)),
+                      "x-c": entries(" ".join(names("Ccc", 15)))}
+        lists = v.build_lists(references, {r: "en" for r in references}, None, {}, {})
         self.assertLessEqual(set(shared), set(lists["x-b"]["right"]))  # there is something to filter out
         for rec, one in lists.items():
             self.assertEqual(len(one["wrong"]), len(one["right"]))
             self.assertEqual([t for t in one["wrong"] if v.occurrences(references[rec], t, "en")], [])
+            self.assertLessEqual(set(one["wrong"]), set(one["classes"]))
 
     def test_a_token_limit_skips_terms(self):
         ranks = {bytes([b]): b for b in range(256)}  # one token a byte
         self.assertEqual(v.whisper_token_count("ab, cd", ranks), 6)
-        languages = {r: "en" for r in self.references}
+        references = {r: ref[:16] for r, ref in self.references.items()}  # the same shape in each: 12 names and Zed
+        languages = {r: "en" for r in references}
+        full = v.build_lists(references, languages, None, self.corpus, {})
         with unittest.mock.patch.object(v, "PROMPT_TOKENS", 90):
-            short = v.build_lists(self.references, languages, ranks)
+            short = v.build_lists(references, languages, ranks, self.corpus, {})
         for rec, one in short.items():
-            self.assertLess(len(one["right"]), len(self.lists[rec]["right"]))
+            self.assertLess(len(one["right"]), len(full[rec]["right"]))
             self.assertLessEqual(v.whisper_token_count(v.prompt_of(one["right"]), ranks), 90)
             self.assertLessEqual(v.whisper_token_count(v.prompt_of(one["wrong"]), ranks), 90)
+
+    def test_a_long_term_that_leaves_no_room_for_the_rest_is_passed_over(self):
+        ranks = {bytes([b]): b for b in range(256)}
+        pool = ["L" * 40] + [f"a{c}" for c in "abcdefghij"]
+        with unittest.mock.patch.object(v, "PROMPT_TOKENS", 60):
+            self.assertEqual(v.draw(pool, 10, ranks), pool[1:])
 
 
 class SavedListsOnHost(unittest.TestCase):
@@ -275,6 +436,34 @@ class SavedListsOnHost(unittest.TestCase):
                 joined = " ".join(e["text"] for e in self.refs[rec])
                 self.assertEqual([t for t in one["wrong"] if v.count(joined, t, language)], [])
 
+    def test_the_english_lists_follow_the_rule_on_the_annotations(self):
+        corpus = v.ami_corpus()
+        self.assertGreater(len(corpus), 100)
+        self.assertFalse({"ES2011a", "IB4001", "TS3004b"} & set(corpus))
+        english = {r: one for r, one in self.lists.items() if one["language"] == "en"}
+        lower, meetings = set(), {}
+        for meeting, text in corpus.items():
+            for w, _ in v._in_sentences(text):
+                meetings.setdefault(w.casefold(), set()).add(meeting)
+                if w[0].islower():
+                    lower.add(w.casefold())
+        for word in ("however", "therefore", "whereas", "excuse", "left", "water"):
+            self.assertIn(word, lower)
+        for rec, one in english.items():
+            for term in one["right"]:
+                key, kind = term.casefold(), one["classes"][term]
+                with self.subTest(rec=rec, term=term):
+                    if kind == "name":
+                        self.assertNotIn(key, lower)
+                    elif kind == "other":
+                        self.assertLessEqual(sum(v.series(m) != v.series(rec) for m in meetings.get(key, ())), 2)
+
+    def test_the_classes_fit_the_script(self):
+        for rec, one in self.lists.items():
+            for term in one["right"] + one["wrong"]:
+                allowed = ("name", "spelled", "other") if one["language"] == "en" else ("latin",) if term.isascii() else ("thai",)
+                self.assertIn(one["classes"][term], allowed, (rec, term))
+
     def test_the_plan_holds_every_phrase_with_a_term_and_only_public_audio(self):
         phrases = self.plan["phrases"]
         for rec in self.rows:
@@ -285,9 +474,14 @@ class SavedListsOnHost(unittest.TestCase):
                 self.assertEqual(inside, p["has_term"], p["id"])
                 self.assertLessEqual(p["end_ms"] - p["start_ms"], v.CAP_MS)
         self.assertFalse(set(p["meeting"] for p in phrases) - set(self.rows))
-        self.assertFalse(v.INTERNAL & ({p["meeting"] for p in phrases} | {c["meeting"] for c in self.plan["clips"]}))
-        self.assertEqual(len(self.plan["clips"]), 60)
+        v.check_plan(self.plan)
+        self.assertEqual(len(self.plan["clips"]), 75)
         self.assertFalse(v.MAYBE_TALK & {c["id"] for c in self.plan["clips"]})
+        self.assertEqual(self.plan["models"], v.MODELS)
+
+    def test_every_quiet_clip_comes_from_a_meeting_on_the_fixed_list(self):
+        found = {r["from_meeting"] for r in v.quiet_rows() if r["source"] == "ami"}
+        self.assertEqual(found, v.CLIP_MEETINGS)
 
 
 class PickTest(unittest.TestCase):
@@ -298,15 +492,15 @@ class PickTest(unittest.TestCase):
         out += [{"id": f"{k}-{i}", "source": "made", "kind": k, "from_set": None, "judged": True, "voice_seconds": 0.0} for k in kinds for i in range(7)]
         return out
 
-    def test_sixty_judged_clips_one_per_stretch_without_silence_or_possible_talk(self):
+    def test_judged_clips_one_per_stretch_without_silence_or_possible_talk(self):
         rows = self.rows()
         rows[0]["id"] = sorted(v.MAYBE_TALK)[0]
         rows[2]["judged"] = False
         got = v.pick_clips(rows, lambda r: r["kind"] != "silence")
-        self.assertEqual(len(got), 60)
-        self.assertEqual(sum(r["source"] == "made" for r in got), 12)
-        self.assertEqual(sum(r["source"] == "ami" and r["voice_seconds"] >= 1 for r in got), 30)
-        self.assertEqual(len({r.get("stretch", r["id"]) for r in got}), 60)
+        self.assertEqual(len(got), 75)
+        self.assertEqual(sum(r["source"] == "made" for r in got), 15)
+        self.assertEqual(sum(r["source"] == "ami" and r["voice_seconds"] >= 1 for r in got), 38)
+        self.assertEqual(len({r.get("stretch", r["id"]) for r in got}), 75)
         self.assertFalse({rows[0]["id"], rows[2]["id"]} & {r["id"] for r in got})
         self.assertNotIn("silence", {r["kind"] for r in got})
         self.assertEqual(got, v.pick_clips(rows, lambda r: r["kind"] != "silence"))
@@ -328,9 +522,9 @@ class RunTest(Case):
         reference = self.tmp / "ref.json"
         reference.write_text(json.dumps([{"start": 1.0, "end": 1.4, "text": "Zorblat", "speaker": "s"}]))
         self.rows = {ID: {"id": ID, "set": "tune-en", "language": "en", "reference": str(reference), "duration_s": 10}}
-        self.lists = {ID: {"language": "en", "right": ["Zorblat"], "wrong": ["Quux"]}}
+        self.lists = {ID: {"language": "en", "right": ["Zorblat"], "wrong": ["Quux"], "classes": {"Zorblat": "name", "Quux": "other"}}}
         self.plan = {"models": {"keyterms": MODELS["keyterms"]}, "phrases": [{"id": "p", "meeting": ID, "start_ms": 0, "end_ms": 2000}],
-                     "clips": [{"id": "c", "list": ID}]}
+                     "clips": [{"id": "c", "meeting": ID, "list": ID}]}
         self.todo = [("p", ID, ID, lambda: SECOND, "en"), ("c", ID, ID, lambda: SECOND, "en")]
 
         def reply(request):
@@ -343,16 +537,16 @@ class RunTest(Case):
         return v.run_plan(self.sender(), self.plan, self.lists, self.tmp / "replies", self.todo, lambda x: x, workers=1)
 
     def test_a_saved_reply_is_not_sent_again(self):
-        self.assertEqual(self.run_it(), {"sent": 6, "kept": 0, "failed": 0})
-        self.assertEqual(self.run_it(), {"sent": 0, "kept": 6, "failed": 0})
+        self.assertEqual(self.run_it(), {"sent": 6, "kept": 0, "failed": 0, "stopped": []})
+        self.assertEqual(self.run_it(), {"sent": 0, "kept": 6, "failed": 0, "stopped": []})
         self.assertEqual(len(self.fake.requests), 6)
 
     def test_a_failed_reply_is_sent_again_and_left_out_of_the_counts(self):
         self.fake.script = [404]
         self.assertEqual(self.run_it()["failed"], 1)
         got = v.summarise(self.plan, self.lists, self.tmp / "replies", self.rows, self.tmp)["keyterms"]
-        self.assertEqual(got["left_out"], ["p"])
-        self.assertEqual(self.run_it(), {"sent": 1, "kept": 5, "failed": 0})
+        self.assertEqual(len(got["left_out"]), 1)
+        self.assertEqual(self.run_it(), {"sent": 1, "kept": 5, "failed": 0, "stopped": []})
 
     def test_counts_per_arm_from_the_replies(self):
         self.run_it()
@@ -367,6 +561,122 @@ class RunTest(Case):
         with self.assertRaises(v.LimitReached):
             v.run_plan(self.sender(limit=0.0025), self.plan, self.lists, self.tmp / "replies", self.todo, lambda x: x, workers=1)
         self.assertEqual(len(self.fake.requests), 2)
+
+
+class StopAndOrderTest(Case):
+    def plan_of(self, n, models):
+        plan = {"models": {m: MODELS[m] for m in models}, "phrases": [{"meeting": ID}] * n, "clips": []}
+        self.loaded = []
+        load = lambda i: lambda: (self.loaded.append(i), SECOND)[1]
+        todo = [(f"p{i:02}", ID, ID, load(f"p{i:02}"), "en") for i in range(n)]
+        lists = {ID: {"right": ["Zorblat"], "wrong": ["Quux"]}}
+        return lambda workers=1: v.run_plan(self.sender(), plan, lists, self.tmp / "replies", todo, lambda x: x, workers=workers)
+
+    def test_repeated_429_or_404_answers_stop_that_model_and_it_goes_on_later(self):
+        for status in (429, 404):
+            with self.subTest(status):
+                self.fake.requests.clear()
+                self.fake.default = lambda request: (status, {})
+                run = self.plan_of(20, ["keyterms"])
+                got = run()
+                self.assertEqual(got["stopped"], ["keyterms"])
+                # One arm's fifth refusal comes with the fifth item: four items of three lists, and at most three of the fifth.
+                self.assertTrue(13 <= len(self.fake.requests) <= 15, len(self.fake.requests))
+        self.fake.default = lambda request: (200, {"text": "a"})
+        self.assertEqual(run(), {"sent": 60, "kept": 0, "failed": 0, "stopped": []})
+
+    def test_lists_refused_between_good_replies_still_stop_the_model_and_the_other_goes_on(self):
+        def reply(request):
+            fields = {p[0]: p[3] for p in request["parts"]}
+            return (404, {}) if fields["model"] == b"v/keyterms" and "keyterms[]" in fields else (200, {"text": "a"})
+
+        self.fake.default = reply
+        got = self.plan_of(20, ["keyterms", "neither"])()
+        self.assertEqual(got["stopped"], ["keyterms"])
+        models = [next(p[3] for p in r["parts"] if p[0] == "model") for r in self.fake.requests]
+        self.assertEqual(models.count(b"v/neither"), 60)
+        self.assertLess(models.count(b"v/keyterms"), 25)
+
+    def test_a_refusal_now_and_then_does_not_stop_the_model(self):
+        self.fake.default = lambda request: (429 if len(self.fake.requests) % 4 == 0 else 200, {"text": "a"})
+        got = self.plan_of(40, ["keyterms"])()  # 30 refusals, ten or so for each arm, far more than the number that stops one
+        self.assertEqual((got["stopped"], got["sent"], got["failed"]), ([], 120, 30))
+
+    def test_the_order_is_mixed_and_the_three_lists_of_one_phrase_stay_together(self):
+        todo = [(f"r{r}-p{i}", ID) for r in range(3) for i in range(10)] + [(f"clip{i}", ID) for i in range(10)]
+        jobs = v.jobs_of(todo, ["keyterms", "prompt"])
+        self.assertEqual(len(jobs), 40 * 2 * 3)
+        self.assertEqual(jobs, v.jobs_of(todo, ["keyterms", "prompt"]))
+        triples = [jobs[i:i + 3] for i in range(0, len(jobs), 3)]
+        for triple in triples:
+            self.assertEqual((len({(j[0], j[1]) for j in triple}), sorted(j[2] for j in triple)), (1, sorted(v.ARMS)))
+        self.assertGreater(len({tuple(j[2] for j in t) for t in triples}), 3)  # the lists come in mixed order
+        self.assertEqual({t[0][1] for t in triples[::2]}, {"keyterms", "prompt"})  # and so do the models
+        for first in (triples[:20], triples[-20:]):  # any stretch holds several recordings and clips
+            kinds = {j[0][0].split("-")[0].rstrip("0123456789") + j[0][0].split("-")[0][-1:] * ("-" in j[0][0]) for t in first for j in t}
+            self.assertTrue({"r0", "r1", "r2", "clip"} <= kinds, kinds)
+
+    def test_the_run_sends_in_that_order(self):
+        run = self.plan_of(10, ["keyterms"])
+        run()
+        want = [job[0][0] for job in v.jobs_of([(f"p{i:02}",) for i in range(10)], ["keyterms"])]
+        self.assertEqual(self.loaded, want)
+        self.assertNotEqual(self.loaded, sorted(self.loaded))
+
+
+class ResultTest(Case):
+    """summarise on a made-up Thai recording under a public id, with a Thai term and a Latin one."""
+
+    def setUp(self):
+        super().setUp()
+        rec = self.rec = "Hijack_S011_T051"
+        reference = self.tmp / "ref.json"
+        reference.write_text(json.dumps([{"start": 1.0, "end": 1.6, "text": "ข้าวมันไก่ CHECK", "speaker": "s"}]))
+        self.rows = {rec: {"id": rec, "set": "tune-th", "language": "th", "reference": str(reference), "duration_s": 10}}
+        self.lists = {rec: {"language": "th", "right": ["ข้าวมันไก่", "CHECK"], "wrong": ["สวัสดี", "MENU"],
+                            "classes": {"ข้าวมันไก่": "thai", "CHECK": "latin", "สวัสดี": "thai", "MENU": "latin"}}}
+        self.plan = {"models": {m: MODELS[m] for m in ("keyterms", "prompt", "neither")},
+                     "phrases": [{"id": "p", "meeting": rec, "start_ms": 0, "end_ms": 2000}], "clips": []}
+        self.todo = [("p", rec, rec, lambda: SECOND, "th")]
+
+    def results(self, reply):
+        self.fake.default = reply
+        v.run_plan(self.sender(), self.plan, self.lists, self.tmp / "replies", self.todo, lambda x: x, workers=1)
+        return v.summarise(self.plan, self.lists, self.tmp / "replies", self.rows, self.tmp)
+
+    def test_the_judged_figure_leaves_latin_terms_out_and_shows_each_class_and_the_control(self):
+        def reply(request):
+            fields = {p[0]: p[3].decode() for p in request["parts"] if p[0] != "file"}
+            listed = "keyterms[]" in fields or "prompt" in fields
+            if fields["model"] == "v/keyterms":
+                return 200, {"text": "ข้าวมันไก่ check" if listed else ""}
+            return 200, {"text": "check" if fields["model"] == "v/prompt" and listed else ""}
+
+        got = self.results(reply)
+        self.assertEqual([got[m]["role"] for m in got], ["verdict", "second", "control"])
+        key, prompt = got["keyterms"], got["prompt"]
+        self.assertEqual((key["judged"]["said"], key["judged"]["gain_points"]), (1, 100.0))
+        self.assertEqual({c: (f["said"], f["gain_points"]) for c, f in key["classes"].items()},
+                         {"names": (0, None), "other-english": (0, None), "thai": (1, 100.0), "latin": (1, 100.0)})
+        self.assertEqual((prompt["judged"]["gain_points"], prompt["classes"]["latin"]["gain_points"]), (0.0, 100.0))
+        self.assertEqual(key["control"], {"model": "neither", "judged": got["neither"]["judged"]})
+        self.assertEqual(key["invented_listed_more"], 0)
+
+    def test_a_model_that_refuses_every_list_is_not_tested(self):
+        def reply(request):
+            fields = {p[0]: p[3].decode() for p in request["parts"] if p[0] != "file"}
+            refuses = fields["model"] in ("v/keyterms", "v/neither") and ("keyterms[]" in fields or "prompt" in fields)
+            return (400, {}) if refuses else (200, {"text": "a"})
+
+        got = self.results(reply)
+        self.assertEqual((got["keyterms"]["result"], got["keyterms"]["refused"]), ("not tested", 2))
+        self.assertFalse({"judged", "classes", "arms", "invented_listed_more"} & set(got["keyterms"]))
+        self.assertEqual((got["prompt"]["result"], got["prompt"]["judged"]["gain_points"]), ("tested", 0.0))
+        self.assertEqual(got["neither"]["result"], "tested")  # the control takes no list, so a refusal costs it nothing
+
+    def test_a_model_with_nothing_to_compare_is_not_tested(self):
+        got = self.results(lambda request: (500, {}))
+        self.assertEqual({one["result"] for one in got.values()}, {"not tested"})
 
 
 class CostTest(unittest.TestCase):
