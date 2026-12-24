@@ -5,6 +5,8 @@
     python gaps_test.py voice     the same with voice measured over the whole recording, by SCR-1555's own code
     python gaps_test.py lost      step 2: where lost words went, on the internal meetings (counts only)
     python gaps_test.py prove     the frozen arm on new-en (once), then check, and the verdict
+    python gaps_test.py funnel    where the gaps of new-en go (saved runs and cached decodes only)
+    python gaps_test.py voice-variants  the frozen setting with other voice tests, on tune-en and check-en only
 
 Everything printed and saved holds counts, shares and ids, never a word of an internal meeting.
 
@@ -16,14 +18,18 @@ How the setting is chosen, written before any figure was looked at (`choose` bel
   5. If none is eligible, take the one that loses the fewest words for each it recovers (both sets added up), and say so.
 """
 import difflib
+import hashlib
+import importlib
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "scr-1355"))
+sys.path.insert(0, str(HERE.parent / "scr-1555"))
 
 import paired  # noqa: E402
 
@@ -376,6 +382,239 @@ def lost() -> None:
     save("lost", out)
 
 
+# ---------------------------------------------------------------- what the voice test leaves out (tune and check only)
+
+VOICE_TEST = "voiceBetween(samples, g.start, g.end) >= VOICE_SHARE * (g.end - g.start)"
+# What stands in its place in a throwaway copy of the frozen rule. The frozen file is not touched.
+VOICE_VARIANTS = {
+    "inside-the-piece": VOICE_TEST,
+    "whole-recording": "(options as any).voiced[createHash('sha256').update(Buffer.from(samples.buffer, samples.byteOffset, "
+                       "samples.byteLength)).digest('hex')].includes(g.after)",
+    "no-voice-test": "true",
+}
+
+
+def variant_module(folder: Path, name: str) -> Path:
+    """A copy of rules/gap-fill.ts in `folder` with only the voice test swapped."""
+    text = (HERE / "rules" / "gap-fill.ts").read_text()
+    if text.count(VOICE_TEST) != 1:
+        raise ValueError("the rule's voice test is not where it was")
+    text = text.replace(VOICE_TEST, VOICE_VARIANTS[name])
+    text = text.replace("'./voice'", f"'{HERE / 'rules' / 'voice.ts'}'")
+    text = text.replace("'../../../src/ScribeWorks.Mobile/src/speech/noiseLines'", f"'{HERE.parents[1] / 'src/ScribeWorks.Mobile/src/speech/noiseLines.ts'}'")
+    head = "import { createHash } from 'node:crypto';\n"
+    head += "const configureVoiced = (given: any) => Object.assign(options, { voiced: given.voiced });\n"
+    text = head + text.replace("export function configure(given: { gapS?: number; padS?: number }): void {",
+                               "export function configure(given: { gapS?: number; padS?: number }): void {\n  configureVoiced(given);")
+    path = folder / f"{name}.ts"
+    path.write_text(text)
+    return path
+
+
+def whole_recording_voiced(meeting: dict, base: dict, gap_s: float) -> dict:
+    """For each piece with text (by the hash of its samples): the gaps that SCR-1555's voice measure over the whole recording
+    calls voiced, by the word before them."""
+    import common
+    x = common.load_audio(meeting["audio"])
+    voice = importlib.import_module("again").Voice(x)
+    core, detectors = importlib.import_module("core"), importlib.import_module("detectors")
+    out = {}
+    for p in base["pieces"]:
+        if p["text"].strip():
+            a, b = round(p["start"] * 16000), round(p["end"] * 16000)
+            found = detectors.gaps_of(p, core.parakeet_words(p))
+            out[hashlib.sha256(x[a:b].tobytes()).hexdigest()] = [
+                after for after, t0, t1 in found if t1 - t0 >= gap_s and voice.between(t0, t1) >= 0.5 * (t1 - t0)]
+    return out
+
+
+def voice_variants() -> None:
+    """The frozen rule with voice measured inside the piece (as frozen), over the whole recording, and with no voice test.
+    Only the voice test differs. Never on the new or reserve sets: these are not the frozen rule."""
+    import common
+    import engine_pool
+    import slots
+    options = json.loads((HERE / "arms" / f"{FROZEN}.json").read_text())["piece"][0]["options"]
+    out = {}
+    pool = engine_pool.EnginePool(runner.run_dir())
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("tune-en", "check-en"):
+                assert name.startswith(("tune-", "check-"))
+                out[name] = {}
+                for variant in VOICE_VARIANTS:
+                    module = variant_module(Path(tmp), variant)
+                    rows, base_rows, total = [], [], {"gaps": 0, "filled": 0}
+                    for meeting in sets.recordings(name):
+                        base = run_of(meeting, "app")
+                        given = dict(options)
+                        if variant == "whole-recording":
+                            given["voiced"] = whole_recording_voiced(meeting, base, options["gapS"])
+                        x = common.load_audio(meeting["audio"])
+                        texts = {}
+                        host = runner.Host()
+                        try:
+                            host.call("load", join=None, piece=[{"path": str(module), "options": given}], lines=None)
+                            with slots.slot():
+                                for p in base["pieces"]:
+                                    if not p["text"].strip():
+                                        continue
+                                    a, b = round(p["start"] * 16000), round(p["end"] * 16000)
+                                    got = host.call("piece", serve=lambda samples: pool.decode(base["engine"], MODEL, "en", samples),
+                                                    raw=runner._pack(x[a:b]), modelId=runner.MODEL_IDS[MODEL], codes=["en"])["piece"]
+                                    texts[p["i"]] = got["text"]
+                                    total["gaps"] += got["notes"].get("gaps", 0)
+                                    total["filled"] += got["notes"].get("filled", 0)
+                        finally:
+                            host.close()
+                        base_rows.append(scoring.score(meeting, base))
+                        rows.append(scoring.score(meeting, {**base, "lines": relines(base, texts)}, base))
+                    vs = scoring.pooled(rows)["vs_base"]
+                    out[name][variant] = {**total, "agree_gain": scoring.compare(base_rows, rows, "agree_ref")["diff"],
+                                          "recovered": vs["recovered"], "lost": vs["lost"]}
+    finally:
+        pool.close()
+    save("voice-variants", out)
+
+
+# ---------------------------------------------------------------- where the gaps go, from the saved runs and decodes
+
+GAPS_OF = """
+import {{ pathToFileURL }} from 'node:url';
+import {{ readFileSync }} from 'node:fs';
+await import(pathToFileURL({loader}).href);
+const gap = await import(pathToFileURL({rule}).href);
+const {{ pieces, file, gapS }} = JSON.parse(readFileSync(0, 'utf8'));
+const bytes = readFileSync(file);
+const x = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+process.stdout.write(JSON.stringify(pieces.map((p) => {{
+  const words = gap.timedWords(p.tokens, p.times, p.durations);
+  const edges = [0, ...words.flatMap((w) => [w.start, w.end]), (p.b - p.a) / 16000];
+  let long = 0;
+  for (let i = 0; words.length && i < edges.length; i += 2) if (edges[i + 1] - edges[i] >= gapS) long++;
+  return {{ words, long, voiced: gap.voicedGaps(words, x.subarray(p.a, p.b), gapS) }};
+}})));
+"""
+
+
+def replay(meeting: dict, run: dict, pool) -> tuple[list[dict], dict]:
+    """The frozen rule once more on a saved run's pieces, answering every decode from the cache and failing on a miss, so
+    nothing is decoded. Gives each decoded gap (with what the second decode heard) and the counts of all gaps."""
+    import common
+    arm = json.loads((HERE / "arms" / f"{FROZEN}.json").read_text())
+    options = arm["piece"][0]["options"]
+    x = common.load_audio(meeting["audio"])
+    spans = [(round(p["start"] * 16000), round(p["end"] * 16000)) for p in run["pieces"]]
+    base = run_of(meeting, "app")
+    with tempfile.TemporaryDirectory() as tmp:
+        file = Path(tmp) / "audio.f32"
+        x.astype("<f4").tofile(file)
+        given = [{"a": a, "b": b, "tokens": p["tokens"], "times": p["times"], "durations": p["durations"]} if p["text"].strip() else
+                 {"a": a, "b": b, "tokens": [], "times": [], "durations": []} for (a, b), p in zip(spans, base["pieces"])]
+        script = GAPS_OF.format(loader=json.dumps(str(HERE / "loader.mjs")), rule=json.dumps(str(HERE / "rules" / "gap-fill.ts")))
+        done = subprocess.run(["node", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--input-type=module", "-e", script],
+                              input=json.dumps({"pieces": given, "file": str(file), "gapS": options["gapS"]}), capture_output=True, text=True, check=True)
+    found = json.loads(done.stdout)
+    host = runner.Host()
+    decoded, counts = [], {"pieces": len(spans), "empty_pieces": 0, "gaps_long_enough": 0, "failed_voice": 0}
+    try:
+        host.call("load", join=None, piece=[{"path": str(HERE / "rules" / "gap-fill.ts"), "options": options}], lines=None)
+        for (a, b), piece, before, info in zip(spans, run["pieces"], base["pieces"], found):
+            if not before["text"].strip():
+                counts["empty_pieces"] += 1
+                continue
+            counts["gaps_long_enough"] += info["long"]
+            counts["failed_voice"] += info["long"] - len(info["voiced"])
+            if not info["voiced"]:
+                continue
+            answers = []
+
+            def serve(samples):
+                answers.append((samples, pool.decode(run["engine"], MODEL, "en", samples)))
+                return answers[-1][1]
+
+            again = host.call("piece", serve=serve, raw=runner._pack(x[a:b]), modelId=runner.MODEL_IDS[MODEL], codes=["en"])["piece"]
+            if again["text"] != piece["text"] or len(answers) != 1 + len(info["voiced"]):
+                raise ValueError(f"{meeting['id']} piece {piece['i']}: the replay is not the saved run")
+            inside = []
+            for gap, (samples, heard) in zip(info["voiced"], answers[1:]):
+                pad_from = int(max(0.0, gap["start"] - options["padS"]) * 16000)
+                if len(samples) != min(b - a, int((gap["end"] + options["padS"]) * 16000)) - pad_from:
+                    raise ValueError(f"{meeting['id']} piece {piece['i']}: the windows are out of step")
+                inside.append(judge_gap(info["words"], gap, pad_from / 16000, options["padS"], heard))
+            if sum(g["filled"] for g in inside) != piece["notes"].get("filled", 0) or sum(g["added"] for g in inside) != piece["notes"].get("addedWords", 0):
+                raise ValueError(f"{meeting['id']} piece {piece['i']}: the gaps filled here are not the saved run's")
+            decoded += inside
+    finally:
+        host.close()
+    return decoded, counts
+
+
+def judge_gap(words: list[dict], gap: dict, start_s: float, pad_s: float, heard: dict) -> dict:
+    """Whether the rule filled this gap, and if not, how many words the second decode heard that its own times put inside the
+    gap and that pair with no old word. The alignment is the rule's (its `opcodes` is difflib's, a test holds them together)."""
+    core = importlib.import_module("core")
+    theirs = core.parakeet_words({"start": start_s, "tokens": heard["tokens"], "times": heard["times"], "durations": heard["durations"]})
+    said = [w[0] for w in theirs]
+    at = gap["after"] + 1
+    window_end = gap["end"] + pad_s
+    near = [i for i, w in enumerate(words) if start_s <= (w["start"] + w["end"]) / 2 <= window_end]
+    lo = min(near[0], at) if near else at
+    hi = max(near[-1] + 1, at) if near else at
+    text = paired.tokens(heard["text"])
+    codes = difflib.SequenceMatcher(None, [w["word"] for w in words[lo:hi]], text, autojunk=False).get_opcodes()
+    fresh = [text[j1:j2] for tag, i1, _, j1, j2 in codes if tag == "insert" and lo + i1 == at]
+    fresh = [f for f in fresh if len(f) <= 4 * (gap["end"] - gap["start"]) + 1]
+    paired_old = {j for tag, _, _, j1, j2 in codes if tag == "equal" for j in range(j1, j2)}
+    if said != text:
+        raise ValueError("the timed words of a second decode are not its text's words")
+    dropped = 0 if fresh else sum(1 for j, w in enumerate(theirs) if j not in paired_old and gap["start"] <= (w[1] + w[2]) / 2 <= gap["end"])
+    return {"filled": len(fresh), "added": sum(map(len, fresh)), "dropped": dropped}
+
+
+def funnel_of(set_name: str) -> dict:
+    import engine_pool
+
+    def refuse(*_):
+        raise RuntimeError("a decode that is not in the cache: the funnel decodes nothing")
+
+    total = {"pieces": 0, "empty_pieces": 0, "gaps_long_enough": 0, "failed_voice": 0, "decoded": 0, "filled": 0, "words_added": 0,
+             "gaps_with_dropped_words": 0, "dropped_words": 0, "nothing_new": 0}
+    changed_turns = changed_words = aligned = wrong = base_aligned = base_wrong = matched = ref = base_matched = 0
+    pool = engine_pool.EnginePool(runner.run_dir(), factory=refuse)
+    try:
+        for meeting in sets.recordings(set_name):
+            run, base = run_of(meeting, FROZEN), run_of(meeting, "app")
+            decoded, counts = replay(meeting, run, pool)
+            for k, v in counts.items():
+                total[k] += v
+            total["decoded"] += len(decoded)
+            total["filled"] += sum(1 for g in decoded if g["filled"])
+            total["words_added"] += sum(g["added"] for g in decoded)
+            total["gaps_with_dropped_words"] += sum(1 for g in decoded if g["dropped"])
+            total["dropped_words"] += sum(g["dropped"] for g in decoded)
+            total["nothing_new"] += sum(1 for g in decoded if not g["filled"] and not g["dropped"])
+            changed_turns += run["turns"] != base["turns"]
+            old, new = tokens_of(meeting, base["lines"]), tokens_of(meeting, run["lines"])
+            changed_words += len(old) - sum(m.size for m in difflib.SequenceMatcher(None, old, new, autojunk=False).get_matching_blocks())
+            a, b = scoring.score(meeting, base), scoring.score(meeting, run, base)
+            base_aligned, aligned = base_aligned + a["aligned"], aligned + b["aligned"]
+            base_wrong, wrong = base_wrong + a["wrong_speaker"] * a["aligned"], wrong + b["wrong_speaker"] * b["aligned"]
+            own = [sum(block[k] for block in r["blocks"].values()) for r, k in ((a, "ref_matched"), (b, "ref_matched"), (a, "ref_agree_tokens"))]
+            base_matched, matched, ref = base_matched + own[0], matched + own[1], ref + own[2]
+    finally:
+        pool.close()
+    total.update(recordings_with_changed_turns=changed_turns, old_words_missing=changed_words,
+                 newly_lined_up=aligned - base_aligned, newly_lined_up_wrong_speaker=round(wrong - base_wrong),
+                 wrong_speaker_before=100 * base_wrong / base_aligned, ref_words=ref, matched_before=base_matched, matched_after=matched,
+                 gain_if_every_dropped_word_matched=100 * (matched + total["dropped_words"] - base_matched) / ref)
+    return total
+
+
+def funnel() -> None:
+    save("funnel", {name: funnel_of(name) for name in ("new-en",)})
+
+
 # ---------------------------------------------------------------- the proof and the verdict
 
 NOT_TESTED = [
@@ -434,7 +673,7 @@ def judge() -> None:
 
 
 def write_verdict(m: dict) -> None:
-    s = summary(m)
+    s, f = summary(m), funnel_of("new-en")
     value, interval = ratio_with_interval(s["lost"], s["recovered"])
     bars = [{"name": n, "n": s["filled"]} for n in ("agreement-gain", "agreement-gain-interval-low", "word-error-not-up")]
     bars.append({"name": "words-lost-per-recovered", "value": value, "n": s["recovered"], "interval": interval})
@@ -445,6 +684,12 @@ def write_verdict(m: dict) -> None:
         f"extra decoding on new-en: {100 * s['extra_share']:.0f}% more audio than today's app",
         f"agreement rose {s['agree_gain']:.2f} points (95% interval {s['agree_interval'][0]:.2f} to {s['agree_interval'][1]:.2f}); the bar asks for 0.5",
         "the setting was chosen on tune-internal and tune-en by a rule written before the figures (gaps_test.py)",
+        "this verdict is about this version of the rule only: voice is measured inside the piece",
+        f"in {f['gaps_with_dropped_words']} more gaps the second decode heard new words ({f['dropped_words']}) inside the gap and the rule "
+        "dropped them, because a neighbouring word was heard differently; if every one of them matched the reference the gain would be "
+        f"about {f['gain_if_every_dropped_word_matched']:.2f} points, still under 0.5",
+        "one idea, not proven and not tested on new-en: a wider voice test. On tune-en and check-en more gaps were filled and more "
+        "words recovered with voice measured over the whole recording or with no voice test, and more words were lost",
     ]
     path = verdict.write(CHANGE, FROZEN, {"new-en:parakeet": m["rows"]}, bars, NOT_TESTED, notes, frozen_commit=freeze_commit(),
                          base_rows_by_set={"new-en:parakeet": m["base_rows"]}, affects=["new-en"])
@@ -452,4 +697,5 @@ def write_verdict(m: dict) -> None:
 
 
 if __name__ == "__main__":
-    {"tune": tune, "repeat": repeat, "voice": voice, "lost": lost, "prove": prove, "verdict": judge}[sys.argv[1]]()
+    {"tune": tune, "repeat": repeat, "voice": voice, "lost": lost, "prove": prove, "verdict": judge,
+     "funnel": funnel, "voice-variants": voice_variants}[sys.argv[1]]()

@@ -76,6 +76,28 @@ test('existing words are never changed or removed, whatever the second decode sa
   assert.equal(other.out.text, 'We ship on Friday.');
 });
 
+test('new words are not put in when the word next to the gap is heard differently', async () => {
+  // Heard "in" where the text has "on": the aligner calls "the build in" a replacement of "on", not an insertion.
+  const { out, calls } = await run('we ship the build in friday');
+  assert.equal(calls.length, 1);
+  assert.equal(out.text, 'We ship on Friday.');
+  assert.equal(out.notes.filled, 0);
+});
+
+test('the gap is decoded from the gained sound, not the raw one', async () => {
+  const gained = AUDIO.map((v) => v * 2);
+  let given;
+  const decoder = gap.createPiece(async () => PIECE());
+  await decoder({ raw: AUDIO, gained, modelId: PARAKEET, decode: async (samples) => {
+    given = samples;
+    return { ...decoded('', []), decodedSamples: samples.length };
+  } });
+  // The gap is 0.4 to 2.2 s and the padding reaches both ends of the piece.
+  assert.equal(given.length, gained.length);
+  // Not deepEqual: printing two long arrays that differ takes minutes.
+  assert.ok(given.every((v, i) => v === gained[i]), 'the samples given are not the gained ones');
+});
+
 test('a label is dropped', async () => {
   const { out, calls } = await run('[we ship static on friday]');
   assert.equal(calls.length, 1);

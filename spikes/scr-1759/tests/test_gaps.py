@@ -151,6 +151,24 @@ class Sorting(unittest.TestCase):
         self.assertEqual(sort("a b c", "a b c", "c a b", later=30.0), ["gone"])
 
 
+class Funnel(unittest.TestCase):
+    """What `funnel` calls filled, dropped and nothing new, on one gap between "ship" and "on"."""
+
+    words = [{"word": w, "start": t, "end": t + 0.2} for w, t in (("we", 0.0), ("ship", 0.2), ("on", 2.2), ("friday", 2.4))]
+
+    def judge(self, said):
+        heard = {"text": " ".join(w for w, _ in said), "tokens": [f" {w}" for w, _ in said], "times": [t for _, t in said],
+                 "durations": [0.2] * len(said)}
+        return gaps_test.judge_gap(self.words, {"after": 1, "start": 0.4, "end": 2.2}, 0.0, 1.5, heard)
+
+    def test_new_words_beside_a_word_heard_differently_count_as_dropped(self):
+        plain = [("we", 0.0), ("ship", 0.2), ("the", 0.8), ("build", 1.2), ("on", 2.2), ("friday", 2.4)]
+        self.assertEqual(self.judge(plain), {"filled": 1, "added": 2, "dropped": 0})
+        other = [("we", 0.0), ("ship", 0.2), ("the", 0.8), ("build", 1.2), ("in", 2.2), ("friday", 2.4)]
+        self.assertEqual(self.judge(other), {"filled": 0, "added": 0, "dropped": 2})  # "in" lies outside the gap
+        self.assertEqual(self.judge([("we", 0.0), ("ship", 0.2), ("on", 2.2), ("friday", 2.4)]), {"filled": 0, "added": 0, "dropped": 0})
+
+
 class RepeatsOnHost(unittest.TestCase):
     def test_repeats_the_earlier_figures(self):
         for name, earlier in gaps_test.EARLIER.items():
