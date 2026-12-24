@@ -194,9 +194,11 @@ def check(arm, set_name: str, base: Path = HERE) -> None:
     _check(arm, set_name, Path(base), arm_hash(arm, base), change, name)
 
 
-def record(arm, set_name: str, meeting: str, model: str, base: Path = HERE) -> dict:
+def record(arm, set_name: str, meeting: str, model: str, base: Path = HERE, inputs_hash: str | None = None) -> dict:
     """Log a run before its first decode. Re-checks under the lock, so two
-    processes cannot both log different values for one change."""
+    processes cannot both log different values for one change. `inputs_hash`
+    (the runner's hash of everything but the arm) is logged when given; a rerun
+    with the same arm hash is never a second try, whatever it says."""
     base = Path(base)
     name, change = _ident(arm, base)
     h = arm_hash(arm, base)
@@ -204,6 +206,8 @@ def record(arm, set_name: str, meeting: str, model: str, base: Path = HERE) -> d
     row = {"change": change, "arm": name, "arm_hash": h, "commit": src_commit(base),
            "set": set_name, "meeting": meeting, "model": model,
            "at": datetime.now(timezone.utc).isoformat()}
+    if inputs_hash is not None:
+        row["inputs_hash"] = inputs_hash
     path = log_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(str(path) + ".lock", "w") as lock:

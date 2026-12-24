@@ -27,6 +27,7 @@ the speaker join). `pieces[].times` are seconds from the start of the piece, as 
 index of its piece; `dropped[].raw_line` is that `i`.
 """
 import argparse
+import ast
 import base64
 import difflib
 import hashlib
@@ -62,7 +63,11 @@ RATE = 16000
 # What a saved Run depends on besides the arm (see `inputs`). Tests point these at small stand-ins.
 APP_SRC = HERE.parents[1] / "src" / "ScribeWorks.Mobile" / "src"
 RULES = HERE / "rules"
-OWN_FILES = [HERE / "host.mjs", HERE / "runner.py", HERE / "engine_pool.py", HERE / "loader.mjs"]
+# What the app-arm rules import is covered with them; an arm's own modules are in the arm hash.
+APP_RULES = ("app-join.ts", "app-piece.ts", "app-lines.ts")
+OWN_FILES = [HERE / "host.mjs", HERE / "loader.mjs"]
+PYTHON_DIRS = [HERE.parent / "scr-1555", HERE.parent / "scr-1355"]  # the order sys.path gives them
+PYTHON_START = [HERE / "runner.py", HERE / "engine_pool.py"]
 CLIP_SET = "new-quiet"
 MODEL_IDS = {"parakeet": "parakeet-tdt-0.6b-int8", "whisper-small": "whisper-small", "thai": "gigaspeech2-thai"}
 LANGUAGES = {"parakeet": ("en",), "whisper-small": ("en", "th"), "thai": ("th",)}
@@ -171,13 +176,57 @@ def _tree_hash(root: Path) -> str:
     return h.hexdigest()
 
 
-def inputs(audio: str, model: str, engine: str, speaker_models: bool) -> dict:
+def _digest(files) -> str:
+    h = hashlib.sha256()
+    for f in sorted(set(files)):
+        h.update(f.name.encode() + b"\0" + f.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def rule_files() -> list[Path]:
+    """The app arm's rule modules and the files of rules/ they import."""
+    found, todo = set(), [RULES / n for n in APP_RULES]
+    while todo:
+        f = todo.pop()
+        if f in found:
+            continue
+        found.add(f)
+        for _, spec in freeze._QUOTED_REL.findall(f.read_text()):
+            target = Path(os.path.normpath(f.parent / spec))
+            if RULES in target.parents:
+                hit = freeze._resolve(target)
+                if hit is None:
+                    raise FileNotFoundError(f"{f} refers to {spec}, which is missing under rules/")
+                todo.append(hit.resolve())
+    return sorted(found)
+
+
+def python_files() -> list[Path]:
+    """The Python that shapes a run: runner.py, engine_pool.py and every file of spikes/scr-1355 and spikes/scr-1555 they import,
+    directly or through each other (any `import` in the file, also inside a function). Found from the source, so it does not depend on
+    what else has been imported in this process."""
+    found, todo = set(), list(PYTHON_START)
+    while todo:
+        f = todo.pop()
+        if f in found:
+            continue
+        found.add(f)
+        for node in ast.walk(ast.parse(f.read_text())):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) and node.module else []
+            for name in names:
+                for d in PYTHON_DIRS:
+                    if (d / f"{name.split('.')[0]}.py").is_file():
+                        todo.append(d / f"{name.split('.')[0]}.py")
+                        break
+    return sorted(found)
+
+
+def inputs(audio: str, model: str, engine: str, speaker_models: bool, language: str) -> dict:
     """Everything besides the arm that shapes a Run, each as a hash; `inputs_hash` is the hash of all of them."""
-    out = {"app_src": _tree_hash(APP_SRC), "rules": _tree_hash(RULES), "own": hashlib.sha256(b"".join(
-        f.name.encode() + b"\0" + f.read_bytes() + b"\0" for f in OWN_FILES)).hexdigest(), "audio": common.fingerprint(str(audio)),
-        "engine": engine, "model_files": engine_pool.model_identity(model)}
+    out = {"app_src": _tree_hash(APP_SRC), "rules": _digest(rule_files()), "node_files": _digest(OWN_FILES), "python": _digest(python_files()),
+           "audio": common.fingerprint(str(audio)), "language": language, "engine": engine, "model_files": engine_pool.model_identity(model)}
     if speaker_models:
-        out["speaker_models"] = {role: engine_pool.file_id(p) for role, p in sorted(models.SPEAKER_FILES.items())}
+        out["speaker_models"] = speaker_models_id()
     return out
 
 
@@ -282,10 +331,16 @@ class _Pieces:
         return out
 
 
+def speaker_models_id() -> str:
+    """The speaker models' quick ids as one short name: saved speaker windows are kept under it, so another model never reads them."""
+    ids = {role: engine_pool.file_id(p) for role, p in sorted(models.SPEAKER_FILES.items())}
+    return hashlib.sha256(json.dumps(ids, sort_keys=True).encode()).hexdigest()[:12]
+
+
 @contextmanager
 def _finder_cache(root: Path):
-    """finder.py has its own CACHE; point it at this run's folder, and put it back after."""
-    before, finder.CACHE = finder.CACHE, root / "cache"
+    """finder.py has its own CACHE; point it at this run's folder (and the speaker models' own subfolder), and put it back after."""
+    before, finder.CACHE = finder.CACHE, root / "cache" / f"models-{speaker_models_id()}"
     try:
         yield
     finally:
@@ -319,12 +374,12 @@ def run(meeting: dict, model: str, arm: str = "app", window_min: float = 10, peo
     hash_ = freeze.arm_hash(arm, base)
     folder = f"w{window_min:g}" + (f"-p{people}" if people else "")
     path = run_path(root, data["name"], folder, model, meeting["id"])
-    parts = inputs(meeting["audio"], model, data["engine"], True)
+    parts = inputs(meeting["audio"], model, data["engine"], True, meeting["language"])
     saved = _stored(path, hash_, inputs_hash(parts), speakers_only)
     if saved is not None:
         return saved
     freeze.check(arm, meeting["set"], base)
-    freeze.record(arm, meeting["set"], meeting["id"], model, base)
+    freeze.record(arm, meeting["set"], meeting["id"], model, base, inputs_hash(parts))
     host = Host()
     own_pool = pool is None
     try:
@@ -372,12 +427,12 @@ def run_clip(clip: dict, model: str, arm: str = "app", base: Path = HERE, pool: 
     data = load_arm(arm, base)
     hash_ = freeze.arm_hash(arm, base)
     path = run_path(root, data["name"], "clips", model, clip["id"])
-    parts = inputs(clip["audio"], model, data["engine"], False)
+    parts = inputs(clip["audio"], model, data["engine"], False, language)
     saved = _stored(path, hash_, inputs_hash(parts), False)
     if saved is not None:
         return saved
     freeze.check(arm, CLIP_SET, base)
-    freeze.record(arm, CLIP_SET, clip["id"], model, base)
+    freeze.record(arm, CLIP_SET, clip["id"], model, base, inputs_hash(parts))
     host = Host()
     own_pool = pool is None
     try:

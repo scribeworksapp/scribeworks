@@ -337,12 +337,81 @@ class InputsTests(Case):
             # On a `new` set, with a committed arm: a changed source is not AlreadyProven, the arm is the same.
             self.again(lambda: (src / "a.ts").write_text("export const a = 2\n"), "x", base, "new-en")
 
-    def test_changed_rule_module_is_a_new_run(self):
+    def rules_dir(self):
         rules = self.tmp / "rules"
         rules.mkdir()
-        (rules / "app-x.ts").write_text("export const a = 1\n")
+        (rules / "app-join.ts").write_text("export const j = 1\n")
+        (rules / "app-piece.ts").write_text("import { h } from './helper'\nexport const p = h\n")
+        (rules / "app-lines.ts").write_text("export const l = 1\n")
+        (rules / "helper.ts").write_text("export const h = 1\n")
+        (rules / "other.ts").write_text("export const o = 1\n")
+        return rules
+
+    def test_changed_rule_module_is_a_new_run(self):
+        rules = self.rules_dir()
         with mock.patch.object(runner, "RULES", rules):
-            self.again(lambda: (rules / "app-x.ts").write_text("export const a = 2\n"))
+            self.again(lambda: (rules / "app-lines.ts").write_text("export const l = 2\n"))
+
+    def test_changed_file_a_rule_module_imports_is_a_new_run(self):
+        rules = self.rules_dir()
+        with mock.patch.object(runner, "RULES", rules):
+            self.again(lambda: (rules / "helper.ts").write_text("export const h = 2\n"))
+
+    def test_a_new_or_other_file_in_rules_reuses_the_saved_run(self):
+        rules = self.rules_dir()
+        with mock.patch.object(runner, "RULES", rules):
+            first = self.go()
+            (rules / "another-lane.ts").write_text("export const x = 1\n")
+            (rules / "other.ts").write_text("export const o = 2\n")
+            freeze_rows = len(freeze.history("app"))
+            again = self.go()
+        self.assertEqual(again["made_at"], first["made_at"])
+        self.assertEqual(again["inputs_hash"], first["inputs_hash"])
+        self.assertEqual(len(freeze.history("app")), freeze_rows)
+
+    def test_changed_python_file_is_a_new_run(self):
+        own = self.tmp / "cutter.py"
+        own.write_text("a = 1\n")
+        with mock.patch.object(runner, "python_files", lambda: [own]):
+            self.again(lambda: own.write_text("a = 2\n"))
+
+    def test_every_python_file_the_runner_uses_is_hashed(self):
+        code = ("import sys, runner, json\n"
+                "from pathlib import Path\n"
+                "dirs = [str(d) for d in runner.PYTHON_DIRS]\n"
+                "print(json.dumps(sorted(m.__file__ for m in sys.modules.values() if getattr(m, '__file__', None) and any(m.__file__.startswith(d + '/') for d in dirs))))\n")
+        done = subprocess.run([PY, "-B", "-c", code], capture_output=True, text=True, cwd=HERE, timeout=100, env={**os.environ, "PYTHONPATH": str(HERE)})
+        self.assertEqual(done.returncode, 0, done.stderr[-300:])
+        loaded = {Path(p) for p in json.loads(done.stdout.splitlines()[-1])}
+        hashed = set(runner.python_files())
+        self.assertGreater(len(loaded), 5)
+        self.assertEqual(sorted(p.name for p in loaded - hashed), [])
+        # Imported inside a function, so not loaded here: still hashed.
+        self.assertTrue({"decoder.py", "engine.py", "cutter.py", "speakers.py", "finder.py", "models.py", "common.py", "core.py",
+                         "runner.py", "engine_pool.py"} <= {p.name for p in hashed})
+
+    def test_a_changed_language_is_a_new_run(self):
+        first = self.go(model="whisper-small")
+        second = self.go(model="whisper-small", row=self.row(language="th"))
+        self.assertNotEqual(second["made_at"], first["made_at"])
+        self.assertEqual(second["inputs"]["language"], "th")
+
+    def test_the_log_row_has_the_inputs_hash(self):
+        out = self.go()
+        rows = freeze.history("app")
+        self.assertEqual([r["inputs_hash"] for r in rows], [out["inputs_hash"]])
+
+    def test_speaker_windows_are_kept_per_speaker_model(self):
+        row = self.row()
+        here = runner._windows_cache(runner.run_dir(), row, 10)
+        copy = self.tmp / "segmentation.onnx"
+        shutil.copy(models.SPEAKER_FILES["segmentation"], copy)
+        with open(copy, "r+b") as f:
+            f.write(b"changed!")
+        with mock.patch.object(models, "SPEAKER_FILES", {**models.SPEAKER_FILES, "segmentation": copy}):
+            other = runner._windows_cache(runner.run_dir(), row, 10)
+        self.assertNotEqual(here, other)
+        self.assertEqual(here.name, other.name)
 
     def test_changed_runner_file_is_a_new_run(self):
         own = self.tmp / "own.py"
