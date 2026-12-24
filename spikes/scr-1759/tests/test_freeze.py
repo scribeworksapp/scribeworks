@@ -130,6 +130,19 @@ class TestFreeze(Repo):
                               capture_output=True, text=True).stdout.strip()
         self.assertEqual(row["commit"], head)
 
+    def test_log_row_holds_the_inputs_hash_when_given(self):
+        with_it = freeze.record("SCR-1", "new-en", "m1", "parakeet", base=self.base, inputs_hash="abc123")
+        self.assertEqual(with_it["inputs_hash"], "abc123")
+        self.assertEqual(freeze.history("SCR-1")[0]["inputs_hash"], "abc123")
+        without = self.record("SCR-1", "new-en")  # a rerun with the same arm hash is not a second try, and a row without it is fine
+        self.assertNotIn("inputs_hash", without)
+        self.assertEqual([r.get("inputs_hash") for r in freeze.history("SCR-1")], ["abc123", None])
+        # Mixed rows are read; a broken line still stops the run.
+        with open(self.run_dir / "proof-log.jsonl", "a") as fh:
+            fh.write("{not json\n")
+        with self.assertRaises(ValueError):
+            freeze.history("SCR-1")
+
     def test_two_writers(self):
         code = (
             "import sys, json; sys.path.insert(0, sys.argv[1]); import freeze\n"
