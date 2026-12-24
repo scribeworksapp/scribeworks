@@ -36,6 +36,10 @@ class FetchLimit(Exception):
     """MAX_FETCH_BYTES would be passed; nothing more is fetched."""
 
 
+class Unusable(Exception):
+    """The copy of a meeting is not 16 kHz mono; the message says what it is. Nothing is mixed down or resampled."""
+
+
 class FetchFailed(Exception):
     """A request failed after all retries; the message names the file."""
 
@@ -175,6 +179,8 @@ class Cache:
             self._read(name)
             _release()  # again, now that the reader and its buffers are gone: 1.5 GB stayed otherwise
         d = json.loads(info.read_text())
+        if "unusable" in d:
+            raise Unusable(d["unusable"])
         x, _ = sf.read(audio, dtype="float32")
         return x, [tuple(t) for t in d["turns"]], d["speakers"]
 
@@ -201,11 +207,15 @@ class Cache:
             seen += m == name
             if m in self.wanted | {name} and not self._paths(m)[1].is_file():
                 check_space()
-                samples, turns, speakers = _decode(m, batch.to_pylist()[0])
                 audio, info = self._paths(m)
-                sf.write(audio, samples, 16000, subtype="PCM_16", format="FLAC")
-                info.write_text(json.dumps({"turns": turns, "speakers": speakers}))
-                del samples
+                try:
+                    samples, turns, speakers = _decode(batch.to_pylist()[0])
+                except Unusable as e:
+                    info.write_text(json.dumps({"unusable": str(e)}))  # raised when this meeting is asked for, not in the middle of another one's read
+                else:
+                    sf.write(audio, samples, 16000, subtype="PCM_16", format="FLAC")
+                    info.write_text(json.dumps({"turns": turns, "speakers": speakers}))
+                    del samples
             del batch
             _release()
         if seen != 1:
@@ -222,9 +232,9 @@ def _release() -> None:
     ctypes.CDLL("libc.so.6").malloc_trim(0)
 
 
-def _decode(name: str, r: dict):
+def _decode(r: dict):
     x, sr = sf.read(io.BytesIO(r["audio"]["bytes"]), dtype="int16", always_2d=True)
     if x.shape[1] != 1 or sr != 16000:
-        raise ValueError(f"{name}: want 16 kHz mono, got {sr} Hz, {x.shape[1]} channels")
+        raise Unusable(f"the copy is not 16 kHz mono: {sr} Hz, {x.shape[1]} channels")
     turns = sorted(zip(r["timestamps_start"], r["timestamps_end"], r["speakers"]))
     return x[:, 0].copy(), [(float(s), float(e), sp) for s, e, sp in turns], sorted(set(r["speakers"]))

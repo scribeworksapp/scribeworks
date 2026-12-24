@@ -390,8 +390,10 @@ class CountsOnHost(unittest.TestCase):
             self.assertAlmostEqual(info.frames / 16000, r["seconds"], delta=0.001, msg=r["id"])
         self.assertEqual(sum(m["clips"] for m in summary["meetings"].values()), len(by["short"]) + len(by["long"]))
         pitched = {m for m, why in summary["left_out"].items() if "talking pitch" in why}
+        unusable = {m for m, why in summary["left_out"].items() if "not 16 kHz mono" in why}
+        self.assertFalse(unusable & set(summary["meetings"]))
         self.assertEqual(pitched, {m for m, sh in summary["pitch_share"].items() if sh > N.PITCH_MAX_SHARE})
-        self.assertEqual(len(summary["meetings"]), 16 + len(summary["evaluated"]) - len(pitched))
+        self.assertEqual(len(summary["meetings"]), 16 + len(summary["evaluated"]) - len(pitched) - len(unusable))
         self.assertEqual(set(summary["meetings"]), set(N.sources_ids()) - pitched | set(summary["fetched"]))
         for m in pitched:
             self.assertNotIn(m, summary["meetings"])
@@ -555,7 +557,7 @@ class _Batch:
 
     def to_pylist(self):
         buf = io.BytesIO()
-        sf.write(buf, self.samples, 16000, subtype="PCM_16", format="WAV")
+        sf.write(buf, self.samples, 16000, subtype="PCM_16", format="WAV")  # two columns make a stereo file
         return [{"audio": {"bytes": buf.getvalue()}, "timestamps_start": [2.0, 1.0], "timestamps_end": [2.5, 1.5], "speakers": [self.name + "b", self.name + "a"]}]
 
 
@@ -563,7 +565,8 @@ class CacheTests(unittest.TestCase):
     def test_a_row_group_is_read_once_and_a_meeting_is_gone_once_used(self):
         rng = np.random.default_rng(3)
         audio = {m: rng.integers(-32768, 32767, 1000, dtype=np.int16) for m in ("a", "b", "c", "d")}
-        groups = {0: ["a", "b", "c"], 1: ["d"]}  # c is not wanted
+        audio["s"] = np.zeros((1000, 2), np.int16)  # a stereo copy
+        groups = {0: ["s", "a", "b", "c"], 1: ["d"]}  # c is not wanted
         reads, events = [], []
 
         def fake_file(path):
@@ -583,12 +586,16 @@ class CacheTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(F, "_file", fake_file), mock.patch.object(F, "check_space", lambda *a: None), \
                 mock.patch.object(F, "_release", lambda: events.append("release")):
             spill = Path(tmp) / "spill"
-            x, turns, speakers = F.Cache(["a", "b", "d"], where, spill).meeting("a")
+            x, turns, speakers = F.Cache(["a", "b", "d", "s"], where, spill).meeting("a")  # s is in the way and does not stop it
             np.testing.assert_array_equal(x, audio["a"].astype(np.float32) / 32768)  # the very samples
             self.assertEqual(events[-2:], ["read to the end", "release"])  # memory is given back after the reader is gone too
             self.assertEqual((turns, speakers), ([(1.0, 1.5, "aa"), (2.0, 2.5, "ab")], ["aa", "ab"]))
-            self.assertEqual(sorted(p.name for p in spill.iterdir()), ["a.flac", "a.json", "b.flac", "b.json"])
-            restarted = F.Cache(["a", "b", "d"], where, spill)  # a restart reads nothing again
+            self.assertEqual(sorted(p.name for p in spill.iterdir()), ["a.flac", "a.json", "b.flac", "b.json", "s.json"])
+            with self.assertRaises(F.Unusable) as c:
+                F.Cache(["s"], where, spill).meeting("s")
+            self.assertIn("2 channels", str(c.exception))
+            restarted = F.Cache(["a", "b", "d", "s"], where, spill)  # a restart reads nothing again
+            restarted.done("s")
             restarted.done("a")
             np.testing.assert_array_equal(restarted.meeting("b")[0], audio["b"].astype(np.float32) / 32768)
             self.assertEqual(reads, [0])
@@ -618,6 +625,8 @@ class BuildTests(unittest.TestCase):
 
                 def meeting(self, name):
                     taken.append(name)
+                    if name == "m0":
+                        raise F.Unusable("2 channels")
                     return (pitched if name == "m1" else quiet), turns, ["p"]
 
                 def done(self, name):
@@ -627,16 +636,17 @@ class BuildTests(unittest.TestCase):
                     pass
 
             (Path(tmp) / "run" / "data" / "quiet-src").mkdir(parents=True)  # F.index makes it in a real build
-            names = ["m1", "m2", "m3", "m4"]
+            names = ["m0", "m1", "m2", "m3", "m4"]
             with mock.patch.object(N, "sources", lambda run=None: []), mock.patch.object(N, "speakers_of_meetings", lambda: {}), \
                     mock.patch.object(N, "choose", lambda *a: (names, {})), mock.patch.object(N, "manual_marks", lambda m: (WORDS, [])), \
                     mock.patch.object(N, "voice_seconds", lambda paths: [2.0] * len(paths)), mock.patch.object(N, "FETCH_UNTIL", judged + 1), \
                     mock.patch.object(F, "index", lambda cache=None: {n: ("shard", 0) for n in names}), mock.patch.object(F, "Cache", Fake), \
                     mock.patch.object(F, "use_ledger", lambda path: None):
                 summary = N.build(Path(tmp) / "run")
-                self.assertEqual(taken, ["m1", "m2", "m3"])  # m2 alone holds more than judged + 1 voiced clips, but not judged ones
+                self.assertEqual(taken, ["m0", "m1", "m2", "m3"])  # m2 alone holds more than judged + 1 voiced clips, but not judged ones
                 self.assertEqual(done, taken)
-                self.assertEqual((summary["evaluated"], summary["fetched"], list(summary["meetings"])), (names[:3], ["m2", "m3"], ["m2", "m3"]))
+                self.assertEqual((summary["evaluated"], summary["fetched"], list(summary["meetings"])), (names[:4], ["m2", "m3"], ["m2", "m3"]))
+                self.assertEqual(summary["left_out"]["m0"], "2 channels")
                 self.assertIn("talking pitch", summary["left_out"]["m1"])
                 self.assertGreater(summary["pitch_share"]["m1"], 0.5)
                 self.assertLess(summary["pitch_share"]["m2"], N.PITCH_MAX_SHARE)

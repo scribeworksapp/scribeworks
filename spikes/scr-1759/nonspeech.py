@@ -420,15 +420,25 @@ def build(run: Path | None = None, seed: int = SEED, fetch: bool = True, resume:
                 break
             part = parts / f"{m}.json"
             src = {"id": m, "from_set": "quiet-only"}
-            if resume and part.is_file():
-                d = json.loads(part.read_text())
+            d = json.loads(part.read_text()) if resume and part.is_file() else None
+            if d and "unusable" not in d:
                 got, n, spk, share = d["rows"], d["stretches"], d["speakers"], d["share"]
-            else:
+            elif not d:
                 try:
                     x, turns, spk = cache.meeting(m)
                 except F.FetchLimit as e:
                     stopped = str(e)
                     break
+                except F.Unusable as e:
+                    d = {"unusable": str(e)}
+                    parts.mkdir(parents=True, exist_ok=True)
+                    part.write_text(json.dumps({"rows": [], **d}))
+                    cache.done(m)
+            if d and "unusable" in d:
+                skipped[m] = d["unusable"]
+                fetched.append(m)
+                continue
+            if not d:
                 words, gaps = manual_marks(m)
                 got, n, share = meeting_rows(src, out_dir, x, turns, words, gaps)
                 del x
