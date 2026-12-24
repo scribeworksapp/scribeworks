@@ -64,6 +64,19 @@ class MadeUp(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("BROKEN", out)
 
+    def test_the_smallest_set_is_the_fewest_recordings_that_catch_every_rule(self):
+        rows = [{"id": i, "set": "tune-en"} for i in ("first", "second", "third")]
+        # one tenth of the time wrong today; `broken` names the recordings a rule makes worse
+        figure = lambda wrong: {"total": 100.0, "wrong": wrong, "people": 2}
+        limits = {"margin_points": 1.0, "today": {(r["id"], m): figure(10.0) for r in rows for m in replay.WINDOWS}}
+        rule = lambda *broken: {(r["id"], m): figure(40.0 if r["id"] in broken else 10.0) for r in rows for m in replay.WINDOWS}
+        sizes = {"first": 30, "second": 20, "third": 10}
+        one = replay.smallest(rows, {"a": rule("first", "second"), "b": rule("second", "first")}, limits, sizes)
+        self.assertEqual((one["needed"], one["choices"], one["ids"]), (1, 2, ["second"]))
+        two = replay.smallest(rows, {"a": rule("first"), "b": rule("third")}, limits, sizes)
+        self.assertEqual((two["needed"], sorted(two["ids"]), two["bytes"]), (2, ["first", "third"], 40))
+        self.assertIsNone(replay.smallest(rows, {"a": rule()}, limits, sizes))
+
     def test_a_damaged_window_file_fails_with_its_name(self):
         good = (self.folder / "made-up-w5.json").read_text()
         no_speakers = json.loads(good)

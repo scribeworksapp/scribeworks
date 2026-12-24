@@ -1,6 +1,7 @@
 """SCR-1776: the speaker test (SCR-1757). Scores the speaker join on saved windows of the public recordings.
 
     python replay.py [--join <module.ts>] [--csharp] [--limit <file>] [--windows <folder>] [--only id,id]
+    python replay.py --smallest                     which recordings catch each rule of rules/bad/, and the fewest that catch them all
     python replay.py --write-limits <file>          today's figures, taken from the app's saved runs
     python replay.py --export <folder> [--only ...] the saved windows with voice prints rounded to 4 decimals
 
@@ -14,6 +15,7 @@ Exit codes: 0 within the limits, 1 a limit is broken or the two versions differ,
 or damaged, or there are no figures to compare with).
 """
 import argparse
+import itertools
 import json
 import sys
 from pathlib import Path
@@ -219,6 +221,42 @@ def judge(rows, now: dict, limits: dict) -> dict:
     return {"sets": out_sets, "recordings": recordings, "broken": [f"{s['set']}:w{s['window']}" for s in out_sets if s["over"]]}
 
 
+# ---------------------------------------------------------------- which recordings are needed
+
+def breaks(rows, ids, now: dict, limits: dict) -> bool:
+    """Does the test, run on these recordings only, break a limit with these figures?"""
+    return bool(judge([r for r in rows if r["id"] in ids], {k: v for k, v in now.items() if k[0] in ids}, limits)["broken"])
+
+
+def smallest(rows, rules: dict, limits: dict, sizes: dict) -> dict | None:
+    """The fewest recordings that still catch every rule of `rules` ({name: figures}); of those, the one with the fewest bytes."""
+    ids = [r["id"] for r in rows]
+    for k in range(1, len(ids) + 1):
+        good = [c for c in itertools.combinations(ids, k) if all(breaks(rows, set(c), now, limits) for now in rules.values())]
+        if good:
+            best = min(good, key=lambda c: sum(sizes[i] for i in c))
+            return {"needed": k, "choices": len(good), "ids": list(best), "bytes": sum(sizes[i] for i in best)}
+    return None
+
+
+def smallest_report(rows, limits: dict, folder=None) -> str:
+    windows = load_all(rows, folder=folder)
+    rules = {p.stem: figures(rows, join_ts(windows, p)) for p in sorted((HERE / "rules" / "bad").glob("*.ts"))}
+    # in a repository: the rounded windows of both lengths and the reference turns
+    sizes = {r["id"]: Path(r["rttm"]).stat().st_size + sum(len(json.dumps({"windows": rounded(windows[r["id"], m]), "complete": True},
+             separators=(",", ":"))) + 1 for m in WINDOWS) for r in rows}
+    out = []
+    for name, now in rules.items():
+        missed = [r["id"] for r in rows if not breaks(rows, {r["id"]}, now, limits)]
+        out.append(f"{name}: caught by {len(rows) - len(missed)} of {len(rows)} recordings alone; not by {', '.join(missed) or 'none'}")
+    for label, some in (("all public recordings", rows), ("tune and check only", [r for r in rows if not r["set"].startswith("new-")])):
+        best = smallest(some, rules, limits, sizes)
+        out.append(f"smallest set from {label}: " + (f"{best['needed']} recording(s), {best['choices']} choices, smallest {', '.join(best['ids'])} "
+                   f"({best['bytes']} bytes)" if best else "no set catches every rule"))
+    out.append(f"all {len(rows)} recordings: {sum(sizes.values())} bytes")
+    return "\n".join(out)
+
+
 def report(result: dict) -> str:
     out = ["recording                window  today   now    people"]
     for r in result["recordings"]:
@@ -239,6 +277,7 @@ def main(argv=None) -> int:
     ap.add_argument("--windows", type=Path, help="a folder of <id>-w<minutes>.json files instead of the run's cache")
     ap.add_argument("--only", help="recording ids separated by commas")
     ap.add_argument("--write-limits", type=Path)
+    ap.add_argument("--smallest", action="store_true")
     ap.add_argument("--export", type=Path)
     args = ap.parse_args(argv)
     try:
@@ -250,6 +289,9 @@ def main(argv=None) -> int:
             print(f"{export(rows, args.export, args.windows)} bytes in {args.export}")
             return 0
         limits = read_limits(args.limit or default_limits())
+        if args.smallest:
+            print(smallest_report(rows, limits, args.windows))
+            return 0
         windows = load_all(rows, folder=args.windows)
         turns = join_ts(windows, args.join)
         result = judge(rows, figures(rows, turns), limits)
