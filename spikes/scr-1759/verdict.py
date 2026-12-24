@@ -17,7 +17,7 @@ speaker error at most 1.0 point worse than the app) are worked out here from the
 interval; the caller must not pass them. A bar the caller leaves out is `not-judged` (n 0). n is a whole number; value and interval ends are finite numbers
 (negative only for points); the value lies inside its interval. `interval` is [low, high] and is required with a value in percent, points and ratio; counts
 may leave it None. It holds no text. The bars in bars.json from_rows (SCR-1753: word-error-not-up, agreement-gain, agreement-gain-interval-low from new-en:parakeet; SCR-1751:
-th-speaker-error-down-10min from new-th:thai) are worked out here with scoring.compare; the caller gives only {name, n}, and a value or interval is refused. `value` None means not judged: real-lines-removed has min_n 0 because every removed line must be labelled, so the caller leaves the value
+th-speaker-error-down-10min from new-th:thai) are worked out here with scoring.compare; the caller gives only {name, n} for SCR-1753's and only {name} for SCR-1751's, whose n is counted from the base rows; a value or interval is refused. `value` None means not judged: real-lines-removed has min_n 0 because every removed line must be labelled, so the caller leaves the value
 empty when one removed line is unclear.
 status: `passed`, `failed`, or `not-judged` (n below min_n, or no value). Verdict: any failed gives `dont-build`, else any
 not-judged gives `needs-more`, else `build`.
@@ -338,8 +338,8 @@ def general_bars(every: list[dict], rows_by_set: dict, base_rows_by_set: dict, n
 
 
 def rows_bars(change: str, given: list[dict], rows_by_set: dict, base_rows_by_set: dict, not_tested: list[str]) -> list[dict]:
-    """The own bars that bars.json lists under from_rows, worked out here from the rows with scoring.compare. The caller gives only {name, n}:
-    a value or an interval is refused. `down` is the base minus the change (a fall in points is good), `diff` and `low` read the comparison as it is."""
+    """The own bars that bars.json lists under from_rows, worked out here from the rows with scoring.compare. The caller gives only {name, n},
+    or {name} where n is counted from the base rows: a value or an interval is refused. `down` is the base minus the change (a fall in points is good), `diff` and `low` read the comparison as it is."""
     out = []
     table = bars_spec()["from_rows"].get(change, {})
     shared = {b["n"] for b in given if b.get("name") in table and "n" in b and table[b["name"]].get("n") is None}
