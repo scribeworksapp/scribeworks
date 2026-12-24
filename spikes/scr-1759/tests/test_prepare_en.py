@@ -6,15 +6,16 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import soundfile as sf
 from scipy.ndimage import uniform_filter1d
-from scipy.signal import butter, sosfiltfilt
+from scipy.signal import butter, fftconvolve, sosfiltfilt
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
-os.environ["SCR1759_RESERVE"] = "1"  # these tests prepare and load the reserve's manifest; they never score or read its words
+RESERVE_BEFORE = os.environ.get("SCR1759_RESERVE")  # what the process had when this file was imported; the lock is opened only around the calls that need it
 import prepare_en as P  # noqa: E402
 import sets  # noqa: E402
 
@@ -22,52 +23,91 @@ OLD = Path(P.E.EN)
 NEW_IDS, RESERVE_IDS = sets.SETS["new-en"], sets.SETS["reserve-en"]
 
 
+def english(*names):
+    """The rows of the named sets, with the reserve lock open for this call only. The reserve is read for times and loudness, never decoded or scored."""
+    with mock.patch.dict(os.environ, {"SCR1759_RESERVE": "1"}):
+        return [row for name in names for row in sets.recordings(name)]
+
+
 H = 100  # steps per second (10 ms)
-FAR_S = 1.5  # shifts further than this from the dip make up the background
 REACH = 10.0  # shifts looked at, in seconds either way
+FAR_S = 1.5  # a match this far from the best one is background
+WHOLE_S, FIFTH_S, CLEAR = 0.10, 0.15, 1.5  # limits, set from the seven older meetings (their worst: 0.03 s, 0.04 s, ratio 2.2)
 
 
-# loudness, starts_of, pause_dip and dip_in_fifths are copied from tests/test_prepare_th.py (the pause test of the Thai task), unchanged.
 def loudness(wav: Path):
-    """Loudness in 250 to 3800 Hz in 10 ms steps (log, lightly smoothed), minus its own 3 s mean. Returns (array, seconds)."""
+    """Loudness in 250 to 3800 Hz in 10 ms steps (log, lightly smoothed). Returns (array, seconds)."""
     x, rate = sf.read(str(wav), dtype="float32")
     assert rate == 16000 and x.ndim == 1, f"{wav.name}: want 16 kHz mono"
     x = sosfiltfilt(butter(4, [250, 3800], "band", fs=rate, output="sos"), x)
     n = len(x) // 160
-    level = uniform_filter1d(np.log10((x[: n * 160].reshape(n, 160) ** 2).mean(1) + 1e-9), 5)
-    return level - uniform_filter1d(level, 3 * H), len(x) / rate
+    return uniform_filter1d(np.log10((x[: n * 160].reshape(n, 160) ** 2).mean(1) + 1e-9), 5), len(x) / rate
 
 
-def starts_of(rttm: Path) -> list[float]:
-    """When a person starts in the rttm. Times only."""
-    return sorted({float(line.split()[3]) for line in open(rttm)})
-
-
-def pause_dip(level, begins):
-    """Average the loudness around every start and find the shift where it dips most. Returns (shift in s, deviations it stands clear of the
-    background, starts used). A start whose window leaves the recording is skipped."""
-    reach = int(REACH * H)
-    total, used = np.zeros(2 * reach + 1), 0
-    for b in begins:
-        i = int(round(b * H))
-        if i - reach >= 0 and i + reach < len(level):
-            total += level[i - reach: i + reach + 1]
-            used += 1
-    dip = -total / max(used, 1)
-    lags = np.arange(-reach, reach + 1) / H
-    far = np.abs(lags) > FAR_S
-    z = (dip - dip[far].mean()) / dip[far].std()
-    k = int(z.argmax())
-    return float(lags[k]), float(z[k]), used
-
-
-def dip_in_fifths(level, seconds, begins):
-    """The dip of each fifth of the recording: [(shift, deviations)]."""
+def turns_of(rttm: Path) -> list[tuple[float, float]]:
+    """(start, end) of every turn in the rttm. Times only."""
     out = []
-    for q in range(5):
-        shift, z, _ = pause_dip(level, [b for b in begins if seconds * q / 5 <= b < seconds * (q + 1) / 5])
-        out.append((shift, z))
+    for line in open(rttm):
+        p = line.split()
+        out.append((float(p[3]), float(p[3]) + float(p[4])))
     return out
+
+
+def speech_activity(turns, n):
+    """1 where any turn is open, else 0, in 10 ms steps."""
+    a = np.zeros(n)
+    for s, e in turns:
+        a[max(0, int(round(s * H))): int(round(e * H))] = 1
+    return a
+
+
+def match(level, activity, lo=0, hi=None):
+    """Line up 'somebody is speaking' with the loudness, both minus their 30 s running mean, over steps lo to hi of the annotation, at every
+    shift from -10 to +10 s. Returns (best shift in s, its correlation, the best correlation more than 1.5 s away). Raises ValueError when
+    that stretch holds no speech or all speech, so an empty fifth fails instead of giving an empty number."""
+    reach = int(REACH * H)
+    hi = min(hi if hi is not None else len(level), len(level))
+    lo2, hi2 = max(lo, reach), min(hi, len(level) - reach)
+
+    def flat(v):
+        return v - uniform_filter1d(v, 30 * H)
+    a = flat(activity)[lo2:hi2]
+    if hi2 <= lo2 or activity[lo2:hi2].min() == activity[lo2:hi2].max():
+        raise ValueError("no speech (or only speech) in the stretch")
+    a = a - a.mean()
+    seg = flat(level)[lo2 - reach: hi2 + reach]
+    n = len(a)
+    c = fftconvolve(seg, a[::-1], mode="valid")
+    cs, c2 = np.cumsum(np.r_[0, seg]), np.cumsum(np.r_[0, seg ** 2])
+    mu = (cs[n:] - cs[:-n]) / n
+    sd = np.sqrt(np.maximum((c2[n:] - c2[:-n]) / n - mu ** 2, 1e-12))
+    r = c / (n * sd * a.std())
+    lags = np.arange(-reach, reach + 1) / H
+    k = int(r.argmax())
+    return float(lags[k]), float(r[k]), float(r[np.abs(lags) > FAR_S].max())
+
+
+def judge(name, level, turns):
+    """The problems of one meeting's timing, as text starting with its name; empty when it lines up: the whole meeting within 0.10 s, each fifth
+    within 0.15 s, and the best match at least 1.5 times the best one more than 1.5 s away."""
+    n, a, bad = len(level), speech_activity(turns, len(level)), []
+    try:
+        shift, best, other = match(level, a)
+        if abs(shift) > WHOLE_S:
+            bad.append(f"{name}: the best match is {shift:+.2f} s from 0")
+        if best < CLEAR * other:
+            bad.append(f"{name}: the best match {best:.2f} is not {CLEAR} times the best one far away {other:.2f}")
+    except ValueError as e:
+        bad.append(f"{name}: {e}")
+    for q in range(5):
+        try:
+            shift, _, _ = match(level, a, int(n * q / 5), int(n * (q + 1) / 5))
+        except ValueError as e:
+            bad.append(f"{name}: fifth {q + 1}: {e}")
+            continue
+        if abs(shift) > FIFTH_S:
+            bad.append(f"{name}: fifth {q + 1} has its best match {shift:+.2f} s from 0")
+    return bad
 
 
 class SameAsTheOldPreparationOnHost(unittest.TestCase):
@@ -92,7 +132,7 @@ class SameAsTheOldPreparationOnHost(unittest.TestCase):
 
 class TheSetsOnHost(unittest.TestCase):
     def test_all_13_are_there(self):
-        rows = sets.recordings("new-en") + sets.recordings("reserve-en")
+        rows = english("new-en", "reserve-en")
         self.assertEqual([r["id"] for r in rows], NEW_IDS + RESERVE_IDS)
         for r in rows:
             self.assertEqual(r["speakers"], 4, r["id"])
@@ -108,50 +148,54 @@ class TheSetsOnHost(unittest.TestCase):
     def test_heard_before_is_what_the_task_says(self):
         want = {m: m.startswith(("TS3004", "IB4001", "IB4002", "IB4010", "IB4011")) for m in NEW_IDS + RESERVE_IDS}
         want["ES2011a"] = want["ES2011b"] = want["ES2011c"] = want["ES2011d"] = False
-        for r in sets.recordings("new-en") + sets.recordings("reserve-en"):
+        for r in english("new-en", "reserve-en"):
             self.assertEqual(r["heard_before"], want[r["id"]], r["id"])
 
     @classmethod
     def meetings(cls):
-        """Loudness, length and start times of all 13 meetings, worked out once. The reserve is read for loudness and times only: nothing is decoded or scored."""
+        """Loudness and turns of the 7 older meetings and all 13 new ones, worked out once. The reserve is read for loudness and times only."""
         if not hasattr(cls, "_meetings"):
             cls._meetings = {}
-            for row in sets.recordings("new-en") + sets.recordings("reserve-en"):
-                level, seconds = loudness(Path(row["audio"]))
-                cls._meetings[row["id"]] = (level, seconds, starts_of(Path(row["rttm"])))
+            for row in english("tune-en", "check-en", "new-en", "reserve-en"):
+                cls._meetings[row["id"]] = (loudness(Path(row["audio"]))[0], turns_of(Path(row["rttm"])))
         return cls._meetings
 
     def test_words_line_up_with_the_audio(self):
-        """On all 13 meetings the loudness dips where a person starts: the dip is within 0.15 s of 0, at least 10 deviations clear of the
-        background, and each fifth of the meeting has its dip within 0.25 s of 0 (so there is no drift either). Limits as the Thai test."""
-        seen = {}
+        """On the 7 older and the 13 new meetings, speech activity matches the loudness at no shift: the whole meeting within 0.10 s, each fifth
+        within 0.15 s, the best match at least 1.5 times the best one more than 1.5 s away."""
         failed = []
-        for mid, (level, seconds, begins) in self.meetings().items():
-            shift, z, used = pause_dip(level, begins)
-            fifths = dip_in_fifths(level, seconds, begins)
-            seen[mid] = (round(shift, 2), round(z), [round(f[0], 2) for f in fifths])
-            if abs(shift) > 0.15:
-                failed.append(f"{mid}: the dip is {shift:+.2f} s from 0")
-            if z < 10:
-                failed.append(f"{mid}: the dip stands only {z:.1f} deviations clear")
-            failed += [f"{mid}: fifth {q + 1} has its dip {fs:+.2f} s from 0" for q, (fs, _) in enumerate(fifths) if abs(fs) > 0.25]
-        print("dip shift, deviations, fifths:", seen)
+        for mid, (level, turns) in self.meetings().items():
+            failed += judge(mid, level, turns)
         self.assertEqual(failed, [], "\n".join(failed))
 
-    def test_the_pause_test_fails_when_the_timing_is_wrong(self):
-        """The collector works: a 0.5 s offset, a 0.1 percent drift and another meeting's times are each found, on new and reserve meetings."""
+    def test_the_match_fails_when_the_timing_is_wrong(self):
+        """The collector works, on older, new and reserve meetings: 0.5 s offset either way, 0.1 percent drift either way, and another meeting's times."""
         meetings = self.meetings()
         ids = list(meetings)
-        for mid in ("ES2011a", "ES2011c", "TS3004c", "IB4001", "IB4010"):
-            level, seconds, begins = meetings[mid]
-            shift, z, _ = pause_dip(level, [t + 0.5 for t in begins])
-            self.assertGreater(abs(shift), 0.15, f"{mid}: a 0.5 s offset passed ({shift:+.2f} s)")
-            drift = [t * 1.001 for t in begins]
-            last = dip_in_fifths(level, seconds, drift)[-1][0]
-            self.assertGreater(abs(last), 0.25, f"{mid}: a 0.1 percent drift passed in the last fifth ({last:+.2f} s)")
-            other = meetings[ids[(ids.index(mid) + 1) % len(ids)]][2]
-            _, wrong_z, _ = pause_dip(level, other)
-            self.assertLess(wrong_z, 10, f"{mid}: another meeting's times stand {wrong_z:.1f} deviations clear")
+        for mid in ("ES2004a", "TS3004a", "ES2011a", "ES2011c", "TS3004c", "IB4001", "IB4002", "IB4010"):
+            level, turns = meetings[mid]
+            for label, moved in (("+0.5 s", [(s + .5, e + .5) for s, e in turns]), ("-0.5 s", [(s - .5, e - .5) for s, e in turns]),
+                                 ("+0.1%", [(s * 1.001, e * 1.001) for s, e in turns]), ("-0.1%", [(s * .999, e * .999) for s, e in turns]),
+                                 ("another meeting", meetings[ids[(ids.index(mid) + 1) % len(ids)]][1])):
+                self.assertTrue(judge(mid, level, moved), f"{mid}: {label} passed")
+
+    def test_a_fifth_without_speech_fails_with_the_meetings_name(self):
+        level, turns = self.meetings()["ES2011b"]
+        n = len(level)
+        quiet = [(s, e) for s, e in turns if not (n * 0.4 / H <= s < n * 0.6 / H)]  # no turn starts in the third fifth
+        quiet = [(s, e) for s, e in quiet if not (e > n * 0.4 / H and s < n * 0.6 / H)]
+        bad = judge("ES2011b", level, quiet)
+        self.assertTrue(any(b.startswith("ES2011b: fifth 3") and "no speech" in b for b in bad), bad)
+
+    def test_the_reserve_is_locked_again_after_the_calls_that_open_it(self):
+        self.meetings()
+        self.assertEqual(os.environ.get("SCR1759_RESERVE"), RESERVE_BEFORE)
+        with mock.patch.dict(os.environ):
+            os.environ.pop("SCR1759_RESERVE", None)
+            with self.assertRaises(sets.ReserveLocked):
+                sets.recordings("reserve-en")
+            self.assertEqual(len(english("reserve-en")), 6)
+            self.assertNotIn("SCR1759_RESERVE", os.environ)
 
 
 class TheGroups(unittest.TestCase):
@@ -197,12 +241,9 @@ class ErrorState(unittest.TestCase):
             self.assertFalse(list(Path(tmp).rglob("*")), "something was written")
 
     def test_the_reserve_needs_its_lock_open(self):
-        os.environ["SCR1759_RESERVE"] = "0"
-        try:
+        with mock.patch.dict(os.environ, {"SCR1759_RESERVE": "0"}):
             with self.assertRaises(sets.ReserveLocked):
                 P.prepare("reserve-en", run=Path(tempfile.gettempdir()) / "nope-scr1769")
-        finally:
-            os.environ["SCR1759_RESERVE"] = "1"
 
     def test_people_that_differ_from_the_table_stop_the_run(self):
         saved = sets.PEOPLE["TS3004a"]
