@@ -31,5 +31,7 @@ Modules from K2 on belong to later tasks and may not exist yet.
 
 ## Privacy
 
-Run `python private_check.py <file or git range>` on every diff before a commit and on every file before it is attached. Exit 1 means a hit
-(file and line only), exit 2 means it could not find its sources and checked nothing. It is a net: a shorter quote is just as forbidden.
+Before a commit run `python private_check.py --changes` (from any folder of the repository). It checks everything not yet committed: staged and unstaged
+changes and every new file. After a commit use a range, `python private_check.py origin/main..HEAD`; before attaching a file, name the file.
+Exit 1 means a hit (file and line only), exit 2 means it could not check (missing sources, a folder, a single revision, an empty diff). It is a net:
+a shorter quote is just as forbidden.

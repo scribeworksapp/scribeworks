@@ -5,26 +5,27 @@
     verdict.load(path)                                                                       # or load("SCR-1752")
     verdict.final("SCR-1752", together_bars)                                                 # adds the combined run
 
-rows: `rows_by_set` and `base_rows_by_set` are `{key: [Row, ...]}` with the same keys. A key is a set name (`new-en`) or, to give
-two models for one set, `<set>:<model>` (`new-en:parakeet` and `new-en:whisper-small`). Each key's rows must be exactly that set's
+rows: `rows_by_set` and `base_rows_by_set` are `{key: [Row, ...]}` with the same keys. A key is a set name (`new-en`) when the bars on that set list no model, else
+`<set>:<model>` with a model bars.json lists (`new-en:parakeet`, `new-en:whisper-small`); a listed model with no rows is named in not_tested and its general bars are not judged. Each key's rows must be exactly that set's
 recordings, once each (sets.ids), and the base rows exactly the same; anything else is refused. Every set that a bar of the change
 uses needs at least one key, and a key for a set no bar uses is refused. A Row has no model field: the key says which model it is.
 
-bars: a list of measured bars {name, value, n, interval}. `limit`, `unit`, `min_n` and `status` come from bars.json, and the bars of
-"every" are added for every SCR change. A bar the caller leaves out is `not-judged` (n 0). `min_n` comes from the caller only where bars.json has
-null (together: fixes-share-of-alone), and then it must be a whole number of 1 or more. `interval` is [low, high] numbers and is required
-with a value in percent, points and ratio; counts may leave it None. It holds no text. `value` None means not judged: say so
-with None for a bar that depends on a person's label (real-lines-removed has min_n 0 because every removed line must be labelled, so the
-caller leaves the value empty when one removed line is unclear).
+bars: a list of measured bars {name, value, n, interval}. `limit`, `unit`, `min_n` and `status` come from bars.json. The bars of "every" (word and
+speaker error at most 1.0 point worse than the app) are worked out here from the rows and base rows with scoring.compare, worst model counting, with its
+interval; the caller must not pass them. A bar the caller leaves out is `not-judged` (n 0). n is a whole number; value and interval ends are finite numbers
+(negative only for points); the value lies inside its interval. `interval` is [low, high] and is required with a value in percent, points and ratio; counts
+may leave it None. It holds no text. A gain bar and the bar for the low end of its interval (agreement-gain, agreement-gain-interval-low) must agree, or both
+are refused. `value` None means not judged: real-lines-removed has min_n 0 because every removed line must be labelled, so the caller leaves the value
+empty when one removed line is unclear.
 status: `passed`, `failed`, or `not-judged` (n below min_n, or no value). Verdict: any failed gives `dont-build`, else any
 not-judged gives `needs-more`, else `build`.
 
-affects: the sets the change can touch. Only the bars of "every" (the ones that apply to any change) are dropped when none of their sets is
-named, and they are listed in not_tested. A change's own bars always count. A set name that is not in sets.SETS, or an empty list, is refused.
+affects: the sets the change can touch. Only the bars of "every" (the ones that apply to any change) are dropped, and only when none of their sets is
+named in affects and none is used by the change's own bars; they are listed in not_tested. A change's own bars always count. The arm must be the change's own (its `change` field), never `app`. A set name that is not in sets.SETS, or an empty list, is refused.
 
 `final` turns a `build` into `needs-more` unless every combined bar passed. A Row or a note that holds words from an internal reference is
 refused (private_check's five-word rule), and so is a Row with any text field. A `frozen_commit` that is not an ancestor of `code_commit`
-(default HEAD) is refused.
+(default HEAD) is refused. final() looks the minimum of fixes-share-of-alone up by change in bars.json (the caller cannot set it) and trusts the bars it is given.
 """
 import json
 import math
@@ -34,10 +35,12 @@ import subprocess
 from pathlib import Path
 
 import private_check
+import scoring
 import sets
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+ARMS = HERE / "arms"
 ROW_KEYS = {"meeting", "set", "language", "group", "unit", "aligned", "ref_tokens", "found_tokens", "error", "missing", "wrong", "added", "agree_ref", "agree_run",
             "speaker", "wrong_speaker", "blocks", "vs_base", "references"}
 ROW_TEXT_KEYS = {"meeting", "set", "language", "group", "unit"}
@@ -103,17 +106,20 @@ def rate_interval(k: int, n: int, confidence: float = 0.95) -> list[float]:
     return [low, high]
 
 
-def judge(spec: dict, measured: dict | None) -> dict:
+def judge(spec: dict, measured: dict | None, change: str | None = None) -> dict:
     """One bar: the spec's limit and unit with the measured value, and its status."""
     m = measured or {}
     min_n = spec["min_n"]
-    if min_n is None and measured is not None:
-        min_n = m.get("min_n")
-        if isinstance(min_n, bool) or not isinstance(min_n, int) or min_n < 1:
-            raise Refused(f"{spec['name']}: bars.json has no minimum for this bar, so min_n must be a whole number of 1 or more, got {min_n!r}")
-    value, n = m.get("value"), m.get("n", 0) or 0
-    check_interval(spec, m)
-    if min_n is None or value is None or n < min_n:
+    if min_n is None:  # the minimum is per change, in bars.json; the caller cannot set it
+        if "min_n" in m:
+            raise Refused(f"{spec['name']}: min_n is set in bars.json, not by the caller")
+        table = spec.get("min_n_by_change") or {}
+        if change not in table:
+            raise Refused(f"{spec['name']}: bars.json has no minimum for {change!r}; it has {sorted(table)}")
+        min_n = table[change]
+    value, n = m.get("value"), m.get("n", 0)
+    check_numbers(spec, m)
+    if value is None or n < min_n:
         status = "not-judged"
     elif spec["direction"] == "at-most":
         status = "passed" if value <= spec["limit"] else "failed"
@@ -127,18 +133,48 @@ def judge(spec: dict, measured: dict | None) -> dict:
             "interval": m.get("interval"), "status": status}
 
 
-def check_interval(spec: dict, m: dict) -> None:
-    interval = m.get("interval")
+def _number(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def check_numbers(spec: dict, m: dict) -> None:
+    """n is a whole number of 0 or more; value and the interval ends are finite numbers (not negative unless the unit is points); the value lies inside its interval."""
+    name, unit = spec["name"], spec["unit"]
+    n = m.get("n", 0)
+    if isinstance(n, bool) or not isinstance(n, int) or n < 0:
+        raise Refused(f"{name}: n must be a whole number of 0 or more, got {n!r}")
+    value, interval = m.get("value"), m.get("interval")
+    if value is not None and not _number(value):
+        raise Refused(f"{name}: value must be a finite number, got {value!r}")
+    if value is not None and value < 0 and unit != "points":
+        raise Refused(f"{name}: value cannot be negative in {unit}, got {value!r}")
     if interval is None:
-        if spec["unit"] in ("percent", "points", "ratio") and m.get("value") is not None:
-            raise Refused(f"{spec['name']}: give the 95% interval next to a value in {spec['unit']}")
+        if unit in ("percent", "points", "ratio") and value is not None:
+            raise Refused(f"{name}: give the 95% interval next to a value in {unit}")
         return
-    ok = isinstance(interval, (list, tuple)) and len(interval) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in interval)
-    if not ok or interval[0] > interval[1]:
-        raise Refused(f"{spec['name']}: interval must be [low, high] as numbers, got {type(interval).__name__}")
+    if not (isinstance(interval, (list, tuple)) and len(interval) == 2 and all(_number(x) for x in interval)):
+        raise Refused(f"{name}: interval must be [low, high] as finite numbers, got {interval!r}")
+    if interval[0] > interval[1]:
+        raise Refused(f"{name}: interval is backwards")
+    if unit != "points" and interval[0] < 0:
+        raise Refused(f"{name}: interval cannot be negative in {unit}")
+    if value is not None and not interval[0] - 1e-9 <= value <= interval[1] + 1e-9:
+        raise Refused(f"{name}: the value {value} is outside its interval {list(interval)}")
 
 
-def judge_all(specs: list[dict], measured: list[dict]) -> list[dict]:
+# A bar that is a second reading of another bar's interval: name -> (the bar it reads, which end of that bar's interval).
+INTERVAL_OF = {"agreement-gain-interval-low": ("agreement-gain", 0)}
+
+
+def check_pairs(measured: list[dict]) -> None:
+    by = {m["name"]: m for m in measured}
+    for name, (source, end) in INTERVAL_OF.items():
+        if name in by and source in by and by[name].get("value") is not None and by[source].get("interval") is not None:
+            if not math.isclose(by[name]["value"], by[source]["interval"][end], abs_tol=1e-9):
+                raise Refused(f"{name} is {by[name]['value']} but the interval of {source} says {by[source]['interval'][end]}; they must come from the same figures")
+
+
+def judge_all(specs: list[dict], measured: list[dict], change: str | None = None) -> list[dict]:
     names = [m.get("name") for m in measured]
     known = {s["name"] for s in specs}
     if unknown := [x for x in names if x not in known]:
@@ -146,7 +182,11 @@ def judge_all(specs: list[dict], measured: list[dict]) -> list[dict]:
     if dup := {x for x in names if names.count(x) > 1}:
         raise Refused(f"bars given twice: {sorted(dup)}")
     by_name = {m["name"]: m for m in measured}
-    return [judge(s, by_name.get(s["name"])) for s in specs]
+    for s in specs:
+        if s["name"] in by_name:
+            check_numbers(s, by_name[s["name"]])
+    check_pairs(measured)
+    return [judge(s, by_name.get(s["name"]), change) for s in specs]
 
 
 def worked_out(bars: list[dict]) -> str:
@@ -204,8 +244,13 @@ def set_of(key: str) -> str:
     return key.split(":", 1)[0]
 
 
-def check_rows(rows_by_set: dict, base_rows_by_set: dict, in_use: set[str]) -> None:
-    """Rows and base rows must have the same keys and be exactly the recordings of each key's set, once each; every set in use needs a key."""
+def model_of(key: str) -> str | None:
+    return key.split(":", 1)[1] if ":" in key else None
+
+
+def check_rows(rows_by_set: dict, base_rows_by_set: dict, in_use: set[str], models: dict[str, set[str]]) -> None:
+    """Rows and base rows must have the same keys and be exactly the recordings of each key's set, once each; every set in use needs a key.
+    `models` is, for each set, the models bars.json lists for the bars on it. If there are some, a key must name one of them; if none, a key is the plain set."""
     if set(rows_by_set) != set(base_rows_by_set):
         raise Refused(f"rows have keys {sorted(rows_by_set)}, base rows have {sorted(base_rows_by_set)}; they must match")
     for key in rows_by_set:
@@ -213,6 +258,11 @@ def check_rows(rows_by_set: dict, base_rows_by_set: dict, in_use: set[str]) -> N
             raise Refused(f"rows key {key!r}: {set_of(key)!r} is not a set")
         if set_of(key) not in in_use:
             raise Refused(f"rows key {key!r}: no bar of this change uses {set_of(key)}")
+        listed, model = models.get(set_of(key), set()), model_of(key)
+        if listed and model not in listed:
+            raise Refused(f"rows key {key!r}: the bars on {set_of(key)} list the models {sorted(listed)}; name one as <set>:<model>")
+        if not listed and model is not None:
+            raise Refused(f"rows key {key!r}: the bars on {set_of(key)} list no model, so the key is just the set")
     if missing := sorted(in_use - {set_of(k) for k in rows_by_set}):
         raise Refused(f"no rows for {missing}, which the bars use")
     for what, table in (("rows", rows_by_set), ("base rows", base_rows_by_set)):
@@ -254,35 +304,66 @@ def _save(path: Path, value: dict) -> Path:
     return path
 
 
+GENERAL_METRIC = {"word-error": "words", "speaker-error": "speaker"}
+
+
+def general_bars(every: list[dict], rows_by_set: dict, base_rows_by_set: dict, not_tested: list[str]) -> list[dict]:
+    """The bars every change has, worked out here from the rows and base rows with scoring.compare, in points.
+    Each bar takes the worst model: the one with the biggest rise, with its interval. A model the bar lists and has no rows is not judged, and named in not_tested."""
+    out = []
+    for spec in every:
+        metric = next(m for p, m in GENERAL_METRIC.items() if spec["name"].startswith(p))
+        set_name = spec["sets"][0]
+        keys = [k for k in rows_by_set if set_of(k) == set_name and (not spec["models"] or model_of(k) in spec["models"])]
+        missing = [f"{set_name}:{m}" for m in spec["models"] if f"{set_name}:{m}" not in rows_by_set]
+        if missing:
+            not_tested.append(f"{spec['name']}: no rows for {', '.join(missing)}")
+        if missing or not keys:
+            out.append({"name": spec["name"], "value": None, "n": 0, "interval": None})
+            continue
+        worst = max(((scoring.compare(base_rows_by_set[k], rows_by_set[k], metric), k) for k in keys), key=lambda c: c[0]["diff"])[0]
+        out.append({"name": spec["name"], "value": worst["diff"], "n": len(rows_by_set[keys[0]]), "interval": [worst["low"], worst["high"]]})
+    return out
+
+
 def write(change: str, arm: str, rows_by_set: dict, bars: list[dict], not_tested: list[str], notes: list[str], *,
           frozen_commit: str, base_rows_by_set: dict, code_commit: str | None = None, affects: list[str] | None = None) -> Path:
     """Saves <run>/verdicts/<change>.json and returns its path. See the top of this file for rows, bars and affects."""
     every, own = split_spec(change)
+    own_sets = {x for s in own for x in s["sets"] if x in sets.SETS}
     not_tested = list(not_tested)
+    general_names = {s["name"] for s in every}
+    if given := sorted(general_names & {b.get("name") for b in bars}):
+        raise Refused(f"{given}: the bars every change has are worked out from the rows, do not pass them")
     if affects is not None:
         if not affects or any(a not in sets.SETS for a in affects):
             raise Refused(f"affects must be a non-empty list of set names, got {affects!r}; sets are {list(sets.SETS)}")
         kept = []
         for s in every:
-            if s["sets"] and not set(s["sets"]) & set(affects):
+            if s["sets"] and not set(s["sets"]) & (set(affects) | own_sets):
                 not_tested.append(f"{s['name']}: the change does not affect {', '.join(s['sets'])}")
             else:
                 kept.append(s)
         every = kept
     specs = every + own
     in_use = {x for s in specs for x in s["sets"] if x in sets.SETS}
-    check_rows(rows_by_set, base_rows_by_set, in_use)
+    models = {x: {m for s in specs if x in s["sets"] for m in s["models"]} for x in in_use}
     for key, rows in rows_by_set.items():
         for row in rows:
             check_row(row, f"{key}/{row.get('meeting', '?')}")
     check_notes(notes, "note")
     check_notes(not_tested, "not_tested")
-    frozen, code = check_commits(frozen_commit, code_commit or "HEAD")
-    arm_file = HERE / "arms" / f"{arm}.json"
-    if not arm_file.is_file():
-        raise Refused(f"no arm file {arm_file.name}")
+    check_rows(rows_by_set, base_rows_by_set, in_use, models)
+    arm_file = ARMS / f"{arm}.json"
+    if arm == "app" or not arm_file.is_file():
+        raise Refused(f"arm {arm!r}: a change is compared with the app, never run as it; no arm file {arm_file.name} that is not the app's")
     arm_json = json.loads(arm_file.read_text())
-    judged = judge_all(specs, bars)
+    if arm_json.get("change") != change:
+        raise Refused(f"arm {arm!r} belongs to the change {arm_json.get('change')!r}, not {change!r}")
+    frozen, code = check_commits(frozen_commit, code_commit or "HEAD")
+    computed = general_bars(every, rows_by_set, base_rows_by_set, not_tested)
+    check_notes(not_tested, "not_tested")
+    judged = judge_all(specs, bars + computed, change)
     value = {"change": change, "arm": arm, "options": {k: arm_json.get(k) for k in ("join", "piece", "lines")}, "code_commit": code,
              "frozen_commit": frozen, "sets": rows_by_set, "bars": judged, "worse": worse_than_base(rows_by_set, base_rows_by_set),
              "verdict": worked_out(judged), "not_tested": not_tested, "notes": list(notes)}
@@ -295,11 +376,13 @@ def load(path_or_change) -> dict:
 
 
 def final(change: str, together: list[dict]) -> dict:
-    """Adds the combined run. A build stays a build only if every combined bar passed; the verdict before is kept as `alone`."""
+    """Adds the combined run. A build stays a build only if every combined bar passed; the verdict before is kept as `alone`.
+    The minimum of fixes-share-of-alone is looked up here, by change, in bars.json; the caller cannot give one.
+    This function trusts the bars it is given. TODO: the combined-run task (SCR-1788) fills them from saved rows (scoring.compare and problems/), so a figure is backed by recordings."""
     path = _file(change)
     v = json.loads(path.read_text())
     alone = v.get("alone", v["verdict"])
-    bars = judge_all(bars_spec()["together"], together)
+    bars = judge_all(bars_spec()["together"], together, change)
     v["alone"], v["together"] = alone, bars
     v["verdict"] = "needs-more" if alone == "build" and any(b["status"] != "passed" for b in bars) else alone
     _save(path, v)

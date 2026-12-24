@@ -410,8 +410,14 @@
     "reserve-th"
    ],
    "models": [],
-   "case": "case of the change's problem (K9); value is cases fixed together divided by cases fixed alone, on the same recordings. min_n is null: the measured bar brings the change's own minimum",
-   "min_n": null
+   "case": "case of the change's problem (K9); value is cases fixed together divided by cases fixed alone, on the same recordings. min_n is null: final() takes the change's own minimum from min_n_by_change",
+   "min_n": null,
+   "min_n_by_change": {
+    "SCR-1751": 3,
+    "SCR-1752": 20,
+    "SCR-1753": 20,
+    "SCR-1756": 20
+   }
   }
  ]
 }

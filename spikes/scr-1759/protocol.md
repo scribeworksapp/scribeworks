@@ -56,7 +56,8 @@ Every change must also keep words and speakers within 1.0 point of `app`, per se
 
 - Direction `at-most` and `at-least` include the limit; `above` is strictly more than the limit.
 - Differences from `app` are written so that a bigger number is worse for `...-worse` bars, and so that a bigger number is better for `...-down`, `...-gain` and `...-removed` bars. The case text of each bar says which.
-- `fixes-share-of-alone` has `min_n: null`: the measured bar brings the minimum of the change's own bar for the same cases.
-- `affects=` names the sets a change can touch. Only the bars every change has (word and speaker error on `new-en` and `new-th`) are dropped for a set it does not touch, and they are listed in `not_tested`. A change's own bars always count, whatever `affects` says. A set name that is not a set, or an empty list, is refused.
+- `fixes-share-of-alone` has `min_n: null` and a table `min_n_by_change` (SCR-1751: 3; SCR-1752, SCR-1753, SCR-1756: 20). `final()` looks the minimum up by change; nobody passes one.
+- `affects=` names the sets a change can touch. Only the bars every change has (word and speaker error on `new-en` and `new-th`) are dropped, and only for a set that is not named and that the change's own bars do not use; they are listed in `not_tested`. A change's own bars always count, whatever `affects` says.
+- The bars every change has are worked out by `verdict.write` from the rows and base rows (`scoring.compare`, with the interval). The worst model counts. A model that `bars.json` lists for the set and has no rows makes the bar `not-judged` and is named in `not_tested`. Rows are keyed `<set>:<model>` with a listed model. A set name that is not a set, or an empty list, is refused.
 - Rows given to a verdict must be exactly the recordings of each set the bars use, once each, with the same rows for the base. Two models for one set are given as `new-en:parakeet` and `new-en:whisper-small`.
 - Every value in percent, points or ratio comes with its 95% interval.

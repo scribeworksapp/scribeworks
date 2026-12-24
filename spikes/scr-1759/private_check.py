@@ -207,8 +207,17 @@ def file_lines(path: Path) -> list[tuple[int | None, str]]:
     return list(enumerate(path.read_text(errors="replace").splitlines(), 1))
 
 
+def _top() -> Path:
+    """The top folder of the repository the command is run in (from any subfolder)."""
+    done = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if done.returncode:
+        raise SourcesMissing("not inside a git repository")
+    return Path(done.stdout.strip())
+
+
 def _git(*args: str) -> str:
-    done = subprocess.run(["git", *args], capture_output=True, text=True)
+    """Runs git from the top folder, so every name it gives is relative to the top, whatever folder we are in."""
+    done = subprocess.run(["git", "-C", str(_top()), *args], capture_output=True, text=True)
     if done.returncode:
         raise SourcesMissing(f"git {' '.join(args)} failed: {done.stderr.strip().splitlines()[-1:]}")
     return done.stdout
@@ -235,7 +244,7 @@ def diff_lines(range_: str) -> dict[str, list[tuple[int | None, str]]]:
 
 def untracked_lines() -> dict[str, list[tuple[int | None, str]]]:
     """Every untracked file that is not ignored, in full. Binary files are skipped and said so on stderr."""
-    top = Path(_git("rev-parse", "--show-toplevel").strip())
+    top = _top()
     out = {}
     for name in _git("ls-files", "--others", "--exclude-standard", "-z").split("\0"):
         if not name:

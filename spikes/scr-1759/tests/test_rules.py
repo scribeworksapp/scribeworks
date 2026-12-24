@@ -1,6 +1,7 @@
 """Tests of the rules: recordings, verdicts, the privacy check and the problem loader.
 Run: cd spikes/scr-1759 && timeout 120 <python> -m unittest tests.test_rules
 Tests that need an internal recording or reference are in classes whose name ends in OnHost. They print counts, never words."""
+import atexit
 import contextlib
 import io
 import json
@@ -21,8 +22,10 @@ HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 import private_check  # noqa: E402
 import problems  # noqa: E402
+import scoring  # noqa: E402
 import sets  # noqa: E402
 import verdict  # noqa: E402
+from tests import made_up  # noqa: E402
 
 FIXTURE = HERE / "fixtures" / "meeting"
 PY = sys.executable
@@ -64,21 +67,33 @@ class Temp(unittest.TestCase):
         private_check._index.cache_clear()
 
 
-def row(meeting, error=0.2, speaker=0.1, set_name="new-en", group="ES2011"):
-    """A Row of the shape the scorer gives (K5, amended): group is text, aligned a number, blocks and references hold counts."""
-    block = {"tokens": 1000, "errors": 200, "aligned": 900, "wrong_speaker": 30, "ref_agree_tokens": 1000, "ref_matched": 900, "run_tokens": 990, "run_matched": 900,
-             "spk_total": 600.0, "spk_error": 60.0}
-    ref = {"ref_tokens": 1000, "error": 0.21, "agree_ref": 0.9, "agree_run": 0.9, "ref_agree_tokens": 1000, "ref_matched": 900, "run_tokens": 990, "run_matched": 900}
-    return {"meeting": meeting, "set": set_name, "language": set_name.rsplit("-", 1)[-1], "group": group, "unit": "word", "ref_tokens": 1000, "found_tokens": 990, "error": error,
-            "missing": 0.05, "wrong": 0.05, "added": 0.02, "agree_ref": 0.9, "agree_run": 0.95, "aligned": 900, "wrong_speaker": 0.03, "blocks": {"0": block, "1": block},
-            "vs_base": None, "references": {"second": ref},
-            "speaker": {"total": 600.0, "missed": 6.0, "false_alarm": 6.0, "confusion": 48.0, "error": speaker, "people_found": 4, "people_real": 4}}
+_ROWS = {}
+_FOLDER = tempfile.mkdtemp(prefix="scr1759-rows-")
+atexit.register(shutil.rmtree, _FOLDER, True)
 
 
-def rows_for(set_name, worse=None):
-    """Rows for every recording of a set; `worse` maps a meeting to its word error (the others are 0.20)."""
+def rows_for(set_name, worse=None, one_speaker=()):
+    """Real score() rows (K5) for every recording of a set, from made-up references: each run has a share of its words wrong
+    (0.20 unless `worse` gives another share for a recording); `one_speaker` lists recordings whose run puts everybody in one speaker."""
     worse = worse or {}
-    return [row(i, worse.get(i, 0.20), set_name=set_name, group=sets.group_of(i)) for i in sets.ids(set_name)]
+    key = (set_name, tuple(sorted(worse.items())), tuple(sorted(one_speaker)))
+    if key not in _ROWS:
+        out = []
+        for n, rec in enumerate(sets.ids(set_name)):
+            entries = made_up.long_entries(seed=n + 1, minutes=2)
+            meeting = made_up.make_row(Path(_FOLDER) / set_name, rec, entries, language="th" if set_name.endswith("-th") else "en", set_name=set_name, group=sets.group_of(rec))
+            lines = made_up.lines_with_errors(entries, worse.get(rec, 0.20), seed=n)
+            turns = made_up.turns_of(entries)
+            if rec in one_speaker:
+                turns = [[a, b, "p0"] for a, b, _ in turns]
+            out.append(scoring.score(meeting, {"meeting": rec, "lines": lines, "turns": turns}))
+        _ROWS[key] = out
+    return _ROWS[key]
+
+
+def models_for(set_name, models, **kw):
+    """{`<set>:<model>`: rows}: the same rows under each model (`kw` goes to rows_for for the first model only, `other` for the rest)."""
+    return {f"{set_name}:{m}": rows_for(set_name, **(kw if i == 0 else {})) for i, m in enumerate(models)}
 
 
 class ManifestRows(Temp):
@@ -206,13 +221,11 @@ class Reserve(Temp):
         for moved, still_in, expected in (("ES2011d", "new-en", "ES2011"), ("Hijack_S009_T070", "new-th", "th-S007-S008-S009")):
             lang = "en" if moved.startswith("ES") else "th"
             planted = {**sets.SETS, f"new-{lang}": [i for i in sets.SETS[f"new-{lang}"] if i != moved], f"reserve-{lang}": sets.SETS[f"reserve-{lang}"] + [moved]}
-            planted_new = {**planted, f"new-{lang}": sets.SETS[f"new-{lang}"]}  # the moved one stays in new as well
             with self.subTest(moved=moved), mock.patch.object(sets, "SETS", planted):
                 # S009 moves to the reserve while S007 and S008 (the same three people) stay in new: the groups and the people overlap.
                 found = sets.overlap("new", "reserve")
                 self.assertIn(expected, found)
                 self.assertTrue(any(f.startswith("person:") for f in found), found)
-            del planted_new
 
     def test_one_thai_person_in_both_is_caught(self):
         # A single person in two sessions: give S022 (reserve) the speaker code F25 of the new S040 to S042 people.
@@ -232,159 +245,265 @@ class RealSetsOnHost(unittest.TestCase):
         self.assertEqual(len(sets.recordings("check")), 8)
 
 
-def measured(change, affects=None, break_one=None, small_one=None):
-    """Bars that just pass, for the bars this change keeps when it says it affects `affects`; with one that fails or has too few cases when asked."""
-    every, own = verdict.split_spec(change)
-    if affects is not None:
-        every = [s for s in every if not s["sets"] or set(s["sets"]) & set(affects)]
+def named(bars, name, **change):
+    return [{**b, **change} if b["name"] == name else b for b in bars]
+
+
+def measured(change, break_one=None, small_one=None):
+    """The change's own bars, each just passing (the general bars are worked out by verdict), with one that fails or has too few cases when asked."""
     out = []
-    for s in every + own:
+    for s in verdict.split_spec(change)[1]:
         value = {"at-most": s["limit"], "at-least": s["limit"], "above": s["limit"] + 1}[s["direction"]]
-        n = s["min_n"] if s["min_n"] is not None else 10
+        n = s["min_n"] if s["min_n"] is not None else 20
         if s["name"] == break_one:
             value = value + 5 if s["direction"] == "at-most" else value - 5
         if s["name"] == small_one:
             n = max(n - 1, 0)
             value = value + 5 if s["direction"] == "at-most" else value - 5  # would fail if it were judged
-        entry = {"name": s["name"], "value": value, "n": n, "interval": [value - 1, value + 1]}
-        if s["min_n"] is None:
-            entry["min_n"] = 10
-        out.append(entry)
+        low = value - 1 if s["unit"] == "points" else max(0, value - 1)
+        out.append({"name": s["name"], "value": value, "n": n, "interval": [low, value + 1]})
+    # the gain and the low end of its interval are one set of figures
+    return named(named(out, "agreement-gain-interval-low", value=0.2, interval=[0.0, 0.4]), "agreement-gain", value=0.6, interval=[0.2, 1.0]) if change == "SCR-1753" else out
+
+
+def together_bars(change, break_one=None, small_one=None):
+    out = []
+    for s in verdict.bars_spec()["together"]:
+        value = {"at-most": s["limit"], "at-least": s["limit"], "above": s["limit"] + 1}[s["direction"]]
+        n = s["min_n"] if s["min_n"] is not None else s["min_n_by_change"][change]
+        if s["name"] == break_one:
+            value = value + 5 if s["direction"] == "at-most" else value - 5
+        if s["name"] == small_one:
+            n -= 1
+        out.append({"name": s["name"], "value": value, "n": n, "interval": [max(0, value - 1), value + 1]})
     return out
 
 
-def named(bars, name, **change):
-    return [{**b, **change} if b["name"] == name else b for b in bars]
+EN_MODELS, TH_MODELS = ["parakeet", "whisper-small"], ["thai", "whisper-small"]
 
 
 class Verdicts(Temp):
-    EN = ["new-en"]
-
     def setUp(self):
         super().setUp()
         self.write_private_sources()
         self.code, self.frozen = git("rev-parse", "HEAD"), git("rev-parse", "HEAD~1")
-        self.rows = {"new-en": rows_for("new-en", {"ES2011a": 0.21})}
-        self.base = {"new-en": rows_for("new-en")}
+        arms = self.tmp / "arms"
+        arms.mkdir()
+        for change in ("SCR-1751", "SCR-1752", "SCR-1753", "SCR-1755", "SCR-1756"):
+            (arms / f"{change.lower()}.json").write_text(json.dumps({"name": change.lower(), "change": change, "join": None, "piece": [], "lines": None, "engine": "1.12.35"}))
+        (arms / "app.json").write_text((HERE / "arms" / "app.json").read_text())
+        patch = mock.patch.object(verdict, "ARMS", arms)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.en = models_for("new-en", EN_MODELS, worse={"ES2011a": 0.21})
+        self.en_base = models_for("new-en", EN_MODELS)
 
     def write(self, bars, change="SCR-1753", notes=("a plain note",), **kw):
-        kw = {"affects": self.EN, "frozen_commit": self.frozen, "code_commit": self.code, "base_rows_by_set": self.base, **kw}
-        return verdict.write(change, "app", kw.pop("rows", self.rows), bars, kw.pop("not_tested", []), list(notes), **kw)
+        kw = {"affects": ["new-en"], "frozen_commit": self.frozen, "code_commit": self.code, "base_rows_by_set": self.en_base, "arm": change.lower(), **kw}
+        return verdict.write(change, kw.pop("arm"), kw.pop("rows", self.en), bars, kw.pop("not_tested", []), list(notes), **kw)
 
     def status(self, v):
         return {b["name"]: b["status"] for b in v["bars"]}
 
     def test_verdict_follows_the_bars(self):
-        good = measured("SCR-1753", self.EN)
+        good = measured("SCR-1753")
         v = verdict.load(self.write(good))
         self.assertEqual(v["verdict"], "build")
         self.assertEqual(set(self.status(v).values()), {"passed"})
+        self.assertEqual(set(self.status(v)) - {b["name"] for b in good}, {"word-error-worse-new-en", "speaker-error-worse-new-en"})  # worked out by verdict
         self.assertTrue(any("word-error-worse-new-th" in t for t in v["not_tested"]))  # the th bars were dropped and said so
-        self.assertEqual(sorted((w["meeting"], w["what"], w["points"]) for w in v["worse"]), [("ES2011a", "word error", 1.0)])  # the recording that got worse is named
+        self.assertEqual({(w["set"], w["meeting"], w["what"]) for w in v["worse"]}, {("new-en:parakeet", "ES2011a", "word error")})  # a recording that got worse is named
         # a bar left out is not judged, not passed
         v = verdict.load(self.write([b for b in good if b["name"] != "words-lost-per-recovered"]))
         self.assertEqual((self.status(v)["words-lost-per-recovered"], v["verdict"]), ("not-judged", "needs-more"))
         # a failed bar gives dont-build, and wins over a not-judged one
-        v = verdict.load(self.write(named([b for b in good if b["name"] != "words-lost-per-recovered"], "agreement-gain", value=0.1)))
+        v = verdict.load(self.write(named([b for b in good if b["name"] != "words-lost-per-recovered"], "agreement-gain", value=0.3, interval=[0.2, 0.9])))
         self.assertEqual((self.status(v)["agreement-gain"], v["verdict"]), ("failed", "dont-build"))
         # a bar below min_n is never failed, even with a value that would fail it
-        v = verdict.load(self.write(measured("SCR-1753", self.EN, small_one="agreement-gain")))
+        v = verdict.load(self.write(measured("SCR-1753", small_one="agreement-gain")))
         self.assertEqual((self.status(v)["agreement-gain"], v["verdict"]), ("not-judged", "needs-more"))
         v = verdict.load(self.write(named(good, "agreement-gain", value=None)))
         self.assertEqual(self.status(v)["agreement-gain"], "not-judged")
         # at the limit passes; `above` needs more than the limit
-        self.assertEqual(self.status(verdict.load(self.write(named(good, "agreement-gain", value=0.5))))["agreement-gain"], "passed")
-        self.assertEqual(self.status(verdict.load(self.write(named(good, "agreement-gain-interval-low", value=0.0))))["agreement-gain-interval-low"], "failed")
-        self.assertEqual(self.status(verdict.load(self.write(named(good, "word-error-worse-new-en", value=1.01))))["word-error-worse-new-en"], "failed")
+        self.assertEqual(self.status(verdict.load(self.write(named(good, "agreement-gain", value=0.5, interval=[0.2, 1.0]))))["agreement-gain"], "passed")
+        edge = named(named(good, "agreement-gain", value=0.6, interval=[0.0, 1.0]), "agreement-gain-interval-low", value=0.0, interval=[0.0, 0.4])
+        self.assertEqual(self.status(verdict.load(self.write(edge)))["agreement-gain-interval-low"], "failed")
         with self.assertRaises(verdict.Refused):
             self.write(good + [{"name": "made-up-bar", "value": 1, "n": 1}])
         with self.assertRaises(verdict.Refused):
             self.write(good + [good[0]])
 
+    def test_the_general_bars_come_from_the_rows(self):
+        good = measured("SCR-1753")
+        for name in ("word-error-worse-new-en", "speaker-error-worse-new-en"):
+            with self.subTest(name), self.assertRaises(verdict.Refused):  # the caller cannot type the figure
+                self.write(good + [{"name": name, "value": 0.0, "n": 7, "interval": [-0.1, 0.1]}])
+        # every recording 70 points worse in one model while the other is fine: the worst model counts, and all 7 are named
+        bad = {**self.en, "new-en:whisper-small": rows_for("new-en", worse={i: 0.90 for i in sets.ids("new-en")})}
+        v = verdict.load(self.write(good, rows=bad))
+        got = {b["name"]: b for b in v["bars"]}["word-error-worse-new-en"]
+        self.assertEqual((got["status"], v["verdict"]), ("failed", "dont-build"))
+        self.assertGreater(got["value"], 60)
+        self.assertEqual(len(got["interval"]), 2)
+        self.assertEqual({w["meeting"] for w in v["worse"] if w["set"] == "new-en:whisper-small"}, set(sets.ids("new-en")))
+        # speaker error: a model that puts everybody in one speaker is worse
+        one = {**self.en, "new-en:parakeet": rows_for("new-en", one_speaker=sets.ids("new-en"))}
+        v = verdict.load(self.write(good, rows=one))
+        self.assertEqual(self.status(v)["speaker-error-worse-new-en"], "failed")
+
+    def test_general_bars_stay_for_a_set_the_changes_own_bars_use(self):
+        bad = {k: rows_for("new-en", worse={i: 0.90 for i in sets.ids("new-en")}) for k in self.en}
+        for change in ("SCR-1753", "SCR-1752"):
+            with self.subTest(change):
+                v = verdict.load(self.write(measured(change), change, affects=["tune-en"], rows=bad))  # a real set, but not the one the change uses
+                self.assertIn("word-error-worse-new-en", self.status(v))
+                self.assertEqual((self.status(v)["word-error-worse-new-en"], v["verdict"]), ("failed", "dont-build"))
+                self.assertTrue(any("word-error-worse-new-th" in t for t in v["not_tested"]))  # the general Thai bars are not used by this change, so they go
+
     def test_affects_drops_only_the_bars_every_change_has(self):
-        # SCR-1753 says it affects Thai only: its own English bars still count, so with only the general bars the verdict is not a build.
-        rows = {"new-en": self.rows["new-en"], "new-th": rows_for("new-th")}
-        base = {"new-en": self.base["new-en"], "new-th": rows_for("new-th")}
-        general_only = [b for b in measured("SCR-1753", ["new-th"]) if b["name"] in {s["name"] for s in verdict.bars_spec()["every"]}]
-        v = verdict.load(self.write(general_only, affects=["new-th"], rows=rows, base_rows_by_set=base))
-        self.assertEqual(v["verdict"], "needs-more")
-        self.assertEqual(self.status(v)["agreement-gain"], "not-judged")
-        self.assertTrue(any("word-error-worse-new-en" in t for t in v["not_tested"]))  # the general English bars are the ones dropped
+        rows = {**self.en, **models_for("new-th", TH_MODELS)}
+        base = {**self.en_base, **models_for("new-th", TH_MODELS)}
+        # SCR-1753 says Thai only: its own English bars still count, so with no figure for them the verdict is not a build.
+        v = verdict.load(self.write([], affects=["new-th"], rows=rows, base_rows_by_set=base))
+        self.assertEqual((v["verdict"], self.status(v)["agreement-gain"]), ("needs-more", "not-judged"))
         self.assertFalse(any("agreement-gain" in t for t in v["not_tested"]))
         # SCR-1751 says new-en only: its two Thai bars still count.
-        v = verdict.load(self.write([b for b in measured("SCR-1751", ["new-en"]) if not b["name"].startswith("th-")], "SCR-1751", rows={"new-en": self.rows["new-en"], "new-th": rows_for("new-th")}, base_rows_by_set=base))
-        self.assertEqual(v["verdict"], "needs-more")
-        self.assertEqual(self.status(v)["th-speaker-error-down-10min"], "not-judged")
+        v = verdict.load(self.write([b for b in measured("SCR-1751") if not b["name"].startswith("th-")], "SCR-1751", rows=rows, base_rows_by_set=base))
+        self.assertEqual((v["verdict"], self.status(v)["th-speaker-error-down-10min"]), ("needs-more", "not-judged"))
         # a misspelt set, a set that is no set, and nothing at all are refused
         for bad in (["new-eng"], [], ["new-en", "ES2011"], ["quiet"]):
             with self.subTest(bad), self.assertRaises(verdict.Refused):
-                self.write(measured("SCR-1752", self.EN), "SCR-1752", affects=bad)
-        # a set the bars never use drops every bar of "every": allowed, and the change's own bars decide
-        v = verdict.load(self.write(measured("SCR-1755", ["tune-en"]), "SCR-1755", affects=["tune-en"], rows={}, base_rows_by_set={}))
+                self.write(measured("SCR-1752"), "SCR-1752", affects=bad)
+        # SCR-1755 uses no recordings: every general bar goes, and its own bars decide
+        v = verdict.load(self.write(measured("SCR-1755"), "SCR-1755", affects=["tune-en"], rows={}, base_rows_by_set={}))
         self.assertEqual(v["verdict"], "build")
 
     def test_rows_must_be_exactly_the_sets_recordings(self):
-        good = measured("SCR-1753", self.EN)
-        seven = self.rows["new-en"]
+        good = measured("SCR-1753")
+        seven = self.en["new-en:parakeet"]
+        cut = lambda t: {k: v[:1] for k, v in t.items()}  # noqa: E731
         for what, rows, base in (
                 ("no rows", {}, {}),
-                ("one row of seven", {"new-en": seven[:1]}, {"new-en": self.base["new-en"][:1]}),
-                ("a row twice", {"new-en": seven[:6] + [seven[0]]}, self.base),
-                ("tune rows under new-en", {"new-en": rows_for("tune-en")}, {"new-en": rows_for("tune-en")}),
-                ("base differs", self.rows, {"new-en": self.base["new-en"][:6]}),
-                ("keys differ", self.rows, {"new-en:parakeet": self.base["new-en"]}),
-                ("a set no bar uses", {**self.rows, "new-th": rows_for("new-th")}, {**self.base, "new-th": rows_for("new-th")}),
-                ("a row that says another set", {"new-en": [{**seven[0], "set": "new-th"}] + seven[1:]}, self.base)):
+                ("one row of seven", cut(self.en), cut(self.en_base)),
+                ("a row twice", {**self.en, "new-en:parakeet": seven[:6] + [seven[0]]}, self.en_base),
+                ("tune rows under new-en", {k: rows_for("tune-en") for k in self.en}, {k: rows_for("tune-en") for k in self.en}),
+                ("base differs", self.en, {**self.en_base, "new-en:parakeet": self.en_base["new-en:parakeet"][:6]}),
+                ("keys differ", self.en, {"new-en:parakeet": self.en_base["new-en:parakeet"]}),
+                ("a set no bar uses", {**self.en, **models_for("new-th", TH_MODELS)}, {**self.en_base, **models_for("new-th", TH_MODELS)}),
+                ("a row that says another set", {**self.en, "new-en:parakeet": [{**seven[0], "set": "new-th"}] + seven[1:]}, self.en_base)):
             with self.subTest(what), self.assertRaises(verdict.Refused):
                 self.write(good, rows=rows, base_rows_by_set=base)
-        # Two models are given as <set>:<model>; each worse recording is named with its own key.
-        parakeet, whisper = rows_for("new-en", {"ES2011b": 0.23}), rows_for("new-en", {"ES2011c": 0.25})
-        # The two bases differ (the second model starts worse on ES2011b), so a base that one model's rows overwrite for the other would give a different answer.
-        v = verdict.load(self.write(good, rows={"new-en:parakeet": parakeet, "new-en:whisper-small": whisper},
-                                    base_rows_by_set={"new-en:parakeet": rows_for("new-en"), "new-en:whisper-small": rows_for("new-en", {"ES2011b": 0.26})}))
-        self.assertEqual(sorted((w["set"], w["meeting"]) for w in v["worse"]), [("new-en:parakeet", "ES2011b"), ("new-en:whisper-small", "ES2011c")])
+
+    def test_models_must_be_the_ones_bars_json_lists(self):
+        good = measured("SCR-1753")
+        one = lambda t, m: {k: v for k, v in t.items() if k.endswith(m)}  # noqa: E731
+        for what, key in (("a misspelt model", "new-en:paraket"), ("no model after the colon", "new-en:"), ("no model at all", "new-en"), ("the Thai model on English", "new-en:thai")):
+            rows = {**one(self.en, "whisper-small"), key: self.en["new-en:parakeet"]}
+            base = {**one(self.en_base, "whisper-small"), key: self.en_base["new-en:parakeet"]}
+            with self.subTest(what), self.assertRaises(verdict.Refused):
+                self.write(good, rows=rows, base_rows_by_set=base)
+        # A listed model with no rows: the general bars are not judged, and the model is named.
+        v = verdict.load(self.write(good, rows=one(self.en, "parakeet"), base_rows_by_set=one(self.en_base, "parakeet")))
+        self.assertEqual((v["verdict"], self.status(v)["word-error-worse-new-en"]), ("needs-more", "not-judged"))
+        self.assertTrue(any("new-en:whisper-small" in t for t in v["not_tested"]))
+        # SCR-1756 with whisper-small left out for both sets, or the models swapped, is not a build and says so
+        both = {**models_for("new-en", ["parakeet"]), **models_for("new-th", ["thai"])}
+        base = {**models_for("new-en", ["parakeet"]), **models_for("new-th", ["thai"])}
+        v = verdict.load(self.write(measured("SCR-1756"), "SCR-1756", affects=["new-en", "new-th"], rows=both, base_rows_by_set=base))
+        self.assertEqual(v["verdict"], "needs-more")
+        self.assertTrue(any("new-en:whisper-small" in t for t in v["not_tested"]) and any("new-th:whisper-small" in t for t in v["not_tested"]))
+        swapped = {**models_for("new-en", TH_MODELS), **models_for("new-th", EN_MODELS)}
+        with self.assertRaises(verdict.Refused):
+            self.write(measured("SCR-1756"), "SCR-1756", affects=["new-en", "new-th"], rows=swapped, base_rows_by_set=swapped)
 
     def test_final_turns_a_build_into_needs_more(self):
-        good = measured("SCR-1752", self.EN)
+        good = measured("SCR-1752")
         self.assertEqual(verdict.load(self.write(good, "SCR-1752"))["verdict"], "build")
-        together = measured("together")
+        together = together_bars("SCR-1752")
         self.assertEqual(verdict.final("SCR-1752", together)["verdict"], "build")
-        self.assertEqual(verdict.final("SCR-1752", measured("together", break_one="reserve-speaker-error-worse-th"))["verdict"], "needs-more")
+        self.assertEqual(verdict.final("SCR-1752", together_bars("SCR-1752", break_one="reserve-speaker-error-worse-th"))["verdict"], "needs-more")
         again = verdict.final("SCR-1752", together)  # runs again from the verdict before the combined run
         self.assertEqual((again["verdict"], again["alone"]), ("build", "build"))
-        self.assertEqual(verdict.final("SCR-1752", measured("together", small_one="fixes-share-of-alone"))["verdict"], "needs-more")  # not judged is not a pass
+        self.assertEqual(verdict.final("SCR-1752", together_bars("SCR-1752", small_one="fixes-share-of-alone"))["verdict"], "needs-more")  # not judged is not a pass
         self.assertEqual(verdict.final("SCR-1752", together[:-1])["verdict"], "needs-more")  # a combined bar nobody measured is not a pass
         # a dont-build stays one, and so does a needs-more
-        self.write(named(good, "empty-pieces-back", value=0.0), "SCR-1752")
+        self.write(named(good, "empty-pieces-back", value=0.0, interval=[0.0, 1.0]), "SCR-1752")
         self.assertEqual(verdict.final("SCR-1752", together)["verdict"], "dont-build")
         self.write(good[:-1], "SCR-1752")
         self.assertEqual(verdict.final("SCR-1752", together)["verdict"], "needs-more")
 
-    def test_the_share_of_alone_bar_needs_a_real_minimum(self):
-        self.write(measured("SCR-1752", self.EN), "SCR-1752")
-        together = measured("together")
-        for bad in (0, -1, None, "10", True, 1.5):
+    def test_the_share_of_alone_minimum_is_in_bars_json(self):
+        self.write(measured("SCR-1752"), "SCR-1752")
+        together = together_bars("SCR-1752")
+        for bad in (1, 0, 20, None):  # the caller cannot choose a minimum, not even the right one
             with self.subTest(bad), self.assertRaises(verdict.Refused):
-                verdict.final("SCR-1752", named(together, "fixes-share-of-alone", min_n=bad, n=0))
-        self.assertEqual(verdict.final("SCR-1752", named(together, "fixes-share-of-alone", min_n=1, n=1))["verdict"], "build")
-        # without the bar at all it is just not judged
-        self.assertEqual(verdict.final("SCR-1752", together[:-1])["together"][-1]["status"], "not-judged")
+                verdict.final("SCR-1752", named(together, "fixes-share-of-alone", min_n=bad))
+        got = {b["name"]: b for b in verdict.final("SCR-1752", together)["together"]}["fixes-share-of-alone"]
+        self.assertEqual((got["min_n"], got["status"]), (20, "passed"))
+        self.assertEqual({b["name"]: b for b in verdict.final("SCR-1752", named(together, "fixes-share-of-alone", n=1))["together"]}["fixes-share-of-alone"]["status"], "not-judged")  # 1 of 1 is not enough
+        self.write(measured("SCR-1751"), "SCR-1751", rows={**self.en, **models_for("new-th", TH_MODELS)}, base_rows_by_set={**self.en_base, **models_for("new-th", TH_MODELS)}, affects=["new-en", "new-th"])
+        got = {b["name"]: b for b in verdict.final("SCR-1751", together_bars("SCR-1751"))["together"]}["fixes-share-of-alone"]
+        self.assertEqual((got["min_n"], got["status"]), (3, "passed"))
+        self.write(measured("SCR-1753"), "SCR-1753")
+        self.assertEqual({b["name"]: b["min_n"] for b in verdict.final("SCR-1753", together_bars("SCR-1753"))["together"]}["fixes-share-of-alone"], 20)
+        with self.assertRaises(verdict.Refused):  # a change that is not in the table has no minimum
+            self.write(measured("SCR-1755"), "SCR-1755", affects=["tune-en"], rows={}, base_rows_by_set={})
+            verdict.final("SCR-1755", together_bars("SCR-1752"))
+
+    def test_a_gain_and_its_interval_come_from_the_same_figures(self):
+        good = measured("SCR-1753")
+        contradicting = named(named(good, "agreement-gain", value=2.0, interval=[-1.0, 5.0]), "agreement-gain-interval-low", value=1.0, interval=[0.0, 2.0])
+        with self.assertRaises(verdict.Refused):
+            self.write(contradicting)
+        agreeing = named(named(good, "agreement-gain", value=2.0, interval=[1.0, 5.0]), "agreement-gain-interval-low", value=1.0, interval=[0.0, 2.0])
+        self.assertEqual(verdict.load(self.write(agreeing))["verdict"], "build")
+
+    def test_numbers_must_be_numbers(self):
+        good = measured("SCR-1752")
+        nan, inf = float("nan"), float("inf")
+        bar = "recovered-words-match"  # a percent bar that has no partner bar
+        for what, bars in (("n is NaN", named(good, bar, n=nan)), ("n is negative", named(good, bar, n=-1)), ("n is 2.5", named(good, bar, n=2.5)),
+                           ("n is True", named(good, bar, n=True)), ("value is NaN", named(good, bar, value=nan)),
+                           ("value is infinite", named(good, bar, value=inf, interval=[60.0, inf])),
+                           ("interval end is NaN", named(good, bar, interval=[59.0, nan])), ("interval end is infinite", named(good, bar, interval=[59.0, inf])),
+                           ("a share below zero", named(good, bar, value=-5.0, interval=[-6.0, 1.0])), ("a share interval below zero", named(good, bar, value=5.0, interval=[-1.0, 6.0])),
+                           ("the value outside its interval", named(good, bar, value=60.0, interval=[10.0, 20.0]))):
+            with self.subTest(what), self.assertRaises(verdict.Refused):
+                self.write(bars, "SCR-1752")
+        # points may be negative: a loss is a figure
+        gain = measured("SCR-1753")
+        v = verdict.load(self.write(named(named(gain, "agreement-gain", value=-0.2, interval=[-1.0, 0.5]), "agreement-gain-interval-low", value=-1.0, interval=[-1.0, -0.5])))
+        self.assertEqual(self.status(v)["agreement-gain"], "failed")
+
+    def test_a_key_with_a_model_is_refused_where_bars_list_no_model(self):
+        rows = {"new-en:parakeet": self.en["new-en:parakeet"]}
+        verdict.check_rows(rows, rows, {"new-en"}, {"new-en": {"parakeet"}})  # fine where the bars list it
+        with self.assertRaises(verdict.Refused):
+            verdict.check_rows(rows, rows, {"new-en"}, {"new-en": set()})
+        with self.assertRaises(verdict.Refused):
+            verdict.check_rows({"new-en": self.en["new-en:parakeet"]}, {"new-en": self.en["new-en:parakeet"]}, {"new-en"}, {"new-en": {"parakeet"}})
+
+    def test_the_arm_must_be_the_changes_own(self):
+        good = measured("SCR-1753")
+        with self.assertRaises(verdict.Refused) as cm:
+            self.write(good, arm="app")
+        self.assertIn("app", str(cm.exception))
+        with self.assertRaises(verdict.Refused):  # an arm of another change
+            self.write(good, arm="scr-1752")
+        self.assertEqual(verdict.load(self.write(good))["arm"], "scr-1753")
 
     def test_intervals(self):
-        good = measured("SCR-1753", self.EN)
+        good = measured("SCR-1753")
         for what, bad in (("none with a value in points", None), ("text", ["low", "high"]), ("one number", [1.0]), ("backwards", [2.0, 1.0]), ("a string", "0.1 to 0.2")):
             with self.subTest(what), self.assertRaises(verdict.Refused):
                 self.write(named(good, "agreement-gain", interval=bad))
-        v = verdict.load(self.write(named(measured("SCR-1752", self.EN), "quiet-clips-stored-line", interval=[0.1, 3.0]), "SCR-1752"))  # a number pair is fine
+        v = verdict.load(self.write(named(measured("SCR-1752"), "quiet-clips-stored-line", value=2.0, interval=[0.1, 3.0]), "SCR-1752"))
         self.assertEqual({b["name"]: b["interval"] for b in v["bars"]}["quiet-clips-stored-line"], [0.1, 3.0])
-        # counts need no interval
-        v = verdict.load(self.write(named(measured("SCR-1752", self.EN), "people-count-never-more", interval=None) if False else measured("SCR-1752", self.EN), "SCR-1752"))
-        self.assertEqual(v["verdict"], "build")
 
     def test_the_half_percent_bar_judges_the_share_and_shows_the_interval(self):
         every_off = dict(affects=["tune-en"], rows={}, base_rows_by_set={})
         for k, n, status in ((0, 600, "passed"), (1, 600, "passed"), (3, 600, "passed"), (4, 600, "failed"), (1, 599, "not-judged")):
-            bars = measured("SCR-1755", ["tune-en"])
+            bars = measured("SCR-1755")
             for lang in ("en", "th"):
                 bars = named(bars, f"good-lines-refused-{lang}", value=100 * k / n, n=n, interval=verdict.rate_interval(k, n))
             v = verdict.load(self.write(bars, "SCR-1755", **every_off))
@@ -394,19 +513,20 @@ class Verdicts(Temp):
         self.assertEqual(verdict.load(self.write(bars, "SCR-1755", **every_off))["verdict"], "needs-more")  # the last case above
 
     def test_verdict_round_trip(self):
-        good = measured("SCR-1752", self.EN)
+        good = measured("SCR-1752")
         path = self.write(good, "SCR-1752")
         got = verdict.load(path)
         self.assertEqual(got, verdict.load("SCR-1752"))
         self.assertEqual(got, json.loads(path.read_text()))
-        self.assertEqual(got["sets"], self.rows)
-        self.assertEqual((got["change"], got["arm"], got["code_commit"], got["frozen_commit"], got["notes"]), ("SCR-1752", "app", self.code, self.frozen, ["a plain note"]))
-        self.assertEqual({b["name"]: (b["value"], b["n"], b["interval"]) for b in got["bars"]}, {m["name"]: (m["value"], m["n"], m["interval"]) for m in good})
+        self.assertEqual(got["sets"], json.loads(json.dumps(self.en)))
+        self.assertEqual((got["change"], got["arm"], got["code_commit"], got["frozen_commit"], got["notes"]), ("SCR-1752", "scr-1752", self.code, self.frozen, ["a plain note"]))
+        self.assertEqual({b["name"]: (b["value"], b["n"], b["interval"]) for b in got["bars"] if b["name"] in {m["name"] for m in good}},
+                         {m["name"]: (m["value"], m["n"], m["interval"]) for m in good})
         self.assertEqual(verdict.load(self.write(good, "SCR-1752")), got)  # the same input writes the same verdict
-        self.assertEqual(verdict.final("SCR-1752", measured("together")), verdict.load("SCR-1752"))  # final saves what it returns
+        self.assertEqual(verdict.final("SCR-1752", together_bars("SCR-1752")), verdict.load("SCR-1752"))  # final saves what it returns
 
     def test_refuses_what_must_not_be_saved(self):
-        good = measured("SCR-1752", self.EN)
+        good = measured("SCR-1752")
         with self.assertRaises(verdict.Refused) as cm:
             self.write(good, "SCR-1752", notes=["the committee agreed on zebra marmalade tuesday afternoon"])
         self.assertNotIn("zebra", str(cm.exception))
@@ -414,13 +534,13 @@ class Verdicts(Temp):
             self.write(good, "SCR-1752", not_tested=["purple walrus negotiated seven yellow lanterns"])
         self.write(good, "SCR-1752", notes=["at the end of the day"])  # an everyday phrase is fine
         text = "the committee agreed on zebra marmalade tuesday afternoon"
-        for what, mutate in (("a field that is not in a Row", {"text": "hello"}), ("text in references", {"references": {"second": text}}),
-                             ("private words in the meeting name", {"meeting": text}), ("private words in the group", {"group": text}),
-                             ("text in a block", {"blocks": {"0": {"tokens": 1, "note": "hello"}}})):
-            bad = rows_for("new-en")
+        for what, mutate, why in (("a field that is not in a Row", {"text": "hello"}, "no field"), ("text in references", {"references": {"second": text}}, "holds text"),
+                                  ("private words in the meeting name", {"meeting": text}, "internal reference"), ("private words in the group", {"group": text}, "internal reference"),
+                                  ("text in a block", {"blocks": {"0": {"tokens": 1, "note": "hello"}}}, "holds text")):
+            bad = list(self.en["new-en:parakeet"])
             bad[0] = {**bad[0], **mutate}
-            with self.subTest(what), self.assertRaises(verdict.Refused):
-                self.write(good, "SCR-1752", rows={"new-en": bad})
+            with self.subTest(what), self.assertRaisesRegex(verdict.Refused, why):
+                self.write(good, "SCR-1752", rows={**self.en, "new-en:parakeet": bad})
         with self.assertRaises(verdict.Refused) as cm:  # the freeze must come before the code
             self.write(good, "SCR-1752", frozen_commit=self.code, code_commit=self.frozen)
         self.assertIn("ancestor", str(cm.exception))
@@ -428,14 +548,18 @@ class Verdicts(Temp):
         with self.assertRaises(verdict.Refused):
             self.write(good, "SCR-1752", frozen_commit="0" * 40)
 
-    def test_a_real_shaped_row_is_accepted(self):
-        # The scorer's rows (K5, amended): group is text or None, aligned is a number, blocks and references hold counts. Pooled rows have meeting "pooled".
-        r = row("ES2011a")
-        verdict.check_row(r, "x")
-        verdict.check_row({**r, "group": None, "meeting": "pooled", "set": "pooled", "blocks": {"ES2011a:0": r["blocks"]["0"]}}, "x")
+    def test_a_real_score_row_passes_check_row(self):
+        # Rows from scoring.score (K5), one per recording, and a pooled one.
+        rows = rows_for("new-th") + rows_for("tune-internal")
+        for r in rows:
+            verdict.check_row(r, "x")
+        verdict.check_row(scoring.pooled(rows_for("new-en")), "x")
+        r = rows[0]
         for extra in ({"model": "parakeet"}, {"words": 3}):
             with self.assertRaises(verdict.Refused):
                 verdict.check_row({**r, **extra}, "x")
+        with self.assertRaisesRegex(verdict.Refused, "holds text"):
+            verdict.check_row({**r, "references": {"second": {**r["references"]["second"], "note": "hello"}}} if r["references"] else {**r, "references": {"second": "hello"}}, "x")
 
     def test_rate_upper_is_600_lines(self):
         self.assertLessEqual(verdict.rate_upper(0, 600), 0.5)
@@ -543,6 +667,26 @@ class PrivateCheck(Temp):
         (repo / "b.md").write_text(planted)
         run("add", "b.md"), run("commit", "-qm", "four")
         self.assertEqual(self.run_cli("HEAD~1..HEAD", cwd=repo), (1, "b.md:1\n"))  # a committed range still works
+
+    def test_changes_works_from_a_subfolder_and_covers_new_files_anywhere(self):
+        self.write_private_sources()
+        repo = self.tmp / "repo"
+        (repo / "sub").mkdir(parents=True)
+        run = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True)  # noqa: E731
+        run("init", "-q")
+        (repo / "x.md").write_text("nothing to see\n")  # a file at the top with the name of the new one below
+        run("add", "."), run("commit", "-qm", "one")
+        planted = "the committee agreed on zebra marmalade tuesday afternoon\n"
+        (repo / "sub" / "x.md").write_text(planted)  # new, in the folder we run from, same name as the committed one at the top
+        (repo / "sub" / "fine.md").write_text("an ordinary new file\n")
+        self.assertEqual(self.run_cli("--changes", cwd=repo / "sub"), (1, "sub/x.md:1\n"))
+        (repo / "sub" / "x.md").write_text("nothing here\n")
+        (repo / "elsewhere").mkdir()
+        (repo / "elsewhere" / "y.md").write_text(planted)  # new, in another folder
+        self.assertEqual(self.run_cli("--changes", cwd=repo / "sub"), (1, "elsewhere/y.md:1\n"))
+        (repo / "x.md").write_text("nothing to see\n" + planted)  # a tracked file changed at the top
+        code, out = self.run_cli("--changes", cwd=repo / "sub")
+        self.assertEqual((code, sorted(out.split())), (1, ["elsewhere/y.md:1", "x.md:2"]))
 
     def test_a_git_range_checks_added_lines_only(self):
         self.write_private_sources()
