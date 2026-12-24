@@ -235,6 +235,16 @@ class Pick(Temp):
             self.assertLessEqual(abs(models[meeting, "parakeet"] - models[meeting, "whisper-small"]), 1)
 
 
+class Memory(unittest.TestCase):
+    def test_a_grown_container_is_stopped_between_parts_and_a_small_one_is_left(self):
+        container = mock.Mock()
+        c.keep_small(container, c.RECYCLE_GB, lambda _: None)
+        container.stop.assert_not_called()
+        c.keep_small(container, c.RECYCLE_GB + 0.01, lambda _: None)
+        container.stop.assert_called_once_with()
+        self.assertLess(c.RECYCLE_GB, c.MAX_CONTAINER_GB)
+
+
 class Cut(Temp):
     def test_a_cut_job_is_never_asked_and_shows_its_whole_shortfall(self):
         run(self.folder)

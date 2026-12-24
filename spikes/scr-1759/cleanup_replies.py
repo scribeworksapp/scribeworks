@@ -61,6 +61,7 @@ CONTAINER = "scr3-llm"
 BASELINE_UNIT = "scr1759-baseline"
 NEED_AVAILABLE_GB = 6
 MAX_CONTAINER_GB = 5
+RECYCLE_GB = 4.5  # the server keeps a prompt cache of up to 8 GB; a restart between two parts empties it
 MEMORY_CHECK_AFTER = 10
 IDLE_S = 300
 
@@ -442,6 +443,13 @@ class Container:
             print(f"stopped {CONTAINER}", flush=True)
 
 
+def keep_small(container, used_gb: float, say) -> None:
+    """Stops the container between two parts when it has grown; the next part starts it again, with an empty cache."""
+    if used_gb > RECYCLE_GB:
+        say(f"{CONTAINER} uses {used_gb:.2f} GB, over {RECYCLE_GB}: restarting it")
+        container.stop()
+
+
 def baseline_active() -> bool:
     return subprocess.run(["systemctl", "--user", "is-active", "--quiet", BASELINE_UNIT], timeout=60).returncode == 0
 
@@ -514,6 +522,7 @@ def _run_on_host():
             if used > MAX_CONTAINER_GB:
                 raise RuntimeError(f"{CONTAINER} uses {used:.2f} GB, over {MAX_CONTAINER_GB}")
             checked = True
+        keep_small(container, container_gb(), say)
 
     def stopped(*_):
         signal.signal(signal.SIGTERM, signal.SIG_IGN)  # systemd signals again while the container is being stopped
