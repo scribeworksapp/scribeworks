@@ -88,6 +88,31 @@ class NoiseCount(Clips):
         self.assertEqual((counted["ran"], counted["lines"]), (1, 0))
 
 
+class PlantedClipOnHost(Clips):
+    """The same check with real speech and the real model: a tuning piece that only the retry brought back, planted as a clip."""
+
+    def setUp(self):
+        saved = runner.run_dir() / "runs" / f"{ARM}-w10" / "parakeet"
+        super().setUp()
+        for meeting in empty_test.sets.recordings("tune-en"):
+            pieces = json.loads((saved / f"{meeting['id']}.json").read_text())["pieces"]
+            back = [p for p in pieces if p["notes"].get("emptyRetry") == "kept"]
+            if back:
+                a, b = (round(back[0][k] * 16000) for k in ("start", "end"))
+                x, _ = sf.read(meeting["audio"], start=a, stop=b, dtype="float32")
+                self.spoken = self.clip("planted", x)
+                return
+        self.fail("no tuning piece came back")
+
+    def test_the_noise_count_goes_up_for_a_real_spoken_clip(self):
+        quiet = [self.clip("hush", np.zeros(48000, "float32"))]
+        real = lambda engine, model, language: engine_pool.RealEngine(engine, model, language, self.tmp)
+        self.assertEqual(empty_test.noise_count(quiet, self.run_clips(quiet, real))["lines"], 0)
+        planted = quiet + [self.spoken]
+        counted = empty_test.noise_count(planted, self.run_clips(planted, real))
+        self.assertEqual((counted["ran"], counted["lines"], counted["line_ids"]), (1, 1, ["planted"]))
+
+
 class ErrorState(Clips):
     def test_failing_second_decode_fails_the_run(self):
         clip = self.clip("broken", voiced(seed=5))
