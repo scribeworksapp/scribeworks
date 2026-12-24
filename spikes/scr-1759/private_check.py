@@ -1,10 +1,13 @@
 """Privacy net: finds five words in a row that are in an internal meeting's reference or decodes and nowhere in public text.
 
-    python private_check.py <file or git range>...    e.g.  python private_check.py spikes/scr-1759/rules/x.ts  |  python private_check.py origin/main..HEAD
+    python private_check.py <file | A..B | --changes>...
+        a file; a committed range (origin/main..HEAD); or --changes: staged and unstaged changes against HEAD plus every untracked file.
+        Run --changes before a commit: a range only sees what is committed. A folder, a single revision or an empty diff exits 2.
 
-Words are lower-cased and punctuation is dropped before comparing. Runs that also occur in the public references or in
-common_phrases.txt are left out. It prints the file and line number of each hit and never the words.
-Exit codes: 0 nothing found, 1 something found, 2 a source could not be found (nothing was checked).
+Words are lower-cased and punctuation is dropped before comparing. Internal text is indexed after joining its entries in time order
+(runs across neighbouring entries) and per speaker. Public text is joined per speaker (AMI has one or two words an entry) before runs are taken, and those runs, with
+common_phrases.txt, are left out. It prints the file and line number of each hit and never the words.
+Exit codes: 0 nothing found, 1 something found, 2 it could not check (a source is missing, or the argument is a folder, a bad range or an empty diff).
 It is a net, not the rule: a shorter quote is just as forbidden.
 
 Sources are looked for in the default places on the home host. Override them, for a test or another host, with
@@ -42,10 +45,16 @@ def private_decode_dirs() -> list[Path]:
 
 
 def public_ref_dirs() -> list[Path]:
+    """Public references: the older English and Thai folders, plus the reference files of the new sets whose manifest exists.
+    The reserve is never read here. A path may be a folder of .json files or one .json file."""
     run = Path(os.environ.get("SCR1759_RUN", HOME / "_REPOS/scr-1759-run"))
     old = HOME / "_REPOS/scr-1355-run/data"
-    defaults = [old / "en/ref", old / "th/ref"] + sorted(run.glob("data/*/ref")) + sorted(run.glob("data/*/ref-*"))
-    return _paths("SCR1759_PUBLIC_REFS", defaults)
+    new = []
+    for set_name in ("new-en", "new-th"):  # prepared ones only; the reserve is never read
+        manifest = run / "data" / f"manifest-{set_name}.jsonl"
+        if manifest.is_file():
+            new += [Path(json.loads(line)["reference"]) for line in manifest.read_text().splitlines() if line.strip()]
+    return _paths("SCR1759_PUBLIC_REFS", [old / "en/ref", old / "th/ref"] + new)
 
 
 def words(text: str) -> list[str]:
@@ -58,22 +67,25 @@ def runs(tokens: list[str]):
         yield tuple(tokens[i:i + N])
 
 
-def _texts(node):
-    """Every string under a `text` key, anywhere in the JSON."""
+def _entries(node):
+    """Every dict with a `text` string, anywhere in the JSON, as (start, speaker, text)."""
     if isinstance(node, dict):
+        if isinstance(node.get("text"), str):
+            yield node.get("start"), node.get("speaker"), node["text"]
         for key, value in node.items():
-            if key == "text" and isinstance(value, str):
-                yield value
-            else:
-                yield from _texts(value)
+            if key != "text":
+                yield from _entries(value)
     elif isinstance(node, list):
         for value in node:
-            yield from _texts(value)
+            yield from _entries(value)
 
 
 def _json_files(folders: list[Path], what: str) -> list[Path]:
     files = []
     for folder in folders:
+        if folder.is_file():
+            files.append(folder)
+            continue
         if not folder.is_dir():
             raise SourcesMissing(f"{what} folder is missing: {folder}")
         files += sorted(folder.glob("*.json"))
@@ -82,11 +94,49 @@ def _json_files(folders: list[Path], what: str) -> list[Path]:
     return files
 
 
-def source_lines(folders: list[Path], what: str):
-    """(file name, text) for every line of text in the sources."""
+def source_entries(folders: list[Path], what: str):
+    """(file name, [(start, speaker, text)]) for every file of the sources, in time order."""
     for path in _json_files(folders, what):
-        for text in _texts(json.loads(path.read_text())):
-            yield path.name, text
+        found = list(_entries(json.loads(path.read_text())))
+        yield path.name, sorted(found, key=lambda e: (e[0] is None, e[0] or 0))
+
+
+def source_lines(folders: list[Path], what: str):
+    """(file name, text) for every entry of the sources."""
+    for name, found in source_entries(folders, what):
+        for _, _, text in found:
+            yield name, text
+
+
+def streams(found: list, per_speaker: bool = True, all_in_time: bool = True) -> list[list[str]]:
+    """Word lists to take five-word runs from: every entry joined in time order (neighbouring entries), and each speaker's entries joined."""
+    out = []
+    if all_in_time:
+        out.append([w for _, _, t in found for w in words(t)])
+    if per_speaker:
+        by = {}
+        for _, spk, t in found:
+            by.setdefault(spk, []).extend(words(t))
+        out += list(by.values())
+    return out
+
+
+def speaker_lines(found: list, gap: float = 1.0) -> list[str]:
+    """What one speaker said in a row: their entries joined, cut where they are quiet for `gap` seconds or more."""
+    lines, by = [], {}
+    for start, spk, t in found:
+        by.setdefault(spk, []).append((start or 0.0, t))
+    for entries in by.values():
+        cur, last = [], None
+        for start, t in entries:
+            if last is not None and start - last >= gap and cur:
+                lines.append(" ".join(cur))
+                cur = []
+            cur.append(t)
+            last = start
+        if cur:
+            lines.append(" ".join(cur))
+    return lines
 
 
 def common_phrase_runs() -> set[tuple]:
@@ -100,16 +150,24 @@ def common_phrase_runs() -> set[tuple]:
     return out
 
 
+def public_runs(folders: list[Path]) -> set[tuple]:
+    """Five-word runs of public text, taken per speaker after joining their entries (AMI has one or two words an entry)."""
+    out = set()
+    for _, found in source_entries(folders, "public references"):
+        for w in streams(found, per_speaker=True, all_in_time=False):
+            out.update(runs(w))
+    return out
+
+
 @lru_cache(maxsize=4)
 def _index(refs: tuple, decodes: tuple, public: tuple) -> tuple[frozenset, frozenset]:
-    """(private runs, public-or-common runs), both over five-word runs."""
+    """(private runs, public-or-common runs), both over five-word runs. The private side also has the runs that cross neighbouring entries and each speaker's entries."""
     private = set()
     for folders, what in ((list(map(Path, refs)), "internal references"), (list(map(Path, decodes)), "internal decodes")):
-        for _, text in source_lines(folders, what):
-            private.update(runs(words(text)))
-    ordinary = set(common_phrase_runs())
-    for _, text in source_lines(list(map(Path, public)), "public references"):
-        ordinary.update(runs(words(text)))
+        for _, found in source_entries(folders, what):
+            for w in streams(found):
+                private.update(runs(w))
+    ordinary = common_phrase_runs() | public_runs(list(map(Path, public)))
     return frozenset(private), frozenset(ordinary)
 
 
@@ -149,9 +207,16 @@ def file_lines(path: Path) -> list[tuple[int | None, str]]:
     return list(enumerate(path.read_text(errors="replace").splitlines(), 1))
 
 
+def _git(*args: str) -> str:
+    done = subprocess.run(["git", *args], capture_output=True, text=True)
+    if done.returncode:
+        raise SourcesMissing(f"git {' '.join(args)} failed: {done.stderr.strip().splitlines()[-1:]}")
+    return done.stdout
+
+
 def diff_lines(range_: str) -> dict[str, list[tuple[int | None, str]]]:
-    """Added lines of a git range, per file; a break between hunks."""
-    out = subprocess.run(["git", "diff", "-U0", "--no-color", range_], capture_output=True, text=True, check=True).stdout
+    """Added lines of a git diff (a range, or `HEAD` for everything staged and unstaged), per file; a break between hunks."""
+    out = _git("diff", "-U0", "--no-color", range_)
     files: dict[str, list] = {}
     name, number = None, 0
     for line in out.splitlines():
@@ -168,22 +233,54 @@ def diff_lines(range_: str) -> dict[str, list[tuple[int | None, str]]]:
     return files
 
 
+def untracked_lines() -> dict[str, list[tuple[int | None, str]]]:
+    """Every untracked file that is not ignored, in full. Binary files are skipped and said so on stderr."""
+    top = Path(_git("rev-parse", "--show-toplevel").strip())
+    out = {}
+    for name in _git("ls-files", "--others", "--exclude-standard", "-z").split("\0"):
+        if not name:
+            continue
+        path = top / name
+        if b"\0" in path.read_bytes()[:8000]:
+            print(f"skipped binary file {name}", file=sys.stderr)
+            continue
+        out[name] = file_lines(path)
+    return out
+
+
+def targets_of(arg: str) -> dict[str, list[tuple[int | None, str]]]:
+    """What an argument stands for: a file, `--changes` (staged and unstaged changes plus untracked files), or a committed range `A..B`."""
+    if arg == "--changes":
+        return {**diff_lines("HEAD"), **untracked_lines()}
+    path = Path(arg)
+    if path.is_dir():
+        raise SourcesMissing(f"{arg} is a folder; name a file, a range A..B or --changes")
+    if path.is_file():
+        return {arg: file_lines(path)}
+    if ".." not in arg:
+        raise SourcesMissing(f"{arg} is not a file; for a committed change use a range A..B, for uncommitted work use --changes")
+    return diff_lines(arg)
+
+
 def main(argv: list[str]) -> int:
     if not argv:
         print(__doc__)
         return 2
     try:
         index()
+        found, checked = False, 0
+        for arg in argv:
+            targets = targets_of(arg)
+            if not any(lines for lines in targets.values()):
+                raise SourcesMissing(f"{arg}: nothing to check (an empty diff or no new lines)")
+            for name, lines in targets.items():
+                checked += 1
+                for number in hits(lines):
+                    found = True
+                    print(f"{name}:{number}")
     except SourcesMissing as e:
         print(f"cannot check: {e}", file=sys.stderr)
         return 2
-    found = False
-    for arg in argv:
-        targets = {arg: file_lines(Path(arg))} if Path(arg).is_file() else diff_lines(arg)
-        for name, lines in targets.items():
-            for number in hits(lines):
-                found = True
-                print(f"{name}:{number}")
     return 1 if found else 0
 
 

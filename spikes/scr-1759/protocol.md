@@ -27,7 +27,8 @@ Each bar is `passed`, `failed` or `not-judged`.
 Give the count next to every percentage, and give the interval as well.
 
 - **Intervals are narrow only on paper.** `new-en` has 7 recordings from only 2 groups of people (ES2011 and TS3004), and `new-th` has 10 recordings from 4 groups. Recordings of one group are not independent. So every result is also shown per group, and a gain that sits in one group is reported as such.
-- **600 lines with no mistake.** To say "under 0.5%" with 95% confidence you need about 600 lines with no mistake: the one-sided exact upper limit for 0 of n is `1 - 0.05^(1/n)`, which is 0.4997% at n = 598 and 0.498% at n = 600. With any mistake, 600 lines are not enough. So the clean-up false-refusal bars use that upper limit as their value (`verdict.rate_upper`), per language.
+- **600 lines with no mistake.** To say "under 0.5%" with 95% confidence you need about 600 lines with no mistake: the one-sided exact upper limit for 0 of n is `1 - 0.05^(1/n)`, which is 0.4997% at n = 598 and 0.498% at n = 600. That is why the clean-up bars need 600 judged lines per language. The bar itself judges the share refused (at most 0.5%), as confirmed in D1. The exact 95% interval (`verdict.rate_interval`) is always written next to it and is not judged.
+- **Groups.** `sets.py` holds a fixed table of who is in each recording (speaker ids of the corpora, never scores or words) and the groups that follow from it. A manifest row for `new` or `reserve` must carry `group` and `heard_before` and must agree with the table.
 
 ## The bars
 
@@ -56,4 +57,6 @@ Every change must also keep words and speakers within 1.0 point of `app`, per se
 - Direction `at-most` and `at-least` include the limit; `above` is strictly more than the limit.
 - Differences from `app` are written so that a bigger number is worse for `...-worse` bars, and so that a bigger number is better for `...-down`, `...-gain` and `...-removed` bars. The case text of each bar says which.
 - `fixes-share-of-alone` has `min_n: null`: the measured bar brings the minimum of the change's own bar for the same cases.
-- A change that cannot affect a set (a Thai-only change on `new-en`) says so with `affects=` when the verdict is written, and the bar for that set is dropped and listed in `not_tested`.
+- `affects=` names the sets a change can touch. Only the bars every change has (word and speaker error on `new-en` and `new-th`) are dropped for a set it does not touch, and they are listed in `not_tested`. A change's own bars always count, whatever `affects` says. A set name that is not a set, or an empty list, is refused.
+- Rows given to a verdict must be exactly the recordings of each set the bars use, once each, with the same rows for the base. Two models for one set are given as `new-en:parakeet` and `new-en:whisper-small`.
+- Every value in percent, points or ratio comes with its 95% interval.
