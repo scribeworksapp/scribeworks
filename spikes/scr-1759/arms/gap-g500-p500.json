@@ -1,0 +1,1 @@
+{"name": "gap-g500-p500", "change": "SCR-1753", "join": null, "piece": [{"module": "rules/gap-fill.ts", "options": {"gapS": 0.5, "padS": 0.5}}], "lines": null, "engine": "1.12.35"}
