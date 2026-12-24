@@ -60,11 +60,21 @@ with sync_playwright() as p:
             pg.screenshot(path=shot)
         result["download_name"] = download(pg, "labels.json")
     elif mode == "after":
+        result["changed_note"] = pg.inner_text("#changed") if pg.query_selector("#changed") else None
         result["answered_marks"] = pg.evaluate("[...document.querySelectorAll('.answers .on')].length")
         pg.click("#prev")
         pg.click("#prev")
         result["position_a"] = pg.inner_text(".card .meta")
         result["a_marked"] = pg.evaluate("[...document.querySelectorAll('.answers .on')].map(b => b.dataset.answer)")
+        for _ in range(4):  # Back has focus; a held Space must not press it again
+            pg.keyboard.down("Space")
+        pg.keyboard.up("Space")
+        pg.keyboard.press("Space")  # stop the clip again
+        # a repeated Space is cancelled too (else the focused button is pressed again), and it does nothing else
+        result["repeat_space_prevented"] = pg.evaluate("""() => { const e = new KeyboardEvent("keydown", {key: " ", repeat: true, cancelable: true, bubbles: true});
+            document.dispatchEvent(e); return e.defaultPrevented; }""")
+        result["position_after_repeat_space"] = pg.inner_text(".card .meta")
+        result["position_after_held_space"] = pg.inner_text(".card .meta")
         result["download_name"] = download(pg, "labels-after.json")
     elif mode == "tabs":
         pg2 = ctx.new_page()

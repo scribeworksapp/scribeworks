@@ -260,10 +260,12 @@ def _build(reserve: bool) -> Path:
     queue, preset = [], {}
     for topic, items in _all_topics(reserve).items():
         preset[topic] = labels(topic)
+        stored = _read(_labels_path(topic, reserve), {})
         for i in items:
             queue.append({"topic": topic, "id": i["id"], "fp": i["fp"], "meeting": i.get("origin") or i["meeting"],
                           "time": f"{_clock(i['start'])}-{_clock(i['end'])}", "question": i["question"], "kind": i["kind"],
-                          "clip": f"clips/{topic}/{i['id']}.wav", "text": i.get("text"), "clean": i.get("clean")})
+                          "clip": f"clips/{topic}/{i['id']}.wav", "text": i.get("text"), "clean": i.get("clean"),
+                          "changed": i["id"] in stored and stored[i["id"]]["fp"] != i["fp"]})
 
     def js(value) -> str:  # a script block must not be closed or confused by the data
         return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")

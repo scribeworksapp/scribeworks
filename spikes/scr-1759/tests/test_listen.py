@@ -232,6 +232,52 @@ class ReserveKeepsToItself(Base):
             listen.add("t2", [dict(item("b"), meeting="rfix")])
 
 
+class ClipIsTheRightMoment(Base):
+    def test_clip_is_the_right_moment(self):
+        listen.add("t1", [item("a", 9.5, 15.0)])
+        whole = common.load_audio(FIXTURE / "audio.wav")
+        clip = common.load_audio(listen.folder() / "clips" / "t1" / "a.wav")
+        a, b = int(7.5 * 16000), int(17.0 * 16000)
+        self.assertEqual(clip.size, b - a)
+        np.testing.assert_array_equal(clip, whole[a:b])
+
+    def test_the_clip_stops_at_the_recording_edges(self):
+        listen.add("t1", [item("a", 0.5, 59.0)])
+        clip = common.load_audio(listen.folder() / "clips" / "t1" / "a.wav")
+        np.testing.assert_array_equal(clip, common.load_audio(FIXTURE / "audio.wav"))
+
+    def test_a_different_moment_is_a_different_clip(self):  # the test above would also pass if every clip were the whole file's start
+        listen.add("t1", [item("a", 9.5, 15.0), item("b", 25, 31)])
+        a = common.load_audio(listen.folder() / "clips" / "t1" / "a.wav")
+        b = common.load_audio(listen.folder() / "clips" / "t1" / "b.wav")
+        self.assertFalse(np.array_equal(a[: b.size], b[: a.size]))
+
+
+class ErrorStates(Base):
+    def test_an_item_outside_its_recording_is_refused_by_name(self):
+        for start, end in ((50.0, 61.0), (-1.0, 3.0), (10.0, 10.0), (12.0, 11.0)):
+            with self.assertRaises(listen.BadItem) as e:
+                listen.add("t1", [item("late", start, end)])
+            self.assertIn("t1/late", str(e.exception))
+            self.assertIn("outside fixture", str(e.exception))
+        self.assertFalse((listen.folder() / "t1.json").exists())
+
+    def test_a_meeting_that_does_not_exist_is_refused_by_name(self):
+        with self.assertRaises(listen.BadItem) as e:
+            listen.add("t1", [dict(item("a"), meeting="NoSuchMeeting")])
+        self.assertIn("NoSuchMeeting: no such meeting", str(e.exception))
+
+    def test_one_bad_item_writes_nothing_for_the_good_ones(self):
+        with self.assertRaises(listen.BadItem):
+            listen.add("t1", [item("good"), item("bad", 50, 70)])
+        self.assertFalse((listen.folder() / "clips" / "t1" / "good.wav").exists())
+
+    def test_missing_and_odd_fields_are_refused(self):
+        for bad in ({k: v for k, v in item().items() if k != "question"}, dict(item(), id="../x"), dict(item(), start="1"), dict(item(), words="x")):
+            with self.assertRaises(listen.BadItem):
+                listen.add("t1", [bad])
+
+
 def quiet_row(id_="q1", seconds=4.0, from_set="tune-en", start=30.0):
     """A clip of the made-up recording, written where K11 puts clips."""
     import soundfile as sf
@@ -406,7 +452,11 @@ class PageWorksOfflineOnHost(Base):
         listen.add("t1", [dict(b, text="now it has words")])  # b changes; a and c stay
         r, out = self.browser("after")
         self.assertEqual(r["left_at_start"], "1 left of 3")
-        self.assertEqual(r["a_marked"], ["real"])  # the item that did not change still shows its answer
+        self.assertEqual(r["changed_note"], "This changed since you answered it")  # shown on the changed item's card
+        self.assertEqual(r["a_marked"], ["real"])
+        self.assertIn("1 of 3", r["position_after_held_space"])  # a held Space plays, and does not press Back
+        self.assertTrue(r["repeat_space_prevented"])
+        self.assertEqual(r["position_after_repeat_space"], r["position_after_held_space"])  # the item that did not change still shows its answer
         saved = json.loads((out / "labels-after.json").read_text())
         self.assertEqual(sorted(saved["t1"]), ["a", "c"])  # and b is not in what is saved
 
