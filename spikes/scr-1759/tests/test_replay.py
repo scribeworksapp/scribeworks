@@ -102,6 +102,29 @@ class MadeUp(unittest.TestCase):
         self.assertIn("damaged window file", err)
         self.assertIn("made-up-w5.json", err)
 
+    def test_a_difference_between_typescript_and_csharp_exits_1(self):
+        limits = self.folder / "limits.json"
+        app = replay.figures([ROW], replay.join_ts(replay.load_all([ROW], folder=self.folder)))
+        limits.write_text(json.dumps({"margin_points": 1.0, "today": {f"made-up:w{m}": app["made-up", m] for m in replay.WINDOWS}}))
+        argv = ["--windows", str(self.folder), "--limit", str(limits), "--csharp"]
+        same = lambda windows: replay.join_ts(windows)
+        other = lambda windows: {k: (v[:-1] + [(v[-1][0], v[-1][1], v[-1][2] + 1)] if k[1] == 5 else v) for k, v in replay.join_ts(windows).items()}
+        with mock.patch.object(replay, "public_rows", lambda only=None: [ROW]):
+            with mock.patch.object(replay, "join_cs", same):
+                self.assertEqual(quietly(argv)[0], 0)
+            with mock.patch.object(replay, "join_cs", other):
+                code, out, _ = quietly(argv)
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("BROKEN", out)  # only the difference fails it
+        self.assertIn("1 of 2 window files differ", out)
+
+    def test_a_rise_of_more_than_1_point_breaks_and_a_smaller_one_does_not(self):
+        figure = lambda wrong: {(ROW["id"], m): {"total": 100.0, "wrong": wrong, "people": 2} for m in replay.WINDOWS}
+        with mock.patch.object(replay, "today", lambda rows: figure(10.0)):
+            limits = replay.read_limits(replay.write_limits(self.folder / "limits.json", [ROW]))
+        self.assertEqual(replay.judge([ROW], figure(10.99), limits)["broken"], [])
+        self.assertEqual(replay.judge([ROW], figure(11.01), limits)["broken"], ["tune-en:w10", "tune-en:w5"])
+
     def test_two_voices_of_one_window_are_never_joined(self):
         voice = [1.0, 0.0]
         turns = [{"startMs": 0, "endMs": 20000, "local": 0}, {"startMs": 20000, "endMs": 40000, "local": 1}]
