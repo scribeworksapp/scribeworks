@@ -10,6 +10,7 @@ Every request is retried up to RETRIES times; after that the error is raised wit
 import io
 import json
 import shutil
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -172,6 +173,7 @@ class Cache:
         audio, info = self._paths(name)
         if not info.is_file():
             self._read(name)
+            _release()  # again, now that the reader and its buffers are gone: 1.5 GB stayed otherwise
         d = json.loads(info.read_text())
         x, _ = sf.read(audio, dtype="float32")
         return x, [tuple(t) for t in d["turns"]], d["speakers"]
@@ -192,29 +194,31 @@ class Cache:
         meta = pf.metadata.row_group(rg)
         if meta.total_byte_size > SHARD_LIMIT_BYTES:
             raise FetchFailed(f"{name}: row group {rg} of {path} is {meta.total_byte_size} bytes, over the limit")
-        table = pf.read_row_group(rg)
-        names = [p.split(".")[0] for chunk in table.column("audio").chunks for p in chunk.field("path").to_pylist()]
-        if names.count(name) != 1:
-            raise FetchFailed(f"{name}: row group {rg} of {path} holds it {names.count(name)} times")
         self.spill.mkdir(parents=True, exist_ok=True)
-        for i, m in enumerate(names):
-            if m not in self.wanted | {name} or self._paths(m)[1].is_file():
-                continue
-            check_space()
-            samples, turns, speakers = _decode(m, table.slice(i, 1).to_pylist()[0])  # one row at a time: the others are never copied into Python objects
-            audio, info = self._paths(m)
-            sf.write(audio, samples, 16000, subtype="PCM_16", format="FLAC")
-            info.write_text(json.dumps({"turns": turns, "speakers": speakers}))
-            del samples
-        del table
-        _release()
+        seen = 0
+        for batch in pf.iter_batches(batch_size=1, row_groups=[rg]):  # one meeting at a time: the whole row group in memory passed the build's limit
+            m = batch.column("audio").field("path").to_pylist()[0].split(".")[0]
+            seen += m == name
+            if m in self.wanted | {name} and not self._paths(m)[1].is_file():
+                check_space()
+                samples, turns, speakers = _decode(m, batch.to_pylist()[0])
+                audio, info = self._paths(m)
+                sf.write(audio, samples, 16000, subtype="PCM_16", format="FLAC")
+                info.write_text(json.dumps({"turns": turns, "speakers": speakers}))
+                del samples
+            del batch
+            _release()
+        if seen != 1:
+            raise FetchFailed(f"{name}: row group {rg} of {path} holds it {seen} times")
 
 
 def _release() -> None:
-    """Gives freed memory back to the system (the row groups are about 500 MB each)."""
+    """Gives freed memory back to the system. pyarrow keeps freed memory in its own pool, which `malloc_trim` does not reach."""
     import ctypes
     import gc
     gc.collect()
+    if "pyarrow" in sys.modules:
+        sys.modules["pyarrow"].default_memory_pool().release_unused()
     ctypes.CDLL("libc.so.6").malloc_trim(0)
 
 

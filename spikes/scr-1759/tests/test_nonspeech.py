@@ -544,31 +544,19 @@ class MemoryTests(unittest.TestCase):
         self.assertLess(extra_mb, 250)
 
 
-class _Column:
-    def __init__(self, values):
-        self.values = values
+class _Batch:
+    """The part of a pyarrow record batch of one row that the cache uses."""
+
+    def __init__(self, name: str, samples):
+        self.name, self.samples = name, samples
+
+    def column(self, column):
+        return types.SimpleNamespace(field=lambda f: types.SimpleNamespace(to_pylist=lambda: [f"{self.name}.Array1-01.wav"]))
 
     def to_pylist(self):
-        return self.values
-
-
-class _Table:
-    """The part of a pyarrow table the cache uses, over (name, int16 samples)."""
-
-    def __init__(self, meetings):
-        self.meetings = meetings
-
-    def column(self, name):
-        chunk = types.SimpleNamespace(field=lambda f: _Column([f"{m}.Array1-01.wav" for m, _ in self.meetings]))
-        return types.SimpleNamespace(chunks=[chunk])
-
-    def slice(self, i, n):
-        rows = []
-        for m, x in self.meetings[i:i + n]:
-            buf = io.BytesIO()
-            sf.write(buf, x, 16000, subtype="PCM_16", format="WAV")
-            rows.append({"audio": {"bytes": buf.getvalue()}, "timestamps_start": [2.0, 1.0], "timestamps_end": [2.5, 1.5], "speakers": [m + "b", m + "a"]})
-        return _Column(rows)
+        buf = io.BytesIO()
+        sf.write(buf, self.samples, 16000, subtype="PCM_16", format="WAV")
+        return [{"audio": {"bytes": buf.getvalue()}, "timestamps_start": [2.0, 1.0], "timestamps_end": [2.5, 1.5], "speakers": [self.name + "b", self.name + "a"]}]
 
 
 class CacheTests(unittest.TestCase):
@@ -576,19 +564,28 @@ class CacheTests(unittest.TestCase):
         rng = np.random.default_rng(3)
         audio = {m: rng.integers(-32768, 32767, 1000, dtype=np.int16) for m in ("a", "b", "c", "d")}
         groups = {0: ["a", "b", "c"], 1: ["d"]}  # c is not wanted
-        reads = []
+        reads, events = [], []
 
         def fake_file(path):
-            def read(rg):
-                reads.append(rg)
-                return _Table([(m, audio[m]) for m in groups[rg]])
-            return types.SimpleNamespace(metadata=types.SimpleNamespace(row_group=lambda rg: types.SimpleNamespace(total_byte_size=1)), read_row_group=read)
+            def batches(batch_size, row_groups):  # no read_row_group: the whole group is never loaded at once
+                self.assertEqual(batch_size, 1)
+                reads.extend(row_groups)
+
+                def each():
+                    for rg in row_groups:
+                        for m in groups[rg]:
+                            yield _Batch(m, audio[m])
+                    events.append("read to the end")
+                return each()
+            return types.SimpleNamespace(metadata=types.SimpleNamespace(row_group=lambda rg: types.SimpleNamespace(total_byte_size=1)), iter_batches=batches)
 
         where = {m: ("shard", rg) for rg, ms in groups.items() for m in ms}
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(F, "_file", fake_file), mock.patch.object(F, "check_space", lambda *a: None):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(F, "_file", fake_file), mock.patch.object(F, "check_space", lambda *a: None), \
+                mock.patch.object(F, "_release", lambda: events.append("release")):
             spill = Path(tmp) / "spill"
             x, turns, speakers = F.Cache(["a", "b", "d"], where, spill).meeting("a")
             np.testing.assert_array_equal(x, audio["a"].astype(np.float32) / 32768)  # the very samples
+            self.assertEqual(events[-2:], ["read to the end", "release"])  # memory is given back after the reader is gone too
             self.assertEqual((turns, speakers), ([(1.0, 1.5, "aa"), (2.0, 2.5, "ab")], ["aa", "ab"]))
             self.assertEqual(sorted(p.name for p in spill.iterdir()), ["a.flac", "a.json", "b.flac", "b.json"])
             restarted = F.Cache(["a", "b", "d"], where, spill)  # a restart reads nothing again
@@ -601,6 +598,54 @@ class CacheTests(unittest.TestCase):
             self.assertEqual(reads, [0, 1])
             restarted.clear()
             self.assertFalse(spill.exists())
+
+
+class BuildTests(unittest.TestCase):
+    def test_build_leaves_out_the_pitched_meeting_and_stops_on_the_judged_voiced_count(self):
+        """build() itself, over made-up meetings: every clip is called voiced, so the judged count is smaller than the count of all voiced clips."""
+        plan = N.plan_clips(N.stretches(TURNS, WORDS), [])
+        judged, every = sum(c["judged"] for c in plan), len(plan)
+        self.assertLess(judged + 1, every)
+        with tempfile.TemporaryDirectory() as tmp:
+            quiet, src = synthetic(tmp)
+            pitched, _ = synthetic(tmp, extra=buzz((13.0, 19.0)) + buzz((22.0, 29.0)))
+            turns = N.common.load_rttm(src["rttm"])
+            taken, done = [], []
+
+            class Fake:
+                def __init__(self, wanted, where, spill):
+                    pass
+
+                def meeting(self, name):
+                    taken.append(name)
+                    return (pitched if name == "m1" else quiet), turns, ["p"]
+
+                def done(self, name):
+                    done.append(name)
+
+                def clear(self):
+                    pass
+
+            (Path(tmp) / "run" / "data" / "quiet-src").mkdir(parents=True)  # F.index makes it in a real build
+            names = ["m1", "m2", "m3", "m4"]
+            with mock.patch.object(N, "sources", lambda run=None: []), mock.patch.object(N, "speakers_of_meetings", lambda: {}), \
+                    mock.patch.object(N, "choose", lambda *a: (names, {})), mock.patch.object(N, "manual_marks", lambda m: (WORDS, [])), \
+                    mock.patch.object(N, "voice_seconds", lambda paths: [2.0] * len(paths)), mock.patch.object(N, "FETCH_UNTIL", judged + 1), \
+                    mock.patch.object(F, "index", lambda cache=None: {n: ("shard", 0) for n in names}), mock.patch.object(F, "Cache", Fake), \
+                    mock.patch.object(F, "use_ledger", lambda path: None):
+                summary = N.build(Path(tmp) / "run")
+                self.assertEqual(taken, ["m1", "m2", "m3"])  # m2 alone holds more than judged + 1 voiced clips, but not judged ones
+                self.assertEqual(done, taken)
+                self.assertEqual((summary["evaluated"], summary["fetched"], list(summary["meetings"])), (names[:3], ["m2", "m3"], ["m2", "m3"]))
+                self.assertIn("talking pitch", summary["left_out"]["m1"])
+                self.assertGreater(summary["pitch_share"]["m1"], 0.5)
+                self.assertLess(summary["pitch_share"]["m2"], N.PITCH_MAX_SHARE)
+                m2 = summary["meetings"]["m2"]
+                self.assertEqual((m2["judged_voiced_clips"], m2["voiced_clips"]), (judged, every))
+                taken.clear()
+                again = N.build(Path(tmp) / "run", resume=True)  # from the saved parts: nothing is fetched and nothing changes
+                self.assertEqual(taken, [])
+                self.assertEqual(again["meetings"], summary["meetings"])
 
 
 class EmptyReferenceTests(unittest.TestCase):
