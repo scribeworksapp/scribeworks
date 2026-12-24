@@ -305,7 +305,7 @@ class ChildProcessTests(Case):
         try:
             with open(f"/proc/{pid}/stat") as fh:
                 return fh.read().rsplit(")", 1)[1].split()[0] != "Z"
-        except FileNotFoundError:
+        except (FileNotFoundError, ProcessLookupError):  # the process can go between the open and the read
             return False
 
     def test_the_other_engine_needs_its_venv(self):
