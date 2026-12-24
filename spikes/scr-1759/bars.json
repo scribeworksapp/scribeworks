@@ -1,0 +1,489 @@
+{
+ "every": [
+  {
+   "name": "word-error-worse-new-en",
+   "limit": 1.0,
+   "unit": "points",
+   "direction": "at-most",
+   "sets": [
+    "new-en"
+   ],
+   "models": [],
+   "case": "recording scored; value is the pooled word error of the change minus the app's; the models are the change's own list in models_by_change",
+   "min_n": 7
+  },
+  {
+   "name": "word-error-worse-new-th",
+   "limit": 1.0,
+   "unit": "points",
+   "direction": "at-most",
+   "sets": [
+    "new-th"
+   ],
+   "models": [],
+   "case": "recording scored; value is the pooled word error of the change minus the app's; the models are the change's own list in models_by_change",
+   "min_n": 10
+  },
+  {
+   "name": "speaker-error-worse-new-en",
+   "limit": 1.0,
+   "unit": "points",
+   "direction": "at-most",
+   "sets": [
+    "new-en"
+   ],
+   "models": [],
+   "case": "recording scored; value is the pooled speaker error of the change minus the app's; the models are the change's own list in models_by_change",
+   "min_n": 7
+  },
+  {
+   "name": "speaker-error-worse-new-th",
+   "limit": 1.0,
+   "unit": "points",
+   "direction": "at-most",
+   "sets": [
+    "new-th"
+   ],
+   "models": [],
+   "case": "recording scored; value is the pooled speaker error of the change minus the app's; the models are the change's own list in models_by_change",
+   "min_n": 10
+  }
+ ],
+ "SCR-1751": [
+  {
+   "name": "th-speaker-error-down-10min",
+   "limit": 3.0,
+   "unit": "points",
+   "direction": "at-least",
+   "sets": [
+    "new-th"
+   ],
+   "models": [],
+   "case": "recording where the app finds too few people, 10 minute windows; value is the app's pooled speaker error minus the change's",
+   "min_n": 3
+  },
+  {
+   "name": "th-speaker-error-down-5min",
+   "limit": 0.0,
+   "unit": "points",
+   "direction": "above",
+   "sets": [
+    "new-th"
+   ],
+   "models": [],
+   "case": "recording where the app finds too few people, 5 minute windows; value is the app's pooled speaker error minus the change's",
+   "min_n": 3
+  },
+  {
+   "name": "people-count-never-more",
+   "limit": 0,
+   "unit": "recordings",
+   "direction": "at-most",
+   "sets": [
+    "new-en",
+    "new-th"
+   ],
+   "models": [],
+   "case": "recording run with a People count of 2 to 5; value is how many show more people than asked for",
+   "min_n": 17
+  },
+  {
+   "name": "people-count-speaker-error-worse",
+   "limit": 1.0,
+   "unit": "points",
+   "direction": "at-most",
+   "sets": [
+    "new-en",
+    "new-th"
+   ],
+   "models": [],
+   "case": "recording run with a People count of 2 to 5; value is the pooled speaker error minus the app's with the same count",
+   "min_n": 17
+  }
+ ],
+ "SCR-1752": [
+  {
+   "name": "empty-pieces-back",
+   "limit": 50.0,
+   "unit": "percent",
+   "direction": "at-least",
+   "sets": [
+    "new-en"
+   ],
+   "models": [
+    "parakeet"
+   ],
+   "case": "empty piece where the reference has speech; value is the share that comes back with text",
+   "min_n": 20
+  },
+  {
+   "name": "recovered-words-match",
+   "limit": 60.0,
+   "unit": "percent",
+   "direction": "at-least",
+   "sets": [
+    "new-en"
+   ],
+   "models": [
+    "parakeet"
+   ],
+   "case": "empty piece where the reference has speech; value is the share of the words that came back and match the reference",
+   "min_n": 20
+  },
+  {
+   "name": "quiet-clips-stored-line",
+   "limit": 2.0,
+   "unit": "percent",
+   "direction": "at-most",
+   "sets": [],
+   "models": [
+    "parakeet"
+   ],
+   "case": "quiet clip (K11) where the retry ran; value is the share that give a stored line",
+   "min_n": 100
+  }
+ ],
+ "SCR-1753": [
+  {
+   "name": "agreement-gain",
+   "limit": 0.5,
+   "unit": "points",
+   "direction": "at-least",
+   "sets": [
+    "new-en"
+   ],
+   "models": [
+    "parakeet"
+   ],
+   "case": "filled gap; value is the rise in agreement with the reference",
+   "min_n": 20
+  },
+  {
+   "name": "agreement-gain-interval-low",
+   "limit": 0.0,
+   "unit": "points",
+   "direction": "above",
+   "sets": [
+    "new-en"
+   ],
+   "models": [
+    "parakeet"
+   ],
+   "case": "filled gap; value is the low end of the 95% interval of the rise in agreement",
+   "min_n": 20
+  },
+  {
+   "name": "word-error-not-up",
+   "limit": 0.0,
+   "unit": "points",
+   "direction": "at-most",
+   "sets": [
+    "new-en"
+   ],
+   "models": [
+    "parakeet"
+   ],
+   "case": "filled gap; value is the pooled word error of the change minus the app's",
+   "min_n": 20
+  },
+  {
+   "name": "words-lost-per-recovered",
+   "limit": 0.1,
+   "unit": "ratio",
+   "direction": "at-most",
+   "sets": [
+    "new-en"
+   ],
+   "models": [
+    "parakeet"
+   ],
+   "case": "recovered word; value is words lost divided by words recovered",
+   "min_n": 20
+  }
+ ],
+ "SCR-1754": [
+  {
+   "name": "listed-terms-right-gain",
+   "limit": 10.0,
+   "unit": "points",
+   "direction": "at-least",
+   "sets": [],
+   "models": [],
+   "case": "spoken listed term; value is the share right with the right list minus the share right with no list",
+   "min_n": 100
+  },
+  {
+   "name": "invented-listed-terms-not-more",
+   "limit": 0,
+   "unit": "terms",
+   "direction": "at-most",
+   "sets": [],
+   "models": [],
+   "case": "spoken listed term; value is invented listed terms with the list minus invented with no list",
+   "min_n": 100
+  },
+  {
+   "name": "silent-clips-repeating-list",
+   "limit": 0,
+   "unit": "clips",
+   "direction": "at-most",
+   "sets": [],
+   "models": [],
+   "case": "silent clip; value is how many repeat the list",
+   "min_n": 60
+  }
+ ],
+ "SCR-1755": [
+  {
+   "name": "loops-refused",
+   "limit": 100.0,
+   "unit": "percent",
+   "direction": "at-least",
+   "sets": [],
+   "models": [],
+   "case": "looping line; value is the share refused",
+   "min_n": 60
+  },
+  {
+   "name": "lost-negation-refused-en",
+   "limit": 100.0,
+   "unit": "percent",
+   "direction": "at-least",
+   "sets": [],
+   "models": [],
+   "case": "English line that lost its only negation; value is the share refused",
+   "min_n": 100
+  },
+  {
+   "name": "lost-negation-refused-th",
+   "limit": 100.0,
+   "unit": "percent",
+   "direction": "at-least",
+   "sets": [],
+   "models": [],
+   "case": "Thai line that lost its only negation; value is the share refused",
+   "min_n": 60
+  },
+  {
+   "name": "good-lines-refused-en",
+   "limit": 0.5,
+   "unit": "percent",
+   "direction": "at-most",
+   "sets": [],
+   "models": [],
+   "case": "judged good Light line, English; value is the share refused. The 95% interval (verdict.rate_interval) goes in `interval` and is not judged; 600 lines with no mistake is the least that puts its upper end under 0.5%",
+   "min_n": 600
+  },
+  {
+   "name": "good-lines-refused-th",
+   "limit": 0.5,
+   "unit": "percent",
+   "direction": "at-most",
+   "sets": [],
+   "models": [],
+   "case": "judged good Light line, Thai; value is the share refused. The 95% interval (verdict.rate_interval) goes in `interval` and is not judged; 600 lines with no mistake is the least that puts its upper end under 0.5%",
+   "min_n": 600
+  }
+ ],
+ "SCR-1756": [
+  {
+   "name": "made-up-lines-removed",
+   "limit": 90.0,
+   "unit": "percent",
+   "direction": "at-least",
+   "sets": [
+    "new-en",
+    "new-th"
+   ],
+   "models": [],
+   "case": "made-up line the rule aims at (a short phrase 6 times or more in a row, and video endings), on the new sets and the quiet clips together; value is the share removed. Quiet polite lines are reported apart",
+   "min_n": 20
+  },
+  {
+   "name": "real-lines-removed",
+   "limit": 0,
+   "unit": "lines",
+   "direction": "at-most",
+   "sets": [
+    "new-en",
+    "new-th"
+   ],
+   "models": [],
+   "case": "removed line, each one labelled; value is how many are real. Leave value empty when a removed line is unclear: that is not-judged, not failed",
+   "min_n": 0
+  }
+ ],
+ "SCR-1757": [
+  {
+   "name": "same-speakers-ts-cs",
+   "limit": 0,
+   "unit": "recordings",
+   "direction": "at-most",
+   "sets": [],
+   "models": [],
+   "case": "recording outside the reserve with every saved window compared; value is how many differ between TypeScript and C#",
+   "min_n": 30
+  },
+  {
+   "name": "bad-rules-failing",
+   "limit": 100.0,
+   "unit": "percent",
+   "direction": "at-least",
+   "sets": [],
+   "models": [],
+   "case": "planted bad rule; value is the share the test fails",
+   "min_n": 1
+  },
+  {
+   "name": "runtime-seconds",
+   "limit": 60.0,
+   "unit": "seconds",
+   "direction": "at-most",
+   "sets": [],
+   "models": [],
+   "case": "run of the whole test once built",
+   "min_n": 1
+  }
+ ],
+ "together": [
+  {
+   "name": "reserve-word-error-worse-en",
+   "limit": 1.0,
+   "unit": "points",
+   "direction": "at-most",
+   "sets": [
+    "reserve-en"
+   ],
+   "models": [],
+   "case": "reserve recording; value is the combined run's pooled word error minus the app's",
+   "min_n": 6
+  },
+  {
+   "name": "reserve-word-error-worse-th",
+   "limit": 1.0,
+   "unit": "points",
+   "direction": "at-most",
+   "sets": [
+    "reserve-th"
+   ],
+   "models": [],
+   "case": "reserve recording; value is the combined run's pooled word error minus the app's",
+   "min_n": 10
+  },
+  {
+   "name": "reserve-speaker-error-worse-en",
+   "limit": 1.0,
+   "unit": "points",
+   "direction": "at-most",
+   "sets": [
+    "reserve-en"
+   ],
+   "models": [],
+   "case": "reserve recording; value is the combined run's pooled speaker error minus the app's",
+   "min_n": 6
+  },
+  {
+   "name": "reserve-speaker-error-worse-th",
+   "limit": 1.0,
+   "unit": "points",
+   "direction": "at-most",
+   "sets": [
+    "reserve-th"
+   ],
+   "models": [],
+   "case": "reserve recording; value is the combined run's pooled speaker error minus the app's",
+   "min_n": 10
+  },
+  {
+   "name": "fixes-share-of-alone",
+   "limit": 80.0,
+   "unit": "percent",
+   "direction": "at-least",
+   "sets": [
+    "reserve-en",
+    "reserve-th"
+   ],
+   "models": [],
+   "case": "case of the change's problem (K9); value is cases fixed together divided by cases fixed alone, on the same recordings. min_n is null: final() takes the change's own minimum from min_n_by_change",
+   "min_n": null,
+   "min_n_by_change": {
+    "SCR-1751": 3,
+    "SCR-1752": 20,
+    "SCR-1753": 20,
+    "SCR-1756": 20
+   }
+  }
+ ],
+ "models_all": {
+  "new-en": [
+   "parakeet",
+   "whisper-small"
+  ],
+  "new-th": [
+   "thai",
+   "whisper-small"
+  ]
+ },
+ "models_by_change": {
+  "SCR-1751": {
+   "new-en": [
+    "parakeet"
+   ],
+   "new-th": [
+    "thai"
+   ]
+  },
+  "SCR-1752": {
+   "new-en": [
+    "parakeet"
+   ]
+  },
+  "SCR-1753": {
+   "new-en": [
+    "parakeet"
+   ]
+  },
+  "SCR-1756": {
+   "new-en": [
+    "parakeet",
+    "whisper-small"
+   ],
+   "new-th": [
+    "thai",
+    "whisper-small"
+   ]
+  }
+ },
+ "no_arm": [
+  "SCR-1754",
+  "SCR-1755",
+  "SCR-1757"
+ ],
+ "from_rows": {
+  "SCR-1751": {
+   "th-speaker-error-down-10min": {
+    "key": "new-th:thai",
+    "metric": "speaker",
+    "part": "down",
+    "n": "too-few-people"
+   }
+  },
+  "SCR-1753": {
+   "word-error-not-up": {
+    "key": "new-en:parakeet",
+    "metric": "words",
+    "part": "diff"
+   },
+   "agreement-gain": {
+    "key": "new-en:parakeet",
+    "metric": "agree_ref",
+    "part": "diff"
+   },
+   "agreement-gain-interval-low": {
+    "key": "new-en:parakeet",
+    "metric": "agree_ref",
+    "part": "low"
+   }
+  }
+ }
+}
