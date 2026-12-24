@@ -5,17 +5,19 @@
     verdict.load(path)                                                                       # or load("SCR-1752")
     verdict.final("SCR-1752", together_bars)                                                 # adds the combined run
 
-rows: `rows_by_set` and `base_rows_by_set` are `{key: [Row, ...]}` with the same keys. A key is a set name (`new-en`) when the bars on that set list no model, else
-`<set>:<model>` with a model bars.json lists (`new-en:parakeet`, `new-en:whisper-small`); a listed model with no rows is named in not_tested and its general bars are not judged. Each key's rows must be exactly that set's
-recordings, once each (sets.ids), and the base rows exactly the same; anything else is refused. Every set that a bar of the change
-uses needs at least one key, and a key for a set no bar uses is refused. A Row has no model field: the key says which model it is.
+rows: `rows_by_set` and `base_rows_by_set` are `{key: [Row, ...]}` with the same keys. A key is `<set>:<model>`, a model on the change's own list in bars.json
+(models_by_change: SCR-1751 parakeet on new-en and thai on new-th, SCR-1752 and SCR-1753 parakeet, SCR-1756 every model), or the plain set where the list has none.
+The caller cannot change the list. A model off it is refused as a key and named in not_tested; a listed model with no rows is named in not_tested and its general bars
+are not judged. A set the change lists no model on has no general bars. Each key's rows must be exactly that set's recordings, once each (sets.ids), and the base rows
+exactly the same. Every set that a bar of the change uses needs at least one key, and a key for a set no bar uses is refused. A Row has no model field: the key says which model.
+A change in bars.json no_arm (SCR-1754, SCR-1755, SCR-1757) has no app arm and no general bars: arm is None, there are no rows, affects is None; any of them given is refused.
 
 bars: a list of measured bars {name, value, n, interval}. `limit`, `unit`, `min_n` and `status` come from bars.json. The bars of "every" (word and
 speaker error at most 1.0 point worse than the app) are worked out here from the rows and base rows with scoring.compare, worst model counting, with its
 interval; the caller must not pass them. A bar the caller leaves out is `not-judged` (n 0). n is a whole number; value and interval ends are finite numbers
 (negative only for points); the value lies inside its interval. `interval` is [low, high] and is required with a value in percent, points and ratio; counts
-may leave it None. It holds no text. A gain bar and the bar for the low end of its interval (agreement-gain, agreement-gain-interval-low) must agree, or both
-are refused. `value` None means not judged: real-lines-removed has min_n 0 because every removed line must be labelled, so the caller leaves the value
+may leave it None. It holds no text. The bars in bars.json from_rows (SCR-1753: word-error-not-up, agreement-gain, agreement-gain-interval-low from new-en:parakeet; SCR-1751:
+th-speaker-error-down-10min from new-th:thai) are worked out here with scoring.compare; the caller gives only {name, n}, and a value or interval is refused. `value` None means not judged: real-lines-removed has min_n 0 because every removed line must be labelled, so the caller leaves the value
 empty when one removed line is unclear.
 status: `passed`, `failed`, or `not-judged` (n below min_n, or no value). Verdict: any failed gives `dont-build`, else any
 not-judged gives `needs-more`, else `build`.
@@ -62,9 +64,14 @@ def bars_spec() -> dict:
 def split_spec(change: str) -> tuple[list[dict], list[dict]]:
     """(the bars every change has, the change's own bars)."""
     spec = bars_spec()
-    if change not in spec or change == "every":
-        raise Refused(f"no bars for {change!r}; bars.json has {[k for k in spec if k != 'every']}")
-    return (spec["every"] if change.startswith("SCR-") else []), spec[change]
+    if change not in spec or not isinstance(spec[change], list) or change in ("every", "together"):
+        raise Refused(f"no bars for {change!r}; bars.json has {[k for k in spec if k.startswith('SCR-')]}")
+    return ([] if change in spec["no_arm"] else spec["every"]), spec[change]
+
+
+def models_of(change: str) -> dict[str, list[str]]:
+    """The models a change is judged on, per set (bars.json models_by_change): the ones it can affect. The caller cannot change the list."""
+    return bars_spec()["models_by_change"].get(change, {})
 
 
 def spec_for(change: str) -> list[dict]:
@@ -307,17 +314,21 @@ def _save(path: Path, value: dict) -> Path:
 GENERAL_METRIC = {"word-error": "words", "speaker-error": "speaker"}
 
 
-def general_bars(every: list[dict], rows_by_set: dict, base_rows_by_set: dict, not_tested: list[str]) -> list[dict]:
+def general_bars(every: list[dict], rows_by_set: dict, base_rows_by_set: dict, not_tested: list[str], listed: dict[str, list[str]]) -> list[dict]:
     """The bars every change has, worked out here from the rows and base rows with scoring.compare, in points.
-    Each bar takes the worst model: the one with the biggest rise, with its interval. A model the bar lists and has no rows is not judged, and named in not_tested."""
+    `listed` is the change's own model list per set. Each bar takes the worst listed model: the one with the biggest rise, with its interval.
+    A listed model with no rows is not judged, and named in not_tested. A model of the set that is not listed is named in not_tested too."""
     out = []
     for spec in every:
         metric = next(m for p, m in GENERAL_METRIC.items() if spec["name"].startswith(p))
         set_name = spec["sets"][0]
-        keys = [k for k in rows_by_set if set_of(k) == set_name and (not spec["models"] or model_of(k) in spec["models"])]
-        missing = [f"{set_name}:{m}" for m in spec["models"] if f"{set_name}:{m}" not in rows_by_set]
+        wanted = listed.get(set_name, [])
+        keys = [k for k in rows_by_set if set_of(k) == set_name and model_of(k) in wanted]
+        missing = [f"{set_name}:{m}" for m in wanted if f"{set_name}:{m}" not in rows_by_set]
         if missing:
             not_tested.append(f"{spec['name']}: no rows for {', '.join(missing)}")
+        if left_off := [f"{set_name}:{m}" for m in bars_spec()["models_all"].get(set_name, []) if m not in wanted]:
+            not_tested.append(f"{spec['name']}: not judged on {', '.join(left_off)} (not on this change's model list)")
         if missing or not keys:
             out.append({"name": spec["name"], "value": None, "n": 0, "interval": None})
             continue
@@ -326,15 +337,55 @@ def general_bars(every: list[dict], rows_by_set: dict, base_rows_by_set: dict, n
     return out
 
 
-def write(change: str, arm: str, rows_by_set: dict, bars: list[dict], not_tested: list[str], notes: list[str], *,
+def rows_bars(change: str, given: list[dict], rows_by_set: dict, base_rows_by_set: dict, not_tested: list[str]) -> list[dict]:
+    """The own bars that bars.json lists under from_rows, worked out here from the rows with scoring.compare. The caller gives only {name, n}:
+    a value or an interval is refused. `down` is the base minus the change (a fall in points is good), `diff` and `low` read the comparison as it is."""
+    out = []
+    for name, how in bars_spec()["from_rows"].get(change, {}).items():
+        mines = [b for b in given if b.get("name") == name]
+        if len(mines) > 1:
+            raise Refused(f"bars given twice: {[name]}")
+        mine = mines[0] if mines else {}
+        if extra := sorted(set(mine) - {"name", "n"}):
+            raise Refused(f"{name}: it is worked out from the {how['key']} rows; give only n, not {extra}")
+        n = mine.get("n", 0)
+        if how["key"] not in rows_by_set:
+            not_tested.append(f"{name}: no rows for {how['key']}")
+            out.append({"name": name, "value": None, "n": n, "interval": None})
+            continue
+        c = scoring.compare(base_rows_by_set[how["key"]], rows_by_set[how["key"]], how["metric"])
+        if how["part"] == "down":
+            value, interval = -c["diff"], [-c["high"], -c["low"]]
+        else:
+            value = c["low"] if how["part"] == "low" else c["diff"]
+            interval = [c["low"], c["high"]]
+        out.append({"name": name, "value": value, "n": n, "interval": interval})
+    return out
+
+
+def write(change: str, arm: str | None, rows_by_set: dict, bars: list[dict], not_tested: list[str], notes: list[str], *,
           frozen_commit: str, base_rows_by_set: dict, code_commit: str | None = None, affects: list[str] | None = None) -> Path:
-    """Saves <run>/verdicts/<change>.json and returns its path. See the top of this file for rows, bars and affects."""
+    """Saves <run>/verdicts/<change>.json and returns its path. See the top of this file for rows, bars and affects.
+    A change in bars.json no_arm (SCR-1754, SCR-1755, SCR-1757) has no app arm and no general bars: arm is None, rows and base rows are empty, and a given arm, rows or affects is refused."""
     every, own = split_spec(change)
+    no_arm = change in bars_spec()["no_arm"]
+    if no_arm and (arm is not None or rows_by_set or base_rows_by_set or affects is not None):
+        raise Refused(f"{change} has no app arm and no general bars: give arm=None, no rows and no affects")
+    if not no_arm and not isinstance(arm, str):
+        raise Refused(f"{change} needs an arm (a name in the arms folder), got {arm!r}")
     own_sets = {x for s in own for x in s["sets"] if x in sets.SETS}
     not_tested = list(not_tested)
     general_names = {s["name"] for s in every}
     if given := sorted(general_names & {b.get("name") for b in bars}):
         raise Refused(f"{given}: the bars every change has are worked out from the rows, do not pass them")
+    listed = models_of(change)
+    kept = []
+    for spec in every:  # a set the change lists no model on is one it cannot affect
+        if spec["sets"] and not listed.get(spec["sets"][0]):
+            not_tested.append(f"{spec['name']}: the change lists no model on {spec['sets'][0]}")
+        else:
+            kept.append(spec)
+    every = kept
     if affects is not None:
         if not affects or any(a not in sets.SETS for a in affects):
             raise Refused(f"affects must be a non-empty list of set names, got {affects!r}; sets are {list(sets.SETS)}")
@@ -347,23 +398,28 @@ def write(change: str, arm: str, rows_by_set: dict, bars: list[dict], not_tested
         every = kept
     specs = every + own
     in_use = {x for s in specs for x in s["sets"] if x in sets.SETS}
-    models = {x: {m for s in specs if x in s["sets"] for m in s["models"]} for x in in_use}
+    models = {x: set(listed.get(x, [])) | {m for s in own if x in s["sets"] for m in s["models"]} for x in in_use}
     for key, rows in rows_by_set.items():
         for row in rows:
             check_row(row, f"{key}/{row.get('meeting', '?')}")
     check_notes(notes, "note")
     check_notes(not_tested, "not_tested")
     check_rows(rows_by_set, base_rows_by_set, in_use, models)
-    arm_file = ARMS / f"{arm}.json"
-    if arm == "app" or not arm_file.is_file():
-        raise Refused(f"arm {arm!r}: a change is compared with the app, never run as it; no arm file {arm_file.name} that is not the app's")
-    arm_json = json.loads(arm_file.read_text())
-    if arm_json.get("change") != change:
-        raise Refused(f"arm {arm!r} belongs to the change {arm_json.get('change')!r}, not {change!r}")
+    arm_json = {}
+    if no_arm:
+        not_tested.append("app arm and the bars every change has: this change runs no app arm")
+    else:
+        arm_file = ARMS / f"{arm}.json"
+        if arm == "app" or not arm_file.is_file():
+            raise Refused(f"arm {arm!r}: a change is compared with the app, never run as it; no arm file {arm_file.name} that is not the app's")
+        arm_json = json.loads(arm_file.read_text())
+        if arm_json.get("change") != change:
+            raise Refused(f"arm {arm!r} belongs to the change {arm_json.get('change')!r}, not {change!r}")
     frozen, code = check_commits(frozen_commit, code_commit or "HEAD")
-    computed = general_bars(every, rows_by_set, base_rows_by_set, not_tested)
+    computed = general_bars(every, rows_by_set, base_rows_by_set, not_tested, listed)
+    from_rows = rows_bars(change, bars, rows_by_set, base_rows_by_set, not_tested)
     check_notes(not_tested, "not_tested")
-    judged = judge_all(specs, bars + computed, change)
+    judged = judge_all(specs, [b for b in bars if b.get("name") not in {r["name"] for r in from_rows}] + computed + from_rows, change)
     value = {"change": change, "arm": arm, "options": {k: arm_json.get(k) for k in ("join", "piece", "lines")}, "code_commit": code,
              "frozen_commit": frozen, "sets": rows_by_set, "bars": judged, "worse": worse_than_base(rows_by_set, base_rows_by_set),
              "verdict": worked_out(judged), "not_tested": not_tested, "notes": list(notes)}
@@ -378,7 +434,8 @@ def load(path_or_change) -> dict:
 def final(change: str, together: list[dict]) -> dict:
     """Adds the combined run. A build stays a build only if every combined bar passed; the verdict before is kept as `alone`.
     The minimum of fixes-share-of-alone is looked up here, by change, in bars.json; the caller cannot give one.
-    This function trusts the bars it is given. TODO: the combined-run task (SCR-1788) fills them from saved rows (scoring.compare and problems/), so a figure is backed by recordings."""
+    This function trusts the bars it is given; the combined-run task fills them from saved rows.
+    TODO: work the figures out from saved rows (scoring.compare and problems/), so each is backed by recordings."""
     path = _file(change)
     v = json.loads(path.read_text())
     alone = v.get("alone", v["verdict"])

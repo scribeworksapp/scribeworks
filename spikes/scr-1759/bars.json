@@ -8,11 +8,8 @@
    "sets": [
     "new-en"
    ],
-   "models": [
-    "parakeet",
-    "whisper-small"
-   ],
-   "case": "recording scored; value is the pooled word error of the change minus the app's",
+   "models": [],
+   "case": "recording scored; value is the pooled word error of the change minus the app's; the models are the change's own list in models_by_change",
    "min_n": 7
   },
   {
@@ -23,11 +20,8 @@
    "sets": [
     "new-th"
    ],
-   "models": [
-    "thai",
-    "whisper-small"
-   ],
-   "case": "recording scored; value is the pooled word error of the change minus the app's",
+   "models": [],
+   "case": "recording scored; value is the pooled word error of the change minus the app's; the models are the change's own list in models_by_change",
    "min_n": 10
   },
   {
@@ -39,7 +33,7 @@
     "new-en"
    ],
    "models": [],
-   "case": "recording scored; value is the pooled speaker error of the change minus the app's",
+   "case": "recording scored; value is the pooled speaker error of the change minus the app's; the models are the change's own list in models_by_change",
    "min_n": 7
   },
   {
@@ -51,7 +45,7 @@
     "new-th"
    ],
    "models": [],
-   "case": "recording scored; value is the pooled speaker error of the change minus the app's",
+   "case": "recording scored; value is the pooled speaker error of the change minus the app's; the models are the change's own list in models_by_change",
    "min_n": 10
   }
  ],
@@ -419,5 +413,76 @@
     "SCR-1756": 20
    }
   }
- ]
+ ],
+ "models_all": {
+  "new-en": [
+   "parakeet",
+   "whisper-small"
+  ],
+  "new-th": [
+   "thai",
+   "whisper-small"
+  ]
+ },
+ "models_by_change": {
+  "SCR-1751": {
+   "new-en": [
+    "parakeet"
+   ],
+   "new-th": [
+    "thai"
+   ]
+  },
+  "SCR-1752": {
+   "new-en": [
+    "parakeet"
+   ]
+  },
+  "SCR-1753": {
+   "new-en": [
+    "parakeet"
+   ]
+  },
+  "SCR-1756": {
+   "new-en": [
+    "parakeet",
+    "whisper-small"
+   ],
+   "new-th": [
+    "thai",
+    "whisper-small"
+   ]
+  }
+ },
+ "no_arm": [
+  "SCR-1754",
+  "SCR-1755",
+  "SCR-1757"
+ ],
+ "from_rows": {
+  "SCR-1751": {
+   "th-speaker-error-down-10min": {
+    "key": "new-th:thai",
+    "metric": "speaker",
+    "part": "down"
+   }
+  },
+  "SCR-1753": {
+   "word-error-not-up": {
+    "key": "new-en:parakeet",
+    "metric": "words",
+    "part": "diff"
+   },
+   "agreement-gain": {
+    "key": "new-en:parakeet",
+    "metric": "agree_ref",
+    "part": "diff"
+   },
+   "agreement-gain-interval-low": {
+    "key": "new-en:parakeet",
+    "metric": "agree_ref",
+    "part": "low"
+   }
+  }
+ }
 }
