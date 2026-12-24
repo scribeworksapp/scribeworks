@@ -258,8 +258,13 @@ def measured(change, break_one=None, small_one=None):
     out = []
     for s in verdict.split_spec(change)[1]:
         n = s["min_n"] if s["min_n"] is not None else 20
+        if s["name"] == "th-speaker-error-down-10min":  # its n is counted from the rows
+            out.append({"name": s["name"]})
+            continue
         if s["name"] in FROM_ROWS:
-            out.append({"name": s["name"], "n": n - 1 if s["name"] == small_one else n})
+            trio = {"word-error-not-up", "agreement-gain", "agreement-gain-interval-low"}  # these three count the same cases
+            few = small_one == s["name"] or (small_one in trio and s["name"] in trio)
+            out.append({"name": s["name"], "n": n - 1 if few else n})
             continue
         value = {"at-most": s["limit"], "at-least": s["limit"], "above": s["limit"] + 1}[s["direction"]]
         if s["name"] == break_one:
@@ -335,12 +340,12 @@ class Verdicts(Temp):
         v = verdict.load(self.write([b for b in good if b["name"] != "words-lost-per-recovered"]))
         self.assertEqual((self.status(v)["words-lost-per-recovered"], v["verdict"]), ("not-judged", "needs-more"))
         # a failed bar gives dont-build, and wins over a not-judged one
-        v = verdict.load(self.write(named(named(good, "words-lost-per-recovered", value=0.5, interval=[0.4, 0.6]), "agreement-gain", n=19)))
+        v = verdict.load(self.write(named(named(measured("SCR-1753", small_one="agreement-gain"), "words-lost-per-recovered", value=0.5, interval=[0.4, 0.6]), "x", n=0)))
         self.assertEqual((self.status(v)["words-lost-per-recovered"], self.status(v)["agreement-gain"], v["verdict"]), ("failed", "not-judged", "dont-build"))
         # a bar below min_n is never failed, even when the rows would fail it
         worse = models_for("new-en", ["parakeet"], worse=all_in("new-en", 0.30))
         v = verdict.load(self.write(measured("SCR-1753", small_one="agreement-gain"), rows=worse))
-        self.assertEqual((self.status(v)["agreement-gain"], self.status(v)["word-error-not-up"]), ("not-judged", "failed"))
+        self.assertEqual((self.status(v)["agreement-gain"], self.status(v)["word-error-not-up"], self.status(v)["word-error-worse-new-en"]), ("not-judged", "not-judged", "failed"))
         # at the limit passes; `above` needs more than the limit
         spec = {s["name"]: s for s in verdict.spec_for("SCR-1753")}
         self.assertEqual(verdict.judge(spec["agreement-gain"], {"value": 0.5, "n": 20, "interval": [0.2, 1.0]})["status"], "passed")
@@ -387,7 +392,7 @@ class Verdicts(Temp):
         # SCR-1751 says new-en only: its Thai own bars still count.
         rows, base = self.rows_1751()
         v = verdict.load(self.write([b for b in measured("SCR-1751") if not b["name"].startswith("th-")], "SCR-1751", rows=rows, base_rows_by_set=base, affects=["new-en"]))
-        self.assertEqual((v["verdict"], self.status(v)["th-speaker-error-down-10min"]), ("needs-more", "not-judged"))
+        self.assertEqual((v["verdict"], self.status(v)["th-speaker-error-down-5min"]), ("needs-more", "not-judged"))
         # a misspelt set, a set that is no set, and nothing at all are refused
         for bad in (["new-eng"], [], ["new-en", "ES2011"], ["quiet"]):
             with self.subTest(bad), self.assertRaises(verdict.Refused):
@@ -509,16 +514,44 @@ class Verdicts(Temp):
         v = verdict.load(self.write(bars, "SCR-1751", rows=flat, base_rows_by_set=base))
         self.assertEqual((self.status(v)["th-speaker-error-down-10min"], v["verdict"]), ("failed", "dont-build"))
 
+    def test_the_10_minute_n_is_the_recordings_with_too_few_people(self):
+        bars = measured("SCR-1751")
+        ids = sets.ids("new-th")
+
+        def rows_with(k):  # the app finds one person in k recordings; the change does not
+            return {"new-en:parakeet": rows_for("new-en"), "new-th:thai": rows_for("new-th")}, {"new-en:parakeet": rows_for("new-en"), "new-th:thai": rows_for("new-th", one_speaker=ids[:k])}
+        for k, status, verdict_ in ((2, "not-judged", "needs-more"), (3, "passed", "build")):
+            rows, base = rows_with(k)
+            v = verdict.load(self.write(bars, "SCR-1751", rows=rows, base_rows_by_set=base))
+            got = {b["name"]: b for b in v["bars"]}["th-speaker-error-down-10min"]
+            with self.subTest(k):
+                self.assertEqual((got["n"], got["status"], v["verdict"]), (k, status, verdict_))
+        # the caller cannot give n for it, nor a value
+        rows, base = rows_with(3)
+        for extra in ({"n": 10}, {"n": 0}, {"n": 3, "value": 5.0}):
+            with self.subTest(extra), self.assertRaises(verdict.Refused):
+                self.write(named(bars, "th-speaker-error-down-10min", **extra), "SCR-1751", rows=rows, base_rows_by_set=base)
+
+    def test_scr1753_computed_bars_share_one_n(self):
+        good = measured("SCR-1753")
+        names = ("word-error-not-up", "agreement-gain", "agreement-gain-interval-low")
+        got = {b["name"]: b["n"] for b in verdict.load(self.write(good))["bars"]}
+        self.assertEqual({got[n] for n in names}, {20})
+        with self.assertRaises(verdict.Refused):
+            self.write(named(good, "agreement-gain", n=25))
+        with self.assertRaises(verdict.Refused):
+            self.write(named(good, "word-error-not-up", n=19))
+
     def scenario(self, change):
         """What a task's script gives write(): rows, base rows, the bar to break, and the bar that can have too few cases."""
         both, base_both = {**self.en, **self.th}, {**self.en, **self.th}
         if change == "SCR-1751":
             rows, base = self.rows_1751()
-            return dict(rows=rows, base_rows_by_set=base), "th-speaker-error-down-5min", "th-speaker-error-down-10min"
+            return dict(rows=rows, base_rows_by_set=base), "th-speaker-error-down-5min", "people-count-never-more"
         if change == "SCR-1752":
             return dict(), "empty-pieces-back", "recovered-words-match"
         if change == "SCR-1753":
-            return dict(), "words-lost-per-recovered", "agreement-gain"
+            return dict(), "words-lost-per-recovered", "words-lost-per-recovered"
         if change == "SCR-1756":
             return dict(rows=both, base_rows_by_set=base_both), "real-lines-removed", "made-up-lines-removed"
         return dict(), {"SCR-1754": "silent-clips-repeating-list", "SCR-1755": "loops-refused", "SCR-1757": "bad-rules-failing"}[change], \

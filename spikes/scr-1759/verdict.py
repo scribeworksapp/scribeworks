@@ -341,14 +341,23 @@ def rows_bars(change: str, given: list[dict], rows_by_set: dict, base_rows_by_se
     """The own bars that bars.json lists under from_rows, worked out here from the rows with scoring.compare. The caller gives only {name, n}:
     a value or an interval is refused. `down` is the base minus the change (a fall in points is good), `diff` and `low` read the comparison as it is."""
     out = []
-    for name, how in bars_spec()["from_rows"].get(change, {}).items():
+    table = bars_spec()["from_rows"].get(change, {})
+    shared = {b["n"] for b in given if b.get("name") in table and "n" in b and table[b["name"]].get("n") is None}
+    if len(shared) > 1:
+        raise Refused(f"the bars worked out from the rows of {change} count the same cases; n differs: {sorted(map(str, shared))}")
+    for name, how in table.items():
         mines = [b for b in given if b.get("name") == name]
         if len(mines) > 1:
             raise Refused(f"bars given twice: {[name]}")
         mine = mines[0] if mines else {}
-        if extra := sorted(set(mine) - {"name", "n"}):
-            raise Refused(f"{name}: it is worked out from the {how['key']} rows; give only n, not {extra}")
-        n = mine.get("n", 0)
+        if how.get("n") == "too-few-people":  # n is the recordings where the app finds fewer people than there are
+            if extra := sorted(set(mine) - {"name"}):
+                raise Refused(f"{name}: value, interval and n are worked out from the {how['key']} rows; give only the name, not {extra}")
+            n = sum(1 for r in base_rows_by_set.get(how["key"], []) if r["speaker"]["people_found"] < r["speaker"]["people_real"])
+        else:
+            if extra := sorted(set(mine) - {"name", "n"}):
+                raise Refused(f"{name}: it is worked out from the {how['key']} rows; give only n, not {extra}")
+            n = mine.get("n", 0)
         if how["key"] not in rows_by_set:
             not_tested.append(f"{name}: no rows for {how['key']}")
             out.append({"name": name, "value": None, "n": n, "interval": None})

@@ -464,7 +464,8 @@
    "th-speaker-error-down-10min": {
     "key": "new-th:thai",
     "metric": "speaker",
-    "part": "down"
+    "part": "down",
+    "n": "too-few-people"
    }
   },
   "SCR-1753": {
