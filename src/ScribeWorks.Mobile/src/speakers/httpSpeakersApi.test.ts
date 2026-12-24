@@ -212,3 +212,63 @@ describe('httpSpeakersApi', () => {
     });
   });
 });
+
+describe('speakers values this build does not know', () => {
+  it('every closed value is read as unknown', async () => {
+    const page = golden('speakers/recording-page-speakers-matched.json') as {
+      speakers: { state: string; source: string | null; rows: { match: string | null }[] };
+    };
+    page.speakers.state = 'a_new_state';
+    page.speakers.source = 'a_new_source';
+    page.speakers.rows[1].match = 'a_new_match';
+    const { api } = apiWith(() => ({ status: 200, body: page }));
+    const read = await api.get('rec-1');
+    expect(read.speakers.state).toBe('unknown');
+    expect(read.speakers.source).toBe('unknown');
+    expect(read.speakers.rows[1].match).toBe('unknown');
+  });
+});
+
+describe('speakers with a colleague match', () => {
+  const read = async (
+    file: string,
+    edit: (page: { speakers: Record<string, unknown> }) => void = () => {},
+  ) => {
+    const page = golden(file) as { speakers: Record<string, unknown> };
+    edit(page);
+    const { api } = apiWith(() => ({ status: 200, body: page }));
+    return (await api.get('rec-1')).speakers;
+  };
+
+  it('reads the tip, the note and who the Not button is for', async () => {
+    const owner = await read('speakers/recording-page-speakers-shared-owner.json');
+    expect(owner.matchNote).toContain('colleagues who signed');
+    expect(owner.rows.map((row) => row.unmatch)).toEqual([null, 'own', null, 'them']);
+    expect(owner.rows[3].unmatchLabel).toBe('Not Lena Fischer');
+    expect(owner.rows[3].matchTip).toBe("Recognised from Lena's voice profile");
+    const named = await read('speakers/recording-page-speakers-shared-named.json');
+    expect(named.rows[3].unmatch).toBe('me');
+  });
+
+  it('a value this build does not know is unknown', async () => {
+    const view = await read('speakers/recording-page-speakers-shared-owner.json', (page) => {
+      (page.speakers.rows as { unmatch: string }[])[3].unmatch = 'a_new_unmatch';
+    });
+    expect(view.rows[3].unmatch).toBe('unknown');
+  });
+
+  it('a server without shared matching sends none of it and the view has nulls', async () => {
+    const view = await read('speakers/recording-page-speakers-matched.json', (page) => {
+      delete page.speakers.matchNote;
+      for (const row of page.speakers.rows as Record<string, unknown>[]) {
+        delete row.matchTip;
+        delete row.unmatch;
+        delete row.unmatchLabel;
+      }
+    });
+    expect(view.matchNote).toBeNull();
+    for (const row of view.rows) {
+      expect([row.matchTip, row.unmatch, row.unmatchLabel]).toEqual([null, null, null]);
+    }
+  });
+});

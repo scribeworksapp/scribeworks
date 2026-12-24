@@ -12,7 +12,7 @@ public static class ProviderViews
     // A model whose window is under this is split into parts for a long recording (W7).
     public const int SMALL_CONTEXT_TOKENS = 16_384;
 
-    public static ProviderView From(ProviderRecord provider, IReadOnlyList<LlmModel> models)
+    public static ProviderView From(ProviderRecord provider, IReadOnlyList<LlmModel> models, int speechModels)
     {
         var live = models.Where(m => m.GoneAt == null).OrderBy(m => m.ModelId, StringComparer.Ordinal).ToList();
         var (status, statusLabel) = Status(provider.Status);
@@ -32,8 +32,17 @@ public static class ProviderViews
             provider.ServerLabel,
             provider.KeyLast4,
             provider.LockedByEnvironment,
-            [.. live.Select(ModelView)]);
+            [.. live.Select(ModelView)],
+            SpeechLabel(speechModels));
     }
+
+    // "2 speech models", "1 speech model" or "None": the cloud speech models of the provider the admin offers.
+    public static string SpeechLabel(int offered) => offered switch
+    {
+        <= 0 => "None",
+        1 => "1 speech model",
+        _ => offered.ToString(CultureInfo.InvariantCulture) + " speech models",
+    };
 
     public static string KindText(ProviderKind kind) => kind switch
     {

@@ -16,5 +16,7 @@ public static class VoiceErrors
     public const string POLICY_URL_REQUIRED = "policy_url_required";
     public const string CHECKLIST_REQUIRED = "checklist_required";
     public const string CONFIRM_REQUIRED = "confirm_required";
+    public const string SHARED_OFF = "shared_matching_off";
+    public const string PLACES_REQUIRED = "places_required";
     public const string INVALID_REQUEST = "invalid_request";
 }

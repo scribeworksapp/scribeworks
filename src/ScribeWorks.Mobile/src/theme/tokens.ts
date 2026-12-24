@@ -93,14 +93,21 @@ export const darkColors: ThemeColors = {
   ],
 };
 
-// Noto Sans, loaded at startup by app/_layout.tsx (@expo-google-fonts/noto-sans). A family name is one weight, so a
-// style sets `fontFamily: fonts.bold` and never `fontWeight`.
-export const fonts = {
-  regular: 'NotoSans_400Regular',
-  medium: 'NotoSans_500Medium',
-  semibold: 'NotoSans_600SemiBold',
-  bold: 'NotoSans_700Bold',
-} as const;
+// iOS exposes the bundled fonts by PostScript name, not by asset filename.
+export const fonts =
+  Platform.OS === 'ios'
+    ? {
+        regular: 'NotoSans-Regular',
+        medium: 'NotoSans-Medium',
+        semibold: 'NotoSans-SemiBold',
+        bold: 'NotoSans-Bold',
+      }
+    : {
+        regular: 'NotoSans_400Regular',
+        medium: 'NotoSans_500Medium',
+        semibold: 'NotoSans_600SemiBold',
+        bold: 'NotoSans_700Bold',
+      };
 
 // Menlo on iOS, the system monospace elsewhere.
 export const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
@@ -115,6 +122,8 @@ export const type = {
   small: { fontSize: 13, lineHeight: 18, fontFamily: fonts.regular },
   body: { fontSize: 15, lineHeight: 20, fontFamily: fonts.regular },
   transcript: { fontSize: 16, lineHeight: 22, fontFamily: fonts.regular },
+  // A passage read aloud with the phone at arm's length (P14b).
+  reading: { fontSize: 18, lineHeight: 28, fontFamily: fonts.regular },
   title: { fontSize: 18, lineHeight: 24, fontFamily: fonts.bold },
   screen: { fontSize: 22, lineHeight: 28, fontFamily: fonts.bold },
   display: { fontSize: 44, lineHeight: 52, fontFamily: mono },

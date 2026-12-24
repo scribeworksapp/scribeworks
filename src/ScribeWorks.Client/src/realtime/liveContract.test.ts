@@ -11,6 +11,7 @@ const samples = {
   devicesChanged: { type: 'devicesChanged' },
   accountChanged: { type: 'accountChanged' },
   peopleChanged: { type: 'peopleChanged' },
+  transcriptionChanged: { type: 'transcriptionChanged' },
 } satisfies { [T in LiveEvent['type']]: Extract<LiveEvent, { type: T }> };
 
 // Read at run time: a static JSON import makes the client build (tsc) need src/contracts, which the Docker frontend

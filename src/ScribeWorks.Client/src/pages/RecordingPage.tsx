@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronIcon, PersonIcon, SearchIcon } from '../components/icons';
 import { ApiError } from '../api/client';
@@ -7,6 +7,8 @@ import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
 import type { SummaryCard as SummaryCardView } from '../api/summaryTypes';
 import { useLiveEvent, useReReadOnLive } from '../realtime/hooks';
 import { useMe } from '../SignInGate';
+import { CorrectedToast } from './recording/correct/CorrectedToast';
+import { CorrectingProvider } from './recording/correct/CorrectingContext';
 import { currentSegment } from './recording/currentSegment';
 import { NoAccess, AccessLost } from './recording/NoAccess';
 import { ViewerBanner } from './recording/ViewerBanner';
@@ -20,6 +22,7 @@ import { CleanupPill } from './recording/cleanup/CleanupPill';
 import { CleanupTranscript } from './recording/cleanup/CleanupTranscript';
 import { findInViews } from './recording/cleanup/findInViews';
 import { ModeMenu } from './recording/cleanup/ModeMenu';
+import { CorrectWaitNote } from './recording/correct/CorrectWaitNote';
 import { SelectionToolbar } from './recording/cleanup/SelectionToolbar';
 import { useCleanupView } from './recording/cleanup/useCleanupView';
 import { ViewSwitch } from './recording/cleanup/ViewSwitch';
@@ -29,6 +32,7 @@ import { Player } from './recording/Player';
 import { LockScreenTag } from '../components/LockScreenTag';
 import { RecordingSourceIcon } from './recordings/RecordingSourceIcon';
 import { RecordingTitle } from './recording/RecordingTitle';
+import { RecordingTags } from './recording/tags/RecordingTags';
 import { SummaryCard } from './recording/summary/SummaryCard';
 import { useSummaryPoll } from './recording/summary/useSummaryPoll';
 import { LineSelectionProvider } from './recording/speakers/LineSelectionProvider';
@@ -37,6 +41,8 @@ import { SpeakerShell } from './recording/speakers/SpeakerShell';
 import { SpeakersCard } from './recording/speakers/SpeakersCard';
 import { SpeakerTimeline } from './recording/speakers/SpeakerTimeline';
 import { LanguagesMenu } from './recording/languages/LanguagesMenu';
+import { ServerTranscriptionStatus } from './recording/ServerTranscriptionStatus';
+import { ServerWhereLabel } from './recording/ServerWhereLabel';
 import { TranscriptView } from './recording/TranscriptView';
 import { WebhooksBox } from './recording/WebhooksBox';
 
@@ -107,6 +113,12 @@ export function RecordingPage() {
     return () => clearInterval(timer);
   }, [findingSpeakers]);
 
+  // Stable, so the correcting context (which hands it out as replacePage) isn't rebuilt on every render.
+  const onChanged = useCallback((recording: RecordingView) => {
+    sequence.current += 1;
+    setLoad({ state: 'ready', recording, lost: false });
+  }, []);
+
   if (load.state === 'loading') return <p className="text-meta text-ink-muted">Loading…</p>;
   if (load.state === 'missing') return <NoAccess />;
   if (load.state === 'failed') {
@@ -124,10 +136,7 @@ export function RecordingPage() {
       onLost={() =>
         setLoad((shown) => (shown.state === 'ready' ? { ...shown, lost: true } : shown))
       }
-      onChanged={(recording) => {
-        sequence.current += 1;
-        setLoad({ state: 'ready', recording, lost: false });
-      }}
+      onChanged={onChanged}
     />
   );
 }
@@ -284,296 +293,334 @@ function RecordingBody({
     }
   }
 
+  // While the server has not produced the lines, its status stands where the transcript would be (W10 to W12).
+  const serverStatusShown = ['waiting_audio', 'queued', 'running', 'failed'].includes(
+    recording.transcription.state,
+  );
+
+  // The hint says so only where selecting a word offers Correct (S5 goes back to today's words).
+  const correctHint =
+    recording.canCorrect && recording.correctWaitLabel === null && view !== 'changes'
+      ? ' · select a word to correct it'
+      : '';
+
   return (
-    <SpeakerShell recording={recording} audioRef={audio} onSeek={seek} onChanged={onChanged}>
-      <div className="grid gap-4">
-        <nav className="flex items-center gap-1 text-sm text-ink-muted">
-          <Link to={viewer ? '/?owner=others' : '/'} className="font-bold text-signal-text">
-            {viewer ? 'Shared with me' : 'Recordings'}
-          </Link>
-          <ChevronIcon size={14} />
-          <span>{recording.title}</span>
-        </nav>
-        {viewer && (
-          <ViewerBanner ownerName={recording.ownerName} sharedLabel={recording.sharedLabel} />
-        )}
-        <div className="flex items-start justify-between gap-4">
-          <RecordingTitle
-            title={recording.title}
-            summary={summary}
-            viewer={viewer}
-            onSave={async (title) => onChanged(await recordingApi.rename(recording.id, title))}
-            onCard={setSummary}
-            stripSlot={stripSlot}
-          />
-          <div className="flex items-center gap-2">
-            {!viewer && <ShareButton recordingId={recording.id} title={recording.title} />}
-            <DownloadMenu
-              id={recording.id}
-              cleanup={recording.cleanup}
-              hasAudio={recording.audioUrl !== null}
-              canDownloadAudio={recording.canDownloadAudio}
-              withSpeakerNames={recording.speakers.state === 'done'}
-              onDownload={onProbe}
-              summary={ownSummary}
-            />
-          </div>
-        </div>
-        <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-muted">
-          {viewer && <span>{recording.ownerName}</span>}
-          <span className="inline-flex items-center gap-1.5">
-            <RecordingSourceIcon kind={recording.sourceKind} size={16} />
-            {recording.sourceLabel}
-            {recording.startedFromLockScreen && <LockScreenTag />}
-          </span>
-          <span>{recording.recordedLabel}</span>
-          <span className="font-mono">{recording.lengthLabel}</span>
-          <span className="font-mono">{recording.words.toLocaleString('en-US')} words</span>
-          {recording.languages ? (
-            <LanguagesMenu
-              languages={recording.languages}
-              durationMs={recording.durationMs}
-              lengthLabel={recording.lengthLabel}
-            />
-          ) : (
-            <span>{recording.language}</span>
+    <CorrectingProvider
+      canCorrect={recording.canCorrect}
+      waitLabel={recording.correctWaitLabel}
+      view={view}
+      replacePage={onChanged}
+    >
+      <SpeakerShell recording={recording} audioRef={audio} onSeek={seek} onChanged={onChanged}>
+        <div className="grid gap-4">
+          <nav className="flex items-center gap-1 text-sm text-ink-muted">
+            <Link to={viewer ? '/?owner=others' : '/'} className="font-bold text-signal-text">
+              {viewer ? 'Shared with me' : 'Recordings'}
+            </Link>
+            <ChevronIcon size={14} />
+            <span>{recording.title}</span>
+          </nav>
+          {viewer && (
+            <ViewerBanner ownerName={recording.ownerName} sharedLabel={recording.sharedLabel} />
           )}
-          {recording.speakers.state === 'done' && recording.speakers.rows.length > 0 && (
-            <span className="inline-flex items-center gap-1.5">
-              <PersonIcon size={16} />
-              {recording.speakers.rows.length}{' '}
-              {recording.speakers.rows.length === 1 ? 'speaker' : 'speakers'}
-            </span>
-          )}
-          <CleanupPill cleanup={recording.cleanup} />
-          {!viewer && recording.sharingLabel && <span>{recording.sharingLabel}</span>}
-        </p>
-        <div ref={setStripSlot} data-testid="title-strip-slot" className="empty:hidden" />
-        {confirmingDelete && (
-          <DeleteDialog
-            title={recording.title}
-            error={deleteError}
-            onConfirm={() => void remove()}
-            onCancel={() => {
-              setConfirmingDelete(false);
-              setDeleteError(null);
-            }}
-          />
-        )}
-
-        {lost ? (
-          <AccessLost />
-        ) : (
-          <>
-            <div className="panel p-3">
-              {recording.audioUrl === null ? (
-                <p className="text-ink-muted">Audio kept on the phone</p>
-              ) : (
-                <Player
-                  audioRef={audio}
-                  src={recording.audioUrl}
-                  onTime={(seconds) =>
-                    setPlaying(currentSegment(recording.segments, seconds * 1000))
-                  }
-                />
-              )}
-              <SpeakerTimeline />
+          <div className="flex items-start justify-between gap-4">
+            <RecordingTitle
+              title={recording.title}
+              summary={summary}
+              viewer={viewer}
+              onSave={async (title) => onChanged(await recordingApi.rename(recording.id, title))}
+              onCard={setSummary}
+              stripSlot={stripSlot}
+            />
+            <div className="flex items-center gap-2">
+              {!viewer && <ShareButton recordingId={recording.id} title={recording.title} />}
+              <DownloadMenu
+                id={recording.id}
+                cleanup={recording.cleanup}
+                hasAudio={recording.audioUrl !== null}
+                canDownloadAudio={recording.canDownloadAudio}
+                withSpeakerNames={recording.speakers.state === 'done'}
+                onDownload={onProbe}
+                summary={ownSummary}
+              />
             </div>
+          </div>
+          <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-muted">
+            {viewer && <span>{recording.ownerName}</span>}
+            <span className="inline-flex items-center gap-1.5">
+              <RecordingSourceIcon kind={recording.sourceKind} size={16} />
+              {recording.sourceLabel}
+              {recording.startedFromLockScreen && <LockScreenTag />}
+            </span>
+            <span>{recording.recordedLabel}</span>
+            <span className="font-mono">{recording.lengthLabel}</span>
+            <span className="font-mono">{recording.words.toLocaleString('en-US')} words</span>
+            <ServerWhereLabel transcription={recording.transcription} />
+            {recording.languages ? (
+              <LanguagesMenu
+                languages={recording.languages}
+                durationMs={recording.durationMs}
+                lengthLabel={recording.lengthLabel}
+              />
+            ) : (
+              <span>{recording.language}</span>
+            )}
+            {recording.speakers.state === 'done' && recording.speakers.rows.length > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <PersonIcon size={16} />
+                {recording.speakers.rows.length}{' '}
+                {recording.speakers.rows.length === 1 ? 'speaker' : 'speakers'}
+              </span>
+            )}
+            <CleanupPill cleanup={recording.cleanup} />
+            {!viewer && recording.sharingLabel && <span>{recording.sharingLabel}</span>}
+          </p>
+          {!viewer && (
+            <RecordingTags recordingId={recording.id} summary={summary} onCard={setSummary} />
+          )}
+          <div ref={setStripSlot} data-testid="title-strip-slot" className="empty:hidden" />
+          {confirmingDelete && (
+            <DeleteDialog
+              title={recording.title}
+              error={deleteError}
+              onConfirm={() => void remove()}
+              onCancel={() => {
+                setConfirmingDelete(false);
+                setDeleteError(null);
+              }}
+            />
+          )}
 
-            <div className="grid items-start gap-4 lg:grid-cols-[1fr_300px]">
-              <div className="grid gap-4">
-                {shownSummary && (
-                  <SummaryCard
-                    recordingId={recording.id}
-                    card={shownSummary}
-                    onCard={setSummary}
-                    onSeek={seek}
-                    readOnly={viewer}
+          {lost ? (
+            <AccessLost />
+          ) : (
+            <>
+              <div className="panel p-3">
+                {recording.audioUrl === null ? (
+                  <p className="text-ink-muted">Audio kept on the phone</p>
+                ) : (
+                  <Player
+                    audioRef={audio}
+                    src={recording.audioUrl}
+                    onTime={(seconds) =>
+                      setPlaying(currentSegment(recording.segments, seconds * 1000))
+                    }
                   />
                 )}
-                <CleanupBanner
-                  cleanup={recording.cleanup}
-                  recordingId={recording.id}
-                  isAdmin={isAdmin}
-                  viewer={viewer}
-                  onStarted={(cleanup) => onChanged({ ...recording, cleanup })}
-                  modeMenu={
-                    <ModeMenu
-                      cleanup={recording.cleanup}
-                      recordingId={recording.id}
-                      variant="banner"
-                      canRun={!viewer}
-                    />
-                  }
-                  onShowChanges={() => setView('changes')}
-                />
-                <LineSelectionProvider>
-                  <section aria-label="Transcript" className="panel">
-                    <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
-                      <div className="flex items-center">
-                        {/* No Clean or Changes tab while no model is set up (S12). */}
-                        {recording.cleanup.state !== 'notSetUp' && (
-                          <ViewSwitch view={view} onChange={setView} cleanup={recording.cleanup} />
-                        )}
-                        <ModeMenu
-                          cleanup={recording.cleanup}
-                          recordingId={recording.id}
-                          variant="header"
-                          canRun={!viewer}
-                        />
-                        <span className="text-meta text-ink-muted">
-                          {linkNote && linkedSecond !== null && recording.audioUrl !== null
-                            ? `Opened at ${formatClock(linkedSecond)} from a link. Press play to listen from here.`
-                            : !viewer &&
-                                recording.speakers.state === 'done' &&
-                                recording.speakers.rows.length > 0
-                              ? 'Click a line to play from there · click a name to rename'
-                              : 'Click a line to play from there'}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="relative">
-                          <SearchIcon
-                            size={14}
-                            aria-hidden="true"
-                            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
-                          />
-                          <input
-                            type="search"
-                            aria-label="Find in transcript"
-                            placeholder="Find in transcript"
-                            value={query}
-                            onChange={(e) => {
-                              setQuery(e.target.value);
-                              setActiveMatch(0);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
-                            }}
-                            className="rounded-lg border border-edge-strong bg-panel py-1.5 pl-8 pr-3 text-sm text-ink"
-                          />
-                        </span>
-                        {query.trim() !== '' && (
-                          <>
-                            <span aria-live="polite" className="text-meta text-ink-muted">
-                              {matches.length === 0
-                                ? 'No matches'
-                                : `${activeMatch + 1} of ${matches.length}`}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label="Previous match"
-                              onClick={() => step(-1)}
-                              className="px-1 text-ink"
-                            >
-                              ↑
-                            </button>
-                            <button
-                              type="button"
-                              aria-label="Next match"
-                              onClick={() => step(1)}
-                              className="px-1 text-ink"
-                            >
-                              ↓
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                    <SelectionBar />
-                    <div ref={transcriptBody}>
-                      {view === 'clean' && (
-                        <CleanupTranscript
-                          cleanup={recording.cleanup}
-                          recordingSegments={recording.segments}
-                          speakers={recording.speakers.rows}
-                          view={view}
-                          playing={playing}
-                          matches={matches}
-                          activeMatch={activeMatch}
-                          onSeek={seek}
-                        />
-                      )}
-                      {view === 'changes' && (
-                        <ChangesView
-                          recordingId={recording.id}
-                          changesLabel={recording.cleanup.card?.changesLabel ?? null}
-                          onSeek={seek}
-                        />
-                      )}
-                      {view === 'raw' && (
-                        <TranscriptView
-                          segments={recording.segments}
-                          playing={playing}
-                          matches={matches}
-                          activeMatch={activeMatch}
-                          linkedLine={
-                            linkedSecond === null
-                              ? undefined
-                              : currentSegment(recording.segments, linkedSecond * 1000)
-                          }
-                          onSeek={seek}
-                        />
-                      )}
-                    </div>
-                    {!viewer && (
-                      <SelectionToolbar
-                        recordingId={recording.id}
-                        isAdmin={isAdmin}
-                        containerRef={transcriptBody}
-                      />
-                    )}
-                  </section>
-                </LineSelectionProvider>
+                <SpeakerTimeline />
               </div>
-              <div className="grid gap-4">
-                <SpeakersCard />
-                <DetailsPanel recording={recording} summary={ownSummary} />
-                {recording.webhooks && (
-                  <WebhooksBox
+
+              <div className="grid items-start gap-4 lg:grid-cols-[1fr_300px]">
+                <div className="grid gap-4">
+                  {shownSummary && (
+                    <SummaryCard
+                      recordingId={recording.id}
+                      card={shownSummary}
+                      onCard={setSummary}
+                      onSeek={seek}
+                      readOnly={viewer}
+                    />
+                  )}
+                  <CleanupBanner
+                    cleanup={recording.cleanup}
                     recordingId={recording.id}
-                    webhooks={recording.webhooks}
-                    onChange={(webhooks) => onChanged({ ...recording, webhooks })}
+                    isAdmin={isAdmin}
+                    viewer={viewer}
+                    onStarted={(cleanup) => onChanged({ ...recording, cleanup })}
+                    modeMenu={
+                      <ModeMenu
+                        cleanup={recording.cleanup}
+                        recordingId={recording.id}
+                        variant="banner"
+                        canRun={!viewer}
+                      />
+                    }
+                    onShowChanges={() => setView('changes')}
                   />
-                )}
-                <DownloadCard
-                  id={recording.id}
-                  cleanup={recording.cleanup}
-                  hasAudio={recording.audioUrl !== null}
-                  canDownloadAudio={recording.canDownloadAudio}
-                  withSpeakerNames={recording.speakers.state === 'done'}
-                  onDownload={onProbe}
-                  summary={ownSummary}
-                />
-                {viewer ? (
-                  <>
+                  {serverStatusShown ? (
+                    // Keyed, so a retry that is still out when the page moves to another recording can't answer there.
+                    <ServerTranscriptionStatus
+                      key={recording.id}
+                      recordingId={recording.id}
+                      transcription={recording.transcription}
+                      onChanged={onProbe}
+                    />
+                  ) : (
+                    <LineSelectionProvider>
+                      <section aria-label="Transcript" className="panel">
+                        <div className="flex items-center justify-between gap-3 border-b border-edge p-3">
+                          <div className="flex items-center">
+                            {/* No Clean or Changes tab while no model is set up (S12). */}
+                            {recording.cleanup.state !== 'notSetUp' && (
+                              <ViewSwitch
+                                view={view}
+                                onChange={setView}
+                                cleanup={recording.cleanup}
+                              />
+                            )}
+                            <ModeMenu
+                              cleanup={recording.cleanup}
+                              recordingId={recording.id}
+                              variant="header"
+                              canRun={!viewer}
+                            />
+                            <span className="text-meta text-ink-muted">
+                              {linkNote && linkedSecond !== null && recording.audioUrl !== null
+                                ? `Opened at ${formatClock(linkedSecond)} from a link. Press play to listen from here.`
+                                : !viewer &&
+                                    recording.speakers.state === 'done' &&
+                                    recording.speakers.rows.length > 0
+                                  ? `Click a line to play from there · click a name to rename${correctHint}`
+                                  : `Click a line to play from there${correctHint}`}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="relative">
+                              <SearchIcon
+                                size={14}
+                                aria-hidden="true"
+                                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
+                              />
+                              <input
+                                type="search"
+                                aria-label="Find in transcript"
+                                placeholder="Find in transcript"
+                                value={query}
+                                onChange={(e) => {
+                                  setQuery(e.target.value);
+                                  setActiveMatch(0);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') step(e.shiftKey ? -1 : 1);
+                                }}
+                                className="rounded-lg border border-edge-strong bg-panel py-1.5 pl-8 pr-3 text-sm text-ink"
+                              />
+                            </span>
+                            {query.trim() !== '' && (
+                              <>
+                                <span aria-live="polite" className="text-meta text-ink-muted">
+                                  {matches.length === 0
+                                    ? 'No matches'
+                                    : `${activeMatch + 1} of ${matches.length}`}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="Previous match"
+                                  onClick={() => step(-1)}
+                                  className="px-1 text-ink"
+                                >
+                                  ↑
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Next match"
+                                  onClick={() => step(1)}
+                                  className="px-1 text-ink"
+                                >
+                                  ↓
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <SelectionBar />
+                        <CorrectWaitNote />
+                        <div ref={transcriptBody}>
+                          {view === 'clean' && (
+                            <CleanupTranscript
+                              cleanup={recording.cleanup}
+                              recordingSegments={recording.segments}
+                              speakers={recording.speakers.rows}
+                              view={view}
+                              playing={playing}
+                              matches={matches}
+                              activeMatch={activeMatch}
+                              onSeek={seek}
+                            />
+                          )}
+                          {view === 'changes' && (
+                            <ChangesView
+                              recordingId={recording.id}
+                              changesLabel={recording.cleanup.card?.changesLabel ?? null}
+                              onSeek={seek}
+                            />
+                          )}
+                          {view === 'raw' && (
+                            <TranscriptView
+                              segments={recording.segments}
+                              playing={playing}
+                              matches={matches}
+                              activeMatch={activeMatch}
+                              linkedLine={
+                                linkedSecond === null
+                                  ? undefined
+                                  : currentSegment(recording.segments, linkedSecond * 1000)
+                              }
+                              onSeek={seek}
+                            />
+                          )}
+                        </div>
+                        {!viewer && (
+                          <SelectionToolbar
+                            recordingId={recording.id}
+                            isAdmin={isAdmin}
+                            containerRef={transcriptBody}
+                          />
+                        )}
+                      </section>
+                    </LineSelectionProvider>
+                  )}
+                </div>
+                <div className="grid gap-4">
+                  <SpeakersCard />
+                  <DetailsPanel recording={recording} summary={ownSummary} />
+                  {recording.webhooks && (
+                    <WebhooksBox
+                      recordingId={recording.id}
+                      webhooks={recording.webhooks}
+                      onChange={(webhooks) => onChanged({ ...recording, webhooks })}
+                    />
+                  )}
+                  <DownloadCard
+                    id={recording.id}
+                    cleanup={recording.cleanup}
+                    hasAudio={recording.audioUrl !== null}
+                    canDownloadAudio={recording.canDownloadAudio}
+                    withSpeakerNames={recording.speakers.state === 'done'}
+                    onDownload={onProbe}
+                    summary={ownSummary}
+                  />
+                  {viewer ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void hide()}
+                        className="justify-self-start rounded-lg border border-edge-strong bg-panel px-3 py-2 text-sm font-semibold text-ink-muted"
+                      >
+                        Remove from my list
+                      </button>
+                      {removeError && (
+                        <p role="alert" className="text-meta text-danger">
+                          {removeError}
+                        </p>
+                      )}
+                    </>
+                  ) : (
                     <button
                       type="button"
-                      onClick={() => void hide()}
-                      className="justify-self-start rounded-lg border border-edge-strong bg-panel px-3 py-2 text-sm font-semibold text-ink-muted"
+                      onClick={() => setConfirmingDelete(true)}
+                      className="rounded-lg border border-danger bg-panel px-3 py-2 text-sm font-bold text-danger"
                     >
-                      Remove from my list
+                      Delete recording
                     </button>
-                    {removeError && (
-                      <p role="alert" className="text-meta text-danger">
-                        {removeError}
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmingDelete(true)}
-                    className="rounded-lg border border-danger bg-panel px-3 py-2 text-sm font-bold text-danger"
-                  >
-                    Delete recording
-                  </button>
-                )}
+                  )}
+                </div>
               </div>
-            </div>
-          </>
-        )}
-      </div>
-    </SpeakerShell>
+            </>
+          )}
+          <CorrectedToast recordingId={recording.id} isAdmin={isAdmin} />
+        </div>
+      </SpeakerShell>
+    </CorrectingProvider>
   );
 }

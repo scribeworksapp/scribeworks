@@ -19,6 +19,7 @@ public class DeviceSessionsController(DeviceSignIn signIn) : ApiControllerBase
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status401Unauthorized)]
     public Task<DeviceSignInCodeView> Mint(DeviceSignInCodeRequest request) => signIn.MintAsync(request, $"{Request.Scheme}://{Request.Host}");
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpPost("exchange")]
     [AllowAnonymous]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -28,6 +29,7 @@ public class DeviceSessionsController(DeviceSignIn signIn) : ApiControllerBase
     public async Task<ObjectResult> Exchange(DeviceSessionExchangeRequest request)
         => StatusCode(StatusCodes.Status201Created, await signIn.ExchangeAsync(request, HttpContext.Connection.RemoteIpAddress));
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet]
     [ProducesResponseType<DeviceSessionsView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status401Unauthorized)]

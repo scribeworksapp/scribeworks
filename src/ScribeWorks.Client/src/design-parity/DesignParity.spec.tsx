@@ -30,26 +30,33 @@ async function serve(page: Page, me: string, routes: Record<string, string>) {
   });
 }
 
+// An admin's Settings nav adds Corrections once /api/me resolves; a shot taken before that has no such item.
+const settleAdminNav = (page: Page) =>
+  expect(page.getByRole('tab', { name: 'Corrections' })).toBeVisible();
+
 const views: {
   name: string;
   route: string;
   me: string;
   api: Record<string, string>;
   wait: string;
+  waitButton?: string;
 }[] = [
   {
     name: 'w1-recordings',
     route: '/',
     me: 'me',
-    api: { '/api/recordings': 'recordings-page' },
+    api: { '/api/recordings': 'recordings-page', '/api/tags': 'tags-page' },
     wait: 'Candidate interview, backend',
   },
   {
     name: 'w2-recording',
     route: `/recordings/${recordingId}`,
     me: 'me',
-    api: { [`/api/recordings/${recordingId}`]: 'recording-page' },
+    api: { [`/api/recordings/${recordingId}`]: 'recording-page', '/api/tags': 'tags-page' },
     wait: 'Assume shared, three instances behind a load balancer.',
+    // The tag row is drawn once the list of tags has been read, so the shot waits for its + Tag button.
+    waitButton: 'Tag',
   },
   {
     name: 'w3-sign-in',
@@ -87,6 +94,11 @@ test.describe('design parity: W1–W5 in light and dark', () => {
         await mount(<DesignParityStory />, { hooksConfig: { route: view.route } });
 
         await expect(page.getByText(view.wait).first()).toBeVisible();
+        if (view.waitButton)
+          await expect(
+            page.getByRole('button', { name: view.waitButton, exact: true }),
+          ).toBeVisible();
+        if (view.route === '/settings') await settleAdminNav(page);
         await expect(page).toHaveScreenshot(`${view.name}-${scheme}.png`, { fullPage: true });
       });
     }
@@ -116,6 +128,7 @@ test.describe('design parity: W5 Settings People and Storage tabs in light and d
 
         await page.getByRole('tab', { name: view.tab }).click();
         await expect(page.getByText(view.wait).first()).toBeVisible();
+        await settleAdminNav(page);
         await expect(page).toHaveScreenshot(`${view.name}-${scheme}.png`, { fullPage: true });
       });
     }
@@ -126,9 +139,13 @@ test.describe('design parity: W2 with an active transcript row', () => {
   for (const scheme of ['light', 'dark'] as const) {
     test(`w2-recording-active-row (${scheme})`, async ({ mount, page }) => {
       await page.emulateMedia({ colorScheme: scheme });
-      await serve(page, 'me', { [`/api/recordings/${recordingId}`]: 'recording-page' });
+      await serve(page, 'me', {
+        [`/api/recordings/${recordingId}`]: 'recording-page',
+        '/api/tags': 'tags-page',
+      });
       await mount(<DesignParityStory />, { hooksConfig: { route: `/recordings/${recordingId}` } });
 
+      await expect(page.getByRole('button', { name: 'Tag', exact: true })).toBeVisible();
       const row = page.getByText('Assume shared, three instances behind a load balancer.');
       await row.click();
       await expect(row.locator('xpath=ancestor::li')).toHaveAttribute('aria-current', 'true');

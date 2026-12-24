@@ -1,0 +1,194 @@
+{
+  "correctionId": "5c0f4b7e-2a31-4c1d-9d52-6a1e0c9b7f10",
+  "page": {
+    "id": "0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11",
+    "title": "Plaud · 5 Dec 07:15",
+    "sourceKind": "plaud",
+    "sourceLabel": "Plaud",
+    "recordedLabel": "5 Dec 2026, 07:15",
+    "uploadedLabel": "5 Dec 2026, 08:31",
+    "copiedLabel": "5 Dec 2026, 08:12 · Pixel 9",
+    "transcribedLabel": "5 Dec 2026, 08:29 · on Pixel 9",
+    "lengthLabel": "1:02:03",
+    "durationMs": 3723000,
+    "words": 9120,
+    "phoneName": "Pixel 9",
+    "startedFromLockScreen": true,
+    "engine": "whisper-small",
+    "language": "en",
+    "languages": null,
+    "audioUrl": "/api/recordings/0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11/audio",
+    "audioLabel": "opus · 27.1 MB",
+    "segments": [
+      {
+        "index": 0,
+        "startMs": 0,
+        "endMs": 4200,
+        "timeLabel": "00:00:00",
+        "text": "Okay, let's start with the roadmap for the new year.",
+        "speakerId": null,
+        "languageTag": null
+      },
+      {
+        "index": 1,
+        "startMs": 4200,
+        "endMs": 9800,
+        "timeLabel": "00:00:04",
+        "text": "First item is the mobile release, which is on track for next week.",
+        "speakerId": null,
+        "languageTag": null
+      },
+      {
+        "index": 2,
+        "startMs": 9800,
+        "endMs": 13100,
+        "timeLabel": "00:00:09",
+        "text": "Can we confirm who owns the store listing copy?",
+        "speakerId": null,
+        "languageTag": null
+      },
+      {
+        "index": 3,
+        "startMs": 13100,
+        "endMs": 17500,
+        "timeLabel": "00:00:13",
+        "text": "I will take that, and I will share a draft on Monday.",
+        "speakerId": null,
+        "languageTag": null
+      },
+      {
+        "index": 4,
+        "startMs": 17500,
+        "endMs": 21900,
+        "timeLabel": "00:00:17",
+        "text": "Great. Second item is the server storage budget.",
+        "speakerId": null,
+        "languageTag": null
+      },
+      {
+        "index": 5,
+        "startMs": 21900,
+        "endMs": 26000,
+        "timeLabel": "00:00:21",
+        "text": "Fine, let's pick that up in the follow-up. Thanks everyone.",
+        "speakerId": null,
+        "languageTag": null
+      }
+    ],
+    "speakers": {
+      "state": "none",
+      "progressPct": null,
+      "statusLabel": null,
+      "errorLabel": null,
+      "foundLabel": null,
+      "engineLabel": null,
+      "fixesLabel": null,
+      "shortLabel": null,
+      "source": null,
+      "sourceTag": null,
+      "footerLabel": null,
+      "peopleLabel": null,
+      "peopleCount": null,
+      "rows": [],
+      "timeline": [],
+      "matchNote": null
+    },
+    "access": "owner",
+    "ownerName": "Joel",
+    "sharingLabel": "Shared · 2",
+    "sharedLabel": null,
+    "canDownloadAudio": true,
+    "webhooks": {
+      "sendToWebhooks": true,
+      "rows": [
+        {
+          "webhookId": "wh_Ab3dE7",
+          "name": "Company archive",
+          "isServer": true,
+          "lastLabel": "Skipped",
+          "deliveriesUrl": null
+        },
+        {
+          "webhookId": "wh_7Hc2Lq",
+          "name": "Notion meeting notes",
+          "isServer": false,
+          "lastLabel": "200 · 5 Dec 2026, 10:54:10 UTC",
+          "deliveriesUrl": "/settings/webhooks/wh_7Hc2Lq/deliveries?recording=0193c7a1-5d3e-7b21-9c44-6a1e0f2b8d10"
+        }
+      ]
+    },
+    "summary": {
+      "state": "none",
+      "stateLabel": "No summary yet",
+      "stateDetail": null,
+      "partsDone": null,
+      "partsTotal": null,
+      "pollAfterMs": null,
+      "template": null,
+      "notSure": null,
+      "regenerating": null,
+      "editedLabel": null,
+      "madeLabel": null,
+      "olderTemplateVersion": false,
+      "error": null,
+      "canSetUp": false,
+      "overview": null,
+      "sections": [],
+      "markdown": null,
+      "copyText": null,
+      "details": null,
+      "suggestedTitle": null,
+      "transcriptChanged": false,
+      "tags": []
+    },
+    "cleanup": {
+      "state": "none",
+      "mode": null,
+      "defaultMode": "light",
+      "openIn": "clean",
+      "pillLabel": "Not cleaned up",
+      "progress": null,
+      "banner": null,
+      "card": null,
+      "failedParts": [],
+      "modes": [
+        {
+          "id": "verbatim",
+          "label": "Verbatim",
+          "description": "Every word kept. Fixes punctuation, casing and vocabulary words.",
+          "isDefault": false
+        },
+        {
+          "id": "light",
+          "label": "Light",
+          "description": "Also removes fillers (um, uh, you know), repeats and false starts. Adds paragraphs.",
+          "isDefault": true
+        },
+        {
+          "id": "polished",
+          "label": "Polished",
+          "description": "Also smooths broken sentences and grammar. Never adds facts or changes what was said.",
+          "isDefault": false
+        }
+      ],
+      "segments": null
+    },
+    "canCorrect": true,
+    "correctWaitLabel": null,
+    "transcription": {
+      "state": "none",
+      "progressPct": null,
+      "queuePosition": null,
+      "statusLabel": null,
+      "errorLabel": null,
+      "modelLabel": null,
+      "whereLabel": null,
+      "modelNote": null,
+      "canRetry": false
+    }
+  },
+  "writeAs": {
+    "heardAs": "cube control",
+    "writeAs": "kubectl"
+  }
+}

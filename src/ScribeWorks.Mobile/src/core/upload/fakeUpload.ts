@@ -111,6 +111,7 @@ const sharedRow: SharedRecordingRow = {
   sharingLabel: null,
   sharedLabel: '4 Dec · with you',
   summary: { kind: 'none', label: 'None' },
+  tags: null,
   startedFromLockScreen: false,
 };
 
@@ -168,6 +169,7 @@ const sharedRecordingPage: ServerRecordingPage = {
     footerLabel: null,
     peopleLabel: null,
     peopleCount: null,
+    matchNote: null,
     rows: [],
     timeline: [],
   },
@@ -198,6 +200,8 @@ const sharedRecordingPage: ServerRecordingPage = {
     copyText: null,
     details: null,
     suggestedTitle: null,
+    transcriptChanged: false,
+    tags: null,
   },
   webhooks: null,
   cleanup: {
@@ -216,6 +220,19 @@ const sharedRecordingPage: ServerRecordingPage = {
       { id: 'polished', label: 'Polished', description: 'Also smooths grammar.', isDefault: false },
     ],
     segments: null,
+  },
+  canCorrect: false,
+  correctWaitLabel: null,
+  transcription: {
+    state: 'none',
+    progressPct: null,
+    queuePosition: null,
+    statusLabel: null,
+    errorLabel: null,
+    modelLabel: null,
+    whereLabel: null,
+    modelNote: null,
+    canRetry: false,
   },
 };
 
@@ -277,6 +294,7 @@ export function createFakeRecordingsApi(): FakeRecordingsApi {
       if (!card) throw new ApiFailure('client', 404, 'not_found (404)');
       return card;
     },
+    listMine: async () => [],
     listShared: async () => sharedPage,
     getRecording: async (id) => {
       if (id !== sharedRow.id) throw new ApiFailure('client', 404);

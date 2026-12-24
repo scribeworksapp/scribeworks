@@ -3,6 +3,11 @@ import { languages } from '../core/languages/languages';
 import { modelCatalog } from './modelCatalog';
 
 describe('model catalog', () => {
+  it('gives every model a file version of id@7 hex', () => {
+    for (const { info } of modelCatalog)
+      expect(info.fileVersion).toMatch(new RegExp(`^${info.id.replace('.', '\\.')}@[0-9a-f]{7}$`));
+  });
+
   it('has the four speech models, by id', () => {
     expect(modelCatalog.map((m) => m.info.id)).toEqual([
       'whisper-small',
@@ -15,6 +20,15 @@ describe('model catalog', () => {
       'transducer',
       'sense_voice',
       'nemo_transducer',
+    ]);
+  });
+
+  it('allows Parakeet, SenseVoice and the Thai model while recording, and not Whisper', () => {
+    expect(modelCatalog.map((m) => [m.info.id, m.info.whileRecording === true])).toEqual([
+      ['whisper-small', false],
+      ['gigaspeech2-thai', true],
+      ['sense-voice-small', true],
+      ['parakeet-tdt-0.6b-int8', true],
     ]);
   });
 

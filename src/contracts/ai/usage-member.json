@@ -53,21 +53,27 @@
       "detail": "Haiku 5.5",
       "where": "cloud",
       "tokensLabel": "1.31M",
-      "costLabel": "$2.41"
+      "costLabel": "$2.41",
+      "callsLabel": null,
+      "audioLabel": null
     },
     {
       "label": "Clean-up",
       "detail": "qwen3:14b",
       "where": "local",
       "tokensLabel": "2.64M",
-      "costLabel": "free"
+      "costLabel": "free",
+      "callsLabel": null,
+      "audioLabel": null
     },
     {
       "label": "Tests and regenerates",
       "detail": "Any model",
       "where": "cloud",
       "tokensLabel": "40,000",
-      "costLabel": "$0.12"
+      "costLabel": "$0.12",
+      "callsLabel": null,
+      "audioLabel": null
     }
   ],
   "byPerson": [],

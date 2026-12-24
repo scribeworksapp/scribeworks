@@ -5,7 +5,7 @@ import { SCRIBEWORKS_KEY_HEADER } from '../auth/requestHeaders';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import { createEntraAuthHeaders, entraSession } from '../testing/entraTestAuth';
 import { ApiFailure } from '../core/upload/RecordingsApi';
-import type { ConsentRequest } from '../core/voice/types';
+import type { ConsentRequest, SharedConsentRequest } from '../core/voice/types';
 import { voiceErrorCode } from '../core/voice/voiceErrorCode';
 import { golden, shapeDiff } from '../upload/goldenShape';
 import type { HttpPorts } from '../upload/httpRecordingsApi';
@@ -134,6 +134,67 @@ describe('httpVoiceProfileApi', () => {
     expect(calls).toEqual([{ url: base, method: 'DELETE', headers: bearer, body: undefined }]);
   });
 
+  it('remove can take the names off too', async () => {
+    const { api, calls } = apiWith(() => ({
+      status: 200,
+      body: golden('voice-profiles/voice-profile-page-none.json'),
+    }));
+    await api.remove(true);
+    expect(calls).toEqual([
+      { url: `${base}?removeNames=true`, method: 'DELETE', headers: bearer, body: undefined },
+    ]);
+  });
+
+  it('signShared POSTs the shared consent and reads the page', async () => {
+    const request = golden('voice-profiles/shared-consent-request.json') as SharedConsentRequest;
+    const reply = golden('voice-profiles/voice-profile-page-ready-shared-everyone.json');
+    const { api, calls } = apiWith(() => ({ status: 200, body: reply }));
+    const read = await api.signShared(request);
+    expect(calls).toEqual([
+      {
+        url: `${base}/shared-consent`,
+        method: 'POST',
+        headers: { ...bearer, 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+      },
+    ]);
+    expect(read.shared?.state).toBe('everyone');
+    expect(read.shared?.named?.recordings).toHaveLength(3);
+  });
+
+  it('ownOnly POSTs whether to remove the names', async () => {
+    const request = golden('voice-profiles/own-only-request.json') as { removeNames: boolean };
+    const { api, calls } = apiWith(() => ({
+      status: 200,
+      body: golden('voice-profiles/voice-profile-page-ready-shared-own.json'),
+    }));
+    expect((await api.ownOnly(request.removeNames)).shared?.state).toBe('own');
+    expect(calls).toEqual([
+      {
+        url: `${base}/own-only`,
+        method: 'POST',
+        headers: { ...bearer, 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+      },
+    ]);
+  });
+
+  it('a 409 shared_matching_off is read by voiceErrorCode', async () => {
+    const { api } = apiWith(() => ({
+      status: 409,
+      body: golden('voice-profiles/error-shared-matching-off.json'),
+    }));
+    const failure = await api.signShared({} as never).catch((e: unknown) => e);
+    expect(voiceErrorCode(failure)).toBe('shared_matching_off');
+  });
+
+  it('a page from a server without shared matching reads with shared null', async () => {
+    const older = golden('voice-profiles/voice-profile-page-ready.json') as { shared?: unknown };
+    delete older.shared;
+    const { api } = apiWith(() => ({ status: 200, body: older }));
+    expect((await api.page()).shared).toBeNull();
+  });
+
   it('phoneProfile sends have only when it holds a version', async () => {
     const { api, calls } = apiWith(() => ({
       status: 200,
@@ -203,6 +264,10 @@ describe('httpVoiceProfileApi', () => {
       ['voice-profile-page-needs-remake.json', (api) => api.create(consentId)],
       ['test-result.json', (api) => api.test('file:///a.m4a', 'audio/mp4')],
       ['voice-profile-page-none.json', (api) => api.remove()],
+      ['voice-profile-page-ready-shared-own.json', (api) => api.ownOnly(false)],
+      ['voice-profile-page-ready-shared-everyone.json', (api) => api.page()],
+      ['voice-profile-page-ready-shared-paused.json', (api) => api.page()],
+      ['voice-profile-page-none-shared.json', (api) => api.page()],
       ['phone-voice-profile-ready.json', (api) => api.phoneProfile(null)],
       ['phone-voice-profile-none.json', (api) => api.phoneProfile('x')],
     ];

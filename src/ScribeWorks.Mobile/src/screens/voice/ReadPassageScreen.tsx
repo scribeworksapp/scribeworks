@@ -3,7 +3,7 @@ import { useCallback, type FC, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useServices } from '../../services/ServicesProvider';
-import { Button, space, type, useTheme } from '../../theme';
+import { Button, Icon, radius, space, type, useTheme } from '../../theme';
 import { useChunkRecorder } from './read/chunkRecorder';
 import { PassageView } from './read/PassageView';
 import { TestItPanel } from './read/TestItPanel';
@@ -74,7 +74,13 @@ function Enrolment(props: {
     <Frame>
       {page ? (
         <View testID="read-done" style={styles.done}>
-          <Text style={[type.title, styles.centered, { color: colors.ink }]}>
+          <View style={[styles.doneMark, { backgroundColor: colors.okSoft }]}>
+            <Icon name="check" color={colors.ok} size={32} />
+          </View>
+          <Text
+            accessibilityRole="header"
+            style={[type.screen, styles.centered, { color: colors.ink }]}
+          >
             Voice profile ready
           </Text>
           <Text style={[type.body, styles.centered, { color: colors.inkMuted }]}>
@@ -123,6 +129,14 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: space.edge, gap: space.m },
   done: { flex: 1, gap: space.m },
+  doneMark: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.pill,
+    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   centered: { textAlign: 'center' },
   finish: { marginTop: 'auto' },
 });

@@ -17,4 +17,5 @@ public record ProviderView(
     string? ServerLabel,
     string? KeyLast4,
     bool Locked,
-    IReadOnlyList<ProviderModelView> Models);
+    IReadOnlyList<ProviderModelView> Models,
+    string? SpeechLabel);

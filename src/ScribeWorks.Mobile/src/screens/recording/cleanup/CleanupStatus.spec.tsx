@@ -22,6 +22,21 @@ async function show(
 // What needs doing about clean-up (Retry, Clean up again) is the page's banner: see recordingNotices.test.ts and
 // RecordingNotices.spec.tsx. This is the quiet label at the end of the tab row.
 describe('CleanupStatus', () => {
+  it("an unknown default mode with no card shows the server's label", async () => {
+    const view = golden('cleanup-ready');
+    await show({
+      ...view,
+      mode: null,
+      defaultMode: 'unknown',
+      card: null,
+      modes: [
+        ...view.modes.map((m) => ({ ...m, isDefault: false })),
+        { id: 'unknown', label: 'Brisk', description: 'New.', isDefault: true },
+      ],
+    });
+    expect(screen.getByLabelText('Clean-up mode: Brisk')).toBeOnTheScreen();
+  });
+
   it('shows nothing until the view has loaded', async () => {
     await show(null);
     expect(screen.queryByTestId('cleanup-status')).toBeNull();
@@ -80,5 +95,19 @@ describe('CleanupStatus', () => {
       />,
     );
     expect(screen.getByTestId('cleanup-error')).toHaveTextContent('Nope');
+  });
+});
+
+describe('CleanupStatus with a state this build does not know', () => {
+  it("shows the server's pill label and offers no mode menu", async () => {
+    const view = {
+      ...golden('cleanup-ready'),
+      state: 'unknown' as const,
+      pillLabel: 'Cleaned · v2',
+    };
+    const { onPickMode } = await show(view);
+    expect(screen.getByText('Cleaned · v2')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/Clean-up mode/)).toBeNull();
+    expect(onPickMode).not.toHaveBeenCalled();
   });
 });

@@ -14,6 +14,8 @@ export type PipelineStage =
   | 'waiting_network'
   | 'waiting_approval'
   | 'uploaded'
+  // Uploaded, and waiting for the server's lines (SCR-1557): the server is transcribing it.
+  | 'on_server'
   | 'failed';
 
 export interface Segment {
@@ -56,6 +58,9 @@ export interface LocalRecording {
   sourceName: string;
   externalId: string;
   title: string;
+  // The title the server had when the phone last looked; absent until then. A row whose title still equals it follows the
+  // server's next rename, and one renamed on the phone does not.
+  serverTitle?: string;
   recordedAt: string;
   durationMs: number;
   audioUri: string | null;
@@ -85,4 +90,42 @@ export interface LocalRecording {
   languages?: LanguageSpan[];
   // True while the server holds an older transcript than the phone's (a Transcribe again not yet sent).
   transcriptPending?: boolean;
+  // How the current transcript is being made (D32, D33). Absent on rows from before.
+  transcription?: TranscriptionRun;
+  // Set when the server transcribes this recording instead of the phone (SCR-1557); absent = the phone does.
+  transcribeOn?: TranscribeOn;
+  // What the server last said about its transcription of this row; absent until the first check.
+  server?: ServerRun;
+}
+
+export interface TranscribeOn {
+  where: 'server';
+  // The speech model ref the request names (K2), and its name as the person saw it.
+  model: string;
+  modelLabel: string;
+}
+
+export interface ServerRun {
+  state: 'waiting_audio' | 'queued' | 'running' | 'done' | 'failed';
+  progressPct: number | null;
+  errorLabel?: string;
+  modelLabel?: string;
+  // Epoch ms: the server stage doesn't ask again before this.
+  checkAfter?: number;
+}
+
+// The speech model a transcription started with (a resume uses it, D33) and what was measured while it ran. The
+// finishing fields are written once the run ends.
+export interface TranscriptionRun {
+  modelId: string;
+  // Time spent decoding phrases, summed over every run of this transcription.
+  transcribingMs: number;
+  heatPauses: number;
+  batteryPauses: number;
+  vocabularyHints?: boolean;
+  modelFileVersion?: string;
+  appVersion?: string;
+  osVersion?: string;
+  // ISO 8601 with an offset.
+  finishedAt?: string;
 }

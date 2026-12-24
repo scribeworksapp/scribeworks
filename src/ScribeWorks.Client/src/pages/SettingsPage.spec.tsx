@@ -27,6 +27,7 @@ test('settings: section tabs', async ({ mount }) => {
     'Clean-up',
     'Summaries',
     'Summary templates',
+    'Tags',
     'Agents',
     'Webhooks',
     'AI',
@@ -101,6 +102,7 @@ test('settings: a member sees no This server group', async ({ mount, page }) => 
     'Clean-up',
     'Summaries',
     'Summary templates',
+    'Tags',
     'Agents',
     'Webhooks',
     'AI',
@@ -226,4 +228,154 @@ test('settings: an admin sees the Voice profiles tab after Server webhooks', asy
     'true',
   );
   await expect(component.getByTestId('admin-voice-section')).toBeAttached();
+});
+
+const improveRoute = (page: Page, shown: boolean) =>
+  page.route('**/api/settings/improve-transcription', (route) =>
+    route.fulfill({
+      json: {
+        shown,
+        joined: false,
+        sinceLabel: null,
+        canJoin: true,
+        needsAudioLabel: null,
+      },
+    }),
+  );
+
+test('settings: Improve transcription and Corrections show for an admin while the server says shown', async ({
+  mount,
+  page,
+}) => {
+  await signInAs(page, true);
+  await improveRoute(page, true);
+  const component = await mount(<SettingsPageStory />, { hooksConfig: { route: '/settings' } });
+
+  await expect(component.getByRole('tab', { name: 'Improve transcription' })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Corrections' })).toBeVisible();
+});
+
+test('settings: Improve transcription is for everyone, Corrections for an admin', async ({
+  mount,
+  page,
+}) => {
+  await signInAs(page, false);
+  await improveRoute(page, true);
+  const component = await mount(<SettingsPageStory />, { hooksConfig: { route: '/settings' } });
+
+  await expect(component.getByRole('tab', { name: 'Improve transcription' })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Corrections' })).toHaveCount(0);
+});
+
+test('settings: with the server switch off an admin keeps Corrections and loses Improve transcription', async ({
+  mount,
+  page,
+}) => {
+  await signInAs(page, true);
+  await improveRoute(page, false);
+  const component = await mount(<SettingsPageStory />, { hooksConfig: { route: '/settings' } });
+
+  await expect(component.getByRole('tab', { name: 'Phones' })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Corrections' })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Improve transcription' })).toHaveCount(0);
+});
+
+test('settings: with the server switch off a member sees neither entry', async ({
+  mount,
+  page,
+}) => {
+  await signInAs(page, false);
+  await improveRoute(page, false);
+  const component = await mount(<SettingsPageStory />, { hooksConfig: { route: '/settings' } });
+
+  await expect(component.getByRole('tab', { name: 'Phones' })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Improve transcription' })).toHaveCount(0);
+  await expect(component.getByRole('tab', { name: 'Corrections' })).toHaveCount(0);
+});
+
+test('settings: when the server switch goes off under the Improve transcription tab, the tab goes', async ({
+  mount,
+  page,
+}) => {
+  await signInAs(page, true);
+  let off = false;
+  await page.route('**/api/settings/improve-transcription', (route) => {
+    if (route.request().method() === 'PUT') {
+      off = true;
+      return route.fulfill({ status: 409, json: { error: 'improve_transcription_off' } });
+    }
+    return route.fulfill({
+      json: { shown: !off, joined: false, sinceLabel: null, canJoin: true, needsAudioLabel: null },
+    });
+  });
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/improve-transcription' },
+  });
+
+  await component.getByRole('switch').click();
+  await page.getByRole('button', { name: 'Turn on' }).click();
+
+  await expect(component.getByRole('tab', { name: 'Improve transcription' })).toHaveCount(0);
+  await expect(component.getByRole('tab', { name: 'Phones' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+});
+
+test('settings: an admin sees Transcription between Storage and Server webhooks', async ({
+  mount,
+  page,
+}) => {
+  await signInAs(page, true);
+  await page.route('**/api/admin/transcription', (route) =>
+    route.fulfill({
+      json: JSON.parse(
+        readFileSync(
+          new URL('../../../contracts/transcription/admin.json', import.meta.url),
+          'utf8',
+        ),
+      ),
+    }),
+  );
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/transcription' },
+  });
+
+  await expect(component.getByRole('tab', { name: 'Transcription' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(
+    component.getByRole('heading', { name: 'Transcription', exact: true }),
+  ).toBeVisible();
+  await expect(component.getByRole('tab')).toHaveText([
+    'Phones',
+    'Vocabulary',
+    'Clean-up',
+    'Summaries',
+    'Summary templates',
+    'Tags',
+    'Agents',
+    'Webhooks',
+    'AI',
+    'Usage',
+    'Voice profile',
+    'People',
+    'Sign-in',
+    'Storage',
+    'Transcription',
+    'Server webhooks',
+    'Voice profiles',
+    'Corrections',
+  ]);
+});
+
+test('settings: a member sees no Transcription', async ({ mount, page }) => {
+  await signInAs(page, false);
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/webhooks' },
+  });
+
+  await expect(component.getByRole('tab', { name: 'Webhooks', exact: true })).toBeVisible();
+  await expect(component.getByRole('tab', { name: 'Transcription' })).toHaveCount(0);
 });

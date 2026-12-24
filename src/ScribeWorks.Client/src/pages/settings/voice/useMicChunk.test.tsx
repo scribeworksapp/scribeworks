@@ -54,7 +54,9 @@ describe('useMicChunk', () => {
     stopTrack = vi.fn();
     vi.stubGlobal('MediaRecorder', FakeRecorder);
     setMediaDevices({
-      getUserMedia: async () => ({ getTracks: () => [{ stop: stopTrack }] }),
+      getUserMedia: async () => ({
+        getTracks: () => [{ stop: stopTrack, getSettings: () => ({ deviceId: 'mic-1' }) }],
+      }),
     });
   });
   afterEach(() => {
@@ -89,7 +91,8 @@ describe('useMicChunk', () => {
     await mount();
     await act(async () => mic.start());
     expect(mic.state).toBe('recording');
-    expect(mic.levelPct).toBe(0);
+    expect(mic.levels).toEqual([]);
+    expect(mic.deviceId).toBe('mic-1');
 
     let blob: Blob | undefined;
     await act(async () => {
@@ -99,6 +102,21 @@ describe('useMicChunk', () => {
     expect(blob?.size).toBe(3);
     expect(mic.state).toBe('idle');
     expect(stopTrack).toHaveBeenCalledTimes(1);
+  });
+
+  test('start asks for the picked microphone, or any', async () => {
+    const asked: unknown[] = [];
+    setMediaDevices({
+      getUserMedia: async (constraints: unknown) => {
+        asked.push(constraints);
+        return { getTracks: () => [{ stop: stopTrack, getSettings: () => ({}) }] };
+      },
+    });
+    await mount();
+    await act(async () => mic.start());
+    await act(async () => void (await mic.stop()));
+    await act(async () => mic.start('mic-2'));
+    expect(asked).toEqual([{ audio: true }, { audio: { deviceId: 'mic-2' } }]);
   });
 
   test('unmount stops the tracks', async () => {
@@ -124,7 +142,7 @@ describe('useMicChunk', () => {
     expect(stopTrack).not.toHaveBeenCalled();
 
     await act(async () => {
-      grant({ getTracks: () => [{ stop: stopTrack }] });
+      grant({ getTracks: () => [{ stop: stopTrack, getSettings: () => ({ deviceId: 'mic-1' }) }] });
       await starting;
     });
     expect(stopTrack).toHaveBeenCalledTimes(1);

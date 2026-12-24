@@ -7,6 +7,8 @@ import type {
   ConsentRequest,
   ConsentResponse,
   CreateProfileRequest,
+  OwnOnlyRequest,
+  SharedConsentRequest,
   TestResult,
   VoiceProfilePage,
 } from './voiceProfileTypes';
@@ -32,4 +34,17 @@ export const createProfile = (consentId: string) =>
 export const testVoice = (blob: Blob) =>
   api.sendBlob<TestResult>('POST', '/api/voice-profile/test', blob);
 
-export const deleteVoiceProfile = () => api.del<VoiceProfilePage>('/api/voice-profile');
+// removeNames also takes the person's name off colleagues' recordings where their voice was matched.
+export const deleteVoiceProfile = (removeNames = false) =>
+  api.del<VoiceProfilePage>(`/api/voice-profile${removeNames ? '?removeNames=true' : ''}`);
+
+// Signs for being named in colleagues' recordings. Rejects with consent_outdated, consent_incomplete, invalid_request,
+// voice_profiles_off, shared_matching_off or no_profile.
+export const signShared = (request: SharedConsentRequest) =>
+  api.post<VoiceProfilePage>('/api/voice-profile/shared-consent', request);
+
+// Goes back to My recordings only; removeNames also takes the names off. Rejects with voice_profiles_off or no_profile.
+export const ownOnly = (removeNames: boolean) =>
+  api.post<VoiceProfilePage>('/api/voice-profile/own-only', {
+    removeNames,
+  } satisfies OwnOnlyRequest);

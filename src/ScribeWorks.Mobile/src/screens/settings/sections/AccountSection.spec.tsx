@@ -3,6 +3,7 @@ import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { createAuthHeaderSource } from '../../../auth/createAuthHeaderSource';
 import { withSessionAuth } from '../../../testing/withSessionAuth';
 import { SCRIBEWORKS_KEY_HEADER } from '../../../auth/requestHeaders';
+import { createFakeAccountApi } from '../../../core/account/fakeAccountApi';
 import { createFakeSessionStore } from '../../../core/session/fakeSessionStore';
 import { createFakeEntraSignIn } from '../../../signIn/entra/fakeEntraSignIn';
 import { createFakeEntraTokenStore } from '../../../signIn/entra/fakeEntraTokenStore';
@@ -15,7 +16,9 @@ import { AccountSection, accountTestIds } from './AccountSection';
 // The height of the row a text sits in: the first ancestor whose style sets one.
 function rowHeight(element: ReturnType<typeof screen.getByText>): number | undefined {
   for (let node: typeof element | null = element; node; node = node.parent) {
-    const height = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>)?.height;
+    const style = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
+    // Two-line rows have a least height: they grow with the text size.
+    const height = style?.minHeight ?? style?.height;
     if (typeof height === 'number') return height;
   }
   return undefined;
@@ -355,7 +358,9 @@ describe('account', () => {
       return new Response(null, { status: 404 });
     });
     await render(
-      <ServicesProvider overrides={{ session, authHeaders }}>
+      <ServicesProvider
+        overrides={{ session, authHeaders, account: createFakeAccountApi(session, authHeaders) }}
+      >
         <AccountSection />
       </ServicesProvider>,
     );

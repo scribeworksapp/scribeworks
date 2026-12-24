@@ -161,7 +161,10 @@
             "text": "I can write that. Send me the screen and I'll have two options by Friday."
           }
         ],
-        "match": null
+        "match": null,
+        "matchTip": null,
+        "unmatch": null,
+        "unmatchLabel": null
       },
       {
         "id": "c450b6e8-00c9-5912-bdcc-7d9be81c8981",
@@ -187,7 +190,10 @@
             "text": "Good. Dev makes the change, and we test both lines of copy next week."
           }
         ],
-        "match": "matched"
+        "match": "matched",
+        "matchTip": null,
+        "unmatch": null,
+        "unmatchLabel": null
       },
       {
         "id": "f81b910d-3bcb-575e-bb2d-256e80e2e266",
@@ -213,7 +219,10 @@
             "text": "I'll book five usability sessions for Tuesday."
           }
         ],
-        "match": "suggested"
+        "match": "suggested",
+        "matchTip": null,
+        "unmatch": null,
+        "unmatchLabel": null
       },
       {
         "id": "9e5f66df-f984-5aae-ad95-da177408ecea",
@@ -239,7 +248,10 @@
             "text": "Second thing: the Markdown download drops the timestamps."
           }
         ],
-        "match": null
+        "match": null,
+        "matchTip": null,
+        "unmatch": null,
+        "unmatchLabel": null
       }
     ],
     "timeline": [
@@ -285,7 +297,8 @@
         "startLabel": "00:15:14",
         "endMs": 930000
       }
-    ]
+    ],
+    "matchNote": null
   },
   "access": "owner",
   "ownerName": "Joel",
@@ -316,7 +329,9 @@
     "markdown": null,
     "copyText": null,
     "details": null,
-    "suggestedTitle": null
+    "suggestedTitle": null,
+    "transcriptChanged": false,
+    "tags": []
   },
   "cleanup": {
     "state": "none",
@@ -349,5 +364,18 @@
       }
     ],
     "segments": null
+  },
+  "canCorrect": false,
+  "correctWaitLabel": null,
+  "transcription": {
+    "state": "none",
+    "progressPct": null,
+    "queuePosition": null,
+    "statusLabel": null,
+    "errorLabel": null,
+    "modelLabel": null,
+    "whereLabel": null,
+    "modelNote": null,
+    "canRetry": false
   }
 }

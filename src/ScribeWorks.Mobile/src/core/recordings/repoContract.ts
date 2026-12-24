@@ -250,6 +250,17 @@ export function describeRecordingsRepoContract(
       ]);
     });
 
+    it('transcription: the run is kept, and a patch of undefined clears it', async () => {
+      const { recording } = await repo.add(input());
+      expect(recording.transcription).toBeUndefined();
+      const run = { modelId: 'whisper-small', transcribingMs: 9, heatPauses: 1, batteryPauses: 2 };
+
+      expect((await repo.update(recording.id, { transcription: run })).transcription).toEqual(run);
+      expect((await repo.get(recording.id))?.transcription).toEqual(run);
+      await repo.update(recording.id, { transcription: undefined });
+      expect((await repo.get(recording.id))?.transcription).toBeUndefined();
+    });
+
     it('languages: a patch can set the spans and clear transcriptPending, and clearSegments keeps them', async () => {
       const { recording } = await repo.add(input());
       expect(recording.languages).toBeUndefined();
@@ -277,6 +288,43 @@ export function describeRecordingsRepoContract(
       await expect(repo.rename(recording.id, '   ')).rejects.toThrow();
       await expect(repo.rename(recording.id, 'z'.repeat(201))).rejects.toThrow();
       expect((await repo.get(recording.id))?.title).toHaveLength(200);
+    });
+
+    it('server transcription: transcribeOn is kept from add, the server run is patched and cleared', async () => {
+      const plain = await repo.add(input({ externalId: 'plain' }));
+      expect(plain.recording.transcribeOn).toBeUndefined();
+      expect(plain.recording.server).toBeUndefined();
+
+      const transcribeOn = {
+        where: 'server' as const,
+        model: 'local/whisper-large-v3-turbo-int8',
+        modelLabel: 'Whisper large-v3-turbo · int8',
+      };
+      const { recording } = await repo.add(input({ externalId: 'on-server', transcribeOn }));
+      expect(recording.transcribeOn).toEqual(transcribeOn);
+
+      const server = {
+        state: 'running' as const,
+        progressPct: 40,
+        modelLabel: 'Whisper',
+        checkAfter: 123,
+      };
+      expect((await repo.update(recording.id, { server })).server).toEqual(server);
+      expect((await repo.get(recording.id))?.server).toEqual(server);
+      expect((await repo.get(recording.id))?.transcribeOn).toEqual(transcribeOn);
+      expect((await repo.update(recording.id, { stage: 'on_server' })).stage).toBe('on_server');
+      await repo.update(recording.id, { server: undefined });
+      expect((await repo.get(recording.id))?.server).toBeUndefined();
+    });
+
+    it('keeps the title the server had', async () => {
+      const { recording } = await repo.add(input({ externalId: 'server-title' }));
+      expect(recording.serverTitle).toBeUndefined();
+      await repo.update(recording.id, { title: 'Launch dates', serverTitle: 'Launch dates' });
+      expect(await repo.get(recording.id)).toMatchObject({
+        title: 'Launch dates',
+        serverTitle: 'Launch dates',
+      });
     });
 
     it('subscribe notifies on every change until unsubscribed', async () => {

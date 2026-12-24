@@ -6,6 +6,7 @@ using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Agents.Settings;
 using ScribeWorks.WebApi.Features.DeviceSessions.Data;
 using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
+using ScribeWorks.WebApi.Features.VoiceProfiles.Shared;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Tests.Support;
 
@@ -33,6 +34,84 @@ public sealed class VoiceKit(IServiceProvider services)
             settings.VoiceUnusedMonths = months;
             settings.VoicePolicyUrl = policyUrl;
         });
+
+    // The shared-matching switch and the places list (newline-joined); no places means the default list.
+    public Task SetSharedAsync(bool on, params string[] places)
+        => ChangeAsync(async (db, _) =>
+        {
+            var settings = await db.ServerSettings.SingleAsync(s => s.Id == ServerSettings.ROW_ID);
+            settings.SharedMatchingEnabled = on;
+            settings.SharedMatchingPlaces = places.Length == 0 ? null : SharedPlaces.Join(places);
+        });
+
+    // A ready profile whose person signed for shared matching (by default under the current text and the server's policy address). Returns the
+    // SharedConsented event's Id.
+    public async Task<Guid> SeedSharedProfileAsync(string email, float[] print, string modelSha, string? sharedVersion = null, string? policyUrl = null)
+    {
+        await SeedProfileAsync(email, print, modelSha);
+        var consentId = Guid.NewGuid();
+        await ChangeAsync(async (db, scope) =>
+        {
+            var user = await UserAsync(db, email);
+            var settings = await db.ServerSettings.AsNoTracking().SingleAsync(s => s.Id == ServerSettings.ROW_ID);
+            db.VoiceEvents.Add(new VoiceEvent
+            {
+                Id = consentId,
+                UserId = user.Id,
+                Kind = VoiceEventKind.SharedConsented,
+                At = scope.GetRequiredService<TimeProvider>().GetUtcNow(),
+                Client = "web",
+                SignedName = user.Name,
+                Locale = "en-GB",
+                PolicyUrl = policyUrl ?? settings.VoicePolicyUrl,
+                SharedVersion = sharedVersion ?? SharedConsentText.Version,
+                SharedHash = new string('0', 64),
+                Places = SharedPlaces.Join(SharedPlaces.Parse(settings.SharedMatchingPlaces)),
+            });
+            (await db.VoiceProfiles.SingleAsync(p => p.UserId == user.Id)).SharedConsentId = consentId;
+        });
+        return consentId;
+    }
+
+    public Task SeedDeclineAsync(Guid recordingId, string email)
+        => ChangeAsync(async (db, scope) =>
+        {
+            var user = await UserAsync(db, email);
+            db.VoiceDeclines.Add(new VoiceDecline { Id = Guid.NewGuid(), RecordingId = recordingId, UserId = user.Id, At = scope.GetRequiredService<TimeProvider>().GetUtcNow() });
+        });
+
+    // Marks a speaker as matched with this colleague, as a colleague's match is stored.
+    public Task SetColleagueMatchAsync(Guid recordingId, int speakerNumber, string email, double score = 0.8)
+        => ChangeAsync(async (db, _) =>
+        {
+            var user = await UserAsync(db, email);
+            var speaker = await db.Speakers.SingleAsync(s => s.RecordingId == recordingId && s.Number == speakerNumber);
+            speaker.VoiceMatch = VoiceMatch.Matched;
+            speaker.VoiceScore = score;
+            speaker.Name = user.Name;
+            speaker.VoiceUserId = user.Id;
+        });
+
+    public async Task<Guid> ReadUserIdAsync(string email)
+    {
+        using var scope = services.CreateScope();
+        return (await UserAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), email, track: false)).Id;
+    }
+
+    public async Task<Guid?> ReadVoiceUserIdAsync(Guid recordingId, int speakerNumber)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Speakers.AsNoTracking().Where(s => s.RecordingId == recordingId && s.Number == speakerNumber).Select(s => s.VoiceUserId).SingleAsync();
+    }
+
+    public async Task<Guid?> ReadSharedConsentIdAsync(string email)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = await UserAsync(db, email, track: false);
+        return await db.VoiceProfiles.AsNoTracking().Where(p => p.UserId == user.Id).Select(p => p.SharedConsentId).SingleOrDefaultAsync();
+    }
 
     // Makes the person's profile and the Consented event it points to (so it is ready under the profile rules). Returns the profile's Id.
     public async Task<Guid> SeedProfileAsync(

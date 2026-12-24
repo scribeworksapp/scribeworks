@@ -5,7 +5,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Agents.Tools;
+using ScribeWorks.WebApi.Features.Cleanup.Data;
+using ScribeWorks.WebApi.Features.Corrections.Contracts;
+using ScribeWorks.WebApi.Features.Agents.Settings;
+using ScribeWorks.WebApi.Tests.Cleanup;
 using ScribeWorks.WebApi.Tests.Contracts;
+using ScribeWorks.WebApi.Tests.Tags;
 
 namespace ScribeWorks.WebApi.Tests.Agents.Tools;
 
@@ -47,6 +52,23 @@ public class RecordingToolsTests : ToolsFixture
     }
 
     [Test]
+    public async Task GetRecording_ShouldCarryTheTagNames()
+    {
+        var (person, agent) = await PersonWithAgentAsync("get-tags@example.test");
+        await using var _ = agent;
+        var id = await UploadAsync(person, "Tagged", Lines.All, At);
+        var plain = await UploadAsync(person, "Plain", Lines.All, At);
+        await TagKit.PutOnAsync(person, id, await TagKit.AddAsync(person, "Zed"));
+        await TagKit.PutOnAsync(person, id, await TagKit.AddAsync(person, "Acme"));
+
+        var (_, json) = await agent.CallToolAsync(GetRecordingTool.NAME, new { recording = id });
+        var (_, none) = await agent.CallToolAsync(GetRecordingTool.NAME, new { recording = plain });
+
+        json.GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ShouldBe(["Acme", "Zed"]);
+        none.GetProperty("tags").GetArrayLength().ShouldBe(0);
+    }
+
+    [Test]
     public async Task GetRecording_WhenTheTranscriptTimeWasNeverSent_ShouldLeaveItNull()
     {
         var (person, agent) = await PersonWithAgentAsync("get-untimed@example.test");
@@ -82,7 +104,7 @@ public class RecordingToolsTests : ToolsFixture
         await using var _ = agent;
         var id = await UploadAsync(person, "Weekly team sync", Lines.All, At);
 
-        var (isError, json) = await agent.CallToolAsync(GetTranscriptTool.NAME, new { recording = id });
+        var (isError, json) = await agent.CallToolAsync(GetTranscriptTool.NAME, new { recording = id, version = "raw" });
 
         isError.ShouldBeFalse();
         ContractShape.AssertMatches(Node(json), "mcp/get-transcript.json");
@@ -161,21 +183,125 @@ public class RecordingToolsTests : ToolsFixture
         lines[1].GetProperty("url").GetString().ShouldBe($"{PUBLIC}/recordings/{id}?t=600");
     }
 
+    private CleanupSeed CleanSeed => new(Factory.Services, Clock);
+
+    private async Task CleanedAsync(Guid id, params (int Index, string Text, bool KeptRaw)[] rows)
+    {
+        await CleanSeed.TranscriptAsync(id, CleanTranscriptState.Ready);
+        await CleanSeed.SegmentsAsync(id, rows.Select(r => new CleanSegment { Index = r.Index, Text = r.Text, KeptRaw = r.KeptRaw }).ToArray());
+    }
+
     [Test]
-    public async Task GetTranscript_Clean_ShouldReturnRawWithNote()
+    public async Task GetTranscript_CleanIsDefaultWhenStored()
     {
         var (person, agent) = await PersonWithAgentAsync("transcript-clean@example.test");
         await using var _ = agent;
-        var id = await UploadAsync(person, "Clean", [Line(4, "Morning everyone.")], At);
+        var id = await UploadAsync(person, "Clean", [Line(4, "morning everyone um let's start")], At);
+        await CleanedAsync(id, (0, "Morning everyone. Let's start.", false));
 
-        var (isError, json) = await agent.CallToolAsync(GetTranscriptTool.NAME, new { recording = id, version = "clean" });
+        foreach (var args in new object[] { new { recording = id }, new { recording = id, version = "clean" } })
+        {
+            var (isError, json) = await agent.CallToolAsync(GetTranscriptTool.NAME, args);
 
-        isError.ShouldBeFalse();
-        ContractShape.AssertMatches(Node(json), "mcp/get-transcript-clean.json");
+            isError.ShouldBeFalse();
+            ContractShape.AssertMatches(Node(json), "mcp/get-transcript-clean.json");
+            json.GetProperty("version").GetString().ShouldBe("clean");
+            json.GetProperty("note").ValueKind.ShouldBe(JsonValueKind.Null);
+            var line = json.GetProperty("lines")[0];
+            line.GetProperty("text").GetString().ShouldBe("Morning everyone. Let's start.");
+            line.GetProperty("startMs").GetInt32().ShouldBe(4000);
+            line.GetProperty("url").GetString().ShouldBe($"{PUBLIC}/recordings/{id}?t=4");
+        }
+    }
+
+    [Test]
+    public async Task GetTranscript_RawWhenAsked()
+    {
+        var (person, agent) = await PersonWithAgentAsync("transcript-raw@example.test");
+        await using var _ = agent;
+        var id = await UploadAsync(person, "Raw", [Line(4, "morning everyone um let's start")], At);
+        await CleanedAsync(id, (0, "Morning everyone. Let's start.", false));
+
+        var (_, json) = await agent.CallToolAsync(GetTranscriptTool.NAME, new { recording = id, version = "RAW" });
+
         json.GetProperty("version").GetString().ShouldBe("raw");
-        json.GetProperty("note").GetString().ShouldBe("There's no cleaned-up version yet, so this is the raw transcript.");
-        json.GetProperty("lines").GetArrayLength().ShouldBe(1);
-        json.GetProperty("nextCursor").ValueKind.ShouldBe(JsonValueKind.Null);
+        json.GetProperty("note").ValueKind.ShouldBe(JsonValueKind.Null);
+        json.GetProperty("lines")[0].GetProperty("text").GetString().ShouldBe("morning everyone um let's start");
+    }
+
+    [Test]
+    public async Task GetTranscript_RawWithNoteWhenNeverCleaned()
+    {
+        var (person, agent) = await PersonWithAgentAsync("transcript-never@example.test");
+        await using var _ = agent;
+        var id = await UploadAsync(person, "Never", [Line(4, "Morning everyone.")], At);
+
+        foreach (var args in new object[] { new { recording = id }, new { recording = id, version = "clean" } })
+        {
+            var (isError, json) = await agent.CallToolAsync(GetTranscriptTool.NAME, args);
+
+            isError.ShouldBeFalse();
+            json.GetProperty("version").GetString().ShouldBe("raw");
+            json.GetProperty("note").GetString().ShouldBe("There's no cleaned-up version yet, so this is the raw transcript.");
+            json.GetProperty("lines")[0].GetProperty("text").GetString().ShouldBe("Morning everyone.");
+            json.GetProperty("nextCursor").ValueKind.ShouldBe(JsonValueKind.Null);
+        }
+    }
+
+    [Test]
+    public async Task GetTranscript_FailedCleanUpServesRawWithNote()
+    {
+        var (person, agent) = await PersonWithAgentAsync("transcript-failed@example.test");
+        await using var _ = agent;
+        var id = await UploadAsync(person, "Failed", [Line(4, "Morning everyone.")], At);
+        await CleanSeed.TranscriptAsync(id, CleanTranscriptState.Failed);
+
+        var (_, json) = await agent.CallToolAsync(GetTranscriptTool.NAME, new { recording = id });
+
+        json.GetProperty("version").GetString().ShouldBe("raw");
+        json.GetProperty("note").GetString().ShouldNotBeNull();
+    }
+
+    [Test]
+    public async Task GetTranscript_PartialCleanFallsBackPerLine()
+    {
+        var (person, agent) = await PersonWithAgentAsync("transcript-partial@example.test");
+        await using var _ = agent;
+        var id = await UploadAsync(person, "Partial", [Line(4, "first one"), Line(10, "second one"), Line(20, "third one")], At);
+        await CleanedAsync(id, (0, "First one.", false), (2, "Third one, as kept.", true));
+
+        var (_, json) = await agent.CallToolAsync(GetTranscriptTool.NAME, new { recording = id });
+
+        json.GetProperty("version").GetString().ShouldBe("clean");
+        json.GetProperty("lines").EnumerateArray().Select(l => l.GetProperty("text").GetString())
+            .ShouldBe(["First one.", "second one", "Third one, as kept."]);
+    }
+
+    [Test]
+    public async Task GetTranscript_CorrectedTextIsServed()
+    {
+        var (person, agent) = await PersonWithAgentAsync("transcript-corrected@example.test");
+        await using var _ = agent;
+        var id = await UploadAsync(person, "Corrected", [Line(4, "Okay, let's start with the roadmap.")], At);
+        (await PutAudioAsync(person, id, [1, 2, 3])).EnsureSuccessStatusCode();
+        (await person.PutAsJsonAsync("/api/settings/improve-transcription", new SetImproveTranscriptionRequest(true))).EnsureSuccessStatusCode();
+        await CleanedAsync(id, (0, "Okay, let's start with the roadmap.", false));
+
+        (await person.PostAsJsonAsync($"/api/recordings/{id}/segments/0/correction", new CorrectLineRequest("raw", "Okay, let us start with the roadmap.", "Okay, let's start with the roadmap."))).EnsureSuccessStatusCode();
+
+        var (_, clean) = await agent.CallToolAsync(GetTranscriptTool.NAME, new { recording = id });
+        var (_, raw) = await agent.CallToolAsync(GetTranscriptTool.NAME, new { recording = id, version = "raw" });
+        clean.GetProperty("lines")[0].GetProperty("text").GetString().ShouldBe("Okay, let us start with the roadmap.");
+        raw.GetProperty("lines")[0].GetProperty("text").GetString().ShouldBe("Okay, let us start with the roadmap.");
+    }
+
+    [Test]
+    public async Task GetTranscript_UnknownVersionIsBadRequest()
+    {
+        var (person, agent) = await PersonWithAgentAsync("transcript-version@example.test");
+        await using var _ = agent;
+        var id = await UploadAsync(person, "Version", [Line(4, "Morning everyone.")], At);
+
         (await agent.CallToolAsync(GetTranscriptTool.NAME, new { recording = id, version = "pretty" })).Json.GetString().ShouldStartWith("version must be");
     }
 

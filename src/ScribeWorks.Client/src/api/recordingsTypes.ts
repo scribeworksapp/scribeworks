@@ -1,5 +1,6 @@
 import type { CleanupView } from './cleanupTypes';
 import type { SummaryCard, SummaryRowLabel } from './summaryTypes';
+import type { TagView } from './tagsTypes';
 import type { RecordingWebhooks } from './webhooksTypes';
 
 // C2: recordings on the web. Labels are pre-formatted by the server; no Date objects in the SPA.
@@ -27,6 +28,8 @@ export type RecordingRow = {
   sharingLabel: string | null;
   sharedLabel: string | null;
   summary: SummaryRowLabel;
+  // A list on the caller's own rows (empty when none), null on everyone else's.
+  tags: TagView[] | null;
 };
 
 export type SourceCount = { kind: SourceKind; label: string; count: number };
@@ -34,7 +37,7 @@ export type SourceCount = { kind: SourceKind; label: string; count: number };
 // The Summary filter: '' is any. The server also accepts 'any'.
 export type SummaryFilter = '' | 'has' | 'none' | 'failed';
 
-// GET /api/recordings?q=&source=&owner=&summary=
+// GET /api/recordings?q=&source=&owner=&summary=&tag=
 export type RecordingsPage = {
   rows: RecordingRow[];
   sources: SourceCount[];
@@ -88,6 +91,11 @@ export type SpeakerRow = {
   samples: SpeakerSample[];
   // Whether the owner's voice profile named this speaker. Only the recording's owner sees it.
   match: 'matched' | 'suggested' | null;
+  // Why the name is there, when a colleague's or the owner's voice profile gave it. Null from an older server.
+  matchTip: string | null;
+  // Who "Not me" would take the name from: the owner's own match, a colleague's ("them"), or the viewer's ("me").
+  unmatch: 'own' | 'them' | 'me' | null;
+  unmatchLabel: string | null;
 };
 
 export type TimelineBlock = {
@@ -114,6 +122,8 @@ export type Speakers = {
   footerLabel: string | null;
   peopleLabel: string | null;
   peopleCount: number | null;
+  // The line under the speakers that says where matched names come from. Null from an older server.
+  matchNote: string | null;
 };
 
 // K3 requests
@@ -134,6 +144,21 @@ export type SpeakerNames = { names: SpeakerName[] };
 
 // GET /api/recordings/{id}, and the 200 of PATCH /api/recordings/{id}
 export type PageAccess = 'owner' | 'viewer';
+
+// K5: where the transcript came from. 'none' for every recording the phone transcribed.
+export type TranscriptionState =
+  'none' | 'waiting_audio' | 'queued' | 'running' | 'done' | 'failed';
+export type TranscriptionStatus = {
+  state: TranscriptionState;
+  progressPct: number | null;
+  queuePosition: number | null;
+  statusLabel: string | null;
+  errorLabel: string | null;
+  modelLabel: string | null;
+  whereLabel: string | null;
+  modelNote: string | null;
+  canRetry: boolean;
+};
 
 export type RecordingPage = {
   id: string;
@@ -164,6 +189,11 @@ export type RecordingPage = {
   webhooks: RecordingWebhooks | null; // owner only
   summary: SummaryCard;
   cleanup: CleanupView;
+  // SCR-1425: the person joined the training program and this is their recording with audio on the server.
+  canCorrect: boolean;
+  // While clean-up runs: "Cleaning up… You can correct lines when it's done." Otherwise null.
+  correctWaitLabel: string | null;
+  transcription: TranscriptionStatus;
 };
 
 // PATCH /api/recordings/{id}

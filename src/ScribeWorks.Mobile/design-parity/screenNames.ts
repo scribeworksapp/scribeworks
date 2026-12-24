@@ -42,8 +42,10 @@ import { names as themeChromeAreaNames } from './areas/theme-chrome';
 import { names as themeControlsAreaNames } from './areas/theme-controls';
 import { names as themeFeedbackAreaNames } from './areas/theme-feedback';
 import { names as themeSheetsAreaNames } from './areas/theme-sheets';
+import { names as serverTranscriptionAreaNames } from './areas/server-transcription';
 import { names as vocabularyAreaNames } from './areas/vocabulary';
 import { names as voiceAreaNames } from './areas/voice';
+import { names as voiceSharedNames } from './areas/voice-shared';
 
 // The screens with a baseline. Each task's names live in its own file under areas/ (and scr861/, scr14/); this file only
 // joins them, and scenarios.ts joins the scenarios. Adding a screen is a name and a scenario in the owner's area file.
@@ -88,8 +90,10 @@ export const screenNames = [
   ...themeControlsAreaNames,
   ...themeFeedbackAreaNames,
   ...themeSheetsAreaNames,
+  ...serverTranscriptionAreaNames,
   ...vocabularyAreaNames,
   ...voiceAreaNames,
+  ...voiceSharedNames,
   // SCR-861: each parity task owns one file under scr861/.
   ...progressNames,
   ...speakersNames,

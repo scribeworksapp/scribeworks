@@ -7,6 +7,7 @@ namespace ScribeWorks.WebApi.Features.Ai.RecordingAi;
 [Route("api/recordings/{id:guid}/ai")]
 public class RecordingAiController(IRecordingAi recordingAi) : ApiControllerBase
 {
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet]
     [ProducesResponseType<RecordingAiView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]

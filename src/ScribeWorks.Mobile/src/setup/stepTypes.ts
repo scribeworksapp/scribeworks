@@ -7,5 +7,5 @@ export type StepBodyProps = {
   // Records the step skipped and moves on.
   skip(): void;
   // Hands over to the flow: P9 in first mode, a plain exit otherwise.
-  close(): void;
+  close?(): void;
 };

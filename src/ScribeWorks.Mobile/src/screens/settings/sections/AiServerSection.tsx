@@ -102,7 +102,7 @@ export function AiServerSection({ step }: SectionProps) {
             ) : (
               tasks.map((task, i) => (
                 <View
-                  key={task.task}
+                  key={`${task.task}-${i}`}
                   style={i > 0 ? [styles.divider, { borderColor: colors.edge }] : undefined}
                 >
                   <SettingsRow

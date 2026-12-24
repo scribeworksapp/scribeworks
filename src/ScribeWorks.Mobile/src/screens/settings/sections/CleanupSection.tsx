@@ -1,3 +1,4 @@
+import { modeLabelFor } from '../../../core/cleanup/modeLabel';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type {
@@ -7,7 +8,16 @@ import type {
   CleanupSettingsView,
 } from '../../../core/cleanup/types';
 import { useServices } from '../../../services/ServicesProvider';
-import { radius, SettingsRow, space, Toggle, type, useTheme, useToast } from '../../../theme';
+import {
+  LiveText,
+  radius,
+  SettingsRow,
+  space,
+  Toggle,
+  type,
+  useTheme,
+  useToast,
+} from '../../../theme';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import type { SearchEntry, SectionModule } from '../../../settings/types';
 import { settingsSectionTestIds } from '../../screenTestIds';
@@ -98,9 +108,17 @@ export function CleanupSection() {
   if (!settings && !failed) return <View testID={settingsSectionTestIds.cleanup} />;
 
   const divider = [styles.divider, { borderColor: colors.edge }];
-  const modeLabel = settings?.modes.find((m) => m.id === settings.defaultMode)?.label;
+  // A default mode this build doesn't know shows the server's label and ticks nothing; the modes it can send are the
+  // known ones.
+  const modeLabel = settings ? modeLabelFor(settings.modes, settings.defaultMode) : undefined;
   const modeList = settings?.modes.map((m) => m.label).join(' · ');
+  // The longest label, laid out unseen: the description beside it keeps its width and wraps the same whichever mode is set.
+  const widestLabel = (settings?.modes ?? []).reduce(
+    (a, m) => (m.label.length > a.length ? m.label : a),
+    '',
+  );
   const openInLabel = openInOptions.find((o) => o.key === settings?.openIn)?.label;
+  const pickableModes = (settings?.modes ?? []).filter((m) => m.id !== 'unknown');
 
   return (
     <View style={styles.group} testID={settingsSectionTestIds.cleanup}>
@@ -116,7 +134,15 @@ export function CleanupSection() {
                   title="Default mode"
                   description={modeList}
                   wrapDescription
-                  value={modeLabel}
+                  right={
+                    modeLabel === undefined ? null : (
+                      <LiveText
+                        text={modeLabel}
+                        widest={widestLabel}
+                        style={[type.small, styles.modeValue, { color: colors.inkMuted }]}
+                      />
+                    )
+                  }
                   chevron
                   onPress={() => setPicking('mode')}
                 />
@@ -145,7 +171,7 @@ export function CleanupSection() {
           open={picking === 'mode'}
           title="Default mode"
           selectedKey={settings.defaultMode}
-          options={settings.modes.map((m) => ({
+          options={pickableModes.map((m) => ({
             key: m.id,
             label: m.label,
             detail: m.description,
@@ -203,4 +229,5 @@ const styles = StyleSheet.create({
   root: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, overflow: 'hidden' },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
   message: { padding: space.l },
+  modeValue: { textAlign: 'right' },
 });

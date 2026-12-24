@@ -45,6 +45,7 @@ async function serve(
 
 const link = (page: Page) => page.getByLabel('Retention policy link (required)', { exact: true });
 const turnOn = (page: Page) => page.getByRole('switch', { name: 'Voice profiles', exact: true });
+const pill = (page: Page) => page.getByTestId('switch-pill');
 const ticks = (page: Page) => page.getByRole('checkbox');
 
 async function fillAndTick(page: Page) {
@@ -56,7 +57,9 @@ test('Admin_TurnOn_ShouldStayDisabledUntilUrlAndAllTicks', async ({ mount, page 
   await serve(page, () => off);
   await mount(<AdminVoiceStory />);
 
-  await expect(page.getByText('Off · Nobody can make or use a voice profile.')).toBeVisible();
+  await expect(
+    page.getByText('Nobody can make or use a voice profile.', { exact: true }),
+  ).toBeVisible();
   await expect(turnOn(page)).toBeDisabled();
   await link(page).fill(URL_);
   await expect(turnOn(page)).toBeDisabled();
@@ -96,7 +99,9 @@ test('Admin_WhenKeyStoreNotReady_ShouldShowWhyAndKeepTurnOnDisabled', async ({ m
   await serve(page, () => keysMissing);
   await mount(<AdminVoiceStory />);
 
-  await expect(page.getByTestId('voice-keys-off')).toHaveText(keysMissing.keyStoreLabel as string);
+  await expect(page.getByTestId('voice-keys-off')).toContainText(
+    keysMissing.keyStoreLabel as string,
+  );
   await fillAndTick(page);
   await expect(turnOn(page)).toBeDisabled();
 });
@@ -116,7 +121,9 @@ test('Admin_WhenTurnOnAnswersVoiceKeysMissing_ShouldShowTheRefusal', async ({ mo
   await fillAndTick(page);
   await turnOn(page).click();
 
-  await expect(page.getByTestId('voice-keys-off')).toHaveText(keysMissing.keyStoreLabel as string);
+  await expect(page.getByTestId('voice-keys-off')).toContainText(
+    keysMissing.keyStoreLabel as string,
+  );
   await expect(turnOn(page)).toBeDisabled();
   expect(puts).toHaveLength(1);
 });
@@ -151,10 +158,12 @@ test('Admin_WhenOn_ShouldShowTurnedOnChecklistAndCountAsGiven', async ({ mount, 
   await serve(page, () => on);
   await mount(<AdminVoiceStory />);
 
-  await expect(turnOn(page)).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByText(`On · ${on.turnedOnLabel as string}`)).toBeVisible();
+  await expect(pill(page)).toHaveText('On');
+  await expect(page.getByText(on.turnedOnLabel as string, { exact: true })).toBeVisible();
   await expect(link(page)).toHaveValue(URL_);
-  await expect(page.getByText('Changing it asks everyone to sign again.')).toBeVisible();
+  await expect(
+    page.getByText('Changing it asks everyone to sign again.', { exact: false }),
+  ).toBeVisible();
   await expect(page.getByText(`Operator checklist · ${on.checklistLabel as string}`)).toBeVisible();
   for (const box of await ticks(page).all()) await expect(box).toBeChecked();
   await expect(page.getByText('4 people have a voice profile', { exact: true })).toBeVisible();
@@ -162,10 +171,11 @@ test('Admin_WhenOn_ShouldShowTurnedOnChecklistAndCountAsGiven', async ({ mount, 
   await expect(
     page.getByText("You run this server, so you're responsible for this data."),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Voice profiles and the law' })).toHaveAttribute(
-    'href',
-    on.lawUrl as string,
-  );
+  // One in the third tick, one after the footer line.
+  const laws = page.getByRole('link', { name: 'Voice profiles and the law', exact: true });
+  await expect(laws).toHaveCount(2);
+  for (const law of await laws.all())
+    await expect(law).toHaveAttribute('href', on.lawUrl as string);
   await expect(page.getByTestId('voice-unreadable')).toHaveCount(0);
 });
 
@@ -176,7 +186,7 @@ test('Admin_WhenUnreadable_ShouldShowTheCountAndTheFix', async ({ mount, page })
   const note = page.getByTestId('voice-unreadable');
   await expect(note).toContainText("2 voice prints can't be read");
   await expect(note).toContainText(
-    'Check that SCRIBEWORKS_VOICE_KEYS_DIR is the same folder on every instance. People with an unreadable print are asked to make it again.',
+    'Check that every instance uses the same S3 bucket or SCRIBEWORKS_VOICE_KEYS_DIR folder. People with an unreadable print are asked to make it again.',
   );
 });
 
@@ -269,7 +279,10 @@ test('Admin_TurnOff_ShouldNeedDeleteTypedAndSendIt', async ({ mount, page }) => 
 
   const dialog = page.getByRole('alertdialog', { name: 'Turn off and delete all voice prints?' });
   await expect(dialog).toContainText('Deletes all 4 voice prints from the server now');
-  const confirm = dialog.getByRole('button', { name: 'Turn off and delete', exact: true });
+  const confirm = dialog.getByRole('button', {
+    name: 'Turn off and delete all voice prints',
+    exact: true,
+  });
   const typed = dialog.getByLabel('Type DELETE to confirm', { exact: true });
   await expect(confirm).toBeDisabled();
   await typed.fill('delete');
@@ -279,7 +292,9 @@ test('Admin_TurnOff_ShouldNeedDeleteTypedAndSendIt', async ({ mount, page }) => 
   await confirm.click();
 
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByText('Off · Nobody can make or use a voice profile.')).toBeVisible();
+  await expect(
+    page.getByText('Nobody can make or use a voice profile.', { exact: true }),
+  ).toBeVisible();
   expect(puts).toEqual([{ enabled: false, confirm: 'DELETE' }]);
 });
 
@@ -295,7 +310,7 @@ test('Admin_TurnOff_Cancel_ShouldSendNothing', async ({ mount, page }) => {
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
 
   await expect(dialog).toHaveCount(0);
-  await expect(turnOn(page)).toHaveAttribute('aria-checked', 'true');
+  await expect(pill(page)).toHaveText('On');
   expect(puts).toEqual([]);
 });
 

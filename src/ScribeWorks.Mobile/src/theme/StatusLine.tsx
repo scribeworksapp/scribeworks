@@ -39,7 +39,9 @@ export function StatusLine({ text, progress, tone = 'info', onPress, testID }: S
         {onPress ? <Icon name="forward" color={colors.inkMuted} size={18} /> : null}
       </View>
       {progress === undefined ? null : (
-        <ProgressBar value={progress} tone={tone} testID={testID ? `${testID}-bar` : undefined} />
+        <View style={styles.bar}>
+          <ProgressBar value={progress} tone={tone} testID={testID ? `${testID}-bar` : undefined} />
+        </View>
       )}
     </Tappable>
   );
@@ -49,12 +51,13 @@ const styles = StyleSheet.create({
   line: {
     minHeight: size.recordingTabs,
     justifyContent: 'center',
-    gap: space.xs,
     paddingHorizontal: space.inset,
     paddingVertical: space.s,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.control,
   },
+  // Over the line's bottom padding, so the line is the same height with and without a bar.
+  bar: { position: 'absolute', left: space.inset, right: space.inset, bottom: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   text: { ...type.small, flex: 1 },
   lead: { fontFamily: fonts.bold },

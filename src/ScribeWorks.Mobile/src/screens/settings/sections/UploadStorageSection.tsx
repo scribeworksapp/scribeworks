@@ -2,11 +2,15 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import type { SearchEntry, SectionModule, SectionProps } from '../../../settings/types';
+import { useSendsAudio } from '../../../serverTranscription/useSendsAudio';
+import { useServerTranscription } from '../../../serverTranscription/useServerTranscription';
 import { useServices } from '../../../services/ServicesProvider';
 import { radius, SettingsRow, space, Toggle, useTheme, useToast } from '../../../theme';
 import { settingsSectionTestIds } from '../../screenTestIds';
 import { OptionSheet } from '../OptionSheet';
 import { WhatLeavesSheet } from '../WhatLeavesSheet';
+import { ImproveRow } from '../improve/ImproveRow';
+import { useUploadAudioSwitch } from '../improve/useUploadAudioSwitch';
 
 // 0 keeps audio forever.
 export const keepAudioOptions = [
@@ -30,24 +34,38 @@ function useSaveFailed() {
 }
 
 const uploadAudioDescription = 'Off keeps audio on this phone; only text is sent';
+const uploadAudioServerNote = 'On for every recording while server transcription is on';
 
-// P5 words the same switch for someone setting up: what it buys them.
+// P5 words the same switch for someone setting up: what it buys them. While the server transcribes, every recording's audio
+// goes to it, so the switch shows on and locked, and the person's own setting is kept for when that ends.
 function UploadAudioRow({ inStep }: { inStep?: boolean }) {
-  const uploadSettings = useUploadSettings();
-  const failed = useSaveFailed();
+  const sendsAudio = useSendsAudio();
+  const turnOff = useUploadAudioSwitch();
+  const { inEffect } = useServerTranscription();
+  const description = inEffect
+    ? uploadAudioServerNote
+    : inStep
+      ? 'So you can play it on the web'
+      : uploadAudioDescription;
   return (
-    <SettingsRow
-      title="Upload audio"
-      description={inStep ? 'So you can play it on the web' : uploadAudioDescription}
-      right={
-        <Toggle
-          accessibilityLabel="Upload audio"
-          value={uploadSettings.get().uploadAudio}
-          onChange={(next) => uploadSettings.set({ uploadAudio: next })}
-          onError={failed}
-        />
-      }
-    />
+    <>
+      <SettingsRow
+        title="Upload audio"
+        description={description}
+        wrapDescription={inEffect}
+        right={
+          <Toggle
+            accessibilityLabel="Upload audio"
+            accessibilityHint={inEffect ? uploadAudioServerNote : undefined}
+            value={sendsAudio}
+            disabled={inEffect}
+            onChange={turnOff.onChange}
+            onError={turnOff.onError}
+          />
+        }
+      />
+      {turnOff.sheet}
+    </>
   );
 }
 
@@ -91,6 +109,9 @@ export function UploadStorageSection({ step }: SectionProps) {
       >
         <SettingsAnchor rowId="upload-storage.upload-audio">
           <UploadAudioRow inStep={step !== undefined} />
+        </SettingsAnchor>
+        <SettingsAnchor rowId="upload-storage.improve-transcription">
+          <ImproveRow divider />
         </SettingsAnchor>
         <SettingsAnchor rowId="upload-storage.mobile-data">
           <View style={divider}>
@@ -150,6 +171,12 @@ const search: readonly SearchEntry[] = [
     description: uploadAudioDescription,
     keywords: ['privacy', 'text only', 'send', 'speakers'],
     Row: UploadAudioRow,
+  },
+  {
+    rowId: 'upload-storage.improve-transcription',
+    title: 'Help improve transcription',
+    description: 'Lets this server learn from your recordings',
+    keywords: ['training', 'corrections', 'correct words', 'speech model', 'opt in'],
   },
   {
     rowId: 'upload-storage.mobile-data',

@@ -18,6 +18,7 @@ import { engineModelId } from '../../../models/engineModel';
 import { LanguageChips } from '../../languages/LanguageChips';
 import { useModelStore } from '../../settings/sections/modelControls';
 import type { RecordingPage } from '../recordingPage';
+import { useServerAgainModel } from '../server/useServerAgainModel';
 
 const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -39,6 +40,11 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
   const [choice, setChoice] = useState<'recorded' | 'same'>('recorded');
   const [on, setOn] = useState<readonly string[]>(start);
   const [busy, setBusy] = useState(false);
+  // Where is asked only when the server can do it.
+  const serverModel = useServerAgainModel(rec);
+  const [where, setWhere] = useState<'server' | 'phone'>('server');
+  const onServer = serverModel !== null && (where === 'server' || !page.hasAudio);
+  const [failure, setFailure] = useState<string | null>(null);
 
   // The person's list, then any other language that starts on or was heard, so every code in `on` has a chip.
   const codes = [...new Set([...list.map((item) => item.code), ...start, ...heard])];
@@ -60,8 +66,22 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
   const run = async () => {
     if (busy) return;
     setBusy(true);
+    setFailure(null);
     try {
-      await page.transcribeAgain(choice === 'recorded' ? null : [{ fromMs: 0, codes: [...on] }]);
+      if (onServer) {
+        await page.transcribeAgainOnServer(serverModel);
+        return;
+      }
+      const spans = choice === 'recorded' ? null : [{ fromMs: 0, codes: [...on] }];
+      // Someone who uses the server may have no model on the phone: ask before anything on the page goes.
+      if (serverModel && models.state(selected.id).status !== 'ready') {
+        page.closeSheet();
+        await page.transcribeOnPhone(spans);
+        return;
+      }
+      await page.transcribeAgain(spans);
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : String(error));
     } finally {
       setBusy(false);
     }
@@ -90,10 +110,67 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
     >
       <View style={styles.body}>
         <Text {...chromeText} style={[type.body, { color: colors.inkMuted }]}>
-          {rec.serverId
-            ? 'The summary is made again afterwards. Which languages?'
-            : 'Which languages?'}
+          {serverModel
+            ? 'The new transcript replaces this one. Your corrections stay in the history.'
+            : rec.serverId
+              ? 'The summary is made again afterwards. Which languages?'
+              : 'Which languages?'}
         </Text>
+
+        {serverModel ? (
+          <>
+            <Text {...chromeText} style={[type.small, styles.heading, { color: colors.inkMuted }]}>
+              WHERE
+            </Text>
+            <Tappable
+              accessibilityRole="radio"
+              accessibilityLabel="On your server"
+              accessibilityState={{ selected: onServer }}
+              haptic="selection"
+              onPress={() => {
+                setWhere('server');
+                setChoice('recorded');
+              }}
+              style={card(onServer)}
+              testID="transcribe-again-where-server"
+            >
+              {radio(onServer)}
+              <View style={styles.text}>
+                <Text {...chromeText} style={[type.body, styles.bold, { color: colors.ink }]}>
+                  On your server
+                </Text>
+                <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
+                  {`${serverModel.name} · the audio is already there`}
+                </Text>
+              </View>
+            </Tappable>
+            <Tappable
+              accessibilityRole="radio"
+              accessibilityLabel="On this phone"
+              accessibilityState={{ selected: !onServer, disabled: !page.hasAudio }}
+              haptic="selection"
+              disabled={!page.hasAudio}
+              onPress={() => setWhere('phone')}
+              style={card(!onServer)}
+              testID="transcribe-again-where-phone"
+            >
+              {radio(!onServer)}
+              <View style={styles.text}>
+                <Text {...chromeText} style={[type.body, styles.bold, { color: colors.ink }]}>
+                  On this phone
+                </Text>
+                <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
+                  {page.hasAudio
+                    ? `${selected.name} · ${selected.sizeLabel} · uses battery`
+                    : 'This phone no longer has the audio'}
+                </Text>
+              </View>
+            </Tappable>
+            <Text {...chromeText} style={[type.small, styles.heading, { color: colors.inkMuted }]}>
+              LANGUAGES
+            </Text>
+          </>
+        ) : null}
 
         <Tappable
           accessibilityRole="radio"
@@ -114,36 +191,52 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
           </View>
         </Tappable>
 
-        <View style={[...card(choice === 'same'), styles.column]}>
-          <Tappable
-            accessibilityRole="radio"
-            accessibilityLabel="The same for the whole recording"
-            accessibilityState={{ selected: choice === 'same' }}
-            haptic="selection"
-            onPress={() => setChoice('same')}
-            style={styles.header}
-          >
-            {radio(choice === 'same')}
-            <View style={styles.text}>
-              <Text {...chromeText} style={[type.body, styles.bold, { color: colors.ink }]}>
-                The same for the whole recording
-              </Text>
-              <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
-                Pick them here
-              </Text>
+        {onServer ? null : (
+          <View style={[...card(choice === 'same'), styles.column]}>
+            <Tappable
+              accessibilityRole="radio"
+              accessibilityLabel="The same for the whole recording"
+              accessibilityState={{ selected: choice === 'same' }}
+              haptic="selection"
+              onPress={() => setChoice('same')}
+              style={styles.header}
+            >
+              {radio(choice === 'same')}
+              <View style={styles.text}>
+                <Text {...chromeText} style={[type.body, styles.bold, { color: colors.ink }]}>
+                  The same for the whole recording
+                </Text>
+                <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
+                  Pick them here
+                </Text>
+              </View>
+            </Tappable>
+            <View style={styles.chips}>
+              <LanguageChips
+                testID="transcribe-again-chips"
+                codes={codes}
+                on={on}
+                model={selected}
+                onToggle={toggle}
+                align="start"
+              />
             </View>
-          </Tappable>
-          <View style={styles.chips}>
-            <LanguageChips
-              testID="transcribe-again-chips"
-              codes={codes}
-              on={on}
-              model={selected}
-              onToggle={toggle}
-              align="start"
-            />
           </View>
-        </View>
+        )}
+        {onServer ? (
+          <Text {...chromeText} style={[type.small, { color: colors.inkMuted }]}>
+            Your server uses the languages the recording was made with.
+          </Text>
+        ) : null}
+        {failure ? (
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            style={[type.body, { color: colors.danger }]}
+          >
+            {failure}
+          </Text>
+        ) : null}
 
         <Button
           variant="primary"
@@ -152,7 +245,7 @@ export function TranscribeAgainSheet({ page }: { page: RecordingPage }) {
           onPress={() => void run()}
           testID="transcribe-again-go"
         />
-        {newModel ? (
+        {newModel && !onServer ? (
           <Text {...chromeText} style={[type.small, styles.note, { color: colors.inkMuted }]}>
             {`With ${newModel.name} this time.`}
           </Text>
@@ -187,4 +280,5 @@ const styles = StyleSheet.create({
   },
   dot: { width: 12, height: 12, borderRadius: 6 },
   note: { textAlign: 'center' },
+  heading: { fontFamily: fonts.bold, letterSpacing: 1, marginTop: space.s },
 });

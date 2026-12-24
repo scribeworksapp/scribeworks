@@ -9,6 +9,7 @@ using ScribeWorks.WebApi.Features.Recordings.Sharing.Data;
 using ScribeWorks.WebApi.Features.Summaries;
 using ScribeWorks.WebApi.Features.Summaries.Contracts;
 using ScribeWorks.WebApi.Features.Summaries.Data;
+using ScribeWorks.WebApi.Features.Tags;
 using ScribeWorks.WebApi.Infrastructure;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 
@@ -20,13 +21,15 @@ public interface IRecordingList
     // owner is mine (the default), others or all; anything else is 400 bad_owner.
     // summary is any (or empty), has, none or failed: has is a current summary text with no failure, failed is a failed job,
     // none is everything else (no row, or a first job still waiting). q also matches the current summary text.
-    Task<RecordingsPageView> ListAsync(string? query, string? source, string? owner, string? summary);
+    // tag is the id of one of the caller's live tags: only the caller's own recordings that have it come back, and rows shared with
+    // them are left out. An id that is not one of theirs, is deleted or is not an id is ignored. With owner=others it is ignored too.
+    Task<RecordingsPageView> ListAsync(string? query, string? source, string? owner, string? summary, string? tag);
 }
 
 [RegisterPerRequest(For = typeof(IRecordingList))]
-public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvider clock, ISummaryViews summaryViews) : IRecordingList
+public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvider clock, ISummaryViews summaryViews, IRecordingTags recordingTags) : IRecordingList
 {
-    public async Task<RecordingsPageView> ListAsync(string? query, string? source, string? owner, string? summary)
+    public async Task<RecordingsPageView> ListAsync(string? query, string? source, string? owner, string? summary, string? tag)
     {
         var filter = OwnerFilter.Parse(owner);
         var userId = currentUser.Id ?? throw new InvalidOperationException("A recording is always reached by a signed-in person.");
@@ -36,6 +39,7 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
         var bySummary = SummaryFilter(summary);
         var useILike = db.Database.IsNpgsql();
         var now = clock.GetUtcNow();
+        var tagId = filter == OwnerFilter.OTHERS ? null : await LiveTagIdAsync(userId, tag);
 
         var mine = db.Recordings.AsNoTracking().Where(r => r.UserId == userId && r.DeletedAt == null);
         // Others' rows: an unrevoked, unhidden share for the caller on a recording that is not deleted. A server-wide link
@@ -59,6 +63,7 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
             own = kind == null ? own : own.Where(r => r.SourceKind == kind);
             own = needle == null ? own : own.Where(Matches(needle, useILike));
             own = bySummary == null ? own : own.Where(bySummary);
+            own = tagId is not { } wanted ? own : own.Where(r => db.RecordingTags.Any(t => t.RecordingId == r.Id && t.TagId == wanted && t.RemovedAt == null));
             var ownRows = await own.OrderByDescending(r => r.RecordedAt).ToListAsync();
             var ids = ownRows.Select(r => r.Id).ToList();
             var personShares = (await db.RecordingShares.AsNoTracking()
@@ -66,10 +71,11 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
                     .GroupBy(s => s.RecordingId).Select(g => new { Id = g.Key, Count = g.Count() }).ToListAsync())
                 .ToDictionary(g => g.Id, g => g.Count);
             var summaries = await summaryViews.RowSummariesAsync(ids);
-            entries.AddRange(ownRows.Select(r => (r.RecordedAt, r, OwnRow(r, me, personShares.GetValueOrDefault(r.Id), summaries[r.Id]))));
+            var tags = await recordingTags.ForAsync(ids);
+            entries.AddRange(ownRows.Select(r => (r.RecordedAt, r, OwnRow(r, me, personShares.GetValueOrDefault(r.Id), summaries[r.Id], tags[r.Id]))));
         }
 
-        if (filter != OwnerFilter.MINE)
+        if (filter != OwnerFilter.MINE && tagId == null)
         {
             var others = shared;
             others = kind == null ? others : others.Where(x => x.Recording.SourceKind == kind);
@@ -104,14 +110,20 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
             new OwnerCounts(ownTotal, sharedTotal, ownTotal + sharedTotal));
     }
 
-    private static RecordingRow OwnRow(Recording r, User me, int personShares, SummaryRowView summary) => RowOf(
-        r, r.PhoneName, me.Name, me.PhotoUrl, "owner", SharingLabels.For(r.LinkScope, personShares), null, summary);
+    // The id of one of the caller's live tags, or null when none was asked for or the text is not one of them.
+    private async Task<Guid?> LiveTagIdAsync(Guid userId, string? tag)
+        => Guid.TryParse(tag, out var id) && await db.Tags.AsNoTracking().AnyAsync(t => t.Id == id && t.UserId == userId && t.DeletedAt == null)
+            ? id
+            : null;
+
+    private static RecordingRow OwnRow(Recording r, User me, int personShares, SummaryRowView summary, IReadOnlyList<TagView> tags) => RowOf(
+        r, r.PhoneName, me.Name, me.PhotoUrl, "owner", SharingLabels.For(r.LinkScope, personShares), null, summary, tags);
 
     private static RecordingRow OtherRow(SharedEntry x, DateTimeOffset now, SummaryRowView summary) => x.Share.Via == ShareVia.Link
-        ? RowOf(x.Recording, null, x.OwnerName, x.OwnerPhotoUrl, "link", null, SharingLabels.LinkOpened(x.Share.CreatedAt, now), summary)
-        : RowOf(x.Recording, null, x.OwnerName, x.OwnerPhotoUrl, "view", null, SharingLabels.WithYou(x.Share.CreatedAt, now), summary);
+        ? RowOf(x.Recording, null, x.OwnerName, x.OwnerPhotoUrl, "link", null, SharingLabels.LinkOpened(x.Share.CreatedAt, now), summary, null)
+        : RowOf(x.Recording, null, x.OwnerName, x.OwnerPhotoUrl, "view", null, SharingLabels.WithYou(x.Share.CreatedAt, now), summary, null);
 
-    private static RecordingRow RowOf(Recording r, string? phoneName, string ownerName, string? ownerPhotoUrl, string access, string? sharingLabel, string? sharedLabel, SummaryRowView summary) => new(
+    private static RecordingRow RowOf(Recording r, string? phoneName, string ownerName, string? ownerPhotoUrl, string access, string? sharingLabel, string? sharedLabel, SummaryRowView summary, IReadOnlyList<TagView>? tags) => new(
         r.Id,
         r.Title,
         RecordingLabels.Kind(r.SourceKind),
@@ -127,7 +139,8 @@ public class RecordingList(AppDbContext db, ICurrentUser currentUser, TimeProvid
         access,
         sharingLabel,
         sharedLabel,
-        summary);
+        summary,
+        tags);
 
     private Expression<Func<Recording, bool>> Matches(string needle, bool useILike)
         => r => (useILike ? EF.Functions.ILike(r.Title, needle, "\\") : EF.Functions.Like(r.Title, needle, "\\"))

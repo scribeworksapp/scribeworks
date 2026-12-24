@@ -18,7 +18,11 @@ public interface IAgentRecordings
 
     // The person's recordings, newest first, recorded on or after from and on or before to (days in each recording's own
     // offset), from this source when given. One more than take comes back when there is a next page.
-    Task<IReadOnlyList<Recording>> ListAsync(DateOnly? from, DateOnly? to, SourceKind? source, int skip, int take);
+    // With tagId, only the recordings that have that live tag on them (the filter is part of the query, so pages stay full).
+    Task<IReadOnlyList<Recording>> ListAsync(DateOnly? from, DateOnly? to, SourceKind? source, int skip, int take, Guid? tagId = null);
+
+    // The person's live tags, hand-only ones too, sorted by name.
+    Task<IReadOnlyList<AgentTag>> TagsAsync();
 
     // The recording's lines that start in [fromMs, toMs), in order.
     Task<IReadOnlyList<RecordingSegment>> SegmentsAsync(Guid recordingId, long fromMs, long toMs);
@@ -26,9 +30,16 @@ public interface IAgentRecordings
     // Whether any line starts at or after fromMs (and before toMs, when given).
     Task<bool> AnySegmentAsync(Guid recordingId, long fromMs, long? toMs);
 
+    // The stored clean text of these raw lines, keyed by the raw line's index, or null when the recording has no stored clean
+    // text (its clean-up never succeeded). A line with no clean row is missing from the result.
+    Task<IReadOnlyDictionary<int, string>?> CleanTextAsync(Guid recordingId, IReadOnlyCollection<int> indexes);
+
     // Whether the person has any recording at all.
     Task<bool> AnyAsync();
 }
+
+// One of the person's own tags, as the tools name it.
+public sealed record AgentTag(Guid Id, string Name);
 
 [RegisterPerRequest(For = typeof(IAgentRecordings))]
 public sealed class AgentRecordings(AppDbContext db, ICurrentUser currentUser) : IAgentRecordings
@@ -46,10 +57,12 @@ public sealed class AgentRecordings(AppDbContext db, ICurrentUser currentUser) :
             ?? throw new NotFoundException(McpToolErrors.NO_RECORDING);
     }
 
-    public async Task<IReadOnlyList<Recording>> ListAsync(DateOnly? from, DateOnly? to, SourceKind? source, int skip, int take)
+    public async Task<IReadOnlyList<Recording>> ListAsync(DateOnly? from, DateOnly? to, SourceKind? source, int skip, int take, Guid? tagId = null)
     {
         var rows = Scoped();
         rows = source == null ? rows : rows.Where(r => r.SourceKind == source);
+        rows = tagId is not { } wanted ? rows : rows.Where(r => db.RecordingTags.Any(t => t.RecordingId == r.Id && t.TagId == wanted && t.RemovedAt == null
+            && db.Tags.Any(g => g.Id == t.TagId && g.DeletedAt == null)));
         // A recording's day is the one it was made in, which depends on the offset it was recorded in (at most 14 hours
         // either way). The query narrows by that widest window and the exact day check runs on the few rows it leaves, so
         // only ids and dates are loaded and then only the page's rows in full.
@@ -80,6 +93,27 @@ public sealed class AgentRecordings(AppDbContext db, ICurrentUser currentUser) :
     public Task<bool> AnySegmentAsync(Guid recordingId, long fromMs, long? toMs)
         => db.RecordingSegments.AsNoTracking()
             .AnyAsync(s => s.RecordingId == recordingId && s.StartMs >= fromMs && (toMs == null || s.StartMs < toMs));
+
+    public async Task<IReadOnlyDictionary<int, string>?> CleanTextAsync(Guid recordingId, IReadOnlyCollection<int> indexes)
+    {
+        var cleaned = await db.CleanTranscripts.AsNoTracking().AnyAsync(t => t.RecordingId == recordingId && t.Mode != null);
+        if (!cleaned)
+        {
+            return null;
+        }
+
+        return await db.CleanSegments.AsNoTracking()
+            .Where(c => c.RecordingId == recordingId && indexes.Contains(c.Index))
+            .ToDictionaryAsync(c => c.Index, c => c.Text);
+    }
+
+    public async Task<IReadOnlyList<AgentTag>> TagsAsync()
+    {
+        var userId = currentUser.Id ?? throw new InvalidOperationException("A tool always runs for a signed-in person.");
+        var rows = await db.Tags.AsNoTracking().Where(t => t.UserId == userId && t.DeletedAt == null)
+            .Select(t => new { t.Id, t.Name, t.NameKey }).ToListAsync();
+        return [.. rows.OrderBy(t => t.NameKey, StringComparer.Ordinal).ThenBy(t => t.Id).Select(t => new AgentTag(t.Id, t.Name))];
+    }
 
     public Task<bool> AnyAsync() => Scoped().AnyAsync();
 

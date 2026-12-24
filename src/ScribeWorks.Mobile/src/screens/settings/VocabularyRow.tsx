@@ -77,7 +77,8 @@ export function VocabularyRow({
       <Trailing row={row} />
     </>
   );
-  if (row.locked) return <View style={frame}>{body}</View>;
+  // A list this build doesn't know is shown but not editable.
+  if (row.locked || row.list === 'unknown') return <View style={frame}>{body}</View>;
   return (
     <Tappable
       shape="row"

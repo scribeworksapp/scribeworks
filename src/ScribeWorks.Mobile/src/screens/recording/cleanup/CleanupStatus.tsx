@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { modeLabelFor } from '../../../core/cleanup/modeLabel';
 import type { CleanupView } from '../../../core/cleanup/types';
 import { chromeText, Icon, space, Tappable, type, useTheme } from '../../../theme';
 import { cleanupQuietLabel } from '../recordingNotices';
@@ -14,18 +15,22 @@ export interface CleanupStatusProps {
   error?: string | null;
 }
 
-// A run can only start again once nothing is running and a model is set up.
+// A run can only start again from a state this build knows is at rest. A state it doesn't know offers nothing.
 function canPickMode(view: CleanupView): boolean {
-  return view.state !== 'queued' && view.state !== 'running' && view.state !== 'notSetUp';
+  return ['none', 'off', 'ready', 'partial', 'failed'].includes(view.state);
 }
 
-// P12 and D4: clean-up's quiet label at the end of the tab row. A tap opens the mode menu, or says why there is none.
+// P12 and D4: clean-up's quiet label at the end of the row. A tap opens the mode menu, or says why there is none.
 // What needs doing about clean-up is a banner, and while it runs it is the status line (recordingNotices.ts).
 export function CleanupStatus({ view, onPickMode, onExplain, error = null }: CleanupStatusProps) {
   const { colors } = useTheme();
   if (!view) return null;
   const label = cleanupQuietLabel(view);
-  const modeLabel = view.modes.find((m) => m.id === (view.mode ?? view.defaultMode))?.label ?? '';
+  const shown = view.mode ?? view.defaultMode;
+  const modeLabel =
+    shown === 'unknown'
+      ? (view.card?.modeLabel ?? modeLabelFor(view.modes, shown) ?? '')
+      : (modeLabelFor(view.modes, shown) ?? '');
   const pick = canPickMode(view);
   const reason = label?.reason;
   const actionable = pick || reason !== undefined;
@@ -65,7 +70,7 @@ export function CleanupStatus({ view, onPickMode, onExplain, error = null }: Cle
 }
 
 const styles = StyleSheet.create({
-  root: { alignItems: 'flex-end', gap: space.xs },
+  root: { flexShrink: 1, alignItems: 'flex-end', gap: space.xs },
   label: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   text: { ...type.small },
 });

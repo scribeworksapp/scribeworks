@@ -5,10 +5,16 @@ export type MicState = 'idle' | 'asking' | 'recording' | 'denied' | 'unsupported
 // Opus in webm or ogg where the browser can, mp4 on Safari.
 const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
 
-// Records one chunk of the microphone. start() asks for the mic and records; stop() resolves with the audio.
+// How often the level is read while recording.
+export const LEVEL_SAMPLE_MS = 100;
+
+// Records one chunk of the microphone. start() asks for the mic (the one picked, where it is still there) and records; stop() resolves with the audio.
 export function useMicChunk() {
   const [state, setState] = useState<MicState>('idle');
-  const [levelPct, setLevelPct] = useState(0);
+  // Every level (percent) read since this chunk started, oldest first.
+  const [levels, setLevels] = useState<number[]>([]);
+  // The microphone in use, as the browser names it.
+  const [deviceId, setDeviceId] = useState<string | undefined>(undefined);
   const mounted = useRef(true);
   const stream = useRef<MediaStream | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -42,7 +48,7 @@ export function useMicChunk() {
     };
   }, [release]);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (picked?: string) => {
     if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setState('unsupported');
       return;
@@ -50,7 +56,9 @@ export function useMicChunk() {
     setState('asking');
     let granted: MediaStream;
     try {
-      granted = await navigator.mediaDevices.getUserMedia({ audio: true });
+      granted = await navigator.mediaDevices.getUserMedia({
+        audio: picked === undefined ? true : { deviceId: picked },
+      });
     } catch (error) {
       setState(
         error instanceof DOMException && error.name === 'NotAllowedError'
@@ -65,6 +73,8 @@ export function useMicChunk() {
       return;
     }
     stream.current = granted;
+    setDeviceId(granted.getTracks()[0]?.getSettings().deviceId);
+    setLevels([]);
     const mimeType = MIME_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
     const next = new MediaRecorder(granted, mimeType ? { mimeType } : undefined);
     parts.current = [];
@@ -82,8 +92,9 @@ export function useMicChunk() {
         analyser.getByteTimeDomainData(samples);
         let peak = 0;
         for (const sample of samples) peak = Math.max(peak, Math.abs(sample - 128));
-        setLevelPct(Math.min(100, Math.round((peak / 128) * 100)));
-      }, 100);
+        const level = Math.min(100, Math.round((peak / 128) * 100));
+        setLevels((heard) => [...heard, level]);
+      }, LEVEL_SAMPLE_MS);
       meter.current = { timer, context };
     }
     next.start();
@@ -103,7 +114,7 @@ export function useMicChunk() {
           parts.current = [];
           recorder.current = null;
           release();
-          setLevelPct(0);
+          setLevels([]);
           setState('idle');
           resolve(blob);
         };
@@ -112,5 +123,5 @@ export function useMicChunk() {
     [release],
   );
 
-  return { state, levelPct, start, stop };
+  return { state, levels, deviceId, start, stop };
 }

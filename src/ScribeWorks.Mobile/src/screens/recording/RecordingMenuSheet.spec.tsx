@@ -40,7 +40,7 @@ const props = (over: Partial<RecordingMenuSheetProps> = {}): RecordingMenuSheetP
   onClose: noop,
   hasSummary: true,
   hasTranscript: true,
-  hasAudio: true,
+  canTranscribeAgain: true,
   sendToWebhooks: true,
   webhookSummary: null,
   webhookError: null,
@@ -77,7 +77,7 @@ describe('RecordingMenuSheet', () => {
   it('sheet: leaves out the rows that do not apply', async () => {
     await mount(
       <RecordingMenuSheet
-        {...props({ hasSummary: false, hasTranscript: false, hasAudio: false })}
+        {...props({ hasSummary: false, hasTranscript: false, canTranscribeAgain: false })}
       />,
     );
     expect(screen.queryByText('Copy summary')).toBeNull();

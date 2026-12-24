@@ -4,6 +4,7 @@ import type { LocalRecording } from '../core/recordings/types';
 import type { PresenterResult } from '../core/lockedSync/LockCardPresenter';
 import { retryStage } from '../screens/recording/segmentLogic';
 import type { Services } from '../services/Services';
+import { createWindowWork } from './windowWork';
 
 // What the host needs from the runtime, so it stays testable without React Native.
 export interface HostEnv {
@@ -113,6 +114,7 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
   let stalledWindows = 0;
   // True while the "Waits for charging" card is the one the host last posted and nothing has replaced it.
   let chargingCardUp = false;
+  const windowWork = createWindowWork();
 
   const allowed = () => {
     const s = lockedSyncSettings.get();
@@ -134,7 +136,8 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
 
   // Posts the silent waiting card and asks for the worker that opens once the phone is plugged in; nothing if no work is left.
   const waitForCharging = async () => {
-    const result = present(await repo.list());
+    const rows = await repo.list();
+    const result = present(rows);
     lockedSync.writeWidget(result.widget);
     if (result.phase === 'done') {
       chargingCardUp = false;
@@ -143,8 +146,14 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     }
     chargingCardUp = true;
     lockedSync.end(CHARGING_CARD, 0);
-    lockedSync.schedule('charging', 0);
+    lockedSync.schedule('charging', windowWork.delayAfter(rows, 0));
   };
+
+  // The window that is closing asks for the next one.
+  const scheduleNext = (
+    schedule: NonNullable<PresenterResult['schedule']>,
+    rows: readonly LocalRecording[],
+  ) => lockedSync.schedule(schedule.reason, windowWork.delayAfter(rows, schedule.delayMs));
 
   const snapshot = (rows: readonly LocalRecording[]) =>
     rows.map((r) => `${r.id}:${r.stage}:${r.progress}`).join('|');
@@ -188,7 +197,7 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     for (const row of rows) {
       if (row.stage !== 'failed' || row.error?.stage !== 'upload') continue;
       await repo.update(row.id, {
-        stage: retryStage(row.error.stage),
+        stage: retryStage(row.error.stage, row),
         progress: 0,
         error: undefined,
       });
@@ -239,12 +248,12 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     }
   };
 
-  const endAfterWaiting = async (result: PresenterResult) => {
+  const endAfterWaiting = async (result: PresenterResult, rows: readonly LocalRecording[]) => {
     stoppedSinceResume = true;
     await pipeline.stop();
     if (result.card) lockedSync.end(result.card, 0);
     else lockedSync.end(null, 0);
-    if (result.schedule) lockedSync.schedule(result.schedule.reason, result.schedule.delayMs);
+    if (result.schedule) scheduleNext(result.schedule, rows);
   };
 
   const judge = async (myGen: number): Promise<'again' | 'finished'> => {
@@ -265,7 +274,7 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
       });
       return 'finished';
     }
-    await closeWindow(() => endAfterWaiting(result));
+    await closeWindow(() => endAfterWaiting(result, rows));
     return 'finished';
   };
 
@@ -317,9 +326,13 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     for (const w of waiters.splice(0)) void mine.done.promise.then(w.resolve);
     applyGate();
     preparing = true;
-    // Stops made from the lock card sit in a native file until drain turns them into rows.
-    await mic.drain();
+    // Stops made from the lock card sit in a native file until drain turns them into rows. The battery is read again
+    // because its events don't reach an app in the background.
+    await Promise.all([mic.drain(), power.refresh()]);
     if (myGen !== gen) return;
+    const foundRows = await repo.list();
+    if (myGen !== gen) return;
+    windowWork.opened(foundRows);
     if (!allowed()) {
       await closeWindow(async () => {
         if (waitsForCharging()) await waitForCharging();
@@ -329,7 +342,7 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     }
     // Nothing is in flight in this runtime when it was not the app that opened the window.
     if (!inFront && !own) {
-      await retryFailedUploads(await repo.list());
+      await retryFailedUploads(foundRows);
       await pipeline.resume();
       if (myGen !== gen) return;
     }
@@ -383,7 +396,7 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
           stalledSnapshot = after;
         } else resetStalled();
       } else resetStalled();
-      if (result.schedule) lockedSync.schedule(result.schedule.reason, result.schedule.delayMs);
+      if (result.schedule) scheduleNext(result.schedule, rows);
       else if (
         env.platform === 'android' &&
         atLimit &&
@@ -433,6 +446,7 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
   const goToFront = async () => {
     inFront = true;
     resetStalled();
+    windowWork.reset();
     clearLeftoverCard();
     chargingCardUp = false;
     if (open) {
@@ -551,6 +565,7 @@ export function startLockedSync(services: Services, env: HostEnv): LockedSyncHan
     lockedSync.addListener('action', (event) => {
       void (async () => {
         resetStalled();
+        windowWork.retryNow();
         const rows = await repo.list();
         if (event.id === 'use_mobile_data') {
           services.mobileDataOnce.allow(

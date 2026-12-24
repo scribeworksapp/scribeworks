@@ -1,4 +1,5 @@
 import { memo, useCallback, useMemo, useRef } from 'react';
+import { serverSpeakersShown } from '../../core/speakers/serverSpeakersShown';
 import { FlatList, StyleSheet, Text, View, type ListRenderItem } from 'react-native';
 import { chromeText, FadeInRise, mono, space, Tappable, type, useTheme } from '../../theme';
 import { cleanLinesByIndex, textParts, type TranscriptRow } from './cleanup/cleanSegments';
@@ -9,6 +10,7 @@ import { LineTag } from './languages/LineTag';
 import type { RecordingPage } from './recordingPage';
 import { SpeakersTranscript } from './speakers/SpeakersTranscript';
 import { transcriptTime } from './transcriptTime';
+import { serverRunInput } from './recordingNotices';
 
 // The Transcript tab's lines: the server's speakers view when it is done, else the plain list.
 export function TranscriptPane({ page }: { page: RecordingPage }) {
@@ -53,7 +55,12 @@ export function TranscriptPane({ page }: { page: RecordingPage }) {
     ),
     [playingIndex, longestMs, seek, openActions, tags],
   );
-  if (page.speakersState === 'done' && speakersRecording) {
+  // The server's lines are not here yet: the placeholders or the failure card stand in for the list.
+  if (page.rows.length === 0 && serverRunInput(page.rec)) return null;
+  if (
+    speakersRecording &&
+    serverSpeakersShown(page.speakersState, speakersRecording.speakers.rows.length)
+  ) {
     return (
       <SpeakersTranscript
         view={speakersRecording}

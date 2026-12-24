@@ -8,6 +8,7 @@ namespace ScribeWorks.WebApi.Features.Webhooks;
 [Route("api/recordings/{id:guid}/webhooks")]
 public class RecordingWebhooksController(IRecordingWebhooks recordingWebhooks) : ApiControllerBase
 {
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpPut]
     [ProducesResponseType<RecordingWebhooksView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status404NotFound)]

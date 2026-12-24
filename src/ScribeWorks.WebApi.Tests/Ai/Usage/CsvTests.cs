@@ -1,6 +1,8 @@
 using System.Net;
 using ScribeWorks.WebApi.Features.Ai.Contracts;
+using ScribeWorks.WebApi.Features.Ai.Data;
 using ScribeWorks.WebApi.Features.Ai.Routing;
+using ScribeWorks.WebApi.Features.Transcription.Data;
 using ScribeWorks.WebApi.Tests.Ai.Api;
 using ScribeWorks.WebApi.Tests.Ai.Kit;
 
@@ -34,7 +36,31 @@ public class CsvTests : AiApiFixture
 
         lines[0].ShouldBe(UsageCsv.HEADER);
         lines.Count.ShouldBe(2);
-        lines[1].ShouldBe($"2025-03-04T12:00:00Z,{recording},summary,run,admin,\"Office, GPU\",llama3.1:8b,cloud,14210,812,0.018,reported,true");
+        lines[1].ShouldBe($"2025-03-04T12:00:00Z,{recording},summary,run,admin,\"Office, GPU\",llama3.1:8b,cloud,14210,812,0.018,reported,true,");
+    }
+
+    [Test]
+    public async Task Csv_ForATranscription_ShouldEndWithTheAudioItCovered()
+    {
+        var recording = await AiApiTestData.CreateRecordingAsync(Client, $"usage-csv-{Interlocked.Increment(ref _next)}");
+        await Ai.CallAsync(TranscriptionUsage.SERVER_PROVIDER_ID, c =>
+        {
+            c.RecordingId = recording;
+            c.At = UsageTestData.On(2025, 5, 4);
+            c.Task = LlmTask.Transcription;
+            c.ProviderName = "This server";
+            c.ModelId = "whisper-small";
+            c.Where = ModelWhere.Local;
+            c.InputTokens = 0;
+            c.OutputTokens = 0;
+            c.CostUsd = 0m;
+            c.CostSource = CostSource.Free;
+            c.AudioMs = 1_873_000;
+        });
+
+        var lines = await LinesAsync(Client, "2025-05");
+
+        lines[1].ShouldBe($"2025-05-04T12:00:00Z,{recording},transcription,run,admin,This server,whisper-small,local,0,0,0,free,false,1873000");
     }
 
     [Test]

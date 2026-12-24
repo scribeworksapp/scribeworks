@@ -42,7 +42,7 @@ export function TurnHeader({
       ) : (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {name}
-          <MatchChip row={speaker} />
+          <MatchChip row={speaker} tip="right" />
           <IsThisYou row={speaker} />
         </div>
       )}

@@ -34,6 +34,65 @@ test('PrivacyNote_ShouldListEachActiveTaskWithItsModelProviderAndPill', async ({
   await expect(page.getByTestId('ai-privacy-tasks').getByText('Cloud')).toBeVisible();
 });
 
+test('Providers_ShouldSayHowManySpeechModelsEachOffers', async ({ mount, page }) => {
+  await speechSettings(page);
+  await mount(<AiSettingsSection />);
+  const rows = page.getByTestId('ai-providers').locator('tbody tr');
+  await expect(
+    page.getByTestId('ai-providers').getByRole('columnheader', { name: 'Speech' }),
+  ).toBeVisible();
+  await expect(rows.nth(1)).toContainText('2 speech models');
+  await expect(rows.nth(3)).toContainText('1 speech model');
+  await expect(rows.nth(2)).toContainText('None');
+  await expect(rows.nth(0)).toContainText('None');
+  await expect(page.getByRole('link', { name: 'Settings › Transcription' })).toHaveAttribute(
+    'href',
+    '/settings/transcription',
+  );
+});
+
+test('Providers_At360_ShouldScrollInsideTheirOwnBox', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await speechSettings(page);
+  await mount(<AiSettingsSection />);
+  const box = page.getByTestId('ai-providers').locator('xpath=..');
+  await expect(box).toBeVisible();
+  const [right, scroll, client] = await box.evaluate((e) => [
+    e.getBoundingClientRect().right,
+    e.scrollWidth,
+    e.clientWidth,
+  ]);
+  expect(right).toBeLessThanOrEqual(360);
+  expect(scroll).toBeGreaterThan(client!);
+});
+
+// The admin view with a speech label on each provider, as W6 shows them.
+const speechSettings = async (page: Page) => {
+  const golden = aiGolden<AiSettingsView>('settings-admin');
+  const labels = ['None', '2 speech models', 'None', '1 speech model'];
+  await page.route('**/api/settings/ai', (r) =>
+    r.fulfill({
+      json: {
+        ...golden,
+        providers: golden.providers.map((p, i) => ({ ...p, speechLabel: labels[i] ?? 'None' })),
+      },
+    }),
+  );
+  await page.route('**/api/settings/ai/models*', (r) =>
+    r.fulfill({ json: aiGolden<PickerView>('picker') }),
+  );
+};
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`w6-settings-ai-speech (${scheme})`, async ({ mount, page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await speechSettings(page);
+    const component = await mount(<AiSettingsSection />);
+    await expect(component).toContainText('2 speech models');
+    await expect(page).toHaveScreenshot(`w6-settings-ai-speech-${scheme}.png`, { fullPage: true });
+  });
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`design parity: W6–W10 (${scheme})`, () => {
     test.beforeEach(async ({ page }) => {

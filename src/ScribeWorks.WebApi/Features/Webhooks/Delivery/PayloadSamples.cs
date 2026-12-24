@@ -46,7 +46,8 @@ public static class PayloadSamples
             OwnerId,
             "Priya Raman",
             isTest,
-            SampleData(type));
+            SampleData(type),
+            type == EventTypes.SUMMARY_READY ? ["Hiring", "Roadmap"] : null);
     }
 
     private static Dictionary<string, string> SampleData(string type) => type switch

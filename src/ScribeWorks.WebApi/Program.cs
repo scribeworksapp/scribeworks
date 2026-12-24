@@ -7,6 +7,7 @@ using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Recordings.Blobs;
 using ScribeWorks.WebApi.Features.DeviceSessions;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
+using ScribeWorks.WebApi.Features.Transcription.Engine.Cloud;
 using ScribeWorks.WebApi.Features.Live;
 using ScribeWorks.WebApi.Features.Live.Access;
 using ScribeWorks.WebApi.Features.Live.Scale;
@@ -51,6 +52,7 @@ builder.Services.AddScribeWorksBlobStore();
 builder.Services.AddScribeWorksAuth();
 builder.Services.AddScribeWorksMcp();
 builder.Services.AddScribeWorksLlm();
+builder.Services.AddScribeWorksSpeech();
 builder.Services.AddWebhookHttpClients();
 builder.Services.AddProxyHttpClients();
 builder.Services.AutoWireAssembly([ApiMarker.Assembly], isMockMode: false);
@@ -72,9 +74,11 @@ var app = builder.Build();
 // Read from app.Configuration, which holds every override by now.
 var proxySignIn = app.Services.GetRequiredService<ProxySignInSettings>();
 _ = app.Services.GetRequiredService<EntraProxySettings>();
+_ = app.Services.GetRequiredService<McpGatewaySettings>();
 var trustedProxies = TrustedProxiesSetup.Parse(app.Configuration[TrustedProxiesSetup.CONFIG_KEY]);
-// A bad extra public URL stops startup the same way a bad trusted-proxy entry does.
+// A bad extra public URL, or a bad advertised MCP address, stops startup the same way a bad trusted-proxy entry does.
 PublicOrigins.Parse(app.Configuration[PublicOrigins.EXTRA_URLS_SETTING]);
+PublicUrls.Advertised(app.Configuration[PublicUrls.MCP_URL_SETTING]);
 if (proxySignIn.IsConfigured && string.IsNullOrWhiteSpace(app.Configuration[DeviceSignIn.PUBLIC_URL_SETTING]))
 {
     app.Logger.LogWarning(

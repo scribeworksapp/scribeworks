@@ -1,0 +1,25 @@
+{
+  "audio_filepath": "audio/r0001-l0012.wav",
+  "duration": 4.32,
+  "text": "I ran kubectl rollout restart last night and the pods came back.",
+  "id": "r0001-l0012",
+  "recording": "r0001",
+  "person": "p01",
+  "line": 12,
+  "offset": 61.2,
+  "heard_text": "I ran cube control rollout restart last night and the pods came back.",
+  "clean_text": "I ran kubectl rollout restart last night, and the pods came back.",
+  "language": "en",
+  "changes": [
+    { "kind": "misheard", "before": "cube control", "after": "kubectl", "clean_before": "cube control", "clean_after": "kubectl" }
+  ],
+  "speech_model": "parakeet-tdt-0.6b-v3-int8",
+  "model_file_version": "2026.11",
+  "transcribed": "upload",
+  "phone": "Pixel 8",
+  "app_version": "1.9.0",
+  "os_version": "Android 16",
+  "vocabulary_hints": false,
+  "cleanup_mode": "light",
+  "cleanup_model": "deepseek-v4.1-flash"
+}

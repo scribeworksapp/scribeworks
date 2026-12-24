@@ -9,7 +9,7 @@ export function createFakeTranscriber(): Transcriber {
     transcribe: async (_rec, { onSegment, onProgress }) => {
       onSegment({ startMs: 0, endMs: 1000, text: 'Fake transcript' });
       onProgress(1);
-      return { language: 'en', engine: 'fake', words: 2 };
+      return { language: 'en', engine: 'fake', words: 2, decodeMs: 0, vocabularyHints: false };
     },
   };
 }
@@ -28,6 +28,7 @@ export function createFakePowerPolicy(initial = { level: 1, charging: true }): F
     get charging() {
       return state.charging;
     },
+    refresh: async () => undefined,
     set(next) {
       state = { ...state, ...next };
       listeners.forEach((l) => l());
@@ -42,6 +43,7 @@ export function createFakePowerPolicy(initial = { level: 1, charging: true }): F
 const fakeCatalog: ModelInfo[] = [
   {
     id: 'whisper-small',
+    fileVersion: 'whisper-small@8f3c18b',
     name: 'Whisper small',
     shortName: 'Whisper small',
     sizeLabel: '375 MB',
@@ -54,6 +56,7 @@ const fakeCatalog: ModelInfo[] = [
     shortName: 'GigaSpeech 2 Thai',
     sizeLabel: '157 MB',
     engine: 'transducer',
+    whileRecording: true,
     languages: ['th'],
   },
   {
@@ -62,6 +65,7 @@ const fakeCatalog: ModelInfo[] = [
     shortName: 'SenseVoice',
     sizeLabel: '240 MB',
     engine: 'sense_voice',
+    whileRecording: true,
     languages: ['zh', 'en', 'ja', 'ko', 'yue'],
   },
   {
@@ -70,6 +74,7 @@ const fakeCatalog: ModelInfo[] = [
     shortName: 'Parakeet',
     sizeLabel: '671 MB',
     engine: 'nemo_transducer',
+    whileRecording: true,
     languages: [
       'bg',
       'hr',
@@ -113,6 +118,7 @@ export function createFakeModelStore(): ModelStore {
   return {
     catalog: () => fakeCatalog,
     selectedId: () => selected,
+    whenLoaded: async () => undefined,
     select: async (id) => {
       selected = id;
       notify();

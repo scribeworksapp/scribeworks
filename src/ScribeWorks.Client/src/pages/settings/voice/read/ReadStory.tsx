@@ -45,10 +45,19 @@ function fakeMic(mic: 'granted' | 'denied' | 'unsupported') {
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
     value: {
-      getUserMedia: async () => {
+      getUserMedia: async (constraints: MediaStreamConstraints) => {
         if (mic === 'denied') throw new DOMException('Permission denied', 'NotAllowedError');
-        return { getTracks: () => [{ stop: () => undefined }] };
+        const deviceId =
+          typeof constraints.audio === 'object' ? String(constraints.audio.deviceId) : 'mic-1';
+        return {
+          getTracks: () => [{ stop: () => undefined, getSettings: () => ({ deviceId }) }],
+        };
       },
+      enumerateDevices: async () => [
+        { kind: 'audioinput', deviceId: 'mic-1', label: 'MacBook Pro Microphone' },
+        { kind: 'audioinput', deviceId: 'mic-2', label: 'USB Microphone' },
+        { kind: 'audiooutput', deviceId: 'speaker-1', label: 'MacBook Pro Speakers' },
+      ],
     },
   });
 }

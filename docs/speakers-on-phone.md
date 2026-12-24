@@ -16,6 +16,7 @@ The progress is one bar over the whole run. The list pill, the recording page an
 
 ## Windows and the join
 
+- **Windows found while recording are 5 minutes long** (Start while recording, see [process-while-recording.md](process-while-recording.md)). After Stop the rest is found in 10 minute windows, so the two lengths mix in one recording. The join does not care: it takes every saved window as it is. While recording, the join used for cutting phrases leaves out the fold; after Stop it is the usual one.
 - Each 10 minute window is diarized on its own with pyannote segmentation 3.0. Each speaker in a window gets a centroid: the L2-normalised mean of CAM++ embeddings over up to 20 of that speaker's longest turns of 1 second or more.
 - When the last window is saved, all the centroids are joined by average-linkage agglomerative clustering at cosine 0.5 (D21). This pass is what fixes the over-splitting of whole-file diarization.
 - **The fold (D24, D39).** A cluster with under 2% of the speech or under 10 seconds in total is folded into the speaker whose centroid is nearest, and its turns are relabelled. When People is set, the fold runs first and the remaining clusters are then cut to that number.
@@ -29,11 +30,11 @@ The progress is one bar over the whole run. The list pill, the recording page an
 
 **Voice embeddings and centroids never leave the phone.** They exist only in the saved windows on the phone, and no request carries them (D7, D27). The one thing about a voice that does leave is the phone's pick of which speaker is its owner: a speaker number, a score and the model's sha256, never a vector (see [voice-profiles.md](voice-profiles.md)).
 
-**Audio follows the person's Upload audio setting.** With it on, the audio goes to the server as it does today. With it off, the audio stays on the phone, and only the transcript, the speaker number on each line, the names and the turns go. The phone never uploads audio on its own. The one exception is a person pressing **Upload audio for this one** on a recording (D15).
+**Audio follows the person's Upload audio setting.** With it on, the audio goes to the server as it does today. With it off, the audio stays on the phone (unless the person turned on server transcription, which sends every recording's audio to the server whatever this setting says), and only the transcript, the speaker number on each line, the names and the turns go. The phone never uploads audio on its own. The one exception is a person pressing **Upload audio for this one** on a recording (D15).
 
 What the upload carries for speakers (C5): `speakers` with the engine, the People count that was set (or null for Auto), the speaker count, the names, and the turns, plus `segments[].speaker` on each line. The turns carry the joined speaker numbers (D23). The line speakers are authoritative: the server uses them as sent and does not assign by overlap. The phone's name is the existing top-level `phoneName`. The server marks the recording's speakers as found on the phone, with the engine `phone:pyannote-segmentation-3.0` (D35), and queues no job.
 
-The server rejects with 400 `invalid_request` a speaker outside 1 to the count, turns out of order or overlapping, a count the turns don't use, a name for an unknown or repeated number, or a name over 100 characters.
+The server rejects with 400 `invalid_request` a speaker outside 1 to the count, turns that are out of order by start time, a turn that is empty, a count the turns don't use, a name for an unknown or repeated number, or a name over 100 characters. Turns may overlap, because people talk at the same time.
 
 ## People, after the run
 
@@ -57,11 +58,11 @@ The server keeps its own speaker job as the fallback (D2). It finds the speakers
 
 When the phone gave up, transcription goes ahead without speakers and uploads as today, and the server finds the speakers if it gets the audio. The recording page shows `Your server will find the speakers`, says why, and with Upload audio off offers **Upload audio for this one**.
 
-On the web, a recording whose speakers the phone found shows a `Found on phone` tag on the Speakers card and, once the speakers are done, the footer (`FooterLabel`). The details panel has a People row (`PeopleLabel`, for example `Auto · found 4`) next to Speakers. **Identify again** on such a recording opens a dialog titled `Identify speakers again on your server`. It says the server listens to the uploaded audio, finds the speakers again, replaces the phone's result and leaves the transcript text alone. Its People choice (Detect, or a number) starts at what the phone found or the number set on the phone, and the option for the phone's count reads `4 (what the phone found)` (D19). Names and hand fixes are kept by default, as in SCR-5. The server's view carries `Source`, `SourceTag`, `FooterLabel`, `PeopleLabel` and `PeopleCount` (D18, C7).
+On the web, a recording whose speakers the phone found shows a `Found on phone` tag on the Speakers card and, once the speakers are done, the footer (`FooterLabel`). The details panel has a People row (`PeopleLabel`, for example `Auto · found 4`) next to Speakers. **Identify again** on such a recording opens a dialog titled `Identify speakers again on your server`. It says the server listens to the uploaded audio, finds the speakers again, replaces the phone's result and leaves the transcript text alone. Its People choice (Detect, or a number) starts at what the phone found or the number set on the phone, and the option for the phone's count reads `4 (what the phone found)` (D19). Names and hand fixes are kept by default, as in SCR-5. When the server has no audio for the recording, **Identify again** is greyed out. The server's view carries `Source`, `SourceTag`, `FooterLabel`, `PeopleLabel` and `PeopleCount` (D18, C7).
 
 ## The setting
 
-Settings › Transcription has **Find speakers on this phone**, on by default and per phone (D9, D16). Off means the server finds speakers from the uploaded audio. SCR-5's **Identify speakers** stays the account switch and is separate. A **Speaker models** row under it shows `On this phone · 34 MB`, `Downloading NN% of 34 MB`, `Download failed`, or `Not downloaded · 34 MB · Your server finds speakers until it's here`, with Get, Try again and Cancel buttons.
+Settings › Speakers & voice has **Find speakers on this phone**, on by default and per phone (D9, D16). Off means the server finds speakers from the uploaded audio. SCR-5's **Identify speakers** stays the account switch and is separate. A **Speaker models** row under it shows `On this phone · 34 MB`, `Downloading NN% of 34 MB`, `Download failed`, or `Not downloaded · 34 MB · Your server finds speakers until it's here`, with Get, Try again and Cancel buttons.
 
 ## The model download
 
@@ -97,7 +98,7 @@ Don't report these as faults.
 
 Spike C's runs 1 to 7 (SCR-868), redone with the release build instead of the spike's debug build, with the recording going through the real pipeline inside the locked-sync window, and in phone-free blocks (the SCR-804 lesson: a check that you watch can't show what the phone does when left alone). A **phone-free block** means: start the step, lock the phone, put it down and don't touch it for the stated time. Don't look at the screen, don't plug it in or out unless the step says so. Check afterwards.
 
-Run the Android part on a Samsung phone and the iPhone part on a TestFlight build. Both need a secure lock, the speaker models downloaded (Settings › Transcription shows `On this phone`), Find speakers on this phone on, and Only while charging off. Use the AMI recordings from Spike B (SCR-861): the 10, 60 and 120-minute AMI test sets (`set10.wav`, `set60.wav` and `set120.wav`, 4 speakers each). Import each into the app, so the run starts from the phone's own pipeline. Each step says what you should see. Write down any step that differs, with the phone model and OS version. Each step names a ShipLean key in brackets. Report on that item, or on SCR-861 if you can't tell which.
+Run the Android part on a Samsung phone and the iPhone part on a TestFlight build. Both need a secure lock, the speaker models downloaded (Settings › Speakers & voice shows `On this phone`), Find speakers on this phone on, and Only while charging off. Use the AMI recordings from Spike B (SCR-861): the 10, 60 and 120-minute AMI test sets (`set10.wav`, `set60.wav` and `set120.wav`, 4 speakers each). Import each into the app, so the run starts from the phone's own pipeline. Each step says what you should see. Write down any step that differs, with the phone model and OS version. Each step names a ShipLean key in brackets. Report on that item, or on SCR-861 if you can't tell which.
 
 On Android, for the memory column, run this from the laptop in a second terminal during each step and keep the highest `TOTAL PSS` (package `app.scribeworks.mobile`):
 

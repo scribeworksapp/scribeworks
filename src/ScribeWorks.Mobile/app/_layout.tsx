@@ -6,9 +6,11 @@ import { useFonts } from '@expo-google-fonts/noto-sans/useFonts';
 import { usePathname, useRouter } from 'expo-router';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import { useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { RootStack } from '../src/navigation/RootStack';
 import { SystemBars } from '../src/navigation/SystemBars';
+import { HeadStartHost } from '../src/services/HeadStartHost';
 import { LockedSyncHost } from '../src/services/LockedSyncHost';
 import { PipelineHost } from '../src/services/PipelineHost';
 import { ServicesProvider } from '../src/services/ServicesProvider';
@@ -40,14 +42,11 @@ function ShareIntentRedirect() {
 
 // The root of every route. The tabs draw their own headings; the stack routes set their own titles.
 export default function RootLayout() {
-  // The fonts load at startup. A failed load is not fatal: text falls back to the system font. The app always renders,
-  // so a deep link (scribeworks://signed-in) that arrives while they load is not dropped.
-  const [fontsLoaded, fontError] = useFonts({
-    NotoSans_400Regular,
-    NotoSans_500Medium,
-    NotoSans_600SemiBold,
-    NotoSans_700Bold,
-  });
+  const [fontsLoaded, fontError] = useFonts(
+    Platform.OS === 'ios'
+      ? {}
+      : { NotoSans_400Regular, NotoSans_500Medium, NotoSans_600SemiBold, NotoSans_700Bold },
+  );
   useEffect(() => {
     if (fontsLoaded || fontError) void SplashScreen.hideAsync();
   }, [fontsLoaded, fontError]);
@@ -57,6 +56,7 @@ export default function RootLayout() {
         <ServicesProvider>
           <PipelineHost />
           <LockedSyncHost />
+          <HeadStartHost />
           <SessionGate>
             <ShareIntentRedirect />
             <SetupLauncher />

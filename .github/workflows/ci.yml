@@ -30,6 +30,7 @@ jobs:
       # Unlike the other filters this one also applies to a manual run: the image job costs minutes on two architectures.
       image: ${{ steps.filter.outputs.image == 'true' }}
       store: ${{ github.event_name != 'pull_request' || steps.filter.outputs.store == 'true' }}
+      appcompat: ${{ github.event_name != 'pull_request' || steps.filter.outputs.appcompat == 'true' }}
     steps:
       # On a pull request the filter reads the changed files from the API; on a push it diffs the commits, so it needs a checkout.
       - uses: actions/checkout@v4
@@ -76,12 +77,24 @@ jobs:
               - src/tools/**
               - src/ScribeWorks.WebApi/ScribeWorks.WebApi.csproj
               - src/ScribeWorks.WebApi/Features/Speakers/Engine/**
+              - src/ScribeWorks.WebApi/Features/Transcription/Engine/**
               - .github/workflows/ci.yml
               - .github/workflows/docker-publish.yml
             store:
               - store/**
               - .github/workflows/ci.yml
               - .github/workflows/mobile-release.yml
+            # What can break an installed app: the server, the phone's clients, and the checks themselves.
+            appcompat:
+              - *workspace
+              - src/ScribeWorks.WebApi/**
+              - src/ScribeWorks.AppCompat/**
+              - src/ScribeWorks.AppCompat.Tests/**
+              - src/Directory.Build.props
+              - src/ScribeWorks.Mobile/**
+              - src/ScribeWorks.Core.Client/**
+              - src/contracts/**
+              - dotnet-tools.json
 
   backend:
     runs-on: ubuntu-latest
@@ -138,6 +151,14 @@ jobs:
           path: models
           key: speaker-models-${{ hashFiles('src/tools/fetch-speaker-models.sh', 'src/tools/speaker-models.sha256') }}
       - run: src/tools/fetch-speaker-models.sh "$SCRIBEWORKS_MODELS_PATH"
+      # The small speech model the engine tests transcribe with, keyed the same way.
+      - uses: actions/cache@v4
+        with:
+          path: models/test-whisper-tiny
+          key: test-speech-model-${{ hashFiles('src/tools/fetch-test-speech-model.sh', 'src/tools/test-speech-model.sha256') }}
+      - run: src/tools/fetch-test-speech-model.sh "$SCRIBEWORKS_MODELS_PATH"
+      # OasDelta, which the api check in ScribeWorks.AppCompat.Tests runs: without it those tests fail as "could not run".
+      - run: dotnet tool restore
       - run: dotnet test src/ScribeWorks.slnx --configuration Release
 
   backend-postgres:
@@ -193,6 +214,14 @@ jobs:
           path: models
           key: speaker-models-${{ hashFiles('src/tools/fetch-speaker-models.sh', 'src/tools/speaker-models.sha256') }}
       - run: src/tools/fetch-speaker-models.sh "$SCRIBEWORKS_MODELS_PATH"
+      # The small speech model the engine tests transcribe with, keyed the same way.
+      - uses: actions/cache@v4
+        with:
+          path: models/test-whisper-tiny
+          key: test-speech-model-${{ hashFiles('src/tools/fetch-test-speech-model.sh', 'src/tools/test-speech-model.sha256') }}
+      - run: src/tools/fetch-test-speech-model.sh "$SCRIBEWORKS_MODELS_PATH"
+      # OasDelta, which the api check in ScribeWorks.AppCompat.Tests runs: without it those tests fail as "could not run".
+      - run: dotnet tool restore
       - run: dotnet test src/ScribeWorks.slnx --configuration Release
 
   frontend:
@@ -247,25 +276,47 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter scribe-works-client...
         working-directory: src
       - run: pnpm run test-ct
-      # The phone screens through react-native-web (design/scr-2-v1 parity, SCR-2 D26): baselines live in
-      # src/ScribeWorks.Mobile/design-parity/. Runs after test-ct so the Client's install is already used.
-      - name: phone design parity
-        if: ${{ !cancelled() }}
-        working-directory: src
-        run: |
-          pnpm install --frozen-lockfile --filter scribe-works-mobile...
-          pnpm --dir ScribeWorks.Mobile run design-parity
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
           path: src/ScribeWorks.Client/playwright-report/
           retention-days: 14
+
+  # The phone screens through react-native-web (design/scr-2-v1 parity, SCR-2 D26), in the same image as `playwright` and
+  # for the same reason. The screenshots are one job, so a stale baseline shows in minutes. The stability sweeps
+  # (design-parity/stability.ts) are most of the work and run over several runners: more workers on one runner only slow
+  # each other down. When the slowest shard passes about 10 minutes, add a shard here.
+  phone-parity:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: phone-screens, args: --project=screens }
+          - { name: phone-stability-1, args: --project=stability --shard=1/4 }
+          - { name: phone-stability-2, args: --project=stability --shard=2/4 }
+          - { name: phone-stability-3, args: --project=stability --shard=3/4 }
+          - { name: phone-stability-4, args: --project=stability --shard=4/4 }
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.0-resolute
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: src/package.json
+      - run: pnpm install --frozen-lockfile --filter scribe-works-mobile...
+      - run: pnpm --dir ScribeWorks.Mobile run design-parity ${{ matrix.args }}
       # The phone shots' -actual.png images: new or changed phone baselines are taken from here (no docker locally).
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: phone-design-parity-results
+          name: ${{ matrix.name }}-results
           path: src/ScribeWorks.Mobile/test-results/
           if-no-files-found: ignore
           retention-days: 14
@@ -473,3 +524,43 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -I -m unittest discover -s store/tests
+
+  # Keeps installed phone apps working (appcompat filter): the phone's OpenAPI document against each supported release,
+  # and each release's own client against this server (src/ScribeWorks.AppCompat). Not a required check. Both commands
+  # fail the job, and the second runs even when the first failed, so one run shows every problem.
+  app-compat:
+    needs: changes
+    if: needs.changes.outputs.appcompat == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Every tag and commit, so a release's commit can be found; the file contents of old commits are fetched only when read.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: src/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: src/pnpm-lock.yaml
+      - run: dotnet tool restore
+      - run: pnpm install --frozen-lockfile --filter scribe-works-mobile...
+        working-directory: src
+      - name: Build this checkout's journey file
+        run: pnpm --dir ScribeWorks.Mobile run journey:build
+        working-directory: src
+      # Release, as the backend jobs build: the runner's newest SDK (11) fails a Debug build of this project on a static web
+      # assets check (Microsoft.NET.Sdk.BlazorWeb.HotReload), and nothing here needs Debug.
+      - name: Check the API and the supported releases
+        id: compat
+        run: dotnet run --configuration Release --project src/ScribeWorks.AppCompat
+      - name: Check this checkout's app against older servers
+        if: ${{ !cancelled() && steps.compat.conclusion != 'skipped' }}
+        run: dotnet run --configuration Release --project src/ScribeWorks.AppCompat -- journeys --old-servers

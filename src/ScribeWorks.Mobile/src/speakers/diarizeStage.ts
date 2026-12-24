@@ -1,3 +1,4 @@
+import { HEAD_START_SLACK_MS, type HeadStart, type HeadStarts } from '../core/headStart/HeadStart';
 import type { VoicePrintStore } from '../core/voice/VoicePrintStore';
 import type { AudioDecoder, PcmChunk } from '../core/audio/AudioDecoder';
 import type { Stage, StageContext } from '../core/pipeline/Pipeline';
@@ -39,6 +40,8 @@ export interface DiarizeStageDeps {
   thermal: ThermalPolicy;
   // The owner's voice print on this phone, if any.
   voicePrints: VoicePrintStore;
+  // What the head start did while recording.
+  headStarts: HeadStarts;
   // Null when the phone does not say.
   deviceRamBytes: number | null;
 }
@@ -77,13 +80,25 @@ async function* windowChunks(
   }
 }
 
+// The windows from the head start when they run from 0 without a gap and end no later than the recording plus the slack.
+function usableWindows(headStart: HeadStart, durationMs: number): WindowResult[] | null {
+  let at = 0;
+  for (const [position, window] of headStart.windows.entries()) {
+    if (window.index !== position || window.startMs !== at || window.endMs <= window.startMs)
+      return null;
+    at = window.endMs;
+  }
+  return at <= durationMs + HEAD_START_SLACK_MS ? headStart.windows : null;
+}
+
 export interface DiarizeRunOptions {
   // A retry runs on a row whose transcript is done: its pipeline stage is left exactly as it is.
   keepStage: boolean;
 }
 
-// Finds the speakers of one row in 10 minute windows. Each window's result is saved as it comes, so a stop for any
-// reason resumes at the first window not saved. A failure gets one more try in the same run (D15).
+// Finds the speakers of one row in 10 minute windows, after the windows the head start found while recording. Each
+// window's result is saved as it comes, so a stop for any reason resumes where the saved windows end. A failure gets one
+// more try in the same run (D15).
 export async function diarizeRow(
   deps: DiarizeStageDeps,
   rec: LocalRecording,
@@ -115,8 +130,39 @@ export async function diarizeRow(
   if (rec.audioUri === null || !(await engine.diarizer.available())) return skipWith('unavailable');
   const uri = rec.audioUri;
 
+  // The wait for the head start is not a try, and the row stays as it is while it lasts. It is outside the engine turn:
+  // the head start's job may be waiting for that turn itself.
+  let fromHeadStart = 0;
+  // A windows file that can't be read means no head start; the loop below meets it as it does on main.
+  const savedBefore = await windows.load(rec.id).then(
+    (found) => found.length,
+    () => null,
+  );
+  if (savedBefore === 0) {
+    const headStart = await deps.headStarts.finish(rec.externalId, signal);
+    const fresh = await repo.get(rec.id);
+    if (!fresh?.speakers || fresh.deletedAt) return;
+    s = fresh.speakers;
+    if (headStart) {
+      const usable = usableWindows(headStart, rec.durationMs);
+      if (usable) {
+        try {
+          for (const window of usable) await windows.append(rec.id, window);
+          fromHeadStart = usable.length === 0 ? 0 : usable[usable.length - 1]!.endMs;
+        } catch {
+          // Stored in part or not at all: go on as without a head start. Neither step counts as a try.
+          await windows.clear(rec.id).catch(() => undefined);
+          await deps.headStarts.clear(rec.externalId);
+        }
+      } else {
+        await deps.headStarts.clear(rec.externalId);
+      }
+    }
+  }
+  const progressOf = (atMs: number) => Math.min(1, atMs / Math.max(1, rec.durationMs));
+  if (fromHeadStart > 0) onProgress(progressOf(fromHeadStart));
+
   const triesBefore = s.tries;
-  const total = Math.max(1, Math.ceil(rec.durationMs / WINDOW_MS));
   for (;;) {
     s = startTry(s);
     await save({ stage: 'diarizing', speakers: s });
@@ -136,12 +182,13 @@ export async function diarizeRow(
     };
     try {
       const models = await speakerModels.ensure(modelId, () => {}, stop.signal);
-      const saved = new Set((await windows.load(rec.id)).map((w) => w.index));
-      for (let index = 0; index < total; index++) {
-        if (saved.has(index)) continue;
+      const saved = await windows.load(rec.id);
+      let index = saved.length;
+      let coveredMs = saved.length === 0 ? 0 : saved[saved.length - 1]!.endMs;
+      while (index === 0 || coveredMs < rec.durationMs) {
         checkPower();
         if (pause.reason || signal.aborted) break;
-        const startMs = index * WINDOW_MS;
+        const startMs = coveredMs;
         const endMs = Math.min(startMs + WINDOW_MS, rec.durationMs);
         const audio: WindowAudio = {
           index,
@@ -153,13 +200,15 @@ export async function diarizeRow(
           audio,
           { models, threshold: JOIN_THRESHOLD, threads: THREADS },
           (fraction) => {
-            onProgress((index + fraction) / total);
+            onProgress(progressOf(startMs + fraction * (endMs - startMs)));
             checkPower();
           },
           stop.signal,
         );
         await windows.append(rec.id, result);
-        onProgress((index + 1) / total);
+        onProgress(progressOf(endMs));
+        index++;
+        coveredMs = endMs;
       }
       if (!pause.reason && !signal.aborted) {
         const found = await windows.load(rec.id);

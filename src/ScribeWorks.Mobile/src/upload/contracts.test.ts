@@ -3,16 +3,24 @@ import type { LanguageSpan } from '../core/languages/spans';
 import type { LocalRecording, Segment, SpeakerTurn } from '../core/recordings/types';
 import { rowWithSpeakers, turnsFourSpeakers } from '../core/recordings/speakerRows.fixture';
 import type {
+  CreateRecordingRequest,
   Me,
   PhoneOwnerHint,
   ServerRecordingPage,
   SharedRecordingsPage,
+  TranscriptionDetails,
 } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
 import { buildCreateRequest, buildReplaceRequest } from './createRequest';
 import { golden, shapeDiff } from './goldenShape';
 
-const segments = (golden('recordings/create-request.json') as { segments: Segment[] }).segments;
+const createGoldenBody = golden('recordings/create-request.json') as {
+  segments: Segment[];
+  transcription: TranscriptionDetails;
+};
+const segments = createGoldenBody.segments;
+// D32: how the transcript was made, which the create golden carries.
+const transcription = createGoldenBody.transcription;
 
 const recording: LocalRecording = {
   id: 'local-1',
@@ -37,13 +45,13 @@ const recording: LocalRecording = {
 
 describe('contracts: C1 and C3 types', () => {
   it('a request built from a LocalRecording matches the golden', () => {
-    const request = buildCreateRequest(recording, segments, 'Pixel 9');
+    const request = buildCreateRequest(recording, segments, 'Pixel 9', undefined, transcription);
     expect(shapeDiff(request, golden('recordings/create-request.json'))).toEqual([]);
     expect(request).toEqual(golden('recordings/create-request.json'));
   });
 
   it('buildCreateRequest: sends sendToWebhooks', () => {
-    const on = buildCreateRequest(recording, segments, 'Pixel 9');
+    const on = buildCreateRequest(recording, segments, 'Pixel 9', undefined, transcription);
     const off = buildCreateRequest({ ...recording, sendToWebhooks: false }, segments, 'Pixel 9');
 
     expect(on.sendToWebhooks).toBe(true);
@@ -156,6 +164,7 @@ describe('contracts: C5 speakers', () => {
         speakersGolden.segments,
         'Pixel 9',
         turnsFourSpeakers,
+        transcription,
       );
       expect('speakers' in request).toBe(false);
       expect(request.segments.every((s) => !('speaker' in s))).toBe(true);
@@ -173,6 +182,7 @@ describe('contracts: K6 and K7 languages', () => {
     segments: Segment[];
     languages: LanguageSpan[];
     speakers: { turns: SpeakerTurn[] };
+    transcription: TranscriptionDetails;
   };
 
   it('the create body equals create-request-languages.json', () => {
@@ -206,9 +216,37 @@ describe('contracts: K6 and K7 languages', () => {
       'Pixel 9',
       '2026-12-05T09:40:00+07:00',
       replaceGolden.speakers.turns,
+      replaceGolden.transcription,
     );
     expect(shapeDiff(request, replaceGolden)).toEqual([]);
     expect(request).toEqual(replaceGolden);
+  });
+
+  it('leaves the transcription block out when the phone has none', () => {
+    const create = buildCreateRequest(recording, segments, 'Pixel 9');
+    expect('transcription' in create).toBe(false);
+    const replace = buildReplaceRequest(
+      { ...recording, languages: replaceGolden.languages },
+      replaceGolden.segments,
+      'Pixel 9',
+      '2026-12-05T09:40:00+07:00',
+    );
+    expect('transcription' in replace).toBe(false);
+  });
+
+  it('TranscriptionDetails has exactly the keys of both goldens', () => {
+    const every: Required<TranscriptionDetails> = {
+      modelFileVersion: 'v',
+      appVersion: 'v',
+      osVersion: 'v',
+      finishedAt: 'v',
+      transcribingMs: 1,
+      heatPauses: 1,
+      batteryPauses: 1,
+      vocabularyHints: true,
+    };
+    expect(shapeDiff(every, createGoldenBody.transcription)).toEqual([]);
+    expect(shapeDiff(every, replaceGolden.transcription)).toEqual([]);
   });
 
   it('a row without spans or line languages builds the body it always did', () => {
@@ -263,5 +301,46 @@ describe('contracts: C4 types', () => {
         golden('recordings/recording-page-viewer.json'),
       ),
     ).toEqual([]);
+  });
+});
+
+describe('contracts: server transcription (K3, K5)', () => {
+  const states = ['running', 'queued', 'failed', 'done'] as const;
+
+  it.each(states)('the %s page golden parses with its transcription block', (state) => {
+    const page = golden(`recordings/recording-page-server-${state}.json`) as ServerRecordingPage;
+    expect(page.transcription?.state).toBe(state);
+    expect(
+      shapeDiff(
+        page.transcription,
+        (golden('recordings/recording-page.json') as ServerRecordingPage).transcription,
+      ),
+    ).toEqual([]);
+  });
+
+  it('every page golden carries the transcription block, none for a phone transcript', () => {
+    const page = golden('recordings/recording-page.json') as ServerRecordingPage;
+    expect(page.transcription?.state).toBe('none');
+  });
+
+  it('a server create request has the golden shape', () => {
+    const request: CreateRecordingRequest = {
+      sourceKind: 'mic',
+      sourceName: 'Phone mic',
+      externalId: 'mic-1764893701',
+      title: '1:1 with Mara',
+      recordedAt: '2026-12-05T07:15:00+07:00',
+      durationMs: 3723000,
+      phoneName: 'Pixel 9',
+      startedFrom: 'lockScreen',
+      segments: [],
+      transcribeOn: { where: 'server', model: 'local/whisper-large-v3-turbo-int8' },
+      sendToWebhooks: true,
+    };
+    const expected = golden('recordings/create-request-server.json') as Record<string, unknown>;
+    // The golden spells out the three fields the phone leaves out as null.
+    const { language, engine, bookmarksMs, ...rest } = expected;
+    expect([language, engine, bookmarksMs]).toEqual([null, null, null]);
+    expect(request).toEqual(rest);
   });
 });

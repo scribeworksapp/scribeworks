@@ -512,7 +512,11 @@ public class ReplaceTranscriptTests : SpeakersApiFixture
     {
         var id = await CreateAsync();
         var (lines, block) = ThaiLinesAndBlock();
-        block["turns"]![1]!["startMs"] = 100;
+        // The first turn goes last: out of order.
+        var turns = block["turns"]!.AsArray();
+        var first = turns[0];
+        turns.RemoveAt(0);
+        turns.Add(first);
 
         var response = await PutAsync(id, ReplaceBody(lines, block));
 

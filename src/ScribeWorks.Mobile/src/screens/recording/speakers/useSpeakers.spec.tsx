@@ -42,6 +42,27 @@ describe('useSpeakers', () => {
     expect(api.calls).toEqual([]);
   });
 
+  it('a speaker state it does not know is not polled', async () => {
+    jest.useFakeTimers();
+    const fake = createFakeSpeakersApi();
+    const first = await fake.get('server-1');
+    let calls = 0;
+    const api: SpeakersApi = {
+      ...fake,
+      get: async () => {
+        calls += 1;
+        return { ...first, speakers: { ...first.speakers, state: 'unknown' as const } };
+      },
+    };
+    const { result } = await renderHook(() => useSpeakers('server-1'), {
+      wrapper: wrapperFor(api),
+    });
+    await waitFor(() => expect(result.current.state).toBe('unknown'));
+    await act(() => jest.advanceTimersByTimeAsync(speakersReloadMs * 3));
+    expect(calls).toBe(1);
+    expect(result.current.view?.speakers.rows.length).toBeGreaterThan(0);
+  });
+
   it('reloads while queued or running, and stops once done', async () => {
     jest.useFakeTimers();
     const fake = createFakeSpeakersApi();

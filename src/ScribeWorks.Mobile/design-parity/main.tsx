@@ -1,4 +1,4 @@
-import { createRoot } from 'react-dom/client';
+import { createRoot, type Root } from 'react-dom/client';
 import { ServicesProvider } from '../src/services/ServicesProvider';
 import iconFont from '@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/MaterialCommunityIcons.ttf?url';
 import notoBold from '@expo-google-fonts/noto-sans/700Bold/NotoSans_700Bold.ttf?url';
@@ -7,8 +7,9 @@ import notoRegular from '@expo-google-fonts/noto-sans/400Regular/NotoSans_400Reg
 import notoSemiBold from '@expo-google-fonts/noto-sans/600SemiBold/NotoSans_600SemiBold.ttf?url';
 import { FeedbackRoot } from '../src/theme/FeedbackRoot';
 import { PhoneChrome } from './chrome';
-import { harness } from './harnessState';
+import { harness, resetHarness } from './harnessState';
 import { scenarios } from './scenarios';
+import { createServices } from './stubs/createServices';
 
 // The icon font and the four Noto Sans weights the app loads at startup, by the family names in src/theme (`fonts`).
 const faces: [string, string][] = [
@@ -27,24 +28,43 @@ fontStyle.textContent = faces
   .join('\n');
 document.head.append(fontStyle);
 
-// ?screen=<scenario name>. The page sets data-ready on the phone once the screen has settled; the spec waits for it.
-async function main() {
-  const query = new URLSearchParams(location.search);
+const phone = document.getElementById('phone')!;
+const realFetch = window.fetch;
+let root: Root | undefined;
+
+// Draws the scenario a query names: ?screen=<scenario name>, with ?width=<dp> for the phone frame's width (default 412,
+// height unchanged), ?fontScale=<n>, and ?live=<value>, which a seed reads. It sets data-ready on the phone once the screen
+// has settled; the spec waits for it.
+//
+// The page calls it once for its own URL. A stability sweep calls it again for every value, which saves a page load each
+// time, so it starts from nothing: a new React root, new fakes, and the harness, window.fetch and scroll as on a fresh page.
+// State a scenario keeps anywhere else (a module variable its seed doesn't set, a patched global) would leak into the next.
+async function showScreen(search: string) {
+  const query = new URLSearchParams(search);
+  delete phone.dataset.ready;
+  root?.unmount();
+  root = undefined;
+  resetHarness();
+  window.fetch = realFetch;
+  window.scrollTo(0, 0);
+  phone.scrollTo(0, 0);
+  const width = Number(query.get('width'));
+  phone.style.width = width > 0 ? `${width}px` : '';
+  harness.live = query.get('live');
+  harness.fontScale = Number(query.get('fontScale') ?? 1);
+
   const name = query.get('screen') ?? '';
   const scenario = (scenarios as Record<string, (typeof scenarios)[keyof typeof scenarios]>)[name];
-  const phone = document.getElementById('phone')!;
-  // ?width=<dp> sets the phone frame's width (default 412, height unchanged); ?live=<value> is read by a seed.
-  const width = Number(query.get('width'));
-  if (width > 0) phone.style.width = `${width}px`;
-  harness.live = query.get('live');
   if (!scenario) return void (phone.dataset.ready = `unknown screen ${name}`);
   await Promise.all(faces.map(([family]) => document.fonts.load(`16px ${family}`, 'Aa\u{F0000}')));
   harness.params = { ...scenario.params };
-  const overrides = (await scenario.seed?.()) ?? {};
+  // A whole new set of fakes: the ones ServicesProvider falls back to are one instance for the life of the page.
+  const overrides = { ...createServices(), ...(await scenario.seed?.()) };
   const { Screen } = scenario;
+  root = createRoot(document.getElementById('root')!);
   // No StrictMode: the app doesn't use it, and react-native-web's Modal loses its portal when its effects run twice
   // with no state change after mounting (a sheet with an empty name input never showed).
-  createRoot(document.getElementById('root')!).render(
+  root.render(
     <>
       <FeedbackRoot>
         <ServicesProvider overrides={overrides}>
@@ -61,4 +81,5 @@ async function main() {
   phone.dataset.ready = 'yes';
 }
 
-void main();
+window.showScreen = showScreen;
+void showScreen(location.search);

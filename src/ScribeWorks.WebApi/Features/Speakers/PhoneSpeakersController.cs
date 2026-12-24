@@ -7,6 +7,7 @@ namespace ScribeWorks.WebApi.Features.Speakers;
 [Route("api/recordings/{id:guid}/speakers/phone")]
 public class PhoneSpeakersController(IPhoneSpeakers phoneSpeakers) : ApiControllerBase
 {
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpPut]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]

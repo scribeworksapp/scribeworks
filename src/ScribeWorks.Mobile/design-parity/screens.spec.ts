@@ -3,6 +3,10 @@ import { countVisible } from './density';
 import { scenarios } from './scenarios';
 import { screenNames, webhookTitles } from './screenNames';
 
+// Shots that come out two ways from one layout. r4's language chips sit in a scroll layer at a fraction of a pixel, and
+// Chromium snaps their text up in some runs and down in others (584 to 594 pixels, about 1 run in 7).
+const maxDiffPixels: Record<string, number> = { 'r4-a-longer-list-scale13': 700 };
+
 // Phone screens rendered through react-native-web, with the C6 core fakes seeded from the mock-ups (decision D26).
 // The frame is 412 x 892 dp at 2x (D14). A sheet is mounted on the page body, so a scenario with `sheet` is shot as the
 // whole page, which is the phone's size.
@@ -17,13 +21,14 @@ async function shoot(
   const phone = page.getByTestId('phone');
   await expect(phone).toHaveAttribute('data-ready', 'yes');
   const { sheet } = scenarios[name];
-  const file = fontScale ? `${name}-scale13-${scheme}.png` : `${name}-${scheme}.png`;
+  const shot = fontScale ? `${name}-scale13` : name;
+  const file = `${shot}-${scheme}.png`;
   if (sheet) {
     await sheet.open?.(page);
     await expect(page.getByText(sheet.ready).first()).toBeVisible();
     await expect(page).toHaveScreenshot(file);
   } else {
-    await expect(phone).toHaveScreenshot(file);
+    await expect(phone).toHaveScreenshot(file, { maxDiffPixels: maxDiffPixels[shot] ?? 250 });
   }
 }
 

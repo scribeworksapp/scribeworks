@@ -1,4 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { createFakeServerTranscriptionSettings } from '../../../core/transcription/fakeServerTranscriptionSettings';
+import { fakeOptions, fakeOptionsOff } from '../../../core/transcription/fakeTranscriptionApi';
+import type { TranscriptionOptions } from '../../../core/transcription/TranscriptionApi';
 import { createFakeUploadSettings } from '../../../core/upload/fakeUpload';
 import { ServicesProvider } from '../../../services/ServicesProvider';
 import { ToastProvider } from '../../../theme';
@@ -117,5 +120,60 @@ describe('What leaves this phone row', () => {
     expect(screen.queryByText('What leaves this phone')).toBeNull();
     expect(screen.getByText('Upload audio')).toBeOnTheScreen();
     expect(screen.getByText('So you can play it on the web')).toBeOnTheScreen();
+  });
+});
+
+describe('Upload audio note', () => {
+  const note = 'On for every recording while server transcription is on';
+  const renderWith = (
+    on: boolean,
+    options: TranscriptionOptions | null,
+    uploadSettings = createFakeUploadSettings(),
+  ) =>
+    render(
+      <ToastProvider>
+        <ServicesProvider
+          overrides={{
+            uploadSettings,
+            serverTranscriptionSettings: createFakeServerTranscriptionSettings({ on }),
+            transcriptionOptions: {
+              get: () => options,
+              ready: async () => undefined,
+              subscribe: () => () => undefined,
+              refresh: async () => undefined,
+            },
+          }}
+        >
+          <UploadStorageSection />
+        </ServicesProvider>
+      </ToastProvider>,
+    );
+
+  it('UploadAudioNote_ServerTranscribes_SaysAudioIsSentAnyway', async () => {
+    await renderWith(true, fakeOptions);
+    expect(screen.getByText(note)).toBeOnTheScreen();
+  });
+
+  it('UploadAudio_ServerTranscribes_IsOnAndLockedAndKeepsTheOwnSetting', async () => {
+    const uploadSettings = createFakeUploadSettings();
+    await uploadSettings.set({ uploadAudio: false });
+    await renderWith(true, fakeOptions, uploadSettings);
+    const toggle = screen.getByRole('switch', { name: 'Upload audio' });
+    expect(toggle).toBeChecked();
+    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveProp('accessibilityHint', note);
+    expect(uploadSettings.get().uploadAudio).toBe(false);
+  });
+
+  it('UploadAudioNote_ServerOffOrNotOffered_KeepsTheUsualNote', async () => {
+    await renderWith(false, fakeOptions);
+    expect(screen.getByRole('switch', { name: 'Upload audio' })).toBeEnabled();
+    expect(screen.getByText('Off keeps audio on this phone; only text is sent')).toBeOnTheScreen();
+  });
+
+  it('UploadAudioNote_OnButNotOffered_KeepsTheUsualNote', async () => {
+    await renderWith(true, fakeOptionsOff);
+    expect(screen.getByText('Off keeps audio on this phone; only text is sent')).toBeOnTheScreen();
+    expect(screen.queryByText(note)).toBeNull();
   });
 });

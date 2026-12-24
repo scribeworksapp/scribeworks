@@ -1,6 +1,8 @@
 // Screens: jest-expo with React Native Testing Library, *.spec.tsx only (pure modules are *.test.ts under Vitest).
 module.exports = {
   preset: 'jest-expo',
+  // Every use of a global goes through Jest's sandbox, which makes audio loops full of Math calls about 5 times slower.
+  sandboxInjectedGlobals: ['Math'],
   testMatch: ['<rootDir>/src/**/*.spec.tsx'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
   // expo-router/testing-library re-mocks reanimated with react-native-reanimated/mock; send that to our fake.

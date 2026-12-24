@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import type { AuthOptions } from '../../../account/httpAccountApi';
 import { ApiFailure } from '../../../core/upload/RecordingsApi';
 import { refreshMe } from '../../../session/refreshMe';
 import { useServices } from '../../../services/ServicesProvider';
@@ -16,7 +17,6 @@ import {
   type,
   useTheme,
 } from '../../../theme';
-import { appUrl } from '../../../upload/appUrl';
 import { SettingsAnchor } from '../../../settings/SettingsAnchor';
 import type { SearchEntry, SectionModule } from '../../../settings/types';
 import { settingsSectionTestIds } from '../../screenTestIds';
@@ -30,7 +30,7 @@ export const accountTestIds = {
 
 // The part of GET /api/app/auth/options (C7) that says how this phone signed in.
 interface SignInMethod {
-  mode: string;
+  mode: AuthOptions['mode'];
   proxy: { name: string } | null;
 }
 
@@ -47,6 +47,8 @@ function methodLine(method: SignInMethod | null, email: string | null): string |
     return email ? `${method.proxy.name} · ${email}` : method.proxy.name;
   }
   if (method?.mode === 'google') return `Signed in with Google${who}`;
+  // A sign-in mode this build doesn't know: signed in, without saying how.
+  if (method?.mode === 'unknown') return 'Signed in';
   return null;
 }
 
@@ -60,7 +62,7 @@ export function serverHost(serverUrl: string): string {
 // signs out; the session can be ended from Settings › Phones on the web.
 export function AccountSection() {
   const { colors } = useTheme();
-  const { session, api, authHeaders } = useServices();
+  const { session, api, account } = useServices();
   const current = useSyncExternalStore(session.subscribe, session.get);
   const [busy, setBusy] = useState(false);
   const [method, setMethod] = useState<SignInMethod | null>(null);
@@ -76,19 +78,16 @@ export function AccountSection() {
     let live = true;
     void (async () => {
       try {
-        const headers = await authHeaders.headers();
-        const response = await fetch(appUrl(serverUrl, '/api/auth/options'), { headers });
-        if (!response.ok) return;
-        const body = (await response.json()) as SignInMethod;
+        const body = await account.options();
         if (live) setMethod(body);
       } catch {
-        // Offline or not JSON: no line.
+        // Offline, refused or not JSON: no line.
       }
     })();
     return () => {
       live = false;
     };
-  }, [serverUrl, authHeaders]);
+  }, [serverUrl, account]);
 
   // P15: This phone's name and sign-in date. If the call fails the row is left out and the rest of the section stays.
   useEffect(() => {
@@ -96,23 +95,18 @@ export function AccountSection() {
     let live = true;
     void (async () => {
       try {
-        const headers = await authHeaders.headers();
-        const response = await fetch(appUrl(serverUrl, '/api/auth/device-sessions'), {
-          headers,
-        });
-        if (!response.ok) return;
-        const body = (await response.json()) as { devices?: (ThisPhone & { current: boolean })[] };
+        const body = await account.devices();
         const row = Array.isArray(body.devices) ? body.devices.find((d) => d.current) : undefined;
         if (live && row)
           setThisPhone({ deviceName: row.deviceName, signedInLabel: row.signedInLabel });
       } catch {
-        // Offline or not JSON: no This phone row.
+        // Offline, refused or not JSON: no This phone row.
       }
     })();
     return () => {
       live = false;
     };
-  }, [serverUrl, secret, authHeaders]);
+  }, [serverUrl, secret, account]);
 
   // P15 › Your account: how many recordings others have shared with this person. A failed read leaves the count off.
   useEffect(() => {
@@ -138,13 +132,9 @@ export function AccountSection() {
     if (!current) return;
     setBusy(true);
     try {
-      const headers = await authHeaders.headers();
-      await fetch(appUrl(current.serverUrl, '/api/auth/device-sessions/current'), {
-        method: 'DELETE',
-        headers,
-      });
+      await account.endThisSession();
     } catch {
-      // Offline: still sign out here.
+      // Offline or refused: still sign out here.
     } finally {
       await session.clear();
       setBusy(false);
@@ -153,6 +143,8 @@ export function AccountSection() {
 
   const { me } = current;
   const pending = me.state === 'pending';
+  // A state this build can't read, or a rejected account, gets neither Connected, Waiting nor a role.
+  const unreadable = me.state === 'unknown' || me.state === 'rejected';
   const via = methodLine(method, me.email);
   const hairline = { borderTopColor: colors.edge, borderTopWidth: 1 };
   const card = { backgroundColor: colors.panel, borderColor: colors.edge };
@@ -165,19 +157,22 @@ export function AccountSection() {
             title={serverHost(current.serverUrl)}
             description={via ?? `${me.name ?? 'Signed in'} · ${me.email}`}
             right={
-              <View
-                style={[
-                  styles.pill,
-                  { backgroundColor: pending ? colors.waitSoft : colors.okSoft },
-                ]}
-              >
-                <Text
-                  {...chromeText}
-                  style={[type.caption, { color: pending ? colors.wait : colors.ok }]}
+              // A state this build doesn't know says neither Connected nor Waiting.
+              unreadable ? undefined : (
+                <View
+                  style={[
+                    styles.pill,
+                    { backgroundColor: pending ? colors.waitSoft : colors.okSoft },
+                  ]}
                 >
-                  {pending ? 'Waiting for approval' : 'Connected'}
-                </Text>
-              </View>
+                  <Text
+                    {...chromeText}
+                    style={[type.caption, { color: pending ? colors.wait : colors.ok }]}
+                  >
+                    {pending ? 'Waiting for approval' : 'Connected'}
+                  </Text>
+                </View>
+              )
             }
           />
         </SettingsAnchor>
@@ -221,15 +216,17 @@ export function AccountSection() {
       </View>
       <SectionHeader label="Your account" />
       <View style={[styles.card, card]}>
-        <SettingsAnchor rowId="account.role">
-          <View
-            testID={accountTestIds.role}
-            accessible
-            accessibilityLabel={`Role, ${me.isAdmin ? 'Admin' : 'Member'}`}
-          >
-            <ListRow title="Role" value={me.isAdmin ? 'Admin' : 'Member'} />
-          </View>
-        </SettingsAnchor>
+        {unreadable ? null : (
+          <SettingsAnchor rowId="account.role">
+            <View
+              testID={accountTestIds.role}
+              accessible
+              accessibilityLabel={`Role, ${me.isAdmin ? 'Admin' : 'Member'}`}
+            >
+              <ListRow title="Role" value={me.isAdmin ? 'Admin' : 'Member'} />
+            </View>
+          </SettingsAnchor>
+        )}
         <SettingsAnchor rowId="account.shared">
           <Tappable
             shape="row"
@@ -237,7 +234,7 @@ export function AccountSection() {
             accessibilityRole="button"
             accessibilityLabel={sharedLabel}
             onPress={() => router.push('/?shared=1')}
-            style={hairline}
+            style={unreadable ? undefined : hairline}
             pressedStyle={{ backgroundColor: colors.edge }}
           >
             <ListRow

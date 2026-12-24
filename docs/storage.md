@@ -52,6 +52,14 @@ Uploads and speaker detection need a writable temp area on the server, even when
 
 Ensure the container or VM has enough ephemeral disk for peak upload size and concurrent jobs.
 
+## Speech models in the bucket
+
+When the store is S3, the server also keeps the speech models it downloads for server transcription in the same bucket, under `models/` (after `prefix`, if you set one), so several instances fetch each model from Hugging Face once. These are copies of public model files, not recordings. Removing a model in Settings › Transcription deletes them. The bucket's credentials therefore need to read, write and delete under that prefix. With the folder store there is no such copy; see [server-transcription.md](server-transcription.md#where-the-model-files-live).
+
+## Voice-print keys in the bucket
+
+On Postgres, when `SCRIBEWORKS_VOICE_KEYS_DIR` is not set, the keys that encrypt voice prints are kept in the same bucket, under `voice-keys/` (after `prefix`, if you set one). The credentials need to list, read and write there, and no lifecycle rule should delete those objects. The prints themselves stay in the database. See [voice-profiles.md](voice-profiles.md#where-the-keys-are).
+
 ## Default
 
 If `SCRIBEWORKS_BLOB_S3_CONNECTION` is unset or blank, the folder store at `SCRIBEWORKS_BLOB_PATH` is used, as today.

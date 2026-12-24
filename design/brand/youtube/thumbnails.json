@@ -1,0 +1,6 @@
+[
+  {"file": "thumb-demo-who-said-what", "type": "demo", "lines": ["See who", "said what"], "hl": 1},
+  {"file": "thumb-howto-self-host", "type": "howto", "lines": ["Your server,", "one command"], "cmd": "docker compose up -d"},
+  {"file": "thumb-whats-new", "type": "new", "title": ["What’s", "new"], "month": "December 2026", "items": ["Voice profiles", "Pick the AI model", "Share a recording"]},
+  {"file": "short-ask-your-agent", "type": "short", "lines": ["Ask what", "you decided"], "hl": 1, "q": "When do we cut the 1.4 release candidate?", "a": "Tuesday at noon. Sam needs the build by then to cover both phones.", "at": "Weekly planning, 16:50"}
+]

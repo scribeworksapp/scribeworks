@@ -32,6 +32,34 @@ public class PhoneSpeakersAcceptTests : PhoneSpeakersFixture
     }
 
     [Test]
+    public async Task Create_WhenTurnsOverlap_ShouldStoreThemAsSent()
+    {
+        var body = CreateBody("accept-create-overlap");
+        // Speaker 2 starts talking 700 ms before speaker 1 stops.
+        body["speakers"]!["turns"]![1]!["startMs"] = 3500;
+
+        var response = await Client.PostAsJsonAsync("/api/recordings", body);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var id = Guid.Parse((await JsonOf(response))!["id"]!.GetValue<string>());
+        LineNumbers(await PageAsync(id)).ShouldBe(new int?[] { 1, 2, 3, 1, 2, 4 });
+        (await ReadAsync(id)).Turns.ShouldBe([(0, 4200, 1), (3500, 9800, 2), (9800, 13100, 3), (13100, 17500, 4), (17500, 21900, 2), (21900, 26400, 4)]);
+    }
+
+    [Test]
+    public async Task Put_WhenTurnsOverlap_ShouldStoreThemAsSent()
+    {
+        var id = await CreateWithPhoneSpeakersAsync("accept-put-overlap");
+        var body = PutBody();
+        body["speakers"]!["turns"]![1]!["startMs"] = 9000;
+
+        var response = await PutPhoneSpeakersAsync(id, body);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ReadAsync(id)).Turns.ShouldBe([(0, 9800, 1), (9000, 17500, 2), (17500, 26400, 3)]);
+    }
+
+    [Test]
     public async Task Put_KeepsNamesAndAppliesSegments()
     {
         var id = await CreateWithPhoneSpeakersAsync("accept-put");

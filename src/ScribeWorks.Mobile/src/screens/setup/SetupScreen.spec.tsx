@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { BackHandler } from 'react-native';
+import { BackHandler, Platform } from 'react-native';
 import type { ApiFailure } from '../../core/upload/RecordingsApi';
 import { createFakeAdminSetupApi } from '../../core/admin/fakeAdminSetupApi';
 import { createFakeSessionStore } from '../../core/session/fakeSessionStore';
@@ -172,6 +172,33 @@ describe('SetupScreen', () => {
     expect(await screen.findByText('Tidy transcripts after upload?')).toBeTruthy();
     expect(screen.getByText('Optional')).toBeTruthy();
     expect(screen.getByTestId(screenTestIds.setup)).toBeTruthy();
+  });
+
+  describe.each(['ios', 'android'] as const)('single-step setup on %s', (os) => {
+    it.each(['languages', 'speech-model', 'permissions'])(
+      'shows only the platform-appropriate close controls for %s',
+      async (step) => {
+        const platform = jest.replaceProperty(Platform, 'OS', os);
+        mockParams = { mode: 'single', step };
+        try {
+          await render(
+            <ServicesProvider overrides={{ setup: createFakeSetupStore(), session }}>
+              <SetupScreen />
+            </ServicesProvider>,
+          );
+          expect(await screen.findByText('Optional')).toBeOnTheScreen();
+          const bodyClose = screen.queryByRole('button', { name: 'Close setup' });
+          if (os === 'ios') {
+            expect(bodyClose).toBeNull();
+          } else {
+            await fireEvent.press(screen.getByRole('button', { name: 'Close setup' }));
+            expect(mockBack).toHaveBeenCalledTimes(1);
+          }
+        } finally {
+          platform.restore();
+        }
+      },
+    );
   });
 
   it('ClosingMidwayAsksThenStopsAtThatStep', async () => {

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- The generator builds a host that has the controllers and nothing else. It never starts Kestrel. -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- This package lives here only: the production server doesn't get it. -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ScribeWorks.WebApi\ScribeWorks.WebApi.csproj" />
+  </ItemGroup>
+
+</Project>

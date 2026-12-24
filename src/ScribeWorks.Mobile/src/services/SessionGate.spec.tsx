@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 import { createFakeRecordingsRepo } from '../core/recordings/fakeRecordingsRepo';
 import { createFakeSessionStore } from '../core/session/fakeSessionStore';
 import type { Session } from '../core/session/SessionStore';
-import type { Me } from '../core/upload/RecordingsApi';
+import type { Me, RecordingsApi } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
 import { screenTestIds } from '../screens/screenTestIds';
 import { ServicesProvider } from './ServicesProvider';
@@ -41,9 +41,11 @@ function mount(
   connections: FakeLiveConnection[] = [],
   repo = createFakeRecordingsRepo(),
   syncVoicePrint: () => Promise<void> = async () => undefined,
+  overrides: Partial<RecordingsApi> = {},
 ) {
   const api = {
     ...createFakeRecordingsApi(),
+    ...overrides,
     me: async () => (typeof answer === 'function' ? answer() : answer),
   };
   const live = () => {
@@ -95,6 +97,23 @@ describe('gate', () => {
     expect(screen.getByTestId('app')).toBeOnTheScreen();
   });
 
+  it('an account state this build does not know shows its own banner, not the approved app alone', async () => {
+    await mount(createFakeSessionStore(sessionWith(me('unknown'))), me('unknown'));
+
+    const banner = screen.getByTestId(gateTestIds.unknownState);
+    expect(within(banner).getByText('Account status not recognised')).toBeOnTheScreen();
+    expect(screen.queryByTestId(gateTestIds.waiting)).toBeNull();
+    expect(screen.getByTestId('app')).toBeOnTheScreen();
+  });
+
+  it('a rejected account shows its own banner and not the approved app alone', async () => {
+    await mount(createFakeSessionStore(sessionWith(me('rejected'))), me('rejected'));
+
+    const banner = screen.getByTestId(gateTestIds.rejected);
+    expect(within(banner).getByText('This account was not approved')).toBeOnTheScreen();
+    expect(screen.queryByTestId(gateTestIds.unknownState)).toBeNull();
+  });
+
   it('approval on launch refresh clears the banner', async () => {
     const session = createFakeSessionStore(sessionWith(me('pending')));
     await mount(session, me('approved'));
@@ -125,6 +144,45 @@ describe('gate', () => {
     });
 
     await waitFor(() => expect(screen.queryByTestId(gateTestIds.waiting)).toBeNull());
+  });
+
+  it('a recording takes the name the server gives it, on opening and on a live change', async () => {
+    const repo = createFakeRecordingsRepo();
+    const { recording } = await repo.add({
+      sourceKind: 'mic',
+      sourceName: 'Phone mic',
+      externalId: 'a',
+      title: 'Phone mic · 18 Dec 11:32',
+      recordedAt: '2026-12-18T11:32:00+07:00',
+      durationMs: 1000,
+      audioUri: null,
+      mimeType: 'audio/mp4',
+    });
+    await repo.update(recording.id, { stage: 'uploaded', serverId: 'srv-1' });
+    let title = 'Planning board launch dates';
+    const listMine = jest.fn(async () => [{ id: 'srv-1', title }]);
+    const connections: FakeLiveConnection[] = [];
+    await mount(
+      createFakeSessionStore(sessionWith(me('approved'))),
+      me('approved'),
+      connections,
+      repo,
+      undefined,
+      { listMine },
+    );
+    await waitFor(async () => expect((await repo.get(recording.id))?.title).toBe(title));
+
+    title = 'Launch dates';
+    await act(async () =>
+      connections[0].deliver({ type: 'recordingChanged', recordingId: 'srv-1' }),
+    );
+
+    await waitFor(async () => expect((await repo.get(recording.id))?.title).toBe('Launch dates'));
+    const reads = listMine.mock.calls.length;
+    await act(async () =>
+      connections[0].deliver({ type: 'recordingChanged', recordingId: 'other' }),
+    );
+    expect(listMine).toHaveBeenCalledTimes(reads);
   });
 
   it('live accountChanged syncs the voice print', async () => {

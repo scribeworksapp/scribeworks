@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NearbyDevice } from '../../core/devices/NearbyDevicesStore';
 import {
   checkBluetoothAccess,
@@ -36,6 +36,7 @@ import { StatePill } from '../../theme/StatePill';
 import { LockScreenTag } from '../shared/LockScreenTag';
 import { FinishSetupCard } from './FinishSetupCard';
 import { screenTestIds } from '../screenTestIds';
+import { subscribeWhileShown } from '../subscribeWhileShown';
 import { filterRecordings } from './filterRecordings';
 import { recordingHref } from '../recording/recordingPreview';
 import { sharedRecordingHref } from '../sharedRecording/sharedPreview';
@@ -44,8 +45,10 @@ import {
   groupRows,
   rowMeta,
   rowWhen,
+  accessLabel,
   sharedMeta,
   sourceChips,
+  type RowGroup,
 } from './recordingRows';
 
 // P2: every recording from every source in one list, with source chips and a device card while one is nearby (D8).
@@ -104,7 +107,7 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
         if (live) setAll(rows);
       });
     load();
-    const off = repo.subscribe(load);
+    const off = subscribeWhileShown(repo.subscribe, load);
     return () => {
       live = false;
       off();
@@ -281,11 +284,15 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
             <LiveText
               testID={`device-meta-${device.id}`}
               text={deviceMeta(device.newCount, device.batteryPct)}
-              widest={deviceMeta(999, device.batteryPct === undefined ? undefined : 100)}
+              widest={deviceMeta(999, 100)}
               style={[type.small, { color: colors.inkMuted }]}
             />
-            {device.state === 'copying' && <ProgressBar value={device.progress} />}
           </View>
+          {device.state === 'copying' && (
+            <View style={styles.deviceBar}>
+              <ProgressBar value={device.progress} />
+            </View>
+          )}
         </Tappable>
       ))}
       {sharedActive ? (
@@ -318,11 +325,13 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
                     )
                   }
                   right={
-                    <View style={[styles.accessPill, { borderColor: colors.edgeStrong }]}>
-                      <Text {...chromeText} style={[type.caption, { color: colors.inkMuted }]}>
-                        {item.access === 'link' ? 'Link' : 'View'}
-                      </Text>
-                    </View>
+                    accessLabel(item) === null ? undefined : (
+                      <View style={[styles.accessPill, { borderColor: colors.edgeStrong }]}>
+                        <Text {...chromeText} style={[type.caption, { color: colors.inkMuted }]}>
+                          {accessLabel(item)}
+                        </Text>
+                      </View>
+                    )
                   }
                 />
               </View>
@@ -334,7 +343,15 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
         </ScrollView>
       ) : all.length === 0 ? (
         <View style={styles.empty} testID="home-empty">
-          <Text style={[type.title, { color: colors.ink }]}>No recordings yet</Text>
+          <Text
+            style={[
+              type.title,
+              Platform.OS === 'ios' && styles.iosEmptyTitle,
+              { color: colors.ink },
+            ]}
+          >
+            No recordings yet
+          </Text>
           <Text style={[type.body, styles.emptyText, { color: colors.inkMuted }]}>
             Tap Record to capture one, or add audio from Sources.
           </Text>
@@ -369,7 +386,7 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
                   <RecordingRow
                     key={item.id}
                     item={item}
-                    withDay={group.key !== 'today'}
+                    group={group.key}
                     first={i === 0}
                     waitingForModel={waitingForModel}
                   />
@@ -386,7 +403,15 @@ export function RecordingsScreen({ now = () => new Date() }: { now?: () => Date 
           style={[styles.import, { backgroundColor: colors.panel, borderColor: colors.edgeStrong }]}
         >
           <Icon name="file" color={colors.ink} size={20} />
-          <Text {...chromeText} style={[type.body, styles.bold, { color: colors.ink }]}>
+          <Text
+            {...chromeText}
+            style={[
+              type.body,
+              styles.bold,
+              Platform.OS === 'ios' && styles.iosImportLabel,
+              { color: colors.ink },
+            ]}
+          >
             Import
           </Text>
         </Tappable>
@@ -419,31 +444,36 @@ function SourceTile({ kind }: { kind: SourceKind }) {
   );
 }
 
-// One two-line row: the title with the state pill on the right, and the meta line under it. It opens the recording
-// page with a preview, so the page draws its header in the first frame.
+// One row: the title across the whole width, on two lines when it needs them, and under it the meta line with the state
+// pill on the right. It opens the recording page with a preview, so the page draws its header in the first frame.
 function RecordingRow({
   item,
-  withDay,
+  group,
   first,
   waitingForModel,
 }: {
   item: LocalRecording;
-  withDay: boolean;
+  group: RowGroup['key'];
   first: boolean;
   waitingForModel: boolean;
 }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const meta = rowMeta(item, withDay);
+  const meta = rowMeta(item, group);
+  // A row the server transcribes never waits for the phone's model.
+  const waitsForModel = waitingForModel && !item.transcribeOn;
   const progressing =
-    (item.stage === 'copying' || item.stage === 'diarizing' || item.stage === 'transcribing') &&
-    !(waitingForModel && item.stage === 'transcribing');
+    (item.stage === 'copying' ||
+      item.stage === 'diarizing' ||
+      item.stage === 'transcribing' ||
+      (item.stage === 'on_server' && runProgress(item).overall > 0)) &&
+    !(waitsForModel && item.stage === 'transcribing');
   const open = () =>
     router.push(
       recordingHref({
         id: item.id,
         title: item.title,
-        when: rowWhen(item, withDay),
+        when: rowWhen(item, group),
         duration: durationLabel(item.durationMs),
         sourceKind: item.sourceKind,
         sourceName: item.sourceName,
@@ -467,47 +497,53 @@ function RecordingRow({
       <View style={styles.rowText}>
         <Text
           testID={`recording-title-${item.id}`}
-          numberOfLines={1}
+          numberOfLines={2}
           style={[type.body, styles.bold, { color: colors.ink }]}
         >
           {item.title}
         </Text>
-        {item.startedFrom === 'lockScreen' ? (
-          <View style={styles.metaLine}>
+        <View style={styles.rowTop}>
+          {item.startedFrom === 'lockScreen' ? (
+            <View style={[styles.metaLine, styles.rowTitle]}>
+              <Text
+                numberOfLines={1}
+                style={[type.small, styles.metaText, { color: colors.inkMuted }]}
+              >
+                {meta}
+              </Text>
+              <LockScreenTag leadingDot />
+            </View>
+          ) : item.stage === 'failed' && item.error ? (
             <Text
               numberOfLines={1}
-              style={[type.small, styles.metaText, { color: colors.inkMuted }]}
+              style={[type.small, styles.rowTitle, { color: colors.inkMuted }]}
+            >
+              <Text style={{ color: colors.danger }}>{item.error.message}</Text>
+              {` · ${meta}`}
+            </Text>
+          ) : (
+            <Text
+              testID={`recording-meta-${item.id}`}
+              numberOfLines={1}
+              style={[type.small, styles.rowTitle, { color: colors.inkMuted }]}
             >
               {meta}
             </Text>
-            <LockScreenTag leadingDot />
-          </View>
-        ) : item.stage === 'failed' && item.error ? (
-          <Text numberOfLines={1} style={[type.small, { color: colors.inkMuted }]}>
-            <Text style={{ color: colors.danger }}>{item.error.message}</Text>
-            {` · ${meta}`}
-          </Text>
-        ) : (
-          <Text
-            testID={`recording-meta-${item.id}`}
-            numberOfLines={1}
-            style={[type.small, { color: colors.inkMuted }]}
-          >
-            {meta}
-          </Text>
-        )}
-      </View>
-      <View>
-        <StatePill
-          stage={item.stage}
-          progress={item.progress}
-          waitingForModel={waitingForModel}
-          failedIn={item.error?.stage}
-        />
+          )}
+          <StatePill
+            stage={item.stage}
+            progress={item.progress}
+            waitingForModel={waitsForModel}
+            failedIn={item.error?.stage}
+            forServer={item.transcribeOn !== undefined}
+            server={item.server}
+          />
+        </View>
       </View>
       {progressing && (
         <View style={styles.rowBar}>
           <ProgressBar
+            testID={`recording-bar-${item.id}`}
             value={item.stage === 'copying' ? item.progress : runProgress(item).overall}
           />
         </View>
@@ -554,6 +590,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   deviceBody: { flex: 1, gap: space.xs },
+  // Drawn over the card's bottom padding, clear of the tile, so copying adds no row.
+  deviceBar: { position: 'absolute', left: space.m + 32 + space.m, right: space.m, bottom: 4 },
   empty: {
     flex: 1,
     justifyContent: 'center',
@@ -562,11 +600,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.edge,
   },
   emptyText: { textAlign: 'center' },
+  iosEmptyTitle: { alignSelf: 'stretch', textAlign: 'center' },
   groups: { paddingHorizontal: space.edge, paddingBottom: 140 }, // P2: clear of Import and the record button
   groupCard: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   note: { paddingHorizontal: space.xs, paddingTop: space.s },
   row: {
-    height: size.listRow2,
+    // 58 at normal text size; grows with the text, so the bar never touches the words.
+    minHeight: size.listRow2,
+    paddingVertical: 9,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.m,
@@ -606,6 +647,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.s,
   },
+  iosImportLabel: { minWidth: space.xxl * 2 },
   record: {
     width: size.fab,
     height: size.fab,

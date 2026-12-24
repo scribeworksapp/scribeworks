@@ -2,14 +2,22 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { AdminSetupView, SignUpSettings } from '../../core/admin/AdminSetupApi';
+import { whoCanJoinApplies } from '../../core/admin/readAdmin';
 import { languageName } from '../../core/languages/languages';
 import { onCodes } from '../../core/languages/list';
 import type { PermissionState } from '../../core/permissions/types';
 import { keepAudioOptions } from '../../screens/settings/sections/UploadStorageSection';
+import { useSendsAudio } from '../../serverTranscription/useSendsAudio';
 import { useServices } from '../../services/ServicesProvider';
 import { fonts, LiveText, ProgressBar, radius, space, type, useTheme } from '../../theme';
 import type { StepBodyProps } from '../stepTypes';
 import { WizardFrame } from '../WizardFrame';
+
+const signUpTitle: Record<SignUpSettings['mode'], string> = {
+  approval: 'People you approve',
+  invite_only: 'Only people you invite',
+  unknown: 'Set on your server',
+};
 
 export const doneTestIds = {
   languages: 'done-languages',
@@ -76,7 +84,7 @@ function Line({
   title: string;
   value: string;
   testID: string;
-  // The longest a live value can be: it keeps its width, so the title beside it never re-wraps while it counts.
+  // The longest a live value can be: it keeps its width, so the title beside it never re-wraps while it counts or changes state.
   valueWidest?: string;
   progress?: number;
   progressTestID?: string;
@@ -102,7 +110,11 @@ function Line({
           </Text>
         )}
       </View>
-      {progress === undefined ? null : <ProgressBar value={progress} testID={progressTestID} />}
+      {progress === undefined ? null : (
+        <View style={styles.lineBar}>
+          <ProgressBar value={progress} testID={progressTestID} />
+        </View>
+      )}
     </View>
   );
 }
@@ -141,7 +153,7 @@ function ModelLine() {
       testID={doneTestIds.model}
       title={info?.name ?? id}
       value={value}
-      valueWidest={state.status === 'downloading' ? 'Downloading 100%' : undefined}
+      valueWidest="Downloading 100%"
       progress={state.status === 'downloading' ? state.progress : undefined}
       progressTestID={doneTestIds.modelProgress}
     />
@@ -174,8 +186,9 @@ function PermissionsLine() {
 function UploadLine() {
   const { uploadSettings } = useServices();
   useStoreVersion(uploadSettings.subscribe);
-  const { uploadAudio, useMobileData, keepAudioDays } = uploadSettings.get();
-  const title = !uploadAudio
+  const { useMobileData, keepAudioDays } = uploadSettings.get();
+  const sendsAudio = useSendsAudio();
+  const title = !sendsAudio
     ? 'Audio stays on this phone'
     : useMobileData
       ? 'Audio uploaded on any network'
@@ -218,10 +231,10 @@ function AdminLines() {
           value={setup.aiProvider.providerName ? 'AI on your server' : 'Set up on the web'}
         />
       ) : null}
-      {signUp && setup?.whoCanJoin.reason !== 'not_google' ? (
+      {signUp && (!setup || whoCanJoinApplies(setup.whoCanJoin)) ? (
         <Line
           testID={doneTestIds.whoCanJoin}
-          title={signUp.mode === 'approval' ? 'People you approve' : 'Only people you invite'}
+          title={signUpTitle[signUp.mode]}
           value={signUp.allowedDomains.length > 0 ? signUp.allowedDomains.join(', ') : 'No domains'}
         />
       ) : null}
@@ -237,6 +250,7 @@ const styles = StyleSheet.create({
     gap: space.s,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  lineBar: { position: 'absolute', left: space.l, right: space.l, bottom: space.xs },
   lines: { marginBottom: -StyleSheet.hairlineWidth },
   lineText: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   title: { flex: 1, fontFamily: fonts.bold },

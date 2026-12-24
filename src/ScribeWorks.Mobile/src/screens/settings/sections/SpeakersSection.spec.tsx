@@ -10,7 +10,9 @@ import { SpeakersSection } from './SpeakersSection';
 // The height of the row a text sits in: the first ancestor whose style sets one.
 function rowHeight(element: ReturnType<typeof screen.getByText>): number | undefined {
   for (let node: typeof element | null = element; node; node = node.parent) {
-    const height = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>)?.height;
+    const style = StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
+    // Two-line rows have a least height: they grow with the text size.
+    const height = style?.minHeight ?? style?.height;
     if (typeof height === 'number') return height;
   }
   return undefined;
@@ -115,7 +117,7 @@ describe('speakers on this phone', () => {
     expect(await screen.findByText('Checksum did not match')).toBeOnTheScreen();
   });
 
-  it('voice-profile-row sits after the Find speakers switch', async () => {
+  it('voice-profile-row sits last, after Find speakers and Speaker models', async () => {
     await renderSection(createFakeModelStore());
     const section = screen.getByTestId('section-settings-speakers');
     const names = (node: unknown): string[] => {
@@ -130,5 +132,7 @@ describe('speakers on this phone', () => {
     expect(order.indexOf('voice-profile-row')).toBeGreaterThan(
       order.indexOf('Find speakers on this phone'),
     );
+    expect(order).toContain('speaker-models-row');
+    expect(order.indexOf('voice-profile-row')).toBeGreaterThan(order.indexOf('speaker-models-row'));
   });
 });

@@ -40,14 +40,17 @@ import { scenarios as themeChromeAreaScenarios } from './areas/theme-chrome';
 import { scenarios as themeControlsAreaScenarios } from './areas/theme-controls';
 import { scenarios as themeFeedbackAreaScenarios } from './areas/theme-feedback';
 import { scenarios as themeSheetsAreaScenarios } from './areas/theme-sheets';
+import { scenarios as serverTranscriptionAreaScenarios } from './areas/server-transcription';
 import { scenarios as vocabularyAreaScenarios } from './areas/vocabulary';
 import { scenarios as voiceAreaScenarios } from './areas/voice';
+import { scenarios as voiceSharedScenarios } from './areas/voice-shared';
 import { scenarios as voiceScenarios } from './scr14/voice';
 import { scenarios as progressScenarios } from './scr861/progress';
 import { scenarios as settingsScenarios } from './scr861/settings';
 import { scenarios as speakersScenarios } from './scr861/speakers';
 import { scenarios as stabilityScenarios } from './stability/index';
 import type { Scenario } from './scenario';
+import { scenarios as pictureScenarios } from './pictures/index';
 import type { screenNames } from './screenNames';
 
 export type { Scenario } from './scenario';
@@ -96,11 +99,14 @@ export const scenarios: ScenarioTable = {
   ...themeControlsAreaScenarios,
   ...themeFeedbackAreaScenarios,
   ...themeSheetsAreaScenarios,
+  ...serverTranscriptionAreaScenarios,
   ...vocabularyAreaScenarios,
   ...voiceAreaScenarios,
+  ...voiceSharedScenarios,
   ...progressScenarios,
   ...speakersScenarios,
   ...settingsScenarios,
   ...voiceScenarios,
   ...stabilityScenarios,
+  ...pictureScenarios,
 };

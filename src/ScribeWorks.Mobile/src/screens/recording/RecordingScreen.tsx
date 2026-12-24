@@ -3,7 +3,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton, space, type, useTheme } from '../../theme';
 import { screenTestIds } from '../screenTestIds';
+import { hasCleanText } from './cleanup/cleanSegments';
 import { CleanupTabAccessory } from './CleanupTabAccessory';
+import { DownloadFirstDialog } from './server/DownloadFirstDialog';
 import { RecordingHeader, RecordingPreviewHeader } from './RecordingHeader';
 import { RecordingNotices, TabNotices, TranscriptNotices } from './RecordingNotices';
 import { RecordingPlayer } from './RecordingPlayer';
@@ -68,6 +70,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
   }
 
   const { page } = state;
+  const cleanText = hasCleanText(page.cleanup.view);
   return (
     <View
       style={[styles.root, { backgroundColor: colors.ground }]}
@@ -89,13 +92,18 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
           right={
             page.tab === 'summary' ? (
               <SummaryTabAccessory page={page} />
-            ) : (
+            ) : cleanText ? undefined : (
               <CleanupTabAccessory page={page} />
             )
           }
         >
           {/* Everything under the tab row cross-fades when the tab changes (D6). */}
           <RecordingNotices page={page} />
+          {page.tab === 'transcript' && cleanText ? (
+            <View style={styles.version}>
+              <CleanupTabAccessory page={page} />
+            </View>
+          ) : null}
           <TabNotices page={page} />
           {page.tab === 'summary' ? (
             <SummaryTab
@@ -125,6 +133,7 @@ export function RecordingScreen({ now = () => new Date() }: { now?: () => Date }
         <RecordingPlayer page={page} />
       </View>
       <RecordingSheets page={page} />
+      <DownloadFirstDialog page={page} />
     </View>
   );
 }
@@ -133,5 +142,6 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   // The region above the dock; it takes what the mini-player leaves.
   body: { flex: 1, paddingHorizontal: space.edge, paddingTop: space.s, gap: space.m },
+  version: { marginBottom: space.s },
   center: { alignItems: 'center', justifyContent: 'center' },
 });

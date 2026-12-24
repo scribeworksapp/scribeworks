@@ -88,7 +88,8 @@
     "peopleLabel": null,
     "peopleCount": null,
     "rows": [],
-    "timeline": []
+    "timeline": [],
+    "matchNote": null
   },
   "access": "viewer",
   "ownerName": "Mia Chen",
@@ -184,7 +185,9 @@
     "markdown": "## Overview\nThe team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice, and on who covers support while Dana is away.\n## Key points\n- The Android build is ready apart from the import bug. [04:12]\n- WhatsApp renames a file each time it's shared, so the import sees a new file and copies it again. [09:30]\n## Decisions\n- Ship the Android beta to 20 testers on Monday 8 Dec. [12:18]\n- Match imports on a hash of the audio, not the file name. [10:55]\n## Action items\n- **Marco:** Fix the duplicate-import bug and add a test with a renamed file, by Thursday. [11:20]\n- **No owner said:** Write the welcome email for testers. [24:05]\n",
     "copyText": "# Weekly planning\nWed 3 Dec 2026, 10:00 · 31:55 · Meeting summary\n\n## Overview\nThe team agreed to ship the Android beta to 20 testers on Monday and to move the iOS build a week later. Most of the time went on the bug that imports WhatsApp audio twice, and on who covers support while Dana is away.\n\n## Key points\n- The Android build is ready apart from the import bug. (04:12)\n- WhatsApp renames a file each time it's shared, so the import sees a new file and copies it again. (09:30)\n\n## Decisions\n- Ship the Android beta to 20 testers on Monday 8 Dec. (12:18)\n- Match imports on a hash of the audio, not the file name. (10:55)\n\n## Action items\n- **Marco:** Fix the duplicate-import bug and add a test with a renamed file, by Thursday. (11:20)\n- **No owner said:** Write the welcome email for testers. (24:05)\n\nLink: https://scribe.example.com/recordings/0b6f3a52-6c1e-4d0b-9a77-2f5f1c8e4d11\n",
     "details": null,
-    "suggestedTitle": null
+    "suggestedTitle": null,
+    "transcriptChanged": false,
+    "tags": null
   },
   "cleanup": {
     "state": "none",
@@ -217,5 +220,18 @@
       }
     ],
     "segments": null
+  },
+  "canCorrect": false,
+  "correctWaitLabel": null,
+  "transcription": {
+    "state": "none",
+    "progressPct": null,
+    "queuePosition": null,
+    "statusLabel": null,
+    "errorLabel": null,
+    "modelLabel": null,
+    "whereLabel": null,
+    "modelNote": null,
+    "canRetry": false
   }
 }

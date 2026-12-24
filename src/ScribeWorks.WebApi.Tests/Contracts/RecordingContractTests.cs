@@ -15,7 +15,10 @@ public class RecordingContractTests : RecordingsFixture
     [Test]
     public void CreateRequest_WhenRoundTripped_ShouldMatchGolden()
     {
-        RoundTrip<CreateRecordingRequest>("recordings/create-request.json").ShouldNotBeNull();
+        var actual = RoundTrip<CreateRecordingRequest>("recordings/create-request.json");
+
+        actual!["transcription"]!["modelFileVersion"]!.GetValue<string>().ShouldBe("small.en-q5_1@2026-03");
+        actual["transcription"]!["vocabularyHints"]!.GetValue<bool>().ShouldBeTrue();
     }
 
     [Test]
@@ -34,6 +37,7 @@ public class RecordingContractTests : RecordingsFixture
 
         actual!["languages"]!.AsArray().Count.ShouldBe(2);
         actual["speakers"].ShouldNotBeNull();
+        actual["transcription"]!["transcribingMs"]!.GetValue<long>().ShouldBe(412_000);
     }
 
     [Test]
@@ -123,8 +127,11 @@ public class RecordingContractTests : RecordingsFixture
             "/api/recordings/x/audio", "m4a · 27.1 MB", [new SegmentView(0, 0, 4200, "00:00:00", "Okay.", null, null)],
             new SpeakersView("none", null, null, null, null, null, null, null, [], []),
             "viewer", "Mia Chen", null, "Shared 4 Dec", false, null,
-            Golden.Load("summaries/summary-card-ready.json").Deserialize<SummaryCardView>(JsonSerializerOptions.Web)! with { Details = null, CanSetUp = false, PollAfterMs = null, SuggestedTitle = null },
-            Golden.Load("cleanup/cleanup-page.json").Deserialize<CleanupView>(JsonSerializerOptions.Web)!);
+            Golden.Load("summaries/summary-card-ready.json").Deserialize<SummaryCardView>(JsonSerializerOptions.Web)! with { Details = null, CanSetUp = false, PollAfterMs = null, SuggestedTitle = null, Tags = null },
+            Golden.Load("cleanup/cleanup-page.json").Deserialize<CleanupView>(JsonSerializerOptions.Web)!,
+            false,
+            null,
+            TranscriptionStatusView.None);
 
         RoundTrip<RecordingPageView>("recordings/recording-page-viewer.json").ShouldNotBeNull();
         var actual = JsonSerializer.SerializeToNode(viewer, JsonSerializerOptions.Web);

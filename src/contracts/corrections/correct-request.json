@@ -1,0 +1,5 @@
+{
+  "view": "clean",
+  "text": "I ran kubectl rollout restart last night and the pods came back.",
+  "expectedText": "I ran cube control rollout restart last night and the pods came back."
+}

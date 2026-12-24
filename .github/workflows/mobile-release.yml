@@ -157,6 +157,51 @@ jobs:
           echo "::error::EAS build failed with exit status $EAS_STATUS; any file that did build is in the app-builds artifact."
           exit 1
 
+  # Leaves the release's journey file behind: a pre-release tagged app-v<version> on the commit that was built, with the
+  # app's HTTP clients and a scripted journey as one file. A pull request's compatibility check downloads it to run that
+  # release against the new server, and finds the release's commit from the tag. It is the only job that writes to the
+  # repository, and nothing waits for it, so a failure here never stops the listing or TestFlight jobs.
+  publish-journey:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      APP_VERSION_PATCH: ${{ github.run_number }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: src/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: src/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --filter scribe-works-mobile...
+        working-directory: src
+      # The same version the build job wrote.
+      - name: Work out the version
+        run: echo "APP_VERSION=$(python3 store/app_version.py --print)" >> "$GITHUB_ENV"
+      - name: Build the journey file
+        run: pnpm --dir ScribeWorks.Mobile run journey:build
+        working-directory: src
+      # A re-run of the same run number finds the release already there, and uploads the file again.
+      - name: Publish the pre-release
+        run: |
+          tag="app-v$APP_VERSION"
+          file=src/ScribeWorks.Mobile/dist-journey/app-journey.mjs
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "$file" --clobber
+          else
+            gh release create "$tag" "$file" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "App $APP_VERSION" \
+              --notes "The journey file of app build $APP_VERSION, used to check that a later server still works with it. Do not delete it."
+          fi
+
   listing-ios:
     needs: [guard, build]
     if: >-

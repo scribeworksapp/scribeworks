@@ -64,7 +64,8 @@ public class PhoneSpeakersJourneyTests : PhoneSpeakersFixture
     public async Task Journey_BadBlockThenBusyRun_ShouldGive400AndStoreNothingThen409()
     {
         var body = CreateBody("journey-bad");
-        body["speakers"]!["turns"]![1]!["startMs"] = 100;
+        // The third turn now starts before the second: out of order.
+        body["speakers"]!["turns"]![2]!["startMs"] = 100;
 
         var rejected = await Client.PostAsJsonAsync("/api/recordings", body);
 

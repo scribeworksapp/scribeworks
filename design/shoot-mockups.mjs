@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
-const SECTIONS = ['how', 'states', 'tools', 'events', 'inuse', 'scale', 'strips', 'interaction', 'transitions'];
+const SECTIONS = ['how', 'states', 'decisions', 'tools', 'events', 'inuse', 'scale', 'strips', 'interaction', 'transitions'];
 const file = path.resolve(process.argv[2]);
 const out = path.join(path.dirname(file), 'png');
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

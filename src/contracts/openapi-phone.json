@@ -1,0 +1,6704 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "ScribeWorks phone API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/auth/options": {
+      "get": {
+        "tags": [
+          "AuthOptions"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthOptionsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recordings/{id}/webhooks": {
+      "put": {
+        "tags": [
+          "RecordingWebhooks"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendToWebhooksRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingWebhooksView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/webhooks/summary": {
+      "get": {
+        "tags": [
+          "WebhooksSummary"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhooksSummaryView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice-profile": {
+      "get": {
+        "tags": [
+          "VoiceProfile"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceProfilePage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "VoiceProfile"
+        ],
+        "parameters": [
+          {
+            "name": "removeNames",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceProfilePage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "VoiceProfile"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceProfilePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice-profile/consent": {
+      "post": {
+        "tags": [
+          "VoiceProfile"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice-profile/shared-consent": {
+      "post": {
+        "tags": [
+          "VoiceProfile"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedConsentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceProfilePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice-profile/own-only": {
+      "post": {
+        "tags": [
+          "VoiceProfile"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnOnlyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceProfilePage"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice-profile/chunks": {
+      "post": {
+        "tags": [
+          "VoiceProfile"
+        ],
+        "parameters": [
+          {
+            "name": "consentId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "audio/webm": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "audio/ogg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "audio/mp4": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "audio/m4a": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "audio/wav": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChunkResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice-profile/test": {
+      "post": {
+        "tags": [
+          "VoiceProfile"
+        ],
+        "requestBody": {
+          "content": {
+            "audio/webm": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "audio/ogg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "audio/mp4": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "audio/m4a": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "audio/wav": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice-profile/phone": {
+      "get": {
+        "tags": [
+          "VoiceProfile"
+        ],
+        "parameters": [
+          {
+            "name": "have",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneVoiceProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vocabulary": {
+      "post": {
+        "tags": [
+          "Vocabulary"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddTermRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddTermResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vocabulary/{id}": {
+      "put": {
+        "tags": [
+          "Vocabulary"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTermRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermRowView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vocabulary/affected": {
+      "get": {
+        "tags": [
+          "Vocabulary"
+        ],
+        "parameters": [
+          {
+            "name": "heard",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "exclude",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AffectedView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vocabulary/phone": {
+      "get": {
+        "tags": [
+          "Vocabulary"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneVocabularyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/transcription": {
+      "get": {
+        "tags": [
+          "TranscriptionOptions"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionOptionsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/transcription/consent": {
+      "put": {
+        "tags": [
+          "TranscriptionOptions"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloudSpeechConsentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionOptionsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recordings/{id}/summary": {
+      "get": {
+        "tags": [
+          "Summary"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryCardView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recordings/{id}/speakers/phone": {
+      "put": {
+        "tags": [
+          "PhoneSpeakers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneSpeakersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": { }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/speaker-names": {
+      "get": {
+        "tags": [
+          "SpeakerNames"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": ""
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeakerNamesView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recordings/{id}/speakers/{speakerId}": {
+      "patch": {
+        "tags": [
+          "Speakers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "speakerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameSpeakerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingPageView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recordings/{id}/speakers/identify": {
+      "post": {
+        "tags": [
+          "Speakers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingPageView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/setup": {
+      "get": {
+        "tags": [
+          "AdminSetup"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSetupView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recordings": {
+      "post": {
+        "tags": [
+          "Recordings"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRecordingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateRecordingResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateRecordingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Recordings"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "summary",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingsPageView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recordings/{id}/transcript": {
+      "put": {
+        "tags": [
+          "Recordings"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceTranscriptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": { }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recordings/{id}/transcription": {
+      "post": {
+        "tags": [
+          "Recordings"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranscribeOnServerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionStatusView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recordings/{id}/audio": {
+      "put": {
+        "tags": [
+          "Recordings"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "audio/mp4": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "audio/ogg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "audio/mpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "audio/wav": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": { }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Recordings"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "audio/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/ogg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Partial Content",
+            "content": {
+              "audio/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/ogg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recordings/{id}": {
+      "get": {
+        "tags": [
+          "Recordings"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingPageView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/device-sessions/current": {
+      "delete": {
+        "tags": [
+          "CurrentDeviceSession"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "content": {
+              "application/json": { }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/device-sessions/exchange": {
+      "post": {
+        "tags": [
+          "DeviceSessions"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceSessionExchangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceSessionExchangeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/device-sessions": {
+      "get": {
+        "tags": [
+          "DeviceSessions"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceSessionsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/improve-transcription": {
+      "get": {
+        "tags": [
+          "ImproveTranscription"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImproveTranscriptionView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ImproveTranscription"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetImproveTranscriptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImproveTranscriptionView"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/cleanup": {
+      "get": {
+        "tags": [
+          "CleanupSettings"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupSettingsView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "CleanupSettings"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCleanupSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recordings/{id}/cleanup": {
+      "get": {
+        "tags": [
+          "Cleanup"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Cleanup"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CleanupRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/ai/quick-setup": {
+      "post": {
+        "tags": [
+          "QuickSetup"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuickSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickSetupView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/ai": {
+      "get": {
+        "tags": [
+          "AiSettings"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettingsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recordings/{id}/ai": {
+      "get": {
+        "tags": [
+          "RecordingAi"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingAiView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agents": {
+      "get": {
+        "tags": [
+          "Agents"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentsPageView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me": {
+      "get": {
+        "tags": [
+          "Me"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/sign-up": {
+      "get": {
+        "tags": [
+          "SignUpAdmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignUpSettingsView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "SignUpAdmin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignUpSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AddTermRequest": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "enum": [
+              "mine",
+              "server",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "writeAs": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "heardAs": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "enum": [
+              "typed",
+              "transcript",
+              "csv",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fromRecordingId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "cleanUpRecordingIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "AddTermResult": {
+        "required": [
+          "term",
+          "cleaningCount",
+          "toastLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "term": {
+            "$ref": "#/components/schemas/TermRowView"
+          },
+          "cleaningCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "toastLabel": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminSetupView": {
+        "required": [
+          "aiProvider",
+          "whoCanJoin"
+        ],
+        "type": "object",
+        "properties": {
+          "aiProvider": {
+            "$ref": "#/components/schemas/AiProviderStepView"
+          },
+          "whoCanJoin": {
+            "$ref": "#/components/schemas/WhoCanJoinStepView"
+          }
+        }
+      },
+      "AffectedView": {
+        "required": [
+          "count",
+          "recordingIds",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recordingIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentRow": {
+        "required": [
+          "id",
+          "name",
+          "site",
+          "connectedLabel",
+          "lastUsedLabel",
+          "status",
+          "canRename"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "site": {
+            "type": "string"
+          },
+          "connectedLabel": {
+            "type": "string"
+          },
+          "lastUsedLabel": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AgentStatus"
+          },
+          "canRename": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AgentsPageView": {
+        "required": [
+          "mcpUrl",
+          "enabled",
+          "canSwitch",
+          "summaryLabel",
+          "agents"
+        ],
+        "type": "object",
+        "properties": {
+          "mcpUrl": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "canSwitch": {
+            "type": "boolean"
+          },
+          "summaryLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentRow"
+            }
+          }
+        }
+      },
+      "AgentStatus": {
+        "enum": [
+          "active",
+          "expired"
+        ]
+      },
+      "AiProviderStepView": {
+        "required": [
+          "show",
+          "reason",
+          "providerName"
+        ],
+        "type": "object",
+        "properties": {
+          "show": {
+            "type": "boolean"
+          },
+          "reason": {
+            "enum": [
+              "configured",
+              "environment",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AiSettingsView": {
+        "required": [
+          "isAdmin",
+          "notSetUp",
+          "notSetUpNote",
+          "lockedByEnvironment",
+          "privacyNote",
+          "denyDataCollection",
+          "denyDataCollectionNote",
+          "providers",
+          "tasks"
+        ],
+        "type": "object",
+        "properties": {
+          "isAdmin": {
+            "type": "boolean"
+          },
+          "notSetUp": {
+            "type": "boolean"
+          },
+          "notSetUpNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lockedByEnvironment": {
+            "type": "boolean"
+          },
+          "privacyNote": {
+            "type": "string"
+          },
+          "denyDataCollection": {
+            "type": "boolean"
+          },
+          "denyDataCollectionNote": {
+            "type": "string"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderView"
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskModelView"
+            }
+          }
+        }
+      },
+      "AuthOptionsView": {
+        "required": [
+          "google",
+          "signupMode",
+          "allowedDomains",
+          "mode",
+          "proxy",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "google": {
+            "type": "boolean"
+          },
+          "signupMode": {
+            "enum": [
+              "approval",
+              "invite_only"
+            ],
+            "type": "string"
+          },
+          "allowedDomains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mode": {
+            "enum": [
+              "google",
+              "proxy",
+              "off"
+            ],
+            "type": "string"
+          },
+          "proxy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProxyOptionsView"
+              }
+            ]
+          },
+          "password": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ChunkResult": {
+        "required": [
+          "step",
+          "accepted",
+          "reason",
+          "reasonLabel",
+          "speechMs",
+          "totalSpeechMs",
+          "neededMs",
+          "minimumMs",
+          "ready"
+        ],
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "reason": {
+            "enum": [
+              "too_quiet",
+              "too_loud",
+              "too_noisy",
+              "clipped",
+              "another_voice",
+              "too_short",
+              "not_alike",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reasonLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "speechMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalSpeechMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "neededMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minimumMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CleanFixView": {
+        "required": [
+          "start",
+          "end",
+          "heardAs",
+          "writeAs",
+          "listLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "end": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "heardAs": {
+            "type": "string"
+          },
+          "writeAs": {
+            "type": "string"
+          },
+          "listLabel": {
+            "type": "string"
+          }
+        }
+      },
+      "CleanSegmentView": {
+        "required": [
+          "index",
+          "startMs",
+          "timeLabel",
+          "text",
+          "paragraphStart",
+          "keptRaw",
+          "fixes"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "timeLabel": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "paragraphStart": {
+            "type": "boolean"
+          },
+          "keptRaw": {
+            "type": "boolean"
+          },
+          "fixes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CleanFixView"
+            }
+          }
+        }
+      },
+      "CleanupActionView": {
+        "required": [
+          "kind",
+          "label",
+          "partIndex"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "retry",
+              "retryPart",
+              "cleanUpAgain",
+              "cleanUp",
+              "setUp"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "partIndex": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CleanupBannerView": {
+        "required": [
+          "kind",
+          "title",
+          "text",
+          "action"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "running",
+              "failed",
+              "partFailed",
+              "vocabularyChanged",
+              "keptRaw",
+              "off",
+              "notSetUp"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "action": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CleanupActionView"
+              }
+            ]
+          }
+        }
+      },
+      "CleanupCardView": {
+        "required": [
+          "modeLabel",
+          "cleanedLabel",
+          "modelLabel",
+          "changesLabel",
+          "vocabularyLabel",
+          "keptRawLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "modeLabel": {
+            "type": "string"
+          },
+          "cleanedLabel": {
+            "type": "string"
+          },
+          "modelLabel": {
+            "type": "string"
+          },
+          "changesLabel": {
+            "type": "string"
+          },
+          "vocabularyLabel": {
+            "type": "string"
+          },
+          "keptRawLabel": {
+            "type": "string"
+          }
+        }
+      },
+      "CleanupModelView": {
+        "required": [
+          "state",
+          "label",
+          "address",
+          "canEdit"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "working",
+              "notSetUp"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canEdit": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CleanupModeView": {
+        "required": [
+          "id",
+          "label",
+          "description",
+          "isDefault"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "enum": [
+              "verbatim",
+              "light",
+              "polished"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CleanupProgressView": {
+        "required": [
+          "partsDone",
+          "partsTotal",
+          "percent",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "partsDone": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "partsTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "percent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "CleanupRequest": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "enum": [
+              "verbatim",
+              "light",
+              "polished",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partIndex": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CleanupSettingsView": {
+        "required": [
+          "autoCleanUp",
+          "openIn",
+          "defaultMode",
+          "modes",
+          "rawExample",
+          "model",
+          "privacyNote"
+        ],
+        "type": "object",
+        "properties": {
+          "autoCleanUp": {
+            "type": "boolean"
+          },
+          "openIn": {
+            "enum": [
+              "clean",
+              "raw"
+            ],
+            "type": "string"
+          },
+          "defaultMode": {
+            "enum": [
+              "verbatim",
+              "light",
+              "polished"
+            ],
+            "type": "string"
+          },
+          "modes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CleanupModeView"
+            }
+          },
+          "rawExample": {
+            "type": "string"
+          },
+          "model": {
+            "$ref": "#/components/schemas/CleanupModelView"
+          },
+          "privacyNote": {
+            "type": "string"
+          }
+        }
+      },
+      "CleanupView": {
+        "required": [
+          "state",
+          "mode",
+          "defaultMode",
+          "openIn",
+          "pillLabel",
+          "progress",
+          "banner",
+          "card",
+          "failedParts",
+          "modes",
+          "segments"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "none",
+              "off",
+              "notSetUp",
+              "queued",
+              "running",
+              "waiting",
+              "ready",
+              "partial",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "verbatim",
+              "light",
+              "polished",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultMode": {
+            "enum": [
+              "verbatim",
+              "light",
+              "polished"
+            ],
+            "type": "string"
+          },
+          "openIn": {
+            "enum": [
+              "clean",
+              "raw"
+            ],
+            "type": "string"
+          },
+          "pillLabel": {
+            "type": "string"
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CleanupProgressView"
+              }
+            ]
+          },
+          "banner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CleanupBannerView"
+              }
+            ]
+          },
+          "card": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CleanupCardView"
+              }
+            ]
+          },
+          "failedParts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FailedPartView"
+            }
+          },
+          "modes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CleanupModeView"
+            }
+          },
+          "segments": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CleanSegmentView"
+            }
+          }
+        }
+      },
+      "CloudSpeechConsentRequest": {
+        "required": [
+          "providerId"
+        ],
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ConsentRequest": {
+        "required": [
+          "version",
+          "agreed",
+          "signedName",
+          "client"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "agreed": {
+            "type": "boolean"
+          },
+          "signedName": {
+            "type": "string"
+          },
+          "locale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "client": {
+            "type": "string"
+          },
+          "shared": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SharedConsentPart"
+              }
+            ]
+          }
+        }
+      },
+      "ConsentResponse": {
+        "required": [
+          "consentId"
+        ],
+        "type": "object",
+        "properties": {
+          "consentId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CreateProfileRequest": {
+        "required": [
+          "consentId"
+        ],
+        "type": "object",
+        "properties": {
+          "consentId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CreateRecordingRequest": {
+        "required": [
+          "sourceKind",
+          "sourceName",
+          "externalId",
+          "title",
+          "recordedAt",
+          "durationMs",
+          "segments"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceKind": {
+            "enum": [
+              "mic",
+              "file",
+              "plaud"
+            ],
+            "type": "string"
+          },
+          "sourceName": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "externalId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "durationMs": {
+            "maximum": 9.223372036854776E+18,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int64"
+          },
+          "phoneName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "engine": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "segments": {
+            "maxItems": 20000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SegmentInput"
+            }
+          },
+          "sendToWebhooks": {
+            "type": "boolean",
+            "default": true
+          },
+          "bookmarksMs": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "startedFrom": {
+            "enum": [
+              "app",
+              "lockScreen",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "copiedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "transcribedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "speakers": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PhoneSpeakersInput"
+              }
+            ]
+          },
+          "languages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LanguageSpanInput"
+            }
+          },
+          "transcription": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TranscriptionDetailsInput"
+              }
+            ]
+          },
+          "transcribeOn": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TranscribeOnInput"
+              }
+            ]
+          }
+        }
+      },
+      "CreateRecordingResponse": {
+        "required": [
+          "id",
+          "hasAudio"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hasAudio": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DeviceRow": {
+        "required": [
+          "id",
+          "deviceName",
+          "signedInLabel",
+          "lastUsedLabel",
+          "current"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceName": {
+            "type": "string"
+          },
+          "signedInLabel": {
+            "type": "string"
+          },
+          "lastUsedLabel": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DeviceSessionExchangeRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "verifier": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DeviceSessionExchangeView": {
+        "required": [
+          "session",
+          "secret",
+          "me"
+        ],
+        "type": "object",
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/DeviceRow"
+          },
+          "secret": {
+            "type": "string"
+          },
+          "me": {
+            "$ref": "#/components/schemas/MeView"
+          }
+        }
+      },
+      "DeviceSessionsView": {
+        "required": [
+          "devices"
+        ],
+        "type": "object",
+        "properties": {
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhoneRow"
+            }
+          }
+        }
+      },
+      "ErrorResponse": {
+        "required": [
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FailedPartView": {
+        "required": [
+          "partIndex",
+          "fromLabel",
+          "toLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "partIndex": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fromLabel": {
+            "type": "string"
+          },
+          "toLabel": {
+            "type": "string"
+          }
+        }
+      },
+      "IdentifyRequest": {
+        "type": "object",
+        "properties": {
+          "keepFixes": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "expectedSpeakers": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ImproveTranscriptionView": {
+        "required": [
+          "shown",
+          "joined",
+          "sinceLabel",
+          "canJoin",
+          "needsAudioLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "shown": {
+            "type": "boolean"
+          },
+          "joined": {
+            "type": "boolean"
+          },
+          "sinceLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canJoin": {
+            "type": "boolean"
+          },
+          "needsAudioLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LanguageSpanInput": {
+        "required": [
+          "fromMs",
+          "codes"
+        ],
+        "type": "object",
+        "properties": {
+          "fromMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "LanguageSpanView": {
+        "required": [
+          "fromMs",
+          "timeLabel",
+          "label",
+          "shortLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "fromMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "timeLabel": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "shortLabel": {
+            "type": "string"
+          }
+        }
+      },
+      "MeView": {
+        "required": [
+          "signedIn",
+          "name",
+          "email",
+          "photoUrl",
+          "state",
+          "isAdmin"
+        ],
+        "type": "object",
+        "properties": {
+          "signedIn": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "photoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isAdmin": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ModelRefView": {
+        "required": [
+          "providerId",
+          "modelId"
+        ],
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "modelId": {
+            "type": "string"
+          }
+        }
+      },
+      "NotSureChoice": {
+        "required": [
+          "templateId",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "NotSureView": {
+        "required": [
+          "message",
+          "choices"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotSureChoice"
+            }
+          }
+        }
+      },
+      "OwnerCounts": {
+        "required": [
+          "mine",
+          "sharedWithMe",
+          "all"
+        ],
+        "type": "object",
+        "properties": {
+          "mine": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sharedWithMe": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "all": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "OwnOnlyRequest": {
+        "required": [
+          "removeNames"
+        ],
+        "type": "object",
+        "properties": {
+          "removeNames": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PhoneCountsView": {
+        "required": [
+          "all",
+          "mine",
+          "server"
+        ],
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mine": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "server": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PhoneOwnerHint": {
+        "required": [
+          "number",
+          "score",
+          "modelSha"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "modelSha": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PhoneRow": {
+        "required": [
+          "id",
+          "deviceName",
+          "signedInLabel",
+          "lastUsedLabel",
+          "current",
+          "sources",
+          "recordings"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceName": {
+            "type": "string"
+          },
+          "signedInLabel": {
+            "type": "string"
+          },
+          "lastUsedLabel": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recordings": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PhoneSpeakerName": {
+        "required": [
+          "number",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PhoneSpeakersInput": {
+        "required": [
+          "engine",
+          "count",
+          "names",
+          "turns"
+        ],
+        "type": "object",
+        "properties": {
+          "engine": {
+            "type": "string"
+          },
+          "expected": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhoneSpeakerName"
+            }
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhoneTurnInput"
+            }
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PhoneOwnerHint"
+              }
+            ]
+          }
+        }
+      },
+      "PhoneSpeakersRequest": {
+        "type": "object",
+        "properties": {
+          "phoneName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "speakers": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PhoneSpeakersInput"
+              }
+            ]
+          },
+          "segments": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": [
+                "null",
+                "integer"
+              ],
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "PhoneTermView": {
+        "required": [
+          "id",
+          "writeAs",
+          "heardAs",
+          "note",
+          "list",
+          "locked",
+          "overridesServer",
+          "appliedLabel",
+          "isNew"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "writeAs": {
+            "type": "string"
+          },
+          "heardAs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "list": {
+            "enum": [
+              "mine",
+              "server"
+            ],
+            "type": "string"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "overridesServer": {
+            "type": "boolean"
+          },
+          "appliedLabel": {
+            "type": "string"
+          },
+          "isNew": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PhoneTurnInput": {
+        "required": [
+          "startMs",
+          "endMs",
+          "speaker"
+        ],
+        "type": "object",
+        "properties": {
+          "startMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "endMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "speaker": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PhoneVocabularyView": {
+        "required": [
+          "stamp",
+          "hotwords",
+          "counts",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "stamp": {
+            "type": "string"
+          },
+          "hotwords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "counts": {
+            "$ref": "#/components/schemas/PhoneCountsView"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhoneTermView"
+            }
+          }
+        }
+      },
+      "PhoneVoiceProfile": {
+        "required": [
+          "state",
+          "version",
+          "modelSha",
+          "dim",
+          "print",
+          "matchAt",
+          "marginAt"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "ready",
+              "none",
+              "off"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "modelSha": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dim": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "print": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "matchAt": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "marginAt": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "ProviderModelView": {
+        "required": [
+          "modelId",
+          "label",
+          "contextTokens",
+          "contextLabel",
+          "enabled",
+          "splits"
+        ],
+        "type": "object",
+        "properties": {
+          "modelId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "contextTokens": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "contextLabel": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "splits": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProviderView": {
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "kindLabel",
+          "where",
+          "address",
+          "modelCount",
+          "status",
+          "statusLabel",
+          "statusSince",
+          "creditLabel",
+          "limitLabel",
+          "serverLabel",
+          "keyLast4",
+          "locked",
+          "models",
+          "speechLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "kindLabel": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "modelCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "statusLabel": {
+            "type": "string"
+          },
+          "statusSince": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "creditLabel": {
+            "type": "string"
+          },
+          "limitLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serverLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyLast4": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderModelView"
+            }
+          },
+          "speechLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProxyOptionsView": {
+        "required": [
+          "name",
+          "signOutUrl",
+          "refused"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "signOutUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "refused": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "QuickSetupPickView": {
+        "required": [
+          "providerId",
+          "modelId",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "QuickSetupProviderView": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "QuickSetupRequest": {
+        "required": [
+          "denyDataCollection"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "openrouter",
+              "local",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "apiKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "baseUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "denyDataCollection": {
+            "type": "boolean"
+          }
+        }
+      },
+      "QuickSetupView": {
+        "required": [
+          "provider",
+          "cleanup",
+          "summary"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/QuickSetupProviderView"
+          },
+          "cleanup": {
+            "$ref": "#/components/schemas/QuickSetupPickView"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/QuickSetupPickView"
+          }
+        }
+      },
+      "RecordingAiTaskView": {
+        "required": [
+          "task",
+          "label",
+          "where",
+          "modelLabel",
+          "providerName",
+          "tokensLabel",
+          "costLabel",
+          "byFallback",
+          "fallbackNote",
+          "splitNote",
+          "waitingFor"
+        ],
+        "type": "object",
+        "properties": {
+          "task": {
+            "enum": [
+              "summary",
+              "cleanup"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "where": {
+            "enum": [
+              "local",
+              "cloud"
+            ],
+            "type": "string"
+          },
+          "modelLabel": {
+            "type": "string"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "tokensLabel": {
+            "type": "string"
+          },
+          "costLabel": {
+            "type": "string"
+          },
+          "byFallback": {
+            "type": "boolean"
+          },
+          "fallbackNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "splitNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "waitingFor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RecordingAiView": {
+        "required": [
+          "tasks",
+          "totalLabel",
+          "footnote",
+          "regenerate"
+        ],
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordingAiTaskView"
+            }
+          },
+          "totalLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "footnote": {
+            "type": "string"
+          },
+          "regenerate": {
+            "$ref": "#/components/schemas/RegenerateView"
+          }
+        }
+      },
+      "RecordingLanguagesView": {
+        "required": [
+          "label",
+          "mixed",
+          "heardLabel",
+          "mainLabel",
+          "spans"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "mixed": {
+            "type": "boolean"
+          },
+          "heardLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mainLabel": {
+            "type": "string"
+          },
+          "spans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageSpanView"
+            }
+          }
+        }
+      },
+      "RecordingPageView": {
+        "required": [
+          "id",
+          "title",
+          "sourceKind",
+          "sourceLabel",
+          "recordedLabel",
+          "uploadedLabel",
+          "copiedLabel",
+          "transcribedLabel",
+          "lengthLabel",
+          "durationMs",
+          "words",
+          "phoneName",
+          "startedFromLockScreen",
+          "engine",
+          "language",
+          "languages",
+          "audioUrl",
+          "audioLabel",
+          "segments",
+          "speakers",
+          "access",
+          "ownerName",
+          "sharingLabel",
+          "sharedLabel",
+          "canDownloadAudio",
+          "webhooks",
+          "summary",
+          "cleanup",
+          "canCorrect",
+          "correctWaitLabel",
+          "transcription"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sourceKind": {
+            "enum": [
+              "mic",
+              "file",
+              "plaud"
+            ],
+            "type": "string"
+          },
+          "sourceLabel": {
+            "type": "string"
+          },
+          "recordedLabel": {
+            "type": "string"
+          },
+          "uploadedLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "copiedLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transcribedLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lengthLabel": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "words": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "phoneName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startedFromLockScreen": {
+            "type": "boolean"
+          },
+          "engine": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "languages": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecordingLanguagesView"
+              }
+            ]
+          },
+          "audioUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "audioLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SegmentView"
+            }
+          },
+          "speakers": {
+            "$ref": "#/components/schemas/SpeakersView"
+          },
+          "access": {
+            "enum": [
+              "owner",
+              "viewer"
+            ],
+            "type": "string"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "sharingLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sharedLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canDownloadAudio": {
+            "type": "boolean"
+          },
+          "webhooks": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecordingWebhooksView"
+              }
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SummaryCardView"
+          },
+          "cleanup": {
+            "$ref": "#/components/schemas/CleanupView"
+          },
+          "canCorrect": {
+            "type": "boolean"
+          },
+          "correctWaitLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transcription": {
+            "$ref": "#/components/schemas/TranscriptionStatusView"
+          }
+        }
+      },
+      "RecordingRow": {
+        "required": [
+          "id",
+          "title",
+          "sourceKind",
+          "sourceLabel",
+          "recordedLabel",
+          "lengthLabel",
+          "words",
+          "phoneName",
+          "startedFromLockScreen",
+          "hasAudio",
+          "ownerName",
+          "ownerPhotoUrl",
+          "access",
+          "sharingLabel",
+          "sharedLabel",
+          "summary",
+          "tags"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sourceKind": {
+            "enum": [
+              "mic",
+              "file",
+              "plaud"
+            ],
+            "type": "string"
+          },
+          "sourceLabel": {
+            "type": "string"
+          },
+          "recordedLabel": {
+            "type": "string"
+          },
+          "lengthLabel": {
+            "type": "string"
+          },
+          "words": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "phoneName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startedFromLockScreen": {
+            "type": "boolean"
+          },
+          "hasAudio": {
+            "type": "boolean"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "ownerPhotoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "access": {
+            "enum": [
+              "owner",
+              "view",
+              "link"
+            ],
+            "type": "string"
+          },
+          "sharingLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sharedLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SummaryRowView"
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TagView"
+            }
+          }
+        }
+      },
+      "RecordingsPageView": {
+        "required": [
+          "rows",
+          "sources",
+          "total",
+          "totalDurationMs",
+          "isEmpty",
+          "owner",
+          "counts"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordingRow"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCount"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalDurationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "isEmpty": {
+            "type": "boolean"
+          },
+          "owner": {
+            "enum": [
+              "mine",
+              "others",
+              "all"
+            ],
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/OwnerCounts"
+          }
+        }
+      },
+      "RecordingWebhookRowView": {
+        "required": [
+          "webhookId",
+          "name",
+          "isServer",
+          "lastLabel",
+          "deliveriesUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "webhookId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isServer": {
+            "type": "boolean"
+          },
+          "lastLabel": {
+            "type": "string"
+          },
+          "deliveriesUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RecordingWebhooksView": {
+        "required": [
+          "sendToWebhooks",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "sendToWebhooks": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordingWebhookRowView"
+            }
+          }
+        }
+      },
+      "RegenerateOptionView": {
+        "required": [
+          "model",
+          "label",
+          "subLabel",
+          "costLabel",
+          "where"
+        ],
+        "type": "object",
+        "properties": {
+          "model": {
+            "$ref": "#/components/schemas/ModelRefView"
+          },
+          "label": {
+            "type": "string"
+          },
+          "subLabel": {
+            "type": "string"
+          },
+          "costLabel": {
+            "type": "string"
+          },
+          "where": {
+            "enum": [
+              "local",
+              "cloud"
+            ],
+            "type": "string"
+          }
+        }
+      },
+      "RegenerateView": {
+        "required": [
+          "options",
+          "canPick"
+        ],
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegenerateOptionView"
+            }
+          },
+          "canPick": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RenameSpeakerRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ReplaceTranscriptRequest": {
+        "required": [
+          "segments"
+        ],
+        "type": "object",
+        "properties": {
+          "phoneName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "engine": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transcribedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "languages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LanguageSpanInput"
+            }
+          },
+          "segments": {
+            "maxItems": 20000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SegmentInput"
+            }
+          },
+          "speakers": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PhoneSpeakersInput"
+              }
+            ]
+          },
+          "transcription": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TranscriptionDetailsInput"
+              }
+            ]
+          }
+        }
+      },
+      "SegmentInput": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "startMs": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          },
+          "endMs": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          },
+          "text": {
+            "type": "string"
+          },
+          "speaker": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SegmentView": {
+        "required": [
+          "index",
+          "startMs",
+          "endMs",
+          "timeLabel",
+          "text",
+          "speakerId",
+          "languageTag"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "endMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "timeLabel": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "speakerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "languageTag": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SendToWebhooksRequest": {
+        "required": [
+          "send"
+        ],
+        "type": "object",
+        "properties": {
+          "send": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SetImproveTranscriptionRequest": {
+        "required": [
+          "joined"
+        ],
+        "type": "object",
+        "properties": {
+          "joined": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SharedConsentBlock": {
+        "required": [
+          "version",
+          "title",
+          "intro",
+          "paragraphs",
+          "createIntro",
+          "tickLabel",
+          "residenceLabel",
+          "residenceHelp",
+          "signLabel",
+          "agreeLabel",
+          "policyUrl",
+          "lawUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "intro": {
+            "type": "string"
+          },
+          "paragraphs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createIntro": {
+            "type": "string"
+          },
+          "tickLabel": {
+            "type": "string"
+          },
+          "residenceLabel": {
+            "type": "string"
+          },
+          "residenceHelp": {
+            "type": "string"
+          },
+          "signLabel": {
+            "type": "string"
+          },
+          "agreeLabel": {
+            "type": "string"
+          },
+          "policyUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lawUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "SharedConsentPart": {
+        "required": [
+          "version",
+          "agreed",
+          "livesOutside"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "agreed": {
+            "type": "boolean"
+          },
+          "livesOutside": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SharedConsentRequest": {
+        "required": [
+          "version",
+          "agreed",
+          "livesOutside",
+          "signedName",
+          "client"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "agreed": {
+            "type": "boolean"
+          },
+          "livesOutside": {
+            "type": "boolean"
+          },
+          "signedName": {
+            "type": "string"
+          },
+          "locale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "client": {
+            "type": "string"
+          }
+        }
+      },
+      "SharedNamedRecording": {
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "SharedNamedView": {
+        "required": [
+          "label",
+          "detailLabel",
+          "removeLabel",
+          "recordings"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "detailLabel": {
+            "type": "string"
+          },
+          "removeLabel": {
+            "type": "string"
+          },
+          "recordings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedNamedRecording"
+            }
+          }
+        }
+      },
+      "SharedVoiceView": {
+        "required": [
+          "state",
+          "ownLabel",
+          "everyoneLabel",
+          "noticeLabel",
+          "named",
+          "consent"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "own",
+              "everyone",
+              "paused",
+              "needs_consent"
+            ],
+            "type": "string"
+          },
+          "ownLabel": {
+            "type": "string"
+          },
+          "everyoneLabel": {
+            "type": "string"
+          },
+          "noticeLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "named": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SharedNamedView"
+              }
+            ]
+          },
+          "consent": {
+            "$ref": "#/components/schemas/SharedConsentBlock"
+          }
+        }
+      },
+      "SignUpSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "enum": [
+              "approval",
+              "invite_only",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "allowedDomains": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SignUpSettingsView": {
+        "required": [
+          "mode",
+          "allowedDomains",
+          "modeLocked",
+          "domainsLocked"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "enum": [
+              "approval",
+              "invite_only"
+            ],
+            "type": "string"
+          },
+          "allowedDomains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "modeLocked": {
+            "type": "boolean"
+          },
+          "domainsLocked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SourceCount": {
+        "required": [
+          "kind",
+          "label",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "mic",
+              "file",
+              "plaud"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SpeakerNameRow": {
+        "required": [
+          "name",
+          "usedLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "usedLabel": {
+            "type": "string"
+          }
+        }
+      },
+      "SpeakerNamesView": {
+        "required": [
+          "names"
+        ],
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpeakerNameRow"
+            }
+          }
+        }
+      },
+      "SpeakerRow": {
+        "required": [
+          "id",
+          "number",
+          "name",
+          "label",
+          "initials",
+          "tint",
+          "isYou",
+          "talkLabel",
+          "sharePct",
+          "lines",
+          "isShort",
+          "samples"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "initials": {
+            "type": "string"
+          },
+          "tint": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isYou": {
+            "type": "boolean"
+          },
+          "talkLabel": {
+            "type": "string"
+          },
+          "sharePct": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isShort": {
+            "type": "boolean"
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpeakerSample"
+            }
+          },
+          "match": {
+            "enum": [
+              "matched",
+              "suggested",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "matchTip": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unmatch": {
+            "enum": [
+              "own",
+              "them",
+              "me",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unmatchLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SpeakerSample": {
+        "required": [
+          "startMs",
+          "endMs",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "startMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "endMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "SpeakersView": {
+        "required": [
+          "state",
+          "progressPct",
+          "statusLabel",
+          "errorLabel",
+          "foundLabel",
+          "engineLabel",
+          "fixesLabel",
+          "shortLabel",
+          "rows",
+          "timeline"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "none",
+              "needs_audio",
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "progressPct": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "statusLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errorLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "foundLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "engineLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fixesLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shortLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpeakerRow"
+            }
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineBlock"
+            }
+          },
+          "source": {
+            "enum": [
+              "phone",
+              "server",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceTag": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "footerLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "peopleLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "peopleCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "matchNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SpeechModelOptionView": {
+        "required": [
+          "ref",
+          "name",
+          "where",
+          "providerName",
+          "providerHost",
+          "detailLabel",
+          "languages",
+          "isDefault",
+          "needsConsent",
+          "policyUrl",
+          "passesOn"
+        ],
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "where": {
+            "enum": [
+              "server",
+              "cloud"
+            ],
+            "type": "string"
+          },
+          "providerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providerHost": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "detailLabel": {
+            "type": "string"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "needsConsent": {
+            "type": "boolean"
+          },
+          "policyUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "passesOn": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SummaryCardView": {
+        "required": [
+          "state",
+          "stateLabel",
+          "stateDetail",
+          "partsDone",
+          "partsTotal",
+          "pollAfterMs",
+          "template",
+          "notSure",
+          "regenerating",
+          "editedLabel",
+          "madeLabel",
+          "olderTemplateVersion",
+          "error",
+          "canSetUp",
+          "overview",
+          "sections",
+          "markdown",
+          "copyText",
+          "details",
+          "suggestedTitle",
+          "transcriptChanged",
+          "tags"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "none",
+              "notSetUp",
+              "tooShort",
+              "queued",
+              "detecting",
+              "summarising",
+              "combining",
+              "waiting",
+              "failed",
+              "ready"
+            ],
+            "type": "string"
+          },
+          "stateLabel": {
+            "type": "string"
+          },
+          "stateDetail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partsDone": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "partsTotal": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "pollAfterMs": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "template": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SummaryTemplateRef"
+              }
+            ]
+          },
+          "notSure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NotSureView"
+              }
+            ]
+          },
+          "regenerating": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "editedLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "madeLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "olderTemplateVersion": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canSetUp": {
+            "type": "boolean"
+          },
+          "overview": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SummarySectionView"
+            }
+          },
+          "markdown": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "copyText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "details": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SummaryDetailsView"
+              }
+            ]
+          },
+          "suggestedTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transcriptChanged": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TagView"
+            }
+          }
+        }
+      },
+      "SummaryDetailsView": {
+        "required": [
+          "template",
+          "detected",
+          "runnerUp",
+          "sampleRead",
+          "made",
+          "model",
+          "sentTo",
+          "parts",
+          "versions"
+        ],
+        "type": "object",
+        "properties": {
+          "template": {
+            "type": "string"
+          },
+          "detected": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "runnerUp": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sampleRead": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "made": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "sentTo": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "string"
+          },
+          "versions": {
+            "type": "string"
+          }
+        }
+      },
+      "SummaryItemView": {
+        "required": [
+          "text",
+          "owner",
+          "noOwnerSaid",
+          "atMs",
+          "atLabel",
+          "ownerSpeakerId"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "owner": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "noOwnerSaid": {
+            "type": "boolean"
+          },
+          "atMs": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "atLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerSpeakerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "SummaryRowView": {
+        "required": [
+          "kind",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "SummarySectionView": {
+        "required": [
+          "heading",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "heading": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SummaryItemView"
+            }
+          }
+        }
+      },
+      "SummaryTemplateRef": {
+        "required": [
+          "id",
+          "name",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "TagView": {
+        "required": [
+          "id",
+          "name",
+          "colour"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "colour": {
+            "type": "string"
+          }
+        }
+      },
+      "TaskModelView": {
+        "required": [
+          "task",
+          "taskLabel",
+          "usesDefault",
+          "model",
+          "modelLabel",
+          "providerName",
+          "where",
+          "fallback",
+          "fallbackLabel",
+          "fallbackProviderName",
+          "fallbackWhere",
+          "perHourLabel",
+          "note",
+          "locked"
+        ],
+        "type": "object",
+        "properties": {
+          "task": {
+            "enum": [
+              "default",
+              "summary",
+              "cleanup"
+            ],
+            "type": "string"
+          },
+          "taskLabel": {
+            "type": "string"
+          },
+          "usesDefault": {
+            "type": "boolean"
+          },
+          "model": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ModelRefView"
+              }
+            ]
+          },
+          "modelLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "providerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "where": {
+            "enum": [
+              "local",
+              "cloud",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fallback": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ModelRefView"
+              }
+            ]
+          },
+          "fallbackLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fallbackProviderName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fallbackWhere": {
+            "enum": [
+              "local",
+              "cloud",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "perHourLabel": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "locked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TermRowView": {
+        "required": [
+          "id",
+          "writeAs",
+          "heardAs",
+          "note",
+          "appliedLabel",
+          "lastAppliedLabel",
+          "addedLabel",
+          "addedByLabel",
+          "flags",
+          "cleaningCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "writeAs": {
+            "type": "string"
+          },
+          "heardAs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appliedLabel": {
+            "type": "string"
+          },
+          "lastAppliedLabel": {
+            "type": "string"
+          },
+          "addedLabel": {
+            "type": "string"
+          },
+          "addedByLabel": {
+            "type": "string"
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "commonWord",
+                "overridesServer",
+                "spellingOnly"
+              ],
+              "type": "string"
+            }
+          },
+          "cleaningCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TestResult": {
+        "required": [
+          "strength",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "strength": {
+            "enum": [
+              "strong",
+              "ok",
+              "weak"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "TimelineBlock": {
+        "required": [
+          "speakerId",
+          "startMs",
+          "endMs",
+          "startLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "speakerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "endMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startLabel": {
+            "type": "string"
+          }
+        }
+      },
+      "TranscribeOnInput": {
+        "required": [
+          "where",
+          "model"
+        ],
+        "type": "object",
+        "properties": {
+          "where": {
+            "enum": [
+              "server"
+            ],
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
+      },
+      "TranscribeOnServerRequest": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TranscriptionDetailsInput": {
+        "type": "object",
+        "properties": {
+          "modelFileVersion": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appVersion": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "osVersion": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "transcribingMs": {
+            "maximum": 9.223372036854776E+18,
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "heatPauses": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "batteryPauses": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "vocabularyHints": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "TranscriptionOptionsView": {
+        "required": [
+          "shown",
+          "offLabel",
+          "serverHost",
+          "defaultRef",
+          "models"
+        ],
+        "type": "object",
+        "properties": {
+          "shown": {
+            "type": "boolean"
+          },
+          "offLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serverHost": {
+            "type": "string"
+          },
+          "defaultRef": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpeechModelOptionView"
+            }
+          }
+        }
+      },
+      "TranscriptionStatusView": {
+        "required": [
+          "state",
+          "progressPct",
+          "queuePosition",
+          "statusLabel",
+          "errorLabel",
+          "modelLabel",
+          "whereLabel",
+          "modelNote",
+          "canRetry"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "none",
+              "waiting_audio",
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "progressPct": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "queuePosition": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "statusLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errorLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "modelLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "whereLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "modelNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canRetry": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UpdateCleanupSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "autoCleanUp": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "openIn": {
+            "enum": [
+              "clean",
+              "raw",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultMode": {
+            "enum": [
+              "verbatim",
+              "light",
+              "polished",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "UpdateTermRequest": {
+        "type": "object",
+        "properties": {
+          "writeAs": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "heardAs": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "VoiceConsentBlock": {
+        "required": [
+          "version",
+          "title",
+          "paragraphs",
+          "tickLabel",
+          "signLabel",
+          "agreeLabel",
+          "policyUrl",
+          "lawUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "paragraphs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tickLabel": {
+            "type": "string"
+          },
+          "signLabel": {
+            "type": "string"
+          },
+          "agreeLabel": {
+            "type": "string"
+          },
+          "policyUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lawUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "VoicePlace": {
+        "required": [
+          "kind",
+          "name",
+          "current",
+          "stateLabel",
+          "holdsCopy",
+          "syncedLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "server",
+              "phone"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "stateLabel": {
+            "type": "string"
+          },
+          "holdsCopy": {
+            "type": "boolean"
+          },
+          "syncedLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "detailLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "VoiceProfilePage": {
+        "required": [
+          "state",
+          "offLabel",
+          "serverName",
+          "retentionLabel",
+          "deletedLabel",
+          "consent",
+          "passages",
+          "profile",
+          "remakeLabel",
+          "reconsentLabel",
+          "places"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "enum": [
+              "off",
+              "none",
+              "ready",
+              "needs_remake",
+              "needs_consent"
+            ],
+            "type": "string"
+          },
+          "offLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serverName": {
+            "type": "string"
+          },
+          "retentionLabel": {
+            "type": "string"
+          },
+          "deletedLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "consent": {
+            "$ref": "#/components/schemas/VoiceConsentBlock"
+          },
+          "passages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VoiceProfileSummary"
+              }
+            ]
+          },
+          "remakeLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reconsentLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VoicePlace"
+            }
+          },
+          "shared": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SharedVoiceView"
+              }
+            ]
+          }
+        }
+      },
+      "VoiceProfileSummary": {
+        "required": [
+          "madeLabel",
+          "howLabel",
+          "expiresLabel",
+          "consentLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "madeLabel": {
+            "type": "string"
+          },
+          "howLabel": {
+            "type": "string"
+          },
+          "expiresLabel": {
+            "type": "string"
+          },
+          "consentLabel": {
+            "type": "string"
+          }
+        }
+      },
+      "WebhooksSummaryView": {
+        "required": [
+          "mineOn",
+          "mineFailing",
+          "serverCount",
+          "settingsUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "mineOn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mineFailing": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "serverCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "settingsUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "WhoCanJoinStepView": {
+        "required": [
+          "show",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "show": {
+            "type": "boolean"
+          },
+          "reason": {
+            "enum": [
+              "not_google",
+              "environment",
+              "configured",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "AuthOptions"
+    },
+    {
+      "name": "RecordingWebhooks"
+    },
+    {
+      "name": "WebhooksSummary"
+    },
+    {
+      "name": "VoiceProfile"
+    },
+    {
+      "name": "Vocabulary"
+    },
+    {
+      "name": "TranscriptionOptions"
+    },
+    {
+      "name": "Summary"
+    },
+    {
+      "name": "PhoneSpeakers"
+    },
+    {
+      "name": "SpeakerNames"
+    },
+    {
+      "name": "Speakers"
+    },
+    {
+      "name": "AdminSetup"
+    },
+    {
+      "name": "Recordings"
+    },
+    {
+      "name": "CurrentDeviceSession"
+    },
+    {
+      "name": "DeviceSessions"
+    },
+    {
+      "name": "ImproveTranscription"
+    },
+    {
+      "name": "CleanupSettings"
+    },
+    {
+      "name": "Cleanup"
+    },
+    {
+      "name": "QuickSetup"
+    },
+    {
+      "name": "AiSettings"
+    },
+    {
+      "name": "RecordingAi"
+    },
+    {
+      "name": "Agents"
+    },
+    {
+      "name": "Me"
+    },
+    {
+      "name": "SignUpAdmin"
+    }
+  ]
+}

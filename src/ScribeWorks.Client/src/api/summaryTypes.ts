@@ -1,4 +1,5 @@
 import type { ModelRefView } from './aiTypes';
+import type { TagView } from './tagsTypes';
 // C1/C2: summary card and actions. Labels are pre-formatted by the server; no Date objects in the SPA.
 // Mirrors src/contracts/summaries/*.json.
 export type SummaryState =
@@ -65,6 +66,10 @@ export type SummaryCard = {
   details: SummaryDetails | null;
   // The model's title for the recording, while the title is untouched and not dismissed.
   suggestedTitle: string | null;
+  // A correction was saved after the summary was made (D4).
+  transcriptChanged: boolean;
+  // The owner's tags on the recording: a list (empty when none), null for anyone else.
+  tags: TagView[] | null;
 };
 
 // POST /api/recordings/{id}/summary (202 + SummaryCard)

@@ -22,20 +22,28 @@ const SETTLE_MS = 300;
 // counted, and the person can tick "Clean N recordings again": `save` then gets their ids. If the count can't be
 // had, no re-clean is offered and the word still saves. `save` throws the API's ApiError: a 400 that names a field shows under that field,
 // anything else becomes a toast and the dialog stays open.
+// A machine code (lower-case words joined by underscores), as opposed to a sentence.
+const CODE_ONLY = /^[a-z0-9]+(_[a-z0-9]+)+$/;
+
 export function TermForm({
   title,
   initial,
+  prefill,
   save,
   onClose,
 }: {
   title: string;
   initial?: TermRow;
+  // Starting text for a new word (the Corrections page offers a corrected word this way). Unlike `initial` it is still an add.
+  prefill?: { writeAs: string; heardAs: string[] };
   save: (request: UpdateTermRequest, cleanUpRecordingIds: string[]) => Promise<void>;
   onClose: () => void;
 }) {
   const toast = useToast();
-  const [writeAs, setWriteAs] = useState(initial?.writeAs ?? '');
-  const [heard, setHeard] = useState(initial?.heardAs.join(', ') ?? '');
+  const [writeAs, setWriteAs] = useState(initial?.writeAs ?? prefill?.writeAs ?? '');
+  const [heard, setHeard] = useState(
+    initial?.heardAs.join(', ') ?? prefill?.heardAs.join(', ') ?? '',
+  );
   const [note, setNote] = useState(initial?.note ?? '');
   const [counted, setCounted] = useState<{ key: string; result: Affected } | null>(null);
   const [cleanAgain, setCleanAgain] = useState(true);
@@ -83,8 +91,12 @@ export function TermForm({
       if (error instanceof ApiError && error.field && FIELDS.includes(error.field)) {
         setProblem({ field: error.field as Field, message: error.message });
       } else {
+        // The server's sentence when it sent one; a bare code such as transcript_busy is not a sentence, so it never shows.
         toast.show({
-          message: error instanceof ApiError ? error.message : 'Could not save that word.',
+          message:
+            error instanceof ApiError && !CODE_ONLY.test(error.message)
+              ? error.message
+              : 'Could not save that word.',
         });
       }
     } finally {

@@ -59,10 +59,10 @@ describe('sources', () => {
   it('SourcesScreen: rows use the list row sizes', async () => {
     await renderSources();
 
-    // Two lines (a title and a detail) are 58 dp, one line is 48 dp; a Later row is the same size, muted.
-    expect(screen.getByTestId('source-mic')).toHaveStyle({ height: size.listRow2 });
-    expect(screen.getByTestId('source-file')).toHaveStyle({ height: size.listRow2 });
-    expect(screen.getByTestId('source-later-recorders')).toHaveStyle({ height: size.listRow2 });
+    // Two lines (a title and a detail) are at least 58 dp, one line is 48 dp; a Later row is the same size, muted.
+    expect(screen.getByTestId('source-mic')).toHaveStyle({ minHeight: size.listRow2 });
+    expect(screen.getByTestId('source-file')).toHaveStyle({ minHeight: size.listRow2 });
+    expect(screen.getByTestId('source-later-recorders')).toHaveStyle({ minHeight: size.listRow2 });
     expect(screen.getByTestId('source-later-cloud')).toHaveStyle({ height: size.listRow1 });
   });
 

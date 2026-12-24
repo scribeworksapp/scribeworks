@@ -697,6 +697,75 @@ test('recording: shows the note until play', async ({ mount, page }) => {
   await expect(component.getByText('Click a line to play from there')).toBeVisible();
 });
 
+const hint = (component: Awaited<ReturnType<typeof mountPage>>) =>
+  component.getByText(/^Click a line to play from there/);
+const mountPage = (mount: Parameters<Parameters<typeof test>[2]>[0]['mount']) =>
+  mount(<RecordingPageStory />, route);
+
+test('Hint_WhenCanCorrect_EndsWithSelectAWordToCorrectIt', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) =>
+    r.fulfill({ json: { ...golden, canCorrect: true } }),
+  );
+  const component = await mountPage(mount);
+
+  await expect(hint(component)).toHaveText(
+    'Click a line to play from there · select a word to correct it',
+  );
+});
+
+test('Hint_WhenCorrectWaitsForCleanUp_IsTodaysText', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) =>
+    r.fulfill({
+      json: {
+        ...golden,
+        canCorrect: false,
+        correctWaitLabel: "Cleaning up… You can correct lines when it's done.",
+      },
+    }),
+  );
+  const component = await mountPage(mount);
+
+  await expect(hint(component)).toHaveText('Click a line to play from there');
+  await expect(component.getByText(/^Cleaning up… You can correct/)).toBeVisible();
+});
+
+test('Hint_WhenCannotCorrect_IsTodaysText', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
+  const component = await mountPage(mount);
+
+  await expect(hint(component)).toHaveText('Click a line to play from there');
+});
+
+test('Raw_LineClick_StillPlaysAndOpensNoBox', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) =>
+    r.fulfill({ json: { ...golden, canCorrect: true } }),
+  );
+  await routeAudio(page);
+  const component = await mountPage(mount);
+
+  const line = component.locator('li', { hasText: golden.segments[2].text });
+  await line.getByText(golden.segments[2].text).click();
+  await expect(line).toHaveAttribute('aria-current', 'true');
+  await expect(component.getByRole('textbox', { name: 'Correct this line' })).toHaveCount(0);
+});
+
+test('Raw_HoverCorrect_OpensTheBoxOnThatLine', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) =>
+    r.fulfill({ json: { ...golden, canCorrect: true } }),
+  );
+  const component = await mountPage(mount);
+
+  const line = component.locator('li', { hasText: golden.segments[2].text });
+  await line.getByText(golden.segments[2].text).hover();
+  await line.getByRole('button', { name: 'Correct this line' }).click();
+
+  const box = component.getByRole('textbox', { name: 'Correct this line' });
+  await expect(box).toHaveCount(1);
+  await expect(box).toHaveValue(golden.segments[2].text);
+  await expect(line.getByTestId('line-editor')).toBeVisible();
+  await expect(line).not.toHaveAttribute('aria-current', 'true');
+});
+
 test('recording: a recording with no audio has no press-play note', async ({ mount, page }) => {
   await page.route(`**/api/recordings/${id}`, (r) =>
     r.fulfill({ json: { ...golden, audioUrl: null, audioLabel: null } }),
@@ -836,4 +905,48 @@ test('RecordingPage_WhenCleaned_ShouldShowThePillInTheMetaLine', async ({ mount,
   const pill = component.getByTestId(cleanupTestIds.pill);
   await expect(pill).toBeVisible();
   await expect(pill.locator('xpath=ancestor::p[1]')).toContainText(golden.lengthLabel);
+});
+
+// K12: the server goldens, read from src/contracts/recordings.
+const serverGolden = (state: string) =>
+  JSON.parse(
+    readFileSync(
+      new URL(`../../../contracts/recordings/recording-page-server-${state}.json`, import.meta.url),
+      'utf8',
+    ),
+  ) as RecordingPage;
+
+test('RecordingPage_NoneTranscription_ShowsTranscriptAndNoServerSlots', async ({ mount, page }) => {
+  await page.route(`**/api/recordings/${id}`, (r) => r.fulfill({ json: golden }));
+  const component = await mount(<RecordingPageStory />, route);
+
+  await expect(component.getByRole('region', { name: 'Transcript' })).toBeVisible();
+  await expect(component.getByText(golden.segments[0].text)).toBeVisible();
+  await expect(component.getByTestId('server-transcription-status')).toHaveCount(0);
+});
+
+test('RecordingPage_RunningServerTranscription_ReplacesTranscriptWithStatusSlot', async ({
+  mount,
+  page,
+}) => {
+  const running = serverGolden('running');
+  await page.route(`**/api/recordings/${running.id}`, (r) => r.fulfill({ json: running }));
+  const component = await mount(<RecordingPageStory />, {
+    hooksConfig: { route: `/recordings/${running.id}` },
+  });
+
+  await expect(component.getByRole('heading', { name: running.title })).toBeVisible();
+  await expect(component.getByTestId('server-transcription-status')).toBeAttached();
+  await expect(component.getByRole('region', { name: 'Transcript' })).toHaveCount(0);
+});
+
+test('RecordingPage_DoneServerTranscription_ShowsTranscript', async ({ mount, page }) => {
+  const done = serverGolden('done');
+  await page.route(`**/api/recordings/${done.id}`, (r) => r.fulfill({ json: done }));
+  const component = await mount(<RecordingPageStory />, {
+    hooksConfig: { route: `/recordings/${done.id}` },
+  });
+
+  await expect(component.getByRole('region', { name: 'Transcript' })).toBeVisible();
+  await expect(component.getByTestId('server-transcription-status')).toHaveCount(0);
 });

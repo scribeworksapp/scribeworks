@@ -1,14 +1,27 @@
 // Mirrors C1, the summary card view (src/contracts/summaries/summary-card*.json).
-export type SummaryState =
-  | 'none'
-  | 'notSetUp'
-  | 'tooShort'
-  | 'queued'
-  | 'detecting'
-  | 'summarising'
-  | 'combining'
-  | 'failed'
-  | 'ready';
+import type { OrUnknown } from '../compat/known';
+
+export const summaryStates = [
+  'none',
+  'notSetUp',
+  'tooShort',
+  'queued',
+  'waiting',
+  'detecting',
+  'summarising',
+  'combining',
+  'failed',
+  'ready',
+] as const;
+// A state this build doesn't know arrives as 'unknown' (see readSummary).
+export type SummaryState = OrUnknown<(typeof summaryStates)[number]>;
+
+// A tag as the summary card carries it (src/contracts/tags). The colour is the person's pick; the shades are worked out on the phone.
+export interface TagView {
+  id: string;
+  name: string;
+  colour: string;
+}
 
 export interface SummaryTemplateRef {
   id: string;
@@ -74,4 +87,8 @@ export interface SummaryCard {
   copyText: string | null;
   details: SummaryDetails | null;
   suggestedTitle?: string | null;
+  // SCR-1425: a correction was saved on the web after this summary was made. The phone doesn't show it.
+  transcriptChanged: boolean;
+  // The owner's tags on the recording, read-only here. Null for a shared recording, and when an older server sends none.
+  tags?: TagView[] | null;
 }

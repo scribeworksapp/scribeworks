@@ -1,9 +1,12 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { improveTranscriptionApi } from '../api/improveTranscription';
 import { listPeople } from '../api/people';
 import { useMe } from '../SignInGate';
 import { AiSettingsSection } from './settings/ai/AiSettingsSection';
 import { AgentsSection } from './settings/agents/AgentsSection';
+import { CorrectionsSection } from './settings/corrections/CorrectionsSection';
+import { ImproveTranscriptionSection } from './settings/improve/ImproveTranscriptionSection';
 import { PeopleSection } from './settings/PeopleSection';
 import { CleanupSection } from './settings/cleanup/CleanupSection';
 import { PhonesSection } from './settings/PhonesSection';
@@ -12,13 +15,18 @@ import { ServerWebhooksSection } from './settings/ServerWebhooksSection';
 import { StorageSection } from './settings/StorageSection';
 import { SummariesSection } from './settings/summaries/SummariesSection';
 import { TemplatesSection } from './settings/summaries/TemplatesSection';
+import { TagsSection } from './settings/tags/TagsSection';
+import { TranscriptionSection } from './settings/transcription/TranscriptionSection';
 import { UsageSection } from './settings/usage/UsageSection';
 import { VocabularySection } from './settings/vocabulary/VocabularySection';
 import { AdminVoiceSection } from './settings/voice/AdminVoiceSection';
 import { VoiceProfileSection } from './settings/voice/VoiceProfileSection';
 import { WebhooksSection } from './settings/WebhooksSection';
 
-export type SectionProps = { onPendingChange?: (pending: number) => void };
+export type SectionProps = {
+  onPendingChange?: (pending: number) => void;
+  onImproveShownChange?: (shown: boolean) => void;
+};
 type SectionEntry = { id: string; label: string; Section: ComponentType<SectionProps> };
 
 const you: SectionEntry[] = [
@@ -27,12 +35,31 @@ const you: SectionEntry[] = [
   { id: 'clean-up', label: 'Clean-up', Section: CleanupSection },
   { id: 'summaries', label: 'Summaries', Section: SummariesSection },
   { id: 'summary-templates', label: 'Summary templates', Section: TemplatesSection },
+  { id: 'tags', label: 'Tags', Section: TagsSection },
   { id: 'agents', label: 'Agents', Section: AgentsSection },
   { id: 'webhooks', label: 'Webhooks', Section: WebhooksSection },
   { id: 'ai', label: 'AI', Section: AiSettingsSection },
   { id: 'usage', label: 'Usage', Section: UsageSection },
   { id: 'voice-profile', label: 'Voice profile', Section: VoiceProfileSection },
 ];
+// Improve transcription ends You and shows only while the server's switch is on (shown). Corrections ends This server and
+// an admin always sees it, switch on or off, because it is the page that turns the switch back on (D40).
+const improve: SectionEntry = {
+  id: 'improve-transcription',
+  label: 'Improve transcription',
+  Section: ImproveTranscriptionSection,
+};
+const corrections: SectionEntry = {
+  id: 'corrections',
+  label: 'Corrections',
+  Section: CorrectionsSection,
+};
+// Transcription sits between Storage and Server webhooks, for admins only.
+const transcription: SectionEntry = {
+  id: 'transcription',
+  label: 'Transcription',
+  Section: TranscriptionSection,
+};
 const server: SectionEntry[] = [
   { id: 'people', label: 'People', Section: PeopleSection },
   { id: 'sign-in', label: 'Sign-in', Section: SignInSection },
@@ -62,9 +89,26 @@ export function SettingsPage() {
         .catch(() => setPending(0));
     }
   }, [isAdmin]);
+  // Improve transcription waits for the server to say it is on; if that read fails the entry stays hidden.
+  const [improveShown, setImproveShown] = useState(false);
+  useEffect(() => {
+    improveTranscriptionApi
+      .get()
+      .then((view) => setImproveShown(view.shown))
+      .catch(() => setImproveShown(false));
+  }, []);
   // The "This server" group is for admins; it hides once /api/me says the person is not one.
   const showServer = me?.isAdmin !== false;
-  const visible = showServer ? [...you, ...server] : you;
+  const youEntries = improveShown ? [...you, improve] : you;
+  const serverEntries = isAdmin
+    ? [
+        ...server.slice(0, server.findIndex((s) => s.id === 'storage') + 1),
+        transcription,
+        ...server.slice(server.findIndex((s) => s.id === 'storage') + 1),
+        corrections,
+      ]
+    : server;
+  const visible = showServer ? [...youEntries, ...serverEntries] : youEntries;
   const active = visible.find((s) => s.id === chosen) ?? visible[0];
   const { Section } = active;
 
@@ -106,20 +150,20 @@ export function SettingsPage() {
         <div className="grid gap-0.5">
           <h2 className="px-2.5 text-xs font-bold uppercase text-ink-muted">You</h2>
           <div role="tablist" aria-orientation="vertical" className="grid gap-0.5">
-            {you.map(tab)}
+            {youEntries.map(tab)}
           </div>
         </div>
         {showServer && (
           <div className="grid gap-0.5">
             <h2 className="px-2.5 text-xs font-bold uppercase text-ink-muted">This server</h2>
             <div role="tablist" aria-orientation="vertical" className="grid gap-0.5">
-              {server.map(tab)}
+              {serverEntries.map(tab)}
             </div>
           </div>
         )}
       </nav>
       <div role="tabpanel">
-        <Section onPendingChange={setPending} />
+        <Section onPendingChange={setPending} onImproveShownChange={setImproveShown} />
       </div>
     </div>
   );

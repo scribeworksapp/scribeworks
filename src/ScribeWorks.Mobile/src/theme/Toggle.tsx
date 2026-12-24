@@ -10,6 +10,8 @@ export type ToggleProps = {
   value: boolean;
   onChange(next: boolean): Promise<void>;
   accessibilityLabel: string;
+  // What a screen reader says after the label, for a switch whose effect the label alone doesn't give.
+  accessibilityHint?: string;
   onError?(error: unknown): void;
   disabled?: boolean;
   testID?: string;
@@ -27,6 +29,7 @@ export function Toggle({
   value,
   onChange,
   accessibilityLabel,
+  accessibilityHint,
   onError,
   disabled,
   testID,
@@ -74,6 +77,7 @@ export function Toggle({
       testID={testID}
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ checked: shown }}
       disabled={disabled}
       testOnly_pressed={testOnly_pressed}

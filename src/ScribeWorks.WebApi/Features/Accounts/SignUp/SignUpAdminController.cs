@@ -11,11 +11,13 @@ namespace ScribeWorks.WebApi.Features.Accounts.SignUp;
 [Authorize(Policy = AdminPolicy.NAME)]
 public partial class SignUpAdminController(SignUpSettings settings) : ApiControllerBase
 {
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpGet]
     [ProducesResponseType<SignUpSettingsView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status403Forbidden)]
     public async Task<SignUpSettingsView> Get() => ViewOf(await settings.GetAsync());
 
+    [ApiExplorerSettings(GroupName = PhoneApi.GROUP)]
     [HttpPut]
     [ProducesResponseType<SignUpSettingsView>(StatusCodes.Status200OK)]
     [ProducesResponseType<ErrorResponse>(StatusCodes.Status400BadRequest)]

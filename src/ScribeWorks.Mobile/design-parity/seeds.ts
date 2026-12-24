@@ -14,6 +14,7 @@ import {
   createFakeDeviceSources,
 } from '../src/core/sources/fakeDeviceSources';
 import { createFakeAuthHeaderSource } from '../src/auth/fakeAuthHeaderSource';
+import { createFakeAccountApi } from '../src/core/account/fakeAccountApi';
 import { createFakeCardPermission } from '../src/core/recorder/fakeCardPermission';
 import { createFakeLockStartSetup } from '../src/core/recorder/fakeLockStartSetup';
 import { createFakeMicSource, type FakeMicSource } from '../src/core/recorder/fakeMicSource';
@@ -36,6 +37,7 @@ import noSummaryGolden from '../../contracts/summaries/summary-card-none.json';
 import readyOwnersGolden from '../../contracts/summaries/summary-card-ready-owners.json';
 import runningGolden from '../../contracts/summaries/summary-card-running.json';
 import type { LanguageList } from '../src/core/languages/list';
+import { createFakeHeadStartSettings } from '../src/core/headStart/fakeHeadStartSettings';
 import { createFakeModelStore } from '../src/core/transcribe/fakeTranscribe';
 import { createFakeAiApi } from '../src/core/ai/fakeAiApi';
 import { createFakeSessionStore } from '../src/core/session/fakeSessionStore';
@@ -56,6 +58,13 @@ import { SharedScreen } from '../src/screens/shared/SharedScreen';
 import { SignInScreen } from '../src/screens/signIn/SignInScreen';
 import { SourcesScreen } from '../src/screens/sources/SourcesScreen';
 import { harness } from './harnessState';
+import {
+  createFakeTranscriptionApi,
+  fakeOptions,
+  fakeOptionsOff,
+} from '../src/core/transcription/fakeTranscriptionApi';
+import { createFakeServerTranscriptionSettings } from '../src/core/transcription/fakeServerTranscriptionSettings';
+import { createTranscriptionOptionsStore } from '../src/core/transcription/TranscriptionOptionsStore';
 
 export const mockupsDay = '2026-12-05';
 export const row = (
@@ -359,7 +368,64 @@ export async function seedSignedIn(): Promise<Partial<Services>> {
       isAdmin: false,
     },
   });
-  return { session, authHeaders: createFakeAuthHeaderSource(session) };
+  // The account client reads the session it is given, so it is built over this one, not the base set's signed-out one.
+  const authHeaders = createFakeAuthHeaderSource(session);
+  return { session, authHeaders, account: createFakeAccountApi(session, authHeaders) };
+}
+
+// Server transcription (SCR-1557): a signed-in person, what the server offers them, and their own switch.
+async function seedServerTranscription(offered: boolean, on: boolean): Promise<Partial<Services>> {
+  const base = await seedSignedIn();
+  const transcriptionApi = createFakeTranscriptionApi(offered ? fakeOptions : fakeOptionsOff);
+  const transcriptionOptions = createTranscriptionOptionsStore(transcriptionApi, base.session!);
+  await transcriptionOptions.refresh();
+  return {
+    ...base,
+    transcriptionApi,
+    transcriptionOptions,
+    serverTranscriptionSettings: createFakeServerTranscriptionSettings({ on }),
+  };
+}
+export const seedServerTranscriptionOff = () => seedServerTranscription(false, false);
+export const seedServerTranscriptionOn = () => seedServerTranscription(true, true);
+
+const serverRun = {
+  where: 'server' as const,
+  model: 'local/whisper-large-v3-turbo-int8',
+  modelLabel: 'Whisper large-v3-turbo · int8',
+};
+
+// The home list plus one recording the server is transcribing.
+export async function seedServerRecordings(): Promise<Partial<Services>> {
+  const services = await seedHome();
+  const { recording } = await services.repo!.add({
+    ...row(
+      'Standup, server run',
+      'mic',
+      'Phone mic',
+      `${mockupsDay}T10:40:00+07:00`,
+      600000,
+      'srv',
+    ),
+    transcribeOn: serverRun,
+  });
+  await services.repo!.update(recording.id, {
+    stage: 'on_server',
+    server: { state: 'running', progressPct: 42 },
+  });
+  return services;
+}
+
+// A recording page for a row the server transcribes.
+export async function seedServerRecordingPage(): Promise<Partial<Services>> {
+  const services = await seedRecording();
+  const [rec] = await services.repo!.list();
+  await services.repo!.update(rec.id, {
+    transcribeOn: serverRun,
+    stage: 'on_server',
+    server: { state: 'running', progressPct: 42 },
+  });
+  return services;
 }
 
 // The record screen follows the recorder's status (C3): the scenario plays a recording on the fake mic. The meter
@@ -748,13 +814,24 @@ export async function seedSettingsProxy(): Promise<Partial<Services>> {
       isAdmin: false,
     },
   });
-  return { session, authHeaders: createFakeAuthHeaderSource(session) };
+  // The account client reads the session it is given, so it is built over this one, not the base set's signed-out one.
+  const authHeaders = createFakeAuthHeaderSource(session);
+  return { session, authHeaders, account: createFakeAccountApi(session, authHeaders) };
 }
 
 // SCR-8 P13: the Shared chip on, as Settings › Shared with you opens it.
 export async function seedSharedList(): Promise<Partial<Services>> {
   harness.params = { shared: '1' };
   return seedHome();
+}
+
+// P6: signed in, Parakeet selected, and Start while recording saved as on. The harness reports no memory, which never
+// blocks the switch.
+export async function seedWhileRecording(): Promise<Partial<Services>> {
+  const models = createFakeModelStore();
+  await models.select('parakeet-tdt-0.6b-int8');
+  const headStartSettings = createFakeHeadStartSettings({ whileRecording: true });
+  return { ...(await seedSignedIn()), models, headStartSettings };
 }
 
 // The model store with the given language list and speech model selected, for the languages scenarios.
@@ -880,3 +957,38 @@ export {
   SourcesScreen,
   VocabularyScreen,
 };
+
+// SCR-1605 P1: the summary tab with the owner's tags at the top.
+export const seedSummaryTagged = seedSummaryRecording(
+  {
+    ...(readyOwnersGolden as SummaryCard),
+    tags: [
+      { id: 'tag-acme', name: 'Acme rollout', colour: '#5562d6' },
+      { id: 'tag-budget', name: 'Budget', colour: '#7d8a1f' },
+    ],
+  },
+  'Acme rollout: pilot moves to Monday',
+  ['mic', 'Phone mic'],
+);
+
+// SCR-1605 P3: tagged by hand, with no summary because the recording is too short.
+export const seedTagsNoSummary = seedSummaryRecording(
+  {
+    ...(noSummaryGolden as SummaryCard),
+    state: 'tooShort',
+    stateLabel: 'Too short to summarise',
+    stateDetail: 'A recording needs at least 80 words.',
+    tags: [{ id: 'tag-office', name: 'Office move', colour: '#a0622d' }],
+  },
+  'Reminder: call the electrician',
+  ['mic', 'Phone mic'],
+);
+
+// SCR-1605 P3: a card with no summary opens on the Transcript tab, so the shot taps Summary first.
+export async function openSummaryTab(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  const tab = document.querySelector<HTMLElement>('[data-testid="recording-tab-summary"]');
+  if (!tab) throw new Error('The Summary tab is not on the page');
+  tab.click();
+  await new Promise((resolve) => setTimeout(resolve, 150));
+}

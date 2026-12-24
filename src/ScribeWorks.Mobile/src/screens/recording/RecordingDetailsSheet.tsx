@@ -6,12 +6,13 @@ import { useServices } from '../../services/ServicesProvider';
 import { BottomSheet, chromeText, fonts, mono, radius, space, type, useTheme } from '../../theme';
 import { LanguagesRow } from './languages/LanguagesRow';
 import { languageDetails } from './languages/languageSummary';
+import type { TranscribedOn } from './transcribedOn';
 import { WherePill } from '../settings/ai/WherePill';
 
 export interface RecordingDetailsSheetProps {
   // Absent when the recording isn't on the server, so there is no AI part.
   serverId?: string;
-  transcribed: { deviceLabel: string; modelLabel: string; whenLabel: string };
+  transcribed: TranscribedOn;
   rec: LocalRecording;
   segments: Segment[];
   onClose: () => void;
@@ -58,13 +59,17 @@ export function RecordingDetailsSheet({
             <Text {...chromeText} style={title}>
               Transcribed
             </Text>
-            <Text style={figures}>{`${transcribed.modelLabel} · ${transcribed.whenLabel}`}</Text>
+            <Text style={figures}>
+              {transcribed.onServer
+                ? `${transcribed.modelLabel} · on your server · ${transcribed.whenLabel}`
+                : `${transcribed.modelLabel} · ${transcribed.whenLabel}`}
+            </Text>
           </View>
-          <Text style={desc}>{transcribed.deviceLabel}</Text>
+          {transcribed.onServer ? null : <Text style={desc}>{transcribed.deviceLabel}</Text>}
         </View>
         <LanguagesRow rec={rec} segments={segments} last={tasks.length === 0} />
         {tasks.map((task, i) => (
-          <View key={task.task} style={[...row, i === tasks.length - 1 && styles.last]}>
+          <View key={`${i}-${task.task}`} style={[...row, i === tasks.length - 1 && styles.last]}>
             <View style={styles.grow}>
               <Text {...chromeText} style={title}>
                 {task.label}

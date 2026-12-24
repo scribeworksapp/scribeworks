@@ -24,13 +24,20 @@ import type { RecordingsApi } from '../core/upload/RecordingsApi';
 import type { HapticsSettings } from '../core/haptics/HapticsSettings';
 import type { UploadSettings } from '../core/upload/UploadSettings';
 import type { LockCardPresenter } from '../core/lockedSync/LockCardPresenter';
+import type { HeadStartRunner } from '../core/headStart/HeadStart';
+import type { HeadStartSettings } from '../core/headStart/HeadStartSettings';
 import type { LockedSyncSettings } from '../core/lockedSync/LockedSyncSettings';
 import type { ThermalPolicy } from '../core/transcribe/ThermalPolicy';
 import type { MobileDataOnce } from '../core/upload/MobileDataOnce';
 import type { LockedSyncNative } from '../../modules/lock-card';
 import type { VocabularyStore } from '../core/vocabulary/VocabularyStore';
+import type { ImproveTranscriptionApi } from '../core/account/ImproveTranscriptionApi';
+import type { ServerTranscriptionSettingsStore } from '../core/transcription/ServerTranscriptionSettings';
+import type { TranscriptionApi } from '../core/transcription/TranscriptionApi';
+import type { TranscriptionOptionsStore } from '../core/transcription/TranscriptionOptionsStore';
 import type { AdminSetupApi } from '../core/admin/AdminSetupApi';
 import type { AiApi } from '../core/ai/AiApi';
+import type { AccountApi } from '../account/httpAccountApi';
 import type { AgentsApi } from '../agents/agentsApi';
 import type { VoicePrintStore } from '../core/voice/VoicePrintStore';
 import type { VoiceProfileApi } from '../core/voice/VoiceProfileApi';
@@ -46,7 +53,15 @@ export interface Services {
   speakers: SpeakersApi;
   pendingNames: PendingNames;
   webhooks: WebhooksApi;
+  // The account's Help improve transcription switch (SCR-1425 C2).
+  improveTranscription: ImproveTranscriptionApi;
+  // Server transcription (SCR-1557): the server's calls, this person's own choice, and what the server offers them.
+  transcriptionApi: TranscriptionApi;
+  serverTranscriptionSettings: ServerTranscriptionSettingsStore;
+  transcriptionOptions: TranscriptionOptionsStore;
   agents: AgentsApi;
+  // The Settings account section's calls: how this phone signed in, its own row, and ending its session.
+  account: AccountApi;
   // The server's AI settings and a recording's AI card, read-only (SCR-6).
   ai: AiApi;
   // The admin-only setup calls: what the first admin still has to set up, sign-up settings and quick AI setup (SCR-1132).
@@ -77,6 +92,8 @@ export interface Services {
   lockStart: LockStartSetup;
   transcribeStage: Stage;
   uploadStage: Stage;
+  // After upload: waits for the server's lines of a row it transcribes (SCR-1557).
+  serverStage: Stage;
   // Finding speakers on the phone: the diarize stage (before transcription), its models, the on/off setting, the saved
   // window results and the People re-run.
   diarizeStage: Stage;
@@ -99,6 +116,9 @@ export interface Services {
   // mobile data once, and the words of the lock-screen card.
   lockedSync: LockedSyncNative;
   lockedSyncSettings: LockedSyncSettings;
+  // Processing during a recording (SCR-1131): the switch in Settings, and what the steps after Stop ask for.
+  headStartSettings: HeadStartSettings;
+  headStarts: HeadStartRunner;
   thermal: ThermalPolicy;
   mobileDataOnce: MobileDataOnce;
   lockCardPresenter: LockCardPresenter;

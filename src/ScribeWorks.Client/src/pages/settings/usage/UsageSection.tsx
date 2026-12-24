@@ -62,7 +62,7 @@ function UsageBody({ view, onMonth }: { view: UsageView; onMonth: (month: string
           data-testid="usage-export"
           href={usageApi.csvUrl(view.month)}
           download
-          className="text-meta font-semibold text-accent underline"
+          className="text-meta font-semibold text-signal-text underline"
         >
           Export CSV
         </a>
@@ -82,7 +82,7 @@ function UsageBody({ view, onMonth }: { view: UsageView; onMonth: (month: string
               <span className="flex h-24 w-full items-end">
                 <span
                   data-testid={`usage-bar-${m.month}`}
-                  className={`w-full rounded-t ${m.selected ? 'bg-accent' : 'bg-edge'}`}
+                  className={`w-full rounded-t ${m.selected ? 'bg-signal' : 'bg-edge'}`}
                   style={{ height: `${m.barPct}%` }}
                 />
               </span>
@@ -103,7 +103,7 @@ function UsageBody({ view, onMonth }: { view: UsageView; onMonth: (month: string
         ))}
       </div>
 
-      <div className="panel overflow-hidden" data-testid="usage-by-task">
+      <div className="panel relative overflow-x-auto" data-testid="usage-by-task">
         <h3 className="px-4 pt-3 font-bold text-ink">By task</h3>
         <table className="w-full border-collapse text-meta">
           <thead>
@@ -124,13 +124,25 @@ function UsageBody({ view, onMonth }: { view: UsageView; onMonth: (month: string
                 scope="col"
                 className="px-4 py-2 text-right text-xs font-bold uppercase text-ink-muted"
               >
+                Calls
+              </th>
+              <th
+                scope="col"
+                className="px-4 py-2 text-right text-xs font-bold uppercase text-ink-muted"
+              >
+                Audio
+              </th>
+              <th
+                scope="col"
+                className="px-4 py-2 text-right text-xs font-bold uppercase text-ink-muted"
+              >
                 Cost
               </th>
             </tr>
           </thead>
           <tbody>
             {view.byTask.map((row) => (
-              <tr key={row.label} className="border-t border-edge">
+              <tr key={`${row.label}/${row.detail}`} className="border-t border-edge">
                 <th scope="row" className="px-4 py-2 text-left font-normal text-ink">
                   {row.label}
                   <span className="block text-ink-muted">
@@ -138,6 +150,12 @@ function UsageBody({ view, onMonth }: { view: UsageView; onMonth: (month: string
                   </span>
                 </th>
                 <td className="px-4 py-2 text-right font-mono text-ink-muted">{row.tokensLabel}</td>
+                <td className="px-4 py-2 text-right font-mono text-ink-muted">
+                  {row.callsLabel ?? '—'}
+                </td>
+                <td className="px-4 py-2 text-right font-mono text-ink-muted">
+                  {row.audioLabel ?? '—'}
+                </td>
                 <td className="px-4 py-2 text-right font-mono font-semibold text-ink">
                   {row.costLabel}
                 </td>
@@ -148,7 +166,7 @@ function UsageBody({ view, onMonth }: { view: UsageView; onMonth: (month: string
       </div>
 
       {view.scope === 'server' && (
-        <div className="panel overflow-hidden" data-testid="usage-by-person">
+        <div className="panel relative overflow-x-auto" data-testid="usage-by-person">
           <h3 className="px-4 pt-3 font-bold text-ink">By person</h3>
           <table className="w-full border-collapse text-meta">
             <thead>
@@ -169,6 +187,18 @@ function UsageBody({ view, onMonth }: { view: UsageView; onMonth: (month: string
                   scope="col"
                   className="px-4 py-2 text-right text-xs font-bold uppercase text-ink-muted"
                 >
+                  Calls
+                </th>
+                <th
+                  scope="col"
+                  className="px-4 py-2 text-right text-xs font-bold uppercase text-ink-muted"
+                >
+                  Audio
+                </th>
+                <th
+                  scope="col"
+                  className="px-4 py-2 text-right text-xs font-bold uppercase text-ink-muted"
+                >
                   Cost
                 </th>
               </tr>
@@ -182,6 +212,12 @@ function UsageBody({ view, onMonth }: { view: UsageView; onMonth: (month: string
                   </th>
                   <td className="px-4 py-2 text-right font-mono text-ink-muted">
                     {row.tokensLabel}
+                  </td>
+                  <td className="px-4 py-2 text-right font-mono text-ink-muted">
+                    {row.callsLabel ?? '—'}
+                  </td>
+                  <td className="px-4 py-2 text-right font-mono text-ink-muted">
+                    {row.audioLabel ?? '—'}
                   </td>
                   <td className="px-4 py-2 text-right font-mono font-semibold text-ink">
                     {row.costLabel}

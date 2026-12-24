@@ -1,7 +1,8 @@
+import type { OrUnknown } from '../compat/known';
 import type { SourceKind } from '../sources/types';
 import type { Segment } from '../recordings/types';
 import type { LanguageSpan } from '../languages/spans';
-import type { SummaryCard } from '../summary/types';
+import type { SummaryCard, TagView } from '../summary/types';
 import type { SpeakerSegment, SpeakersView } from '../speakers/SpeakersApi';
 import type {
   CleanupSettingsRequest,
@@ -55,6 +56,19 @@ export interface PhoneSpeakersRequest {
   segments: (number | null)[];
 }
 
+// SCR-1425 C2 (D32): how the transcript was made, for everyone, with the first upload and with Transcribe again. Each field
+// is sent only when the phone knows it. finishedAt is ISO 8601 with an offset.
+export interface TranscriptionDetails {
+  modelFileVersion?: string;
+  appVersion?: string;
+  osVersion?: string;
+  finishedAt?: string;
+  transcribingMs?: number;
+  heatPauses?: number;
+  batteryPauses?: number;
+  vocabularyHints?: boolean;
+}
+
 // C1 request body. Dates are ISO 8601 with an offset.
 export interface CreateRecordingRequest {
   sourceKind: SourceKind;
@@ -64,8 +78,9 @@ export interface CreateRecordingRequest {
   recordedAt: string;
   durationMs: number;
   phoneName: string;
-  language: string;
-  engine: string;
+  // Absent when the server transcribes (transcribeOn); the server then fills them in.
+  language?: string;
+  engine?: string;
   segments: Segment[];
   // The recording's webhook opt-out: false keeps its events away from webhooks.
   sendToWebhooks: boolean;
@@ -77,6 +92,10 @@ export interface CreateRecordingRequest {
   speakers?: PhoneSpeakersBlock;
   // The languages on while recording (K6); sent only when the recording has them.
   languages?: LanguageSpan[];
+  // D32: sent when the phone has details of the transcription.
+  transcription?: TranscriptionDetails;
+  // SCR-1557 K3: the server transcribes this one. Segments are then empty and there are no speakers.
+  transcribeOn?: { where: 'server'; model: string };
 }
 
 // K7 request body: PUT /api/recordings/{id}/transcript. Replaces the uploaded transcript of a recording.
@@ -88,6 +107,8 @@ export interface ReplaceTranscriptRequest {
   languages: LanguageSpan[];
   segments: Segment[];
   speakers?: PhoneSpeakersBlock;
+  // D32: sent when the phone has details of the transcription.
+  transcription?: TranscriptionDetails;
 }
 
 // C3 /api/me.
@@ -96,18 +117,47 @@ export interface Me {
   name: string | null;
   email: string | null;
   photoUrl: string | null;
-  state: 'approved' | 'pending' | null;
+  state: OrUnknown<'approved' | 'pending' | 'rejected'> | null;
   isAdmin: boolean;
+}
+
+// SCR-1557 K5: where the server's own transcription of a recording stands. 'none' for a recording the phone transcribed.
+export const serverTranscriptionStates = [
+  'none',
+  'waiting_audio',
+  'queued',
+  'running',
+  'done',
+  'failed',
+] as const;
+
+export interface ServerTranscriptionStatus {
+  state: OrUnknown<(typeof serverTranscriptionStates)[number]>;
+  progressPct: number | null;
+  queuePosition: number | null;
+  statusLabel: string | null;
+  errorLabel: string | null;
+  modelLabel: string | null;
+  whereLabel: string | null;
+  // Says why a model other than the asked one ran (S2, S3).
+  modelNote: string | null;
+  canRetry: boolean;
 }
 
 // C4 as the phone reads it. The nullable fields are typed by hand: the golden's first row holds a null in every
 // field that is null on either kind of row.
-export type ServerRowAccess = 'owner' | 'view' | 'link';
+export const serverRowAccesses = ['owner', 'view', 'link'] as const;
+export type ServerRowAccess = OrUnknown<(typeof serverRowAccesses)[number]>;
+
+// The kinds this build can name; the server may add more. A reply holds OrUnknown<SourceKind>, a request SourceKind.
+export const serverSourceKinds: readonly SourceKind[] = ['mic', 'file', 'plaud'];
+
+export const serverPageAccesses = ['owner', 'viewer'] as const;
 
 export interface SharedRecordingRow {
   id: string;
   title: string;
-  sourceKind: SourceKind;
+  sourceKind: OrUnknown<SourceKind>;
   sourceLabel: string;
   recordedLabel: string;
   lengthLabel: string;
@@ -121,13 +171,18 @@ export interface SharedRecordingRow {
   sharedLabel: string | null;
   // The web's summary pill (SCR-3). The phone doesn't show it.
   summary: { kind: string; label: string };
+  // The owner's tags on their own rows, null on shared ones. The phone shows them on the summary card only.
+  tags?: TagView[] | null;
   startedFromLockScreen: boolean;
 }
+
+// What the phone reads of a row of GET /api/recordings?owner=mine.
+export type ServerTitle = Pick<SharedRecordingRow, 'id' | 'title'>;
 
 // GET /api/recordings?owner=others
 export interface SharedRecordingsPage {
   rows: SharedRecordingRow[];
-  sources: { kind: SourceKind; label: string; count: number }[];
+  sources: { kind: OrUnknown<SourceKind>; label: string; count: number }[];
   total: number;
   totalDurationMs: number;
   isEmpty: boolean;
@@ -150,7 +205,7 @@ export interface ServerRecordingLanguages {
 export interface ServerRecordingPage {
   id: string;
   title: string;
-  sourceKind: SourceKind;
+  sourceKind: OrUnknown<SourceKind>;
   sourceLabel: string;
   recordedLabel: string;
   uploadedLabel: string | null;
@@ -168,7 +223,7 @@ export interface ServerRecordingPage {
   audioLabel: string | null;
   segments: ServerSegment[];
   speakers: SpeakersView;
-  access: 'owner' | 'viewer';
+  access: OrUnknown<(typeof serverPageAccesses)[number]>;
   ownerName: string;
   sharingLabel: string | null;
   sharedLabel: string | null;
@@ -180,6 +235,11 @@ export interface ServerRecordingPage {
   summary: SummaryCard;
   // The clean-up view (C-CL1): the viewer's own default mode and open-in setting, and the recording's state.
   cleanup: CleanupView;
+  // SCR-1425: the web's Correct. The phone never edits a transcript (D1), so it reads neither.
+  canCorrect: boolean;
+  correctWaitLabel: string | null;
+  // SCR-1557 K5. An older server sends none; readRecordingPage then fills in 'none'.
+  transcription: ServerTranscriptionStatus;
 }
 
 export type ApiFailureKind =
@@ -209,6 +269,8 @@ export interface RecordingsApi {
   me(): Promise<Me>;
   // C1: GET /api/recordings/{id}/summary. A 404 is an ApiFailure of kind client.
   getSummary(serverId: string): Promise<SummaryCard>;
+  // The person's own recordings by their names on the server (SCR-1604).
+  listMine(): Promise<ServerTitle[]>;
   // Recordings other people shared with this person (C7).
   listShared(): Promise<SharedRecordingsPage>;
   // 404 is ApiFailure('client', 404).

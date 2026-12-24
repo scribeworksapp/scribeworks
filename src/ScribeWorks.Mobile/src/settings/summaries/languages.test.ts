@@ -73,6 +73,14 @@ describe('languages summary', () => {
     });
   });
 
+  it('never asks for a phone model while the server transcribes', () => {
+    for (const status of ['missing', 'failed', 'downloading', 'ready'] as const)
+      expect(languagesSummary(on('en', 'th'), thai, status, true)).toEqual({
+        text: 'English, Thai · On your server',
+        needsAction: false,
+      });
+  });
+
   it('puts a missing or failed download before the missing language', () => {
     expect(languagesSummary(on('en'), thai, 'failed').text).toBe('Model download failed');
   });

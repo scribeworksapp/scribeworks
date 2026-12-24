@@ -14,6 +14,7 @@ export type SettingsGroupId =
 
 export type SettingsSectionId =
   | 'languages'
+  | 'server-transcription'
   | 'speech-model'
   | 'vocabulary'
   | 'speakers'

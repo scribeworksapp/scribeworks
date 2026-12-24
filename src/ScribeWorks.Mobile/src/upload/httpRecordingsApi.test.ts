@@ -79,7 +79,8 @@ describe('api', () => {
   });
 
   it('createRequester sends every call under /api/app/', async () => {
-    const { api, calls } = apiWith(() => ({ status: 200, body: {} }));
+    const replies = [golden('identity/me.json'), golden('recordings/recordings-page.json')];
+    const { api, calls } = apiWith(() => ({ status: 200, body: replies[calls.length - 1] }));
     await api.me();
     await api.listShared();
     expect(calls.map((c) => c.url)).toEqual([
@@ -180,8 +181,20 @@ describe('api', () => {
     expect(JSON.parse(calls[0].init?.body as string)).toEqual(withSpeakers);
   });
 
+  it('listMine asks for owner=mine and reads the names', async () => {
+    const page = golden('recordings/recordings-page.json') as {
+      rows: { id: string; title: string }[];
+    };
+    const { api, calls } = apiWith(() => ({ status: 200, body: page }));
+    expect(await api.listMine()).toEqual(page.rows.map(({ id, title }) => ({ id, title })));
+    expect(calls[0].url).toBe('https://scribe.example.com/api/app/recordings?owner=mine');
+  });
+
   it('listShared asks for owner=others with the bearer', async () => {
-    const { api, calls } = apiWith(() => ({ status: 200, body: { rows: [], counts: {} } }));
+    const { api, calls } = apiWith(() => ({
+      status: 200,
+      body: golden('recordings/recordings-page.json'),
+    }));
     await api.listShared();
     expect(calls[0].url).toBe('https://scribe.example.com/api/app/recordings?owner=others');
     expect(calls[0].init?.headers).toMatchObject({ Authorization: 'Bearer swd_secret' });
@@ -193,8 +206,9 @@ describe('api', () => {
     expect(error).toBeInstanceOf(ApiFailure);
     expect(error).toMatchObject({ kind: 'client', status: 404 });
 
-    const found = apiWith(() => ({ status: 200, body: { id: 'r1' } }));
-    expect(await found.api.getRecording('r1')).toEqual({ id: 'r1' });
+    const page = golden('recordings/recording-page.json');
+    const found = apiWith(() => ({ status: 200, body: page }));
+    expect(await found.api.getRecording('r1')).toEqual(page);
     expect(found.calls[0].url).toBe('https://scribe.example.com/api/app/recordings/r1');
   });
 

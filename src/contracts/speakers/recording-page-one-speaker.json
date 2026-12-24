@@ -166,7 +166,10 @@
             "text": "Yes. About a third never finish the second screen."
           }
         ],
-        "match": null
+        "match": null,
+        "matchTip": null,
+        "unmatch": null,
+        "unmatchLabel": null
       }
     ],
     "timeline": [
@@ -176,7 +179,8 @@
         "startLabel": "00:13:48",
         "endMs": 930000
       }
-    ]
+    ],
+    "matchNote": null
   },
   "access": "owner",
   "ownerName": "Joel",
@@ -207,7 +211,9 @@
     "markdown": null,
     "copyText": null,
     "details": null,
-    "suggestedTitle": null
+    "suggestedTitle": null,
+    "transcriptChanged": false,
+    "tags": []
   },
   "cleanup": {
     "state": "none",
@@ -240,5 +246,18 @@
       }
     ],
     "segments": null
+  },
+  "canCorrect": false,
+  "correctWaitLabel": null,
+  "transcription": {
+    "state": "none",
+    "progressPct": null,
+    "queuePosition": null,
+    "statusLabel": null,
+    "errorLabel": null,
+    "modelLabel": null,
+    "whereLabel": null,
+    "modelNote": null,
+    "canRetry": false
   }
 }

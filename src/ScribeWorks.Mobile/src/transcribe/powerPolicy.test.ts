@@ -30,4 +30,20 @@ describe('powerPolicy', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(power.level).toBe(1);
   });
+
+  it('refresh reads a change that no event announced, and a failed read keeps the last one', async () => {
+    const { battery } = port(0.15, false);
+    const power = createPowerPolicy(battery);
+    await new Promise((r) => setTimeout(r, 0));
+    let heard = 0;
+    power.subscribe(() => heard++);
+    battery.level = async () => 0.99;
+    battery.charging = async () => true;
+    await power.refresh();
+    await power.refresh();
+    expect([power.level, power.charging, heard]).toEqual([0.99, true, 1]);
+    battery.level = async () => Promise.reject(new Error('No battery service'));
+    await power.refresh();
+    expect([power.level, power.charging, heard]).toEqual([0.99, true, 1]);
+  });
 });

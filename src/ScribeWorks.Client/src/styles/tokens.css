@@ -1,5 +1,6 @@
 /* Source: design/brand/tokens.css (SCR-13 Rubric palette). Light by default; dark follows the system (SCR-13 D4).
-   Regenerate the brand file with design/brand/build/build.py, then copy it here. */
+   The brand file is plain CSS on :root; this is the same colours as a Tailwind @theme block, plus the speaker tints.
+   After a colour change, copy the new values into both blocks here. */
 
 @theme {
   --color-ground: #faf7f2;

@@ -9,9 +9,10 @@ const values: Record<VoiceProfileState, string> = {
   off: 'Off on this server',
   needs_consent: 'Sign again',
   needs_remake: 'Make it again',
+  unknown: '',
 };
 
-// The Settings › Transcription row that opens the voice profile page. The value is empty until the page has loaded, and
+// The Settings › Speakers & voice row that opens the voice profile page. The value is empty until the page has loaded, and
 // stays empty if loading failed; the row still opens the screen.
 export function VoiceProfileRow() {
   const router = useRouter();

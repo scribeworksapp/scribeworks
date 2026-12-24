@@ -44,7 +44,7 @@ function FindSpeakersRow() {
   );
 }
 
-// Settings › Speakers & voice: finding speakers on the phone, the voice profile and the speaker models.
+// Settings › Speakers & voice: finding speakers on the phone, the speaker models and the voice profile.
 export function SpeakersSection() {
   const { colors } = useTheme();
   const { speakerModels } = useServices();
@@ -63,7 +63,7 @@ export function SpeakersSection() {
     return `Not downloaded · ${size} · Your server finds speakers until it's here`;
   };
 
-  const hairline = { borderTopColor: colors.edge, borderTopWidth: 1 };
+  const hairline = { borderTopColor: colors.edge, borderTopWidth: 1, paddingBottom: space.s };
 
   return (
     <View
@@ -72,10 +72,6 @@ export function SpeakersSection() {
     >
       <SettingsAnchor rowId="speakers.find-on-phone">
         <FindSpeakersRow />
-      </SettingsAnchor>
-
-      <SettingsAnchor rowId="speakers.voice-profile">
-        <VoiceProfileRow />
       </SettingsAnchor>
 
       <SettingsAnchor rowId="speakers.speaker-models">
@@ -118,23 +114,33 @@ export function SpeakersSection() {
               </>
             }
           />
+          {speakerState.status === 'downloading' ? (
+            <View
+              style={styles.progress}
+              testID="speaker-models-progress"
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel="Speaker models download"
+              accessibilityValue={{
+                min: 0,
+                max: 100,
+                now: Math.round(speakerState.progress * 100),
+              }}
+            >
+              <ProgressBar value={speakerState.progress} tone="info" />
+            </View>
+          ) : null}
         </View>
       </SettingsAnchor>
-      {speakerState.status === 'downloading' ? (
-        <View
-          style={styles.progress}
-          testID="speaker-models-progress"
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityLabel="Speaker models download"
-          accessibilityValue={{ min: 0, max: 100, now: Math.round(speakerState.progress * 100) }}
-        >
-          <ProgressBar value={speakerState.progress} tone="info" />
-        </View>
-      ) : null}
       {speakerError ? (
         <Text style={[type.small, styles.error, { color: colors.danger }]}>{speakerError}</Text>
       ) : null}
+
+      <SettingsAnchor rowId="speakers.voice-profile">
+        <View style={{ borderTopColor: colors.edge, borderTopWidth: 1 }}>
+          <VoiceProfileRow />
+        </View>
+      </SettingsAnchor>
     </View>
   );
 }
@@ -148,16 +154,16 @@ const search: readonly SearchEntry[] = [
     Row: FindSpeakersRow,
   },
   {
-    rowId: 'speakers.voice-profile',
-    title: 'Voice profile',
-    description: 'Labels you as You in your recordings',
-    keywords: ['voice', 'enrol', 'you'],
-  },
-  {
     rowId: 'speakers.speaker-models',
     title: 'Speaker models',
     description: 'The models that find speakers on this phone',
     keywords: ['download', 'diarization'],
+  },
+  {
+    rowId: 'speakers.voice-profile',
+    title: 'Voice profile',
+    description: 'Labels you as You in your recordings',
+    keywords: ['voice', 'enrol', 'you'],
   },
 ];
 
@@ -166,6 +172,7 @@ export const section: SectionModule = { Component: SpeakersSection, search };
 const styles = StyleSheet.create({
   root: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   pill: { borderRadius: radius.pill, paddingHorizontal: space.m, paddingVertical: space.xs },
-  progress: { paddingHorizontal: space.l, paddingBottom: space.s },
+  // In the space under the row, which every state has: clear of the row's text.
+  progress: { position: 'absolute', left: space.l, right: space.l, bottom: space.xs },
   error: { paddingHorizontal: space.l, paddingBottom: space.m },
 });

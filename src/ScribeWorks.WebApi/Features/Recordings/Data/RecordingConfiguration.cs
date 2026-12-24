@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Speakers.Data;
+using ScribeWorks.WebApi.Features.Transcription.Data;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Data;
 
@@ -18,6 +19,8 @@ public sealed class RecordingConfiguration : IEntityTypeConfiguration<Recording>
         recording.Property(r => r.LinkScope).HasConversion<string>().HasDefaultValue(LinkScope.People);
         recording.Property(r => r.SpeakersState).HasConversion<string>().HasDefaultValue(SpeakersState.None);
         recording.Property(r => r.SpeakersSource).HasConversion<string>().HasDefaultValue(SpeakersSource.None);
+        recording.Property(r => r.TranscribeState).HasConversion<string>().HasDefaultValue(TranscribeState.None);
+        recording.Property(r => r.TranscribeClaimedBy).HasMaxLength(100);
         recording.Property(r => r.StartedFrom).HasConversion<string>().HasDefaultValue(RecordingStartedFrom.App);
         recording.Property(r => r.Title).HasMaxLength(Recording.TITLE_MAX);
         recording.Property(r => r.ExternalId).HasMaxLength(Recording.EXTERNAL_ID_MAX);

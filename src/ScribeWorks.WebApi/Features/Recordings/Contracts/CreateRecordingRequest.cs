@@ -1,11 +1,12 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using ScribeWorks.WebApi.Features.Corrections.Contracts;
 
 namespace ScribeWorks.WebApi.Features.Recordings.Contracts;
 
 /// <summary>
-/// POST /api/recordings (C1). SourceKind is "mic", "file" or "plaud"; R1 maps it to the enum. Creating always raises transcript.ready
-/// and recording.uploaded; the audio link answers 404 until the audio arrives. SendToWebhooks is the recording's webhook opt-out (H1). CopiedAt
+/// POST /api/recordings (C1). SourceKind is "mic", "file" or "plaud"; R1 maps it to the enum. Creating raises recording.uploaded,
+/// and transcript.ready too unless the server is to transcribe it; the audio link answers 404 until the audio arrives. SendToWebhooks is the recording's webhook opt-out (H1). CopiedAt
 /// (device to phone) and TranscribedAt are optional and additive; a recording without them shows no Copied/Transcribed row.
 /// </summary>
 public record CreateRecordingRequest(
@@ -29,4 +30,8 @@ public record CreateRecordingRequest(
     // The speakers the phone found (C5). Absent for a phone that did not look for them.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PhoneSpeakersInput? Speakers = null,
     // The languages that were on while recording (K6). LanguagesRules answers 400 with field "languages" for a bad list.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<LanguageSpanInput>? Languages = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<LanguageSpanInput>? Languages = null,
+    // How the phone made the transcript (D32); every field is optional.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TranscriptionDetailsInput? Transcription = null,
+    // Ask the server to transcribe (K3). With it Segments must be empty and Speakers null. Absent for a phone that transcribed.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TranscribeOnInput? TranscribeOn = null);

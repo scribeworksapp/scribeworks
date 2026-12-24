@@ -26,7 +26,7 @@ together with its key ring (the `-keys` folder beside the database file).
 
 ### Where the text goes
 
-The model gets the recording's title, its language, the length and the transcript's lines with their times. When speaker
+The model gets the recording's title, its language, the length and the transcript's lines with their times. If you have tags with a description, it also gets their names and descriptions (see Tags below). When speaker
 identification has found more than one person, each line also carries the speaker's name, so action items can name who
 took them on. It never gets audio, and ScribeWorks's logs name the host, the model and the kind of failure, never the key or any transcript text. If
 the model is a Cloud one, the transcript goes to that provider. Settings › AI shows everyone which model each task uses and whether it is Local or Cloud.
@@ -120,18 +120,34 @@ the template and model that made it, and an earlier one can be restored.
 Deleting a template doesn't change the summaries it wrote. They keep their text and the template's name, and anyone whose
 default it was goes back to the server's default.
 
-## Suggested titles
+## Tags
+
+Each person keeps their own list of tags in Settings › Tags: up to 50, each with a name, a colour and a description of up to 200 characters. When a recording is summarised, the names and descriptions of your tags go to the model in the same call, and it picks the ones that fit, at most five. There is no second call.
+
+- A tag with no description is never sent to the model. It is only for adding by hand.
+- A regenerate replaces every tag on the recording with the model's new choice, including the ones you added by hand. If none of your tags has a description, the model is offered nothing and the recording keeps its tags.
+- Adding a tag or changing its description doesn't touch recordings that already have a summary. They pick it up the next time they are summarised, or you add it by hand.
+- A long list leaves less room for the transcript. On a small model that means more recordings are summarised in parts.
+- Only the owner sees a recording's tags. The exception is webhooks: the `summary.ready` body carries the tag names, for personal and server webhooks alike. See [webhooks.md](webhooks.md).
+
+Settings › Summaries says so when you have at least one tag the model is offered: "The summary model also gets the names and descriptions of your tags, except tags with no description."
+
+## Titles from the summary
 
 The model proposes a title in the same call that writes the summary. The format ScribeWorks adds asks for one first line, `Title: ...`, before the first heading: at most 80 characters, in the transcript's language. ScribeWorks takes that line out of the summary text, trims it, drops quotes and a closing full stop, and cuts it at a word boundary if it runs long. With several parts, only the final merge step asks for it. A reply without the line still makes a summary, just with no suggestion. The title is stored with the summary version, and a hand edit or a restore keeps the title of the version it started from.
 
-The owner's recording page offers the title only while all of these hold:
+A recording nobody named has an automatic name, the source and the time, such as "Phone mic · 18 Dec 11:32". When its summary is ready, ScribeWorks renames it to the model's title. It does this once: after that the recording has a real name, and a regenerate only offers its new title. A recording with no summary, for example one that is too short, keeps its automatic name. When the server starts, it also renames recordings that still have an automatic name and whose summary already has a title.
+
+The phone reads these names when the app opens or comes back to the foreground, and when a live update says one of its recordings changed. A recording renamed on the phone after it was uploaded keeps that name on the phone, and the rename isn't sent to the server.
+
+A name someone typed, and the file name of an imported recording, are never replaced. For those the owner's recording page offers the title, while all of these hold:
 
 - the summary is ready;
 - nobody has renamed the recording since it was uploaded (a rename on the web, on the phone or by the `rename_recording` tool all count, and so does Undo after "Use this title");
 - nobody chose Not now for this recording;
 - the title is not the same as the current one, ignoring case.
 
-Nothing is renamed automatically. "Use this title" is an ordinary rename. Not now is permanent: it is stored on the summary, so the suggestion stays hidden on every device and after a regenerate. People a recording is shared with never see it.
+"Use this title" is an ordinary rename. Not now is permanent: it is stored on the summary, so the suggestion stays hidden on every device and after a regenerate, and the recording keeps its name. People a recording is shared with never see it.
 
 Recordings renamed before this feature shipped have no rename date, so each can be offered one suggestion. Renaming it, or choosing Not now, ends that.
 

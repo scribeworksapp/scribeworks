@@ -1,0 +1,96 @@
+{
+  "enabled": true,
+  "enabledNote": "People see a Transcribe on the server choice on their phones.",
+  "stats": {
+    "running": 1,
+    "waiting": 2,
+    "last7DaysLabel": "14 recordings · 9 h 20 min of audio",
+    "failed": 0
+  },
+  "localModels": [
+    {
+      "ref": "local/whisper-large-v3-turbo-int8",
+      "id": "whisper-large-v3-turbo-int8",
+      "name": "Whisper large-v3-turbo · int8",
+      "languagesLabel": "99 languages",
+      "sizeLabel": "1.0 GB",
+      "needsLabel": "2.5 GB",
+      "place": "on_instance",
+      "progressPct": null,
+      "offered": true,
+      "isDefault": true,
+      "canOffer": true,
+      "greyedReason": null
+    },
+    {
+      "ref": "local/cohere-transcribe-v1-int8",
+      "id": "cohere-transcribe-v1-int8",
+      "name": "Cohere Transcribe · int8",
+      "languagesLabel": "14 languages",
+      "sizeLabel": "2.1 GB",
+      "needsLabel": "4 GB",
+      "place": "downloading",
+      "progressPct": 35,
+      "offered": false,
+      "isDefault": false,
+      "canOffer": false,
+      "greyedReason": null
+    },
+    {
+      "ref": "local/parakeet-tdt-0.6b-v3-int8",
+      "id": "parakeet-tdt-0.6b-v3-int8",
+      "name": "Parakeet TDT 0.6B v3 · int8",
+      "languagesLabel": "25 European languages",
+      "sizeLabel": "0.7 GB",
+      "needsLabel": "1.2 GB",
+      "place": "in_bucket",
+      "progressPct": null,
+      "offered": false,
+      "isDefault": false,
+      "canOffer": true,
+      "greyedReason": null
+    },
+    {
+      "ref": "local/whisper-large-v3-int8",
+      "id": "whisper-large-v3-int8",
+      "name": "Whisper large-v3 · int8",
+      "languagesLabel": "99 languages",
+      "sizeLabel": "1.7 GB",
+      "needsLabel": "3.5 GB",
+      "place": "not_downloaded",
+      "progressPct": null,
+      "offered": false,
+      "isDefault": false,
+      "canOffer": true,
+      "greyedReason": null
+    }
+  ],
+  "memoryLabel": "8 GB on this server",
+  "instancesLabel": "2 instances share the model bucket",
+  "storageLabel": "Models are kept in the S3 bucket and on each instance",
+  "storageNote": null,
+  "cloudAllowed": true,
+  "cloudNote": "Meeting audio is sent to the provider you add. Each person agrees once per provider.",
+  "cloudModels": [
+    {
+      "ref": "cloud/6f1d3c52a8e44b0f9a7d2b6c1e5f4a30/openai/whisper-1",
+      "providerId": "6f1d3c52-a8e4-4b0f-9a7d-2b6c1e5f4a30",
+      "providerName": "OpenRouter",
+      "modelId": "openai/whisper-1",
+      "modelLabel": "Whisper",
+      "languagesLabel": "99 languages",
+      "priceLabel": "$0.36 per hour",
+      "offered": true,
+      "isDefault": false
+    }
+  ],
+  "providers": [
+    {
+      "id": "6f1d3c52-a8e4-4b0f-9a7d-2b6c1e5f4a30",
+      "name": "OpenRouter",
+      "kindLabel": "OpenRouter",
+      "host": "openrouter.ai"
+    }
+  ],
+  "defaultRef": "local/whisper-large-v3-turbo-int8"
+}

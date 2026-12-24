@@ -1,5 +1,5 @@
 import { AppRegistry, Platform } from 'react-native';
-import { createServices } from '../../services/createServices';
+import { getAppServices } from '../../services/appServices';
 import type { DeviceSourcesRegistry } from '../../core/sources/DeviceSource';
 import { getBleManager, onRestore } from '../ble/bleManager';
 import { createAndroidBackgroundHost } from './androidBackgroundHost';
@@ -9,11 +9,12 @@ import { followBackgroundCopySwitches } from './backgroundRegistration';
 import { createIosBackgroundHost } from './iosBackgroundScan';
 
 // Called once from index.ts, before the router loads. The Android foreground service starts this task, also when the
-// app was swiped away, so it builds its own services and registers nothing.
+// app was swiped away. It uses the runtime's one services instance, so it shares the app's engine turn, pipeline and
+// head start runner, and registers nothing.
 export function registerBackgroundCopyTask(): void {
   if (Platform.OS !== 'android') return;
   AppRegistry.registerHeadlessTask(BACKGROUND_COPY_TASK, () => async () => {
-    const { deviceSources } = createServices();
+    const { deviceSources } = getAppServices();
     await createBackgroundCopyTask({
       registry: deviceSources,
       host: createAndroidBackgroundHost(),

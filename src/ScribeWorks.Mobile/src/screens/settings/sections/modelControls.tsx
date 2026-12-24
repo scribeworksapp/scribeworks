@@ -10,11 +10,14 @@ export function TextAction({
   text,
   onPress,
   tone,
+  tight,
 }: {
   label: string;
   text: string;
   onPress: () => void;
   tone: 'signal' | 'muted';
+  // Beside a button: no padding above and below the text (the touch area grows by hitSlop), so the row is as high as the button.
+  tight?: boolean;
 }) {
   const { colors } = useTheme();
   return (
@@ -22,6 +25,7 @@ export function TextAction({
       accessibilityRole="button"
       accessibilityLabel={label}
       haptic="selection"
+      hitSlop={tight ? { top: space.s, bottom: space.s } : undefined}
       onPress={onPress}
     >
       <Text
@@ -29,7 +33,7 @@ export function TextAction({
         style={[
           type.small,
           { color: tone === 'signal' ? colors.signalText : colors.inkMuted },
-          styles.action,
+          tight ? null : styles.action,
         ]}
       >
         {text}

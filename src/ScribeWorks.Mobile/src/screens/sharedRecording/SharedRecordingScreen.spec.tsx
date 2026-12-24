@@ -179,6 +179,15 @@ describe('shared recording', () => {
     expect(screen.getByText('Okay, let us start.')).toBeOnTheScreen();
   });
 
+  it('a summary waiting for the model keeps the Summary tab for a viewer, with its progress', async () => {
+    await withPage((page) => ({
+      ...page,
+      summary: { ...page.summary, state: 'waiting', stateLabel: 'Waiting for the model' },
+    }));
+    expect(await screen.findByTestId('summary-progress')).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'Summary' })).toBeOnTheScreen();
+  });
+
   it('SharedRecordingScreen: the template label sits in the tab row on the Summary tab only', async () => {
     await withPage(ready);
     const tabs = await screen.findByTestId('recording-tabs');
@@ -233,6 +242,19 @@ describe('shared recording', () => {
     expect(names[0].props.onPress).toBeUndefined();
     expect(screen.queryByText('Name')).not.toBeOnTheScreen();
     expect(screen.queryByLabelText(`Name ${first.label}`)).not.toBeOnTheScreen();
+  });
+
+  it('an unknown speaker state shows the speakers the server sent, with no finding line', async () => {
+    const view = await createFakeSpeakersApi().get('server-1');
+    await withPage((page) => ({
+      ...page,
+      speakers: { ...view.speakers, state: 'unknown' as const },
+      segments: view.segments,
+    }));
+    const first = view.speakers.rows[0];
+    expect((await screen.findAllByText(first.label)).length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId(`speaker-name-${first.id}`).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Finding speakers/)).not.toBeOnTheScreen();
   });
 
   it('SharedRecordingScreen: the menu opens in the shared sheet', async () => {

@@ -14,7 +14,7 @@ export interface TestItPanelProps {
 // P4's Test it: say something, then see how strongly it matches the profile. In words, never a number.
 export const TestItPanel: FC<TestItPanelProps> = ({ test, onBack }) => {
   const { colors } = useTheme();
-  const words = test.result ? testWords(test.result.strength) : null;
+  const words = test.result ? testWords(test.result.strength, test.result.label) : null;
   const label =
     test.phase === 'recording' ? 'Stop' : test.result || test.problem ? 'Test again' : 'Start';
   return (
@@ -35,7 +35,9 @@ export const TestItPanel: FC<TestItPanelProps> = ({ test, onBack }) => {
             style={[
               type.caption,
               styles.pill,
-              { backgroundColor: colors.okSoft, color: colors.ok },
+              test.result.strength === 'unknown'
+                ? { backgroundColor: colors.infoSoft, color: colors.info }
+                : { backgroundColor: colors.okSoft, color: colors.ok },
               test.result.strength === 'weak' && {
                 backgroundColor: colors.waitSoft,
                 color: colors.wait,

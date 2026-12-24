@@ -48,20 +48,23 @@ The page says what is wrong when it refuses a webhook:
 | Event | Fires when |
 |---|---|
 | `recording.uploaded` | The phone creates a recording on the server. |
-| `transcript.ready` | A transcript is on the server. It fires once per recording, straight after `recording.uploaded`, when the phone creates the recording. "Transcribe again" on the phone replaces the transcript on the server without raising it. |
+| `transcript.ready` | A recording's first transcript is on the server. It fires once per recording. When the phone transcribes, that is straight after `recording.uploaded`, when the phone creates the recording. When the server transcribes ([server-transcription.md](server-transcription.md)), the recording is created with no lines, so `recording.uploaded` comes first and `transcript.ready` follows when the server has saved its lines, which can be minutes later. If the phone transcribes such a recording after all, it fires when the phone's lines arrive. Transcribe again, on the phone or the server, replaces the transcript without raising it. |
 | `cleanup.ready` | A clean-up run finishes, fully or with some parts failed. A failed run raises nothing, and a run that queues a re-run raises when the re-run finishes. |
 | `summary.ready` | A summary is written, or written again. A failed summary raises nothing. |
 | `speakers.named` | Someone names or renames a speaker, on the web or through an agent's `rename_speaker`. |
 | `recording.deleted` | A recording is deleted. It carries who deleted it, and never any content or links. |
 
-`POST /api/recordings` (201) raises `transcript.ready` and `recording.uploaded` every time, and the first audio upload
-raises no event. So `recording.uploaded` can arrive before the audio does: its `audio` block is always there, but the
+`POST /api/recordings` (201) raises `recording.uploaded` every time, and `transcript.ready` too unless the recording was
+created for the server to transcribe. The first audio upload raises no event. So `recording.uploaded` can arrive before the audio does: its `audio` block is always there, but the
 audio fetch link answers 404 until the audio arrives. A recording sent with Upload audio off never gets audio.
 
 All six events can be picked. `summary.ready`, `cleanup.ready` and `speakers.named` each add one block to the envelope and
 the `recording` block. None of them carries the summary, the clean text or the transcript:
 
-- `summary.ready` adds `summary.template`, the name of the template the summary was written from, or `null` if it has none.
+- `summary.ready` adds `summary.template`, the name of the template the summary was written from, or `null` if it has none,
+  and `summary.tags`, the names of the tags on the recording when the body is built (an empty list when there are none).
+  The tags are the owner's own. A server webhook shows admins the tags on everyone's recordings. Changing a tag by hand
+  sends nothing.
 - `cleanup.ready` adds `cleanup.mode` (`verbatim`, `light` or `polished`) and `cleanup.state` (`ready`, or `partial` when
   some parts failed).
 - `speakers.named` adds `named_by` (who changed the name) and `speaker`: its `id`, its `number` and its new `name`. A
@@ -427,7 +430,8 @@ IPv4-mapped IPv6 address is judged by its IPv4 part.
 Members can't use them because a webhook runs from inside your network: a member who could point one at
 `10.0.0.5` could make the server reach internal systems. An admin who needs one adds it as a server webhook, which
 may use any address and `http`. Server webhooks get every recording, so review the Content column ("IDs and a link" or
-"With the text") when you add one.
+"With the text") when you add one. `summary.ready` also carries the names of each owner's tags, so a server webhook shows
+you the tags on everyone's recordings.
 
 ### More than one server: `SCRIBEWORKS_REDIS_URL`
 

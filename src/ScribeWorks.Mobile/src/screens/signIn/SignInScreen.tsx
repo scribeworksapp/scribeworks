@@ -1,9 +1,21 @@
 import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
-import { Image, type ImageSourcePropType, StyleSheet, Text, TextInput, View } from 'react-native';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import {
+  Image,
+  type ImageSourcePropType,
+  Keyboard,
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import appIcon from '../../../assets/app-icon-1024.png';
+import { appVersionHeader } from '../../auth/appVersionHeader';
 import { exchangeHeaders } from '../../auth/requestHeaders';
+import { appVersion } from '../../settings/summaries/about';
 import { ExchangeError, exchangeCode } from '../../signIn/exchange';
 import { EntraSignInError, type EntraTokens } from '../../signIn/entra/EntraSignIn';
 import {
@@ -69,6 +81,36 @@ export function SignInScreen() {
   const [pending, setPending] = useState(false);
   const { notice } = useLocalSearchParams<{ notice?: string }>();
   const origin = normaliseOrigin(typed);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  // SCR-1362: where the form ends in the scroll content, how tall the visible part is, and whether the keyboard is up.
+  const room = useRef({ blockY: 0, formBottom: 0, viewport: 0, keyboard: false });
+
+  // With the keyboard up the page is shorter than the content on a small phone; scroll so the field, the button and
+  // any message under it sit just above the keyboard.
+  function keepFormInView() {
+    const { blockY, formBottom, viewport, keyboard } = room.current;
+    if (!keyboard || viewport === 0) return;
+    scroll.current?.scrollTo({
+      y: Math.max(0, blockY + formBottom + space.l - viewport),
+      animated: false,
+    });
+  }
+
+  useEffect(() => {
+    const up = () => {
+      room.current.keyboard = true;
+      keepFormInView();
+    };
+    const down = () => {
+      room.current.keyboard = false;
+    };
+    const subs = [
+      Keyboard.addListener('keyboardWillShow', up),
+      Keyboard.addListener('keyboardDidShow', up),
+      Keyboard.addListener('keyboardDidHide', down),
+    ];
+    return () => subs.forEach((sub) => sub.remove());
+  }, []);
 
   function fail(failure: Failure) {
     setSteps(null);
@@ -82,7 +124,7 @@ export function SignInScreen() {
     setPending(false);
     try {
       // S12: ask the typed address before the browser opens.
-      const probe = await probeServer(fetch, server);
+      const probe = await probeServer(fetch, server, appVersionHeader(appVersion().version));
       if (probe.kind === 'not-scribeworks') return fail(notAServer(server));
 
       const verifier = newVerifier(randomBytes);
@@ -121,13 +163,10 @@ export function SignInScreen() {
         ready: 'waiting',
         host: hostOf(server),
       });
-      const stored = await exchangeCode(
-        fetch,
-        server,
-        redirect.code,
-        verifier,
-        entra ? exchangeHeaders(entra.accessToken) : undefined,
-      );
+      const stored = await exchangeCode(fetch, server, redirect.code, verifier, {
+        ...appVersionHeader(appVersion().version),
+        ...(entra ? exchangeHeaders(entra.accessToken) : {}),
+      });
       if (entra) {
         entraTokens.setRefreshToken(entra.refreshToken);
         entraTokens.setAccess({
@@ -157,127 +196,166 @@ export function SignInScreen() {
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.ground }]} testID={screenTestIds.signIn}>
-      <View style={styles.block}>
-        <View style={styles.head}>
-          <Image
-            source={appIcon as unknown as ImageSourcePropType}
-            style={styles.logo}
-            accessibilityIgnoresInvertColors
-          />
-          <Text style={[styles.title, { color: colors.ink }]}>ScribeWorks</Text>
-          <Text style={[styles.tagline, { color: colors.inkMuted }]}>
-            Record anything. Transcribed on this phone, stored on your own server.
+    // SCR-1362: the page shrinks to the room above the keyboard and scrolls, so a short phone never hides the field.
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={[styles.root, { backgroundColor: colors.ground }]}
+      testID={screenTestIds.signIn}
+    >
+      <ScrollView
+        ref={scroll}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}
+        onLayout={(e) => {
+          room.current.viewport = e.nativeEvent.layout.height;
+          keepFormInView();
+        }}
+      >
+        <View
+          style={styles.block}
+          onLayout={(e) => {
+            room.current.blockY = e.nativeEvent.layout.y;
+            keepFormInView();
+          }}
+        >
+          <View style={styles.head}>
+            <Image
+              source={appIcon as unknown as ImageSourcePropType}
+              style={styles.logo}
+              accessibilityIgnoresInvertColors
+            />
+            <Text style={[styles.title, { color: colors.ink }]}>ScribeWorks</Text>
+            <Text style={[styles.tagline, { color: colors.inkMuted }]}>
+              Record anything. Transcribed on this phone, stored on your own server.
+            </Text>
+          </View>
+          {steps ? (
+            <FinishingSteps {...steps} />
+          ) : (
+            <View
+              style={styles.form}
+              onLayout={(e) => {
+                room.current.formBottom = e.nativeEvent.layout.y + e.nativeEvent.layout.height;
+                keepFormInView();
+              }}
+            >
+              {notice === 'signed_out' && !error && !cancelled ? (
+                <Text
+                  testID={signInTestIds.notice}
+                  style={[styles.note, { color: colors.inkMuted }]}
+                >
+                  {SIGNED_OUT_NOTICE}
+                </Text>
+              ) : null}
+              <Text style={[styles.label, { color: colors.inkMuted }]}>Your server</Text>
+              <TextInput
+                testID={signInTestIds.server}
+                accessibilityLabel="Your server"
+                value={typed}
+                onChangeText={setTyped}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                placeholder="scribe.example.com"
+                placeholderTextColor={colors.inkFaint}
+                style={[
+                  styles.input,
+                  {
+                    color: colors.ink,
+                    backgroundColor: colors.panel,
+                    borderColor: colors.edgeStrong,
+                  },
+                ]}
+              />
+              {httpRefused(typed) ? (
+                <Text
+                  testID={signInTestIds.httpRefused}
+                  style={[type.small, { color: colors.danger }]}
+                >
+                  Use an https address. Plain http works only for servers on your own computer or
+                  network.
+                </Text>
+              ) : null}
+              <Button
+                testID={signInTestIds.signIn}
+                label={error ? 'Sign in again' : 'Sign in'}
+                variant="primary"
+                busy={busy}
+                disabled={origin === null}
+                onPress={() => origin && void signIn(origin)}
+              />
+              {cancelled ? (
+                <Text
+                  testID={signInTestIds.notice}
+                  style={[styles.note, { color: colors.inkMuted }]}
+                >
+                  {CANCELLED_NOTICE}
+                </Text>
+              ) : null}
+              {error ? (
+                <View style={styles.failure}>
+                  <Text style={[type.small, { color: colors.danger }]}>{'\u26A0'}</Text>
+                  <Text
+                    testID={signInTestIds.error}
+                    accessibilityRole="alert"
+                    style={[styles.failureText, { color: colors.danger }]}
+                  >
+                    {error.title ? (
+                      <Text style={{ fontFamily: fonts.bold }}>{error.title} </Text>
+                    ) : null}
+                    {error.text}
+                  </Text>
+                </View>
+              ) : null}
+              {error ? (
+                <Text
+                  testID={signInTestIds.anotherServer}
+                  accessibilityRole="link"
+                  onPress={() => {
+                    setTyped('');
+                    setError(null);
+                  }}
+                  style={[styles.note, styles.link, { color: colors.signalText }]}
+                >
+                  Use another server
+                </Text>
+              ) : null}
+            </View>
+          )}
+          {pending ? (
+            <Text testID={signInTestIds.pending} style={[styles.note, { color: colors.inkMuted }]}>
+              {PENDING_MESSAGE}
+            </Text>
+          ) : null}
+          <Text style={[styles.note, { color: colors.inkMuted }]}>
+            New accounts wait until an admin approves them.
+          </Text>
+          <Text style={[styles.note, { color: colors.inkMuted }]}>
+            No server?{' '}
+            <Text
+              testID={signInTestIds.selfHost}
+              accessibilityRole="link"
+              onPress={() => void WebBrowser.openBrowserAsync(SELF_HOST_URL)}
+              style={[styles.link, { color: colors.signalText }]}
+            >
+              How to run one
+            </Text>
           </Text>
         </View>
-        {steps ? (
-          <FinishingSteps {...steps} />
-        ) : (
-          <View style={styles.form}>
-            {notice === 'signed_out' && !error && !cancelled ? (
-              <Text testID={signInTestIds.notice} style={[styles.note, { color: colors.inkMuted }]}>
-                {SIGNED_OUT_NOTICE}
-              </Text>
-            ) : null}
-            <Text style={[styles.label, { color: colors.inkMuted }]}>Your server</Text>
-            <TextInput
-              testID={signInTestIds.server}
-              accessibilityLabel="Your server"
-              value={typed}
-              onChangeText={setTyped}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              placeholder="scribe.example.com"
-              placeholderTextColor={colors.inkFaint}
-              style={[
-                styles.input,
-                {
-                  color: colors.ink,
-                  backgroundColor: colors.panel,
-                  borderColor: colors.edgeStrong,
-                },
-              ]}
-            />
-            {httpRefused(typed) ? (
-              <Text
-                testID={signInTestIds.httpRefused}
-                style={[type.small, { color: colors.danger }]}
-              >
-                Use an https address. Plain http works only for servers on your own computer or
-                network.
-              </Text>
-            ) : null}
-            <Button
-              testID={signInTestIds.signIn}
-              label={error ? 'Sign in again' : 'Sign in'}
-              variant="primary"
-              busy={busy}
-              disabled={origin === null}
-              onPress={() => origin && void signIn(origin)}
-            />
-            {cancelled ? (
-              <Text testID={signInTestIds.notice} style={[styles.note, { color: colors.inkMuted }]}>
-                {CANCELLED_NOTICE}
-              </Text>
-            ) : null}
-            {error ? (
-              <View style={styles.failure}>
-                <Text style={[type.small, { color: colors.danger }]}>{'\u26A0'}</Text>
-                <Text
-                  testID={signInTestIds.error}
-                  accessibilityRole="alert"
-                  style={[styles.failureText, { color: colors.danger }]}
-                >
-                  {error.title ? (
-                    <Text style={{ fontFamily: fonts.bold }}>{error.title} </Text>
-                  ) : null}
-                  {error.text}
-                </Text>
-              </View>
-            ) : null}
-            {error ? (
-              <Text
-                testID={signInTestIds.anotherServer}
-                accessibilityRole="link"
-                onPress={() => {
-                  setTyped('');
-                  setError(null);
-                }}
-                style={[styles.note, styles.link, { color: colors.signalText }]}
-              >
-                Use another server
-              </Text>
-            ) : null}
-          </View>
-        )}
-        {pending ? (
-          <Text testID={signInTestIds.pending} style={[styles.note, { color: colors.inkMuted }]}>
-            {PENDING_MESSAGE}
-          </Text>
-        ) : null}
-        <Text style={[styles.note, { color: colors.inkMuted }]}>
-          New accounts wait until an admin approves them.
-        </Text>
-        <Text style={[styles.note, { color: colors.inkMuted }]}>
-          No server?{' '}
-          <Text
-            testID={signInTestIds.selfHost}
-            accessibilityRole="link"
-            onPress={() => void WebBrowser.openBrowserAsync(SELF_HOST_URL)}
-            style={[styles.link, { color: colors.signalText }]}
-          >
-            How to run one
-          </Text>
-        </Text>
-      </View>
-    </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 // Sizes from p1-sign-in-light.png: a 56 dp icon, the screen title, small type for the rest, a 48 dp field.
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'center', paddingHorizontal: space.xxl, paddingBottom: 72 },
+  root: { flex: 1 },
+  content: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: space.xxl,
+    paddingBottom: 72,
+  },
   block: { gap: space.s },
   head: { alignItems: 'center', gap: space.m, marginBottom: space.l },
   logo: { width: 56, height: 56, borderRadius: 14 },
