@@ -1,0 +1,8 @@
+{
+  "name": "similar-voices",
+  "change": "SCR-1751",
+  "join": { "module": "rules/similar-voices.ts", "options": { "apartSeconds": 45, "apartThreshold": 0.7 } },
+  "piece": [],
+  "lines": null,
+  "engine": "1.12.35"
+}
