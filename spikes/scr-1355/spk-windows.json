@@ -1,0 +1,9 @@
+[
+  {"set": "en-tune", "model": "parakeet", "order": "token", "decode_level": 0.06, "window_min": [5, 3]},
+  {"set": "en-tune", "model": "parakeet", "order": "token", "window_min": [5, 3]},
+  {"set": "en-tune", "model": "sensevoice", "order": "token", "window_min": [5, 3]},
+  {"set": "en-tune", "model": "parakeet", "order": "token", "decode_level": 0.06, "window_min": [10, 5, 3], "join_threshold": 0.6},
+  {"set": "en-tune", "model": "sensevoice", "order": "token", "window_min": [10, 5, 3], "join_threshold": 0.6},
+  {"set": "th-tune", "model": "thai", "order": "token", "cap_s": [15, 28], "window_min": [5, 3]},
+  {"set": "th-tune", "model": "thai", "order": "token", "cap_s": [15, 28], "window_min": [10, 5, 3], "join_threshold": 0.6}
+]

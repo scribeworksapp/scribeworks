@@ -1,0 +1,4 @@
+{
+  "whisper-thirds@2": {"cap_s": 15, "pause_ms": 300, "order": "turns", "window_min": 10, "cutter": "app", "cut_gain": "none", "retry": "whisper-thirds@2"},
+  "whisper-halves@2": {"cap_s": 15, "pause_ms": 300, "order": "turns", "window_min": 10, "cutter": "app", "cut_gain": "none", "retry": "whisper-halves@2"}
+}

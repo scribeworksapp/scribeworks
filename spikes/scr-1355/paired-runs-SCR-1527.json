@@ -1,0 +1,69 @@
+{
+  "cutter-floor": {
+    "cap_s": 15,
+    "pause_ms": 300,
+    "order": "turns",
+    "window_min": 10,
+    "cut_gain": "none",
+    "cutter": "floor"
+  },
+  "cutter-floor-m300": {
+    "cap_s": 15,
+    "pause_ms": 300,
+    "order": "turns",
+    "window_min": 10,
+    "cut_gain": "none",
+    "cutter": "floor",
+    "merge_gap_ms": 300
+  },
+  "cutter-floor-m600": {
+    "cap_s": 15,
+    "pause_ms": 300,
+    "order": "turns",
+    "window_min": 10,
+    "cut_gain": "none",
+    "cutter": "floor",
+    "merge_gap_ms": 600
+  },
+  "cutter-floor-m1000": {
+    "cap_s": 15,
+    "pause_ms": 300,
+    "order": "turns",
+    "window_min": 10,
+    "cut_gain": "none",
+    "cutter": "floor",
+    "merge_gap_ms": 1000
+  },
+  "cutter-floor-m1000-v0.06": {
+    "cap_s": 15,
+    "pause_ms": 300,
+    "order": "turns",
+    "window_min": 10,
+    "cut_gain": "none",
+    "cutter": "floor",
+    "merge_gap_ms": 1000,
+    "phrase_level": 0.06
+  },
+  "cutter-floor-m1000-v0.06x10": {
+    "cap_s": 15,
+    "pause_ms": 300,
+    "order": "turns",
+    "window_min": 10,
+    "cut_gain": "none",
+    "cutter": "floor",
+    "merge_gap_ms": 1000,
+    "phrase_level": 0.06,
+    "gain_limit": 10
+  },
+  "cutter-floor-m1000-v0.06x20": {
+    "cap_s": 15,
+    "pause_ms": 300,
+    "order": "turns",
+    "window_min": 10,
+    "cut_gain": "none",
+    "cutter": "floor",
+    "merge_gap_ms": 1000,
+    "phrase_level": 0.06,
+    "gain_limit": 20
+  }
+}

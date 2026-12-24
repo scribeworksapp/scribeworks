@@ -1,0 +1,5 @@
+{"rule": "whisper-thirds@2", "voice_margin_db": 10, "voice_frame_ms": 20, "voice_floor": "10th percentile frame RMS of the piece's own samples before gain", "min_voice_s": 2, "max_words_per_voice_s": 1, "split": "thirds at the quietest smoothed frames in twelfths 3-5 and 7-9", "keep_if": "more words, and not a bracketed label or silence phrase",
+ "retried": {"thirds": {"A": 1, "B": 4, "C": 4}, "halves": {"A": 1, "B": 4, "C": 4}},
+ "matched_words_vs_baseline": {"thirds": {"A": 5, "B": 18, "C": 21}, "halves": {"A": -3, "B": 9, "C": 23}},
+ "extra_decode_share_of_baseline_pct": {"thirds": {"A": 0.9, "B": 1.5, "C": 1.3}, "halves": {"A": 1.7, "B": 1.0, "C": 0.8}},
+ "windows": {"baseline": {"C-0223": "1/17", "C-2814": "0/15", "B-3400": "118/177"}, "thirds": {"C-0223": "1/17", "C-2814": "0/15", "B-3400": "130/177"}, "halves": {"C-0223": "1/17", "C-2814": "0/15", "B-3400": "123/177"}}}

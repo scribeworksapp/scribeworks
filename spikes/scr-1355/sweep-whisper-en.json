@@ -1,0 +1,19 @@
+[
+ {
+  "set": "en-fresh",
+  "model": "whisper-small"
+ },
+ {
+  "set": "en-tune",
+  "model": "whisper-small",
+  "cap_s": [
+   28,
+   20,
+   15
+  ],
+  "order": [
+   "turns",
+   "overlap"
+  ]
+ }
+]

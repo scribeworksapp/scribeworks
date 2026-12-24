@@ -1,0 +1,4 @@
+[
+  {"model": ["parakeet", "sensevoice"], "set": ["en-check", "en-fresh"], "cap_s": 15, "cutter": "floor", "cut_gain": "none", "merge_gap_ms": 1000, "order": "token", "phrase_level": 0.06, "gain_limit": 20},
+  {"model": "thai", "set": "th-check", "cap_s": 28, "cutter": "floor", "cut_gain": "none", "merge_gap_ms": 1000, "order": "token", "phrase_level": 0.06, "gain_limit": 20, "retry": "thirds@2"}
+]

@@ -1,0 +1,32 @@
+[
+ {
+  "set": "en-tune",
+  "model": [
+   "parakeet",
+   "sensevoice"
+  ],
+  "cap_s": [
+   8,
+   10,
+   12
+  ],
+  "order": [
+   "turns",
+   "overlap",
+   "token"
+  ]
+ },
+ {
+  "set": "th-tune",
+  "model": "thai",
+  "cap_s": [
+   40,
+   60
+  ],
+  "order": [
+   "turns",
+   "overlap",
+   "token"
+  ]
+ }
+]
