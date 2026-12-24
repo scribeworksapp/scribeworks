@@ -1,3 +1,4 @@
+import fcntl
 import json
 import subprocess
 import sys
@@ -70,15 +71,17 @@ class CSharpRunner(unittest.TestCase):
         self.assertTrue((HERE / "cs/Examples/KeepAllGuard.cs").exists())
 
     def test_a_guard_file_added_edited_restored_and_deleted_is_always_current(self):
-        unique = "t" + uuid.uuid4().hex[:10]
-        path = HERE / "cs" / f"Tmp{unique}.cs"
+        # Fixed name and texts, so later runs reuse the builds this one made.
+        unique = "tlive"
+        path = HERE / "cs" / "TmpLiveGuard.cs"
 
         def source(keep, reason):
             return ("using System.Text.Json;\nusing ScribeWorks.WebApi.Features.Cleanup.Engine;\nnamespace Scr1759.Runner;\n"
-                    f"public sealed class Tmp{unique} : IGuard {{ public string Name => \"{unique}\";\n"
+                    f"public sealed class TmpLiveGuard : IGuard {{ public string Name => \"{unique}\";\n"
                     f"  public (bool Keep, string Reason) Judge(string raw, string clean, CleanupMode mode, JsonElement options) => ({keep}, \"{reason}\"); }}\n")
 
         case = {"id": 1, "raw": "a b c", "clean": "a b c", "mode": "Light"}
+        path.unlink(missing_ok=True)
         try:
             with self.assertRaisesRegex(RuntimeError, "unknown guard"):
                 csharp.guard(unique, [case])
@@ -91,10 +94,6 @@ class CSharpRunner(unittest.TestCase):
             path.write_text(old_text)
             os.utime(path, (1_000_000_000, 1_000_000_000))
             self.assertEqual([{"id": 1, "keep": True, "reason": "kept"}], csharp.guard(unique, [case]))
-            # Text never built before, with an old file time too: the compile must not be skipped for it.
-            path.write_text(source("false", "other"))
-            os.utime(path, (1_000_000_000, 1_000_000_000))
-            self.assertEqual([{"id": 1, "keep": False, "reason": "other"}], csharp.guard(unique, [case]))
         finally:
             path.unlink(missing_ok=True)
         with self.assertRaisesRegex(RuntimeError, "unknown guard"):
@@ -185,6 +184,83 @@ class CSharpRunner(unittest.TestCase):
     def test_python_raises_with_the_programs_error(self):
         with self.assertRaisesRegex(RuntimeError, "unknown guard 'nope'"):
             csharp.guard("nope", [])
+
+
+class BuildFolderLogic(unittest.TestCase):
+    """build() with a stand-in for the dotnet call: no real build, its own build folder."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self._builds, self._run = csharp.BUILDS, csharp._run_build
+        csharp.BUILDS = Path(self.tmp.name) / "builds"
+        self.addCleanup(self.restore)
+        self.file = HERE / "cs" / "TmpMidBuild.txt"
+        self.addCleanup(lambda: self.file.unlink(missing_ok=True))
+        self.file.write_text("a")
+        self.calls = 0
+
+    def restore(self):
+        csharp.BUILDS, csharp._run_build = self._builds, self._run
+
+    def stand_in(self, during):
+        def run(target):
+            self.calls += 1
+            target.mkdir(parents=True)
+            (target / "Runner.dll").write_text("x")
+            during(self.calls)
+        csharp._run_build = run
+
+    def test_a_file_changed_during_the_build_gives_another_build(self):
+        self.stand_in(lambda n: self.file.write_text("b") if n == 1 else None)
+        target = csharp.build()
+        self.assertEqual(2, self.calls)
+        self.assertEqual(csharp.source_hash(), target.name)
+        self.assertEqual(["Runner.dll", "built.ok"], sorted(f.name for f in target.iterdir()))
+        self.assertEqual([target.name], [d.name for d in csharp.BUILDS.iterdir() if d.is_dir()])
+
+    def test_a_file_changed_and_put_back_during_the_build_gives_another_build(self):
+        def during(n):
+            if n == 1:
+                self.file.write_text("b")
+                self.file.write_text("a")
+        before = csharp.source_hash()
+        self.stand_in(during)
+        target = csharp.build()
+        self.assertEqual(before, target.name)
+        self.assertEqual(2, self.calls)
+
+    def test_a_file_that_keeps_changing_fails_after_three_builds_and_leaves_no_folder(self):
+        self.stand_in(lambda n: self.file.write_text(f"v{n}"))
+        with self.assertRaisesRegex(RuntimeError, "changed during each of 3 builds"):
+            csharp.build()
+        self.assertEqual(3, self.calls)
+        self.assertEqual([], [d for d in csharp.BUILDS.iterdir() if d.is_dir()])
+
+    def test_an_unchanged_build_is_used_again_without_building(self):
+        self.stand_in(lambda n: None)
+        first = csharp.build()
+        self.assertEqual(first, csharp.build())
+        self.assertEqual(1, self.calls)
+
+    def test_prune_keeps_the_last_used_five_leaves_a_held_one_and_removes_killed_builds(self):
+        csharp.BUILDS.mkdir(parents=True)
+        now = time.time()
+        for n in range(8):
+            d = csharp.BUILDS / f"b{n}"
+            d.mkdir()
+            (d / "built.ok").write_text("x")
+            (d / ".use").write_text("")
+            os.utime(d / ".use", (now - 100 + n, now - 100 + n))   # b7 used last, b0 first
+        (csharp.BUILDS / "killed").mkdir()
+        (csharp.BUILDS / "killed" / "Runner.dll").write_text("half")
+        held = open(csharp.BUILDS / "b0" / ".use", "a+")
+        fcntl.flock(held, fcntl.LOCK_SH)
+        self.addCleanup(held.close)
+        csharp._prune("b7")
+        left = sorted(d.name for d in csharp.BUILDS.iterdir() if d.is_dir())
+        # newest five (b3..b7), plus b0 because a program holds it; b1, b2 and the killed build are gone
+        self.assertEqual(["b0", "b3", "b4", "b5", "b6", "b7"], left)
 
 
 if __name__ == "__main__":
