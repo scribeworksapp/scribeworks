@@ -281,9 +281,10 @@ def report() -> int:
             never, {k: worse_count[k] for k in ("name", "value", "n", "interval")}]
 
     history = runner.freeze.history(CHANGE)
-    hashes = {r["arm_hash"] for r in history}
+    on_new = [r for r in history if r["set"].startswith("new-")]
+    hashes = {r["arm_hash"] for r in on_new}
     if hashes != {runner.freeze.arm_hash(ARM)}:
-        raise SystemExit("the proof log does not hold exactly the hash of the committed arm")
+        raise SystemExit("the runs on new do not all have the hash of the committed arm")
     frozen = frozen_commit()
     notes = [
         f"The People count speaker error bar is the worst of each new set with each count: here {worse_count['set']} with People {worse_count['count']}.",
@@ -325,8 +326,8 @@ def report() -> int:
             a, b = figs([m], "app", window), figs([m], ARM, window)
             a1, b1 = figs([m], "app", window, one_person), figs([m], ARM, window, one_person)
             out.append([m["id"].replace("Hijack_", ""), m["set"], window, m["speakers"], people_in(runs[window][m["id"], "app"]["turns"]),
-                        people_in(runs[window][m["id"], ARM]["turns"]), f"{error(a):.1f}", f"{error(b):.1f}", f"{error(a1):.1f}", f"{error(b1):.1f}"])
-    log.append(table(["Recording", "Set", "Win", "Real", "App", "Rule", "Error app", "rule", "One person app", "rule"], out))
+                        people_in(runs[window][m["id"], ARM]["turns"]), f"{error(a):.1f}", f"{error(b):.1f}", f"{error(a1):.1f}", f"{error(b1):.1f}", points(change(a1, b1))])
+    log.append(table(["Recording", "Set", "Win", "Real", "App", "Rule", "Error app", "rule", "One person app", "rule", "One person change"], out))
 
     log.append("\n## new-th per group of people and per kind of session (10 minute windows)\n")
     out = []
@@ -382,6 +383,18 @@ def report() -> int:
                     points(scoring.compare(base_by[key], rows_by[key], "wrong_speaker"))])
     log.append("\nWords given to the wrong person (% of matched words, not judged):\n")
     log.append(table(["Recordings", "App", "Rule", "Change"], out))
+
+    log.append("\nHow new-th was cut and what went missing (all 10 sessions together). Missing, wrong and added are % of reference characters.\n")
+    out = []
+    for label, arm in (("app", "app"), ("rule", ARM)):
+        mine = [ten[m["id"], arm] for m in th]
+        pieces = [p for r in mine for p in r["pieces"]]
+        rows = base_by["new-th:thai"] if arm == "app" else rows_by["new-th:thai"]
+        whole = scoring.pooled(rows)
+        out.append([label, len(pieces), f"{sum(p['end'] - p['start'] for p in pieces) / len(pieces):.1f}",
+                    sum(p["end"] - p["start"] < 3 for p in pieces), sum(not p["text"] for p in pieces),
+                    *(f"{100 * whole[k]:.2f}" for k in ("missing", "wrong", "added"))])
+    log.append(table(["Arm", "Pieces", "Mean s", "Under 3 s", "Empty", "Missing", "Wrong", "Added"], out))
 
     log.append("\n## People count set by hand (10 minute windows)\n")
     out = []
@@ -443,8 +456,11 @@ def report() -> int:
             out.append([name, window, total["voices"], total["seconds_near"], total["pairs"], total["pairs_near"], total["voices_near"]])
     log.append(table(["Set", "Win", "Voices", "Near 45 s", "Pairs", "Near 0.7", "Voices near either"], out))
 
-    first = min(r["at"] for r in history if r["set"].startswith("new-"))
-    log.append(f"\n## The freeze\n\nArm commit `{frozen}`. One arm hash `{next(iter(hashes))[:12]}` over {len(history)} logged runs; the first run on a new recording was at {first[:19]}Z. App source commit `{saved['code_commit']}`.")
+    first = min(r["at"] for r in on_new)
+    others = [r for r in history if r["arm_hash"] not in hashes]
+    log.append(f"\n## The freeze\n\nArm commit `{frozen}`. All {len(on_new)} logged runs on `new` have one arm hash, `{next(iter(hashes))[:12]}`; the first was at "
+               f"{first[:19]}Z. The log also holds {len(others)} runs with another hash, on {', '.join(sorted({r['set'] for r in others})) or 'no set'}. "
+               f"Code commit of the verdict `{saved['code_commit']}`.")
 
     out_dir = runner.run_dir() / "results" / CHANGE
     out_dir.mkdir(parents=True, exist_ok=True)
