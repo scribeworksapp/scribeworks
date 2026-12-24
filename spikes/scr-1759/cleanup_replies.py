@@ -512,7 +512,11 @@ def _run_on_host():
                 raise RuntimeError(f"{CONTAINER} uses {used:.2f} GB, over {MAX_CONTAINER_GB}")
             checked = True
 
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    def stopped(*_):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)  # systemd signals again while the container is being stopped
+        sys.exit(143)
+
+    signal.signal(signal.SIGTERM, stopped)
     try:
         run_jobs(folder, internal, before=container.start, idle=container.stop, after=after, say=say)
         if checked:
