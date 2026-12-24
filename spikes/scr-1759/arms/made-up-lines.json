@@ -1,0 +1,8 @@
+{
+  "name": "made-up-lines",
+  "change": "SCR-1756",
+  "join": null,
+  "piece": [],
+  "lines": {"module": "rules/made-up-lines.ts", "options": {"repeatLimit": 8, "keep": 2, "videoEndings": true}},
+  "engine": "1.12.35"
+}

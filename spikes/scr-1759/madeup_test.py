@@ -31,6 +31,9 @@ CHOICE, written before any figure was looked at (`choose` does it). On tune-inte
   2. Of the eligible ones, take the most made-up cases of the aimed kinds (6 or more in a row, and video endings) removed.
   3. Tie: limit 6 (where SCR-1756 starts, and where the bar counts from), then 2 copies (less is cut).
   4. If none is eligible: fewest real words lost, then fewest unclear lines cut, then the same tie break.
+
+WHAT IT CHOSE: none was eligible, so step 4 gave 8 repeats and 2 copies (arms/made-up-lines.json). Step 4 turned out to be a poor
+measure for Thai: it counts characters, and characters inside a stuck loop match the reference by chance. It was kept as written.
 """
 import json
 import sqlite3
