@@ -100,9 +100,25 @@ def _check(topic: str, item: dict) -> dict:
     return item
 
 
+def find_clip(clip_id: str) -> dict | None:
+    """A quiet clip (K11) by id, or None. Read from <run>/data/quiet.jsonl."""
+    path = sets.RUN / "data" / "quiet.jsonl"
+    if not path.exists():
+        return None
+    for line in path.read_text().splitlines():
+        if line.strip():
+            row = json.loads(line)
+            if row["id"] == clip_id:
+                return row
+    return None
+
+
 def _bounds(topic: str, item: dict) -> tuple[dict, int, int]:
     """Checks the item against its recording and returns the row and the clip's first and last sample."""
     name = f"{topic}/{item['id']}"
+    clip = None if item["meeting"] in _known_meetings() else find_clip(item["meeting"])
+    if clip is not None:
+        return _clip_bounds(name, item, clip)
     row = find_recording(item["meeting"])
     info = sf.info(row["audio"])
     if info.samplerate != RATE or info.channels != 1:
@@ -112,6 +128,27 @@ def _bounds(topic: str, item: dict) -> tuple[dict, int, int]:
     a = max(0, int(round((item["start"] - CONTEXT_S) * RATE)))
     b = min(info.frames, int(round((item["end"] + CONTEXT_S) * RATE)))
     return row, a, b
+
+
+def _known_meetings() -> set:
+    return {m for ids in sets.SETS.values() for m in ids}
+
+
+def _clip_bounds(name: str, item: dict, clip: dict) -> tuple[dict, int, int]:
+    """A quiet clip is played whole; the item's start and end are seconds in the clip."""
+    if clip["from_set"].startswith("reserve-"):
+        raise BadItem(f"{name}: clip {clip['id']} comes from a locked set")
+    info = sf.info(clip["audio"])
+    if info.samplerate != RATE or info.channels != 1:
+        raise BadItem(f"{name}: clip {clip['id']} audio is {info.samplerate} Hz, {info.channels} channels; want 16 kHz mono")
+    if not (0 <= item["start"] < item["end"] <= info.frames / RATE):
+        raise BadItem(f"{name}: {item['start']}-{item['end']} s is outside clip {clip['id']} (0-{info.frames / RATE:.1f} s) or not in order")
+    return clip, 0, info.frames
+
+
+def _origin(item: dict) -> str | None:
+    clip = None if item["meeting"] in _known_meetings() else find_clip(item["meeting"])
+    return f"clip from {clip['from_meeting']} at {_clock(clip['start'])}-{_clock(clip['end'])}" if clip else None
 
 
 def _cut(topic: str, item: dict, row: dict, a: int, b: int) -> None:
@@ -124,6 +161,7 @@ def _cut(topic: str, item: dict, row: dict, a: int, b: int) -> None:
 def add(topic: str, items: list[dict]) -> Path:
     """Adds items to a topic (an id already there is replaced), cuts their clips and builds the page again. Answers already given stay."""
     path = _topic_path(topic)
+    items = [dict(i) for i in items]
     seen = set()
     for item in items:
         _check(topic, item)
@@ -131,6 +169,10 @@ def add(topic: str, items: list[dict]) -> Path:
             raise BadItem(f"{topic}/{item['id']}: twice in this call")
         seen.add(item["id"])
     cuts = [(item, *_bounds(topic, item)) for item in items]  # every check before any file is written
+    for item in items:
+        origin = _origin(item)
+        if origin:
+            item["origin"] = origin
     for item, row, a, b in cuts:
         _cut(topic, item, row, a, b)
     held = {i["id"]: i for i in _read(path, [])}
@@ -158,7 +200,7 @@ def build() -> Path:
     for topic, items in _all_topics().items():
         preset[topic] = labels(topic)
         for i in items:
-            queue.append({"topic": topic, "id": i["id"], "meeting": i["meeting"], "time": f"{_clock(i['start'])}-{_clock(i['end'])}",
+            queue.append({"topic": topic, "id": i["id"], "meeting": i.get("origin") or i["meeting"], "time": f"{_clock(i['start'])}-{_clock(i['end'])}",
                           "question": i["question"], "kind": i["kind"], "clip": f"clips/{topic}/{i['id']}.wav",
                           "text": i.get("text"), "clean": i.get("clean")})
 
@@ -207,11 +249,40 @@ def import_labels(path: str | Path) -> dict[str, int]:
     return counts
 
 
+SERVED = re.compile(r"^/(index\.html)?$|^/clips/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*\.wav$")
+
+
+class _Handler(http.server.SimpleHTTPRequestHandler):
+    """Read-only, and only the page and the clips: no folder listing, no topic or answer files."""
+
+    def _allowed(self) -> bool:
+        path = self.path.split("?", 1)[0].split("#", 1)[0]
+        if not SERVED.match(path):
+            self.send_error(404)
+            return False
+        if path == "/":
+            self.path = "/index.html"
+        return True
+
+    def do_GET(self):
+        if self._allowed():
+            super().do_GET()
+
+    def do_HEAD(self):
+        if self._allowed():
+            super().do_HEAD()
+
+    do_POST = do_PUT = do_DELETE = do_PATCH = lambda self: self.send_error(405)
+
+
+def make_server(port: int = 8765) -> http.server.ThreadingHTTPServer:
+    return http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(_Handler, directory=str(folder())))
+
+
 def serve(port: int = 8765) -> None:
-    """The listen folder over http on 127.0.0.1 only, read-only. Optional: the page also opens from disk."""
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(folder()))
-    with http.server.ThreadingHTTPServer(("127.0.0.1", port), handler) as srv:
-        print(f"http://localhost:{port}/index.html  (127.0.0.1 only; Ctrl-C stops it)", flush=True)
+    """The page and its clips over http on 127.0.0.1 only. Optional: the page also opens from disk."""
+    with make_server(port) as srv:
+        print(f"http://localhost:{srv.server_address[1]}/index.html  (127.0.0.1 only; Ctrl-C stops it)", flush=True)
         srv.serve_forever()
 
 

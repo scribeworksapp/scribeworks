@@ -100,6 +100,8 @@ function render() {
   card.append(play);
   if (it.text != null) { const b = el("div", "block"); b.append(el("div", "label", "Line"), el("div", "text", it.text)); b.id = "line"; card.append(b); }
   if (it.clean != null) { const b = el("div", "block"); b.append(el("div", "label", "Cleaned"), el("div", "text", it.clean)); b.id = "clean"; card.append(b); }
+  const given = answerOf(it);
+  if (given) card.append(el("div", "meta", "Answered: " + CHOICES.find((c) => c[0] === given)[1]));
   const row = el("div", "answers");
   for (const [value, name, num] of CHOICES) {
     const b = el("button", answerOf(it) === value ? "on" : "", num + "  " + name); b.type = "button"; b.dataset.answer = value;

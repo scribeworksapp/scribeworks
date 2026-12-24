@@ -142,23 +142,95 @@ class ErrorStates(Base):
                 listen.add("t1", [bad])
 
 
+def quiet_row(id_="q1", seconds=4.0, from_set="tune-en", start=30.0):
+    """A clip of the made-up recording, written where K11 puts clips."""
+    import soundfile as sf
+    audio = common.load_audio(FIXTURE / "audio.wav")[int(start * 16000):int((start + seconds) * 16000)]
+    path = sets.RUN / "data" / "quiet" / f"{id_}.wav"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(path, audio, 16000, subtype="PCM_16")
+    return {"id": id_, "source": "ami", "kind": "short", "from_meeting": "fixture", "from_set": from_set, "start": start, "end": start + seconds,
+            "seconds": seconds, "audio": str(path), "language": "en"}, audio
+
+
+def write_quiet(*rows):
+    p = sets.RUN / "data" / "quiet.jsonl"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+class QuietClips(Base):
+    def test_a_quiet_clip_is_played_whole_and_says_where_it_came_from(self):
+        r, audio = quiet_row("q1", 4.0, start=30.0)
+        write_quiet(r)
+        page = listen.add("t1", [dict(item("a"), meeting="q1", start=0.5, end=2.0, text="some words")])
+        clip = common.load_audio(listen.folder() / "clips" / "t1" / "a.wav")
+        np.testing.assert_allclose(clip, audio, atol=1 / 32768)
+        self.assertEqual(clip.size, audio.size)  # no 2 s of context added
+        self.assertIn("clip from fixture at 0:30-0:34", page.read_text())
+
+    def test_unknown_clip_and_times_outside_the_clip_are_refused_by_name(self):
+        r, _ = quiet_row("q1", 4.0)
+        write_quiet(r)
+        with self.assertRaises(listen.BadItem) as e:
+            listen.add("t1", [dict(item("a"), meeting="nope")])
+        self.assertIn("nope: no such meeting", str(e.exception))
+        for start, end in ((0.0, 5.0), (-1.0, 2.0), (3.0, 3.0)):
+            with self.assertRaises(listen.BadItem) as e:
+                listen.add("t1", [dict(item("a"), meeting="q1", start=start, end=end)])
+            self.assertIn("outside clip q1", str(e.exception))
+        self.assertFalse((listen.folder() / "t1.json").exists())
+
+    def test_a_clip_from_a_locked_set_is_refused(self):
+        r, _ = quiet_row("q1", 4.0, from_set="reserve-en")
+        write_quiet(r)
+        with self.assertRaises(listen.BadItem) as e:
+            listen.add("t1", [dict(item("a"), meeting="q1", start=0, end=2)])
+        self.assertIn("locked", str(e.exception))
+
+    def test_a_clip_id_that_is_also_a_meeting_means_the_meeting(self):
+        r, _ = quiet_row("fixture", 4.0)
+        write_quiet(r)
+        listen.add("t1", [item("a", 9.5, 15.0)])
+        self.assertEqual(common.load_audio(listen.folder() / "clips" / "t1" / "a.wav").size, int(9.5 * 16000))
+
+
 class ServeBindsToLocalhostOnly(Base):
-    def test_serve_binds_127_0_0_1_and_serves_the_page(self):
-        listen.add("t1", [item("a", text="made-up words")])
+    def setUp(self):
+        super().setUp()
         import threading
-        import http.server
-        import functools
-        with mock.patch.object(http.server.ThreadingHTTPServer, "serve_forever", lambda self: None) as _, \
-                mock.patch.object(http.server, "ThreadingHTTPServer", wraps=http.server.ThreadingHTTPServer) as cls:
-            listen.serve(0)
-        self.assertEqual(cls.call_args[0][0][0], "127.0.0.1")
-        # and really answer one request
-        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(listen.folder())))
-        self.addCleanup(srv.server_close)
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
-        self.addCleanup(srv.shutdown)
-        body = urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/index.html").read().decode()
-        self.assertIn("Listening queue", body)
+        listen.add("t1", [item("a", text="made-up words")])
+        (listen.folder() / "t1.labels.json").write_text("{}")
+        self.srv = listen.make_server(0)
+        self.addCleanup(self.srv.server_close)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.shutdown)
+        self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+
+    def get(self, path, method="GET"):
+        import urllib.error
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(self.base + path, method=method))
+            return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, b""
+
+    def test_serve_binds_127_0_0_1_only(self):
+        self.assertEqual(self.srv.server_address[0], "127.0.0.1")
+
+    def test_serve_gives_the_page_and_the_clips(self):
+        self.assertEqual(self.get("/")[0], 200)
+        status, body = self.get("/index.html")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Listening queue", body)
+        status, body = self.get("/clips/t1/a.wav")
+        self.assertEqual((status, body[:4]), (200, b"RIFF"))
+
+    def test_serve_gives_nothing_else(self):
+        for path in ("/t1.json", "/t1.labels.json", "/clips/", "/clips", "/clips/t1/", "/clips/t1/a.json", "/clips/../t1.json", "/clips/t1/../../t1.json",
+                     "/clips/t1/%2e%2e/t1.json", "/index.html/../t1.json", "/page.html", "/nope"):
+            self.assertEqual(self.get(path)[0], 404, path)
+        self.assertEqual(self.get("/index.html", "POST")[0], 405)
 
 
 @unittest.skipUnless(shutil.which("docker"), "needs docker")
