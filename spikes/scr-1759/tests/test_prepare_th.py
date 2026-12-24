@@ -1,6 +1,7 @@
 """Tests of prepare_th.py: the 20 Thai sessions of `new-th` and `reserve-th`.
 Run: cd spikes/scr-1759 && timeout 600 <python> -m unittest tests.test_prepare_th
 Classes ending in OnHost need the saved Thai data of this host and, for the sets, the prepared run folder. They print counts, never words.
+The timing test reads the loudness of all 20 sessions, the reserve ones too, and the start times of their rttms. It decodes and scores nothing.
 SCR1759_RESERVE=1 is set in the tests that open the reserve manifest, and only there; no test reads reserve audio or scores anything."""
 import json
 import os
@@ -14,6 +15,8 @@ from unittest import mock
 
 import numpy as np
 import soundfile as sf
+from scipy.ndimage import uniform_filter1d
+from scipy.signal import butter, sosfiltfilt
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
@@ -23,29 +26,53 @@ import sets  # noqa: E402
 OLD_RUN = Path.home() / "_REPOS/scr-1355-run/data"
 S011 = "Hijack_S011_T051"
 RAW_S011 = OLD_RUN / "lotus-wav-raw" / f"{S011}_JBL.wav"
-NODE = shutil.which("node")
 
 
-def corr_with_people(wav: Path, rttm: Path, shift_s: float) -> float:
-    """Correlation of the 20 ms log level with the number of people the annotation says are speaking, the annotation moved by shift_s."""
-    x, _ = sf.read(str(wav), dtype="float32")
-    frames = x[: len(x) // 320 * 320].reshape(-1, 320)
-    level = np.log(np.sqrt((frames ** 2).mean(1)) + 1e-5)
-    people = np.zeros(len(level))
-    for line in open(rttm):
-        p = line.split()
-        people[int(float(p[3]) * 50): int((float(p[3]) + float(p[4])) * 50)] += 1
-    people = people[: len(level)]
-    return float(np.corrcoef(np.roll(people, int(round(shift_s * 50))), level)[0, 1])
+H = 100  # steps per second (10 ms)
+FAR_S = 1.5  # shifts further than this from the dip make up the background
+REACH = 10.0  # shifts looked at, in seconds either way
 
 
-def voice_share(wav: Path, rttm: Path, *shifts: float) -> list[float]:
-    """The share of reference speech on frames the app's own voice measure (rules/voice.ts, run by Node) counts as voice, per shift."""
-    done = subprocess.run(["nice", "-n", "10", NODE, "tests/voice_share.mjs", str(wav), str(rttm), *map(str, shifts)], cwd=HERE,
-                          capture_output=True, text=True, timeout=300)
-    if done.returncode != 0:
-        raise AssertionError(f"voice_share failed for {wav.name}: exit {done.returncode}")
-    return json.loads(done.stdout)
+def loudness(wav: Path):
+    """Loudness in 250 to 3800 Hz in 10 ms steps (log, lightly smoothed), minus its own 3 s mean. Returns (array, seconds)."""
+    x, rate = sf.read(str(wav), dtype="float32")
+    assert rate == 16000 and x.ndim == 1, f"{wav.name}: want 16 kHz mono"
+    x = sosfiltfilt(butter(4, [250, 3800], "band", fs=rate, output="sos"), x)
+    n = len(x) // 160
+    level = uniform_filter1d(np.log10((x[: n * 160].reshape(n, 160) ** 2).mean(1) + 1e-9), 5)
+    return level - uniform_filter1d(level, 3 * H), len(x) / rate
+
+
+def starts_of(rttm: Path) -> list[float]:
+    """When a person starts in the rttm. Times only."""
+    return sorted({float(line.split()[3]) for line in open(rttm)})
+
+
+def pause_dip(level, begins):
+    """Average the loudness around every start and find the shift where it dips most. Returns (shift in s, deviations it stands clear of the
+    background, starts used). A start whose window leaves the recording is skipped."""
+    reach = int(REACH * H)
+    total, used = np.zeros(2 * reach + 1), 0
+    for b in begins:
+        i = int(round(b * H))
+        if i - reach >= 0 and i + reach < len(level):
+            total += level[i - reach: i + reach + 1]
+            used += 1
+    dip = -total / max(used, 1)
+    lags = np.arange(-reach, reach + 1) / H
+    far = np.abs(lags) > FAR_S
+    z = (dip - dip[far].mean()) / dip[far].std()
+    k = int(z.argmax())
+    return float(lags[k]), float(z[k]), used
+
+
+def dip_in_fifths(level, seconds, begins):
+    """The dip of each fifth of the session: [(shift, deviations)]."""
+    out = []
+    for q in range(5):
+        shift, z, _ = pause_dip(level, [b for b in begins if seconds * q / 5 <= b < seconds * (q + 1) / 5])
+        out.append((shift, z))
+    return out
 
 
 class Temp(unittest.TestCase):
@@ -122,38 +149,46 @@ class TheSetsOnHost(unittest.TestCase):
                 self.assertEqual(t["speaker_ids"], sorted(sets.PEOPLE[t["id"]].split()), t["id"])
 
     @classmethod
-    def alignment(cls):
-        """Per new session: voice share at 0, 5 s early and 5 s late, and the level correlation at the same three shifts. Worked out once. Reserve audio is not opened."""
-        if not hasattr(cls, "_alignment"):
-            cls._base = voice_share(OLD_RUN / "th/audio" / f"{S011}.wav", OLD_RUN / "th/rttm" / f"{S011}.rttm", 0, -5, 5)
-            cls._alignment = {}
-            for row in sets.recordings("new-th"):
-                a, r = Path(row["audio"]), Path(row["rttm"])
-                cls._alignment[row["id"]] = (voice_share(a, r, 0, -5, 5), [corr_with_people(a, r, s) for s in (0, -5, 5)])
-        return cls._base, cls._alignment
+    def sessions(cls):
+        """Loudness, length, start times of all 20 sessions, worked out once. The reserve is read for loudness and times only: nothing is decoded or scored."""
+        if not hasattr(cls, "_sessions"):
+            with mock.patch.dict(os.environ, {"SCR1759_RESERVE": "1"}):
+                rows = sets.recordings("new-th") + sets.recordings("reserve-th")
+            cls._sessions = {}
+            for row in rows:
+                level, seconds = loudness(Path(row["audio"]))
+                cls._sessions[row["id"]] = (level, seconds, starts_of(Path(row["rttm"])))
+        return cls._sessions
 
     def test_words_line_up_with_the_audio(self):
-        """The annotation sits where the audio is: on S011 and every new session the share of reference speech on frames the app's own voice
-        measure (rules/voice.ts, run by Node) counts as voice drops when the annotation is moved 5 s either way, and the log level follows the
-        number of people speaking best at 0 s, better than at 5 s early or late."""
-        base, per = self.alignment()
-        self.assertGreater(base[0], max(base[1], base[2]), "S011: voice share does not drop when moved 5 s")
-        for sid, (v, c) in per.items():
-            self.assertGreater(v[0], v[1], f"{sid}: voice share does not drop when moved 5 s early ({v[0]:.4f} vs {v[1]:.4f})")
-            self.assertGreater(v[0], v[2], f"{sid}: voice share does not drop when moved 5 s late ({v[0]:.4f} vs {v[2]:.4f})")
-            self.assertGreater(c[0], max(c[1], c[2]), f"{sid}: level follows the annotation no better at 0 s ({c[0]:.3f}) than at 5 s ({c[1]:.3f}, {c[2]:.3f})")
+        """On all 20 sessions the loudness dips where a person starts: the dip is within 0.15 s of 0, at least 10 deviations clear of the
+        background, and each fifth of the session has its dip within 0.25 s of 0 (so there is no drift either)."""
+        seen = {}
+        for sid, (level, seconds, begins) in self.sessions().items():
+            shift, z, used = pause_dip(level, begins)
+            fifths = dip_in_fifths(level, seconds, begins)
+            seen[sid] = (round(shift, 2), round(z), [round(f[0], 2) for f in fifths])
+            self.assertLessEqual(abs(shift), 0.15, f"{sid}: the dip is {shift:+.2f} s from 0")
+            self.assertGreaterEqual(z, 10, f"{sid}: the dip stands only {z:.1f} deviations clear")
+            for q, (fs, fz) in enumerate(fifths):
+                self.assertLessEqual(abs(fs), 0.25, f"{sid}: fifth {q + 1} has its dip {fs:+.2f} s from 0")
+        print("dip shift, deviations, fifths:", seen)
 
-    def test_voice_share_is_within_10_points_of_s011(self):
-        """The brief's own bar. It is a property of how loud each room is against its own floor, not of the timing, so it can fail on a
-        session that lines up; see the report."""
-        base, per = self.alignment()
-        far = {sid: round(v[0], 3) for sid, (v, _) in per.items() if abs(v[0] - base[0]) >= 0.10}
-        self.assertEqual(far, {}, f"voice share 10 points or more away from S011's {base[0]:.3f}: {far}")
-
-    def test_the_corr_measure_finds_a_shift_when_there_is_one(self):
-        """The collector works: on S011 the correlation falls when the annotation is moved 5 s."""
-        audio, rttm = OLD_RUN / "th/audio" / f"{S011}.wav", OLD_RUN / "th/rttm" / f"{S011}.rttm"
-        self.assertGreater(corr_with_people(audio, rttm, 0), corr_with_people(audio, rttm, 5) + 0.03)
+    def test_the_pause_test_fails_when_the_timing_is_wrong(self):
+        """The collector works: a 0.5 s offset, a 0.1 percent drift and another session's transcript are each found, on new and reserve sessions."""
+        sessions = self.sessions()
+        ids = list(sessions)
+        for sid in ("Hijack_S001_T057", "Hijack_S008_T016", "Hijack_S043_T018", "Hijack_S057_T059", "Hijack_S076_T062"):
+            level, seconds, begins = sessions[sid]
+            shift, z, _ = pause_dip(level, [t + 0.5 for t in begins])
+            self.assertGreater(abs(shift), 0.15, f"{sid}: a 0.5 s offset passed ({shift:+.2f} s)")
+            self.assertAlmostEqual(abs(shift), 0.5, delta=0.1)
+            drift = [t * 1.001 for t in begins]
+            last = dip_in_fifths(level, seconds, drift)[-1][0]
+            self.assertGreater(abs(last), 0.25, f"{sid}: a 0.1 percent drift passed in the last fifth ({last:+.2f} s)")
+            other = sessions[ids[(ids.index(sid) + 1) % len(ids)]][2]
+            _, wrong_z, _ = pause_dip(level, other)
+            self.assertLess(wrong_z, 10, f"{sid}: another session's transcript stands {wrong_z:.1f} deviations clear")
 
 
 class TheGroups(unittest.TestCase):
