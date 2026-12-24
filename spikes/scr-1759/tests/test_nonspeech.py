@@ -3,11 +3,15 @@ Run: cd spikes/scr-1759 && timeout 120 <python> -m unittest tests.test_nonspeech
 Classes ending in OnHost read the clips saved in the run folder (`python -B nonspeech.py build` makes them) and print ids, times and counts only.
 One test fetches a single public meeting again (network, the data venv) and skips with a message when pyarrow is not installed."""
 import hashlib
+import io
 import json
+import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import soundfile as sf
@@ -15,6 +19,7 @@ import soundfile as sf
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 import nonspeech as N  # noqa: E402
+import nonspeech_fetch as F  # noqa: E402
 import sets  # noqa: E402
 
 MARGIN = N.MARGIN_S
@@ -60,9 +65,18 @@ WORDS = [{"start": 10.2, "end": 11.0}, {"start": 30.0, "end": 30.5}]
 DUR = 60.0
 
 
-def synthetic(tmp: str, noise: float = 0.01):
-    """A 60 s recording whose samples differ everywhere, with TURNS in an rttm."""
+def buzz(seconds: tuple[float, float], level: float = 0.08, f0: float = 140.0) -> np.ndarray:
+    """A voiced-like sound: a steady pitch with harmonics, over the given seconds of a DUR s recording."""
+    t = np.arange(int(DUR * N.RATE)) / N.RATE
+    y = sum(np.sin(2 * np.pi * f0 * k * t) / k for k in range(1, 8)) * level
+    return np.where((t >= seconds[0]) & (t < seconds[1]), y, 0.0).astype(np.float32)
+
+
+def synthetic(tmp: str, noise: float = 0.01, extra=None):
+    """A 60 s recording whose samples differ everywhere, with TURNS in an rttm. `extra` is added to the samples (a buzz, say)."""
     x = (np.random.default_rng(1).standard_normal(int(DUR * N.RATE)) * noise).astype(np.float32)
+    if extra is not None:
+        x = np.clip(x + extra, -1, 1).astype(np.float32)
     wav, rttm = Path(tmp) / "m.wav", Path(tmp) / "m.rttm"
     sf.write(wav, x, N.RATE, subtype="PCM_16")
     rttm.write_text("".join(f"SPEAKER m 1 {s} {e - s} <NA> <NA> {sp} <NA> <NA>\n" for s, e, sp in TURNS))
@@ -140,7 +154,7 @@ class NoReferenceWordsInsideTests(unittest.TestCase):
     def test_no_reference_words_inside(self):
         with tempfile.TemporaryDirectory() as tmp:
             x, src = synthetic(tmp)
-            rows, n = N.meeting_rows(src, Path(tmp) / "clips", x, N.common.load_rttm(src["rttm"]), WORDS, [])
+            rows, n, _ = N.meeting_rows(src, Path(tmp) / "clips", x, N.common.load_rttm(src["rttm"]), WORDS, [])
             self.assertEqual(n, 3)
             self.assertGreater(len(rows), 3)
             self.assertEqual(violations(rows, {"m": (TURNS, WORDS)}), [])
@@ -153,7 +167,7 @@ class NoReferenceWordsInsideTests(unittest.TestCase):
     def test_the_clips_hold_the_samples_of_the_recording_at_start_to_end(self):
         with tempfile.TemporaryDirectory() as tmp:
             x, src = synthetic(tmp)
-            rows, _ = N.meeting_rows(src, Path(tmp) / "clips", x, N.common.load_rttm(src["rttm"]), WORDS, [])
+            rows, _, _ = N.meeting_rows(src, Path(tmp) / "clips", x, N.common.load_rttm(src["rttm"]), WORDS, [])
             self.assertEqual(wrong_samples(rows, x), [])
             # every clip cut from the start of the recording instead: same lengths, wrong samples
             wrong_dir = Path(tmp) / "wrong"
@@ -172,19 +186,97 @@ class NoReferenceWordsInsideTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             x, src = synthetic(tmp)
             tc = N.common.load_rttm(src["rttm"])
-            all_rows, _ = N.meeting_rows(src, Path(tmp) / "a", x, tc, WORDS, [])
-            with_gap, _ = N.meeting_rows(src, Path(tmp) / "b", x, tc, WORDS, [16.0])
+            all_rows, _, _ = N.meeting_rows(src, Path(tmp) / "a", x, tc, WORDS, [])
+            with_gap, _, _ = N.meeting_rows(src, Path(tmp) / "b", x, tc, WORDS, [(16.0, 16.0)])
             dropped = {r["id"] for r in all_rows} - {r["id"] for r in with_gap}
             self.assertTrue(dropped)
             self.assertTrue(all(r["start"] <= 16.0 <= r["end"] for r in all_rows if r["id"] in dropped))
             self.assertTrue(all(not (r["start"] <= 16.0 <= r["end"]) for r in with_gap))
-            self.assertTrue({r["stretch"] for r in all_rows} == {r["stretch"] for r in with_gap} or len(with_gap) < len(all_rows))
             self.assertGreater(len(with_gap), len(dropped))
+
+    def test_a_gap_mark_is_compared_by_its_whole_span(self):
+        stretch = [(10.0, 19.0)]
+        pieces = lambda gaps: {(c["start"], c["end"], c["kind"]) for c in N.plan_clips(stretch, gaps)}  # noqa: E731
+        every = pieces([])
+        self.assertEqual(len(every), 4)
+        self.assertEqual(pieces([(9.0, 10.5)]), {p for p in every if p[0] > 10.5})  # starts before the stretch, runs into its first piece: not only the start counts
+        self.assertEqual(pieces([(8.0, 9.9)]), every)  # ends before the stretch: nothing touched
+        self.assertEqual(pieces([(19.0, 19.0)]), {p for p in every if p[1] < 19.0})  # a mark at the end touches the last piece (the point is inside)
+        self.assertEqual(pieces([(19.2, 20.0)]), every)
+
+    def test_judged_clips_never_overlap_and_a_short_clip_whose_long_piece_went_is_judged(self):
+        plan = N.plan_clips([(10.0, 19.0), (30.0, 33.0), (40.0, 41.5)], [])
+        by_stretch = {}
+        for c in plan:
+            by_stretch.setdefault(c["stretch_start"], []).append(c)
+        self.assertEqual([c["judged"] for c in by_stretch[10.0] if c["kind"] == "short"], [False] * 3)  # the whole stretch is one long piece
+        self.assertTrue([c["judged"] for c in by_stretch[10.0] if c["kind"] == "long"] == [True])
+        self.assertEqual([c["judged"] for c in by_stretch[30.0]], [True])  # 3 s: one short clip, no long piece
+        self.assertEqual([c["judged"] for c in by_stretch[40.0]], [True])
+        judged = sorted((c["start"], c["end"]) for c in plan if c["judged"])
+        self.assertTrue(all(a[1] <= b[0] for a, b in zip(judged, judged[1:])))
+        # the long piece meets a gap mark and goes: the short clips that do not meet it stay and are now judged
+        plan = N.plan_clips([(10.0, 19.0)], [(10.0, 10.0)])
+        self.assertEqual([c["kind"] for c in plan], ["short", "short"])
+        self.assertEqual([c["judged"] for c in plan], [True, True])
+        # a long stretch in pieces of at most 15 s: shorts overlapping a kept piece are not judged, the others are
+        plan = N.plan_clips([(0.0, 40.0)], [(30.0, 31.0)])
+        longs = [(c["start"], c["end"]) for c in plan if c["kind"] == "long"]
+        self.assertEqual(len(longs), 2)  # three pieces of 13.3 s, the middle... the one with the gap goes
+        for c in plan:
+            if c["kind"] == "short":
+                self.assertEqual(c["judged"], not any(c["start"] < e and s < c["end"] for s, e in longs))
+        judged = sorted((c["start"], c["end"]) for c in plan if c["judged"])
+        self.assertTrue(all(a[1] <= b[0] + 1e-9 for a, b in zip(judged, judged[1:])))
+        self.assertTrue(any(c["judged"] for c in plan if c["kind"] == "short"))
+
+    def test_a_meeting_with_a_talking_pitch_in_its_quiet_clips_is_left_out_and_one_with_a_little_stays(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            x, src = synthetic(tmp, extra=buzz((13.0, 19.0)) + buzz((22.0, 29.0)))  # most of the quiet time
+            rows, n, share = N.meeting_rows(src, Path(tmp) / "left", x, N.common.load_rttm(src["rttm"]), WORDS, [])
+            self.assertGreater(share, 0.5)
+            self.assertEqual((rows, n), ([], 3))
+            self.assertFalse((Path(tmp) / "left").exists())  # nothing written for it
+            x, src = synthetic(tmp, extra=buzz((14.0, 15.0)))  # a laugh-like second of pitch in 20 s of noise
+            rows, n, share = N.meeting_rows(src, Path(tmp) / "kept", x, N.common.load_rttm(src["rttm"]), WORDS, [])
+            self.assertTrue(0.01 < share < N.PITCH_MAX_SHARE, share)
+            self.assertTrue(rows)
+            x, src = synthetic(tmp)  # noise only
+            self.assertLess(N.meeting_rows(src, Path(tmp) / "noise", x, N.common.load_rttm(src["rttm"]), WORDS, [])[2], 0.01)
+
+    def test_the_share_is_over_the_short_clips_and_the_gate_ignores_quiet_pitch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            x, _ = synthetic(tmp, extra=buzz((13.0, 19.0), level=0.08))
+            share, frames = N.pitch_share(x, [(13.0, 19.0)])
+            self.assertGreater(share, 0.8)
+            self.assertEqual(frames, int(6 * N.RATE) // N.PITCH_FRAME)
+            self.assertLess(N.pitch_share(x, [(23.0, 29.0)])[0], 0.01)  # the same recording elsewhere: noise
+            x, _ = synthetic(tmp, extra=buzz((13.0, 19.0), level=0.001))  # a pitch far under the recording's floor does not count
+            self.assertLess(N.pitch_share(x, [(13.0, 19.0)])[0], 0.05)
+
+    def test_manual_marks_keeps_every_word_of_every_file_and_the_span_of_each_gap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            words = Path(tmp) / "words"
+            words.mkdir()
+            ns = 'xmlns:nite="http://nite.sourceforge.net/"'
+            (words / "XX1000a.A.words.xml").write_text(f"""<?xml version="1.0"?><nite:root {ns}>
+<w nite:id="a" starttime="1.0" endtime="1.5">one</w><w nite:id="b" starttime="2.0" endtime="2.5" punc="true">.</w>
+<gap nite:id="c" starttime="3.0" endtime="4.5"/><w nite:id="d" starttime="5.0" endtime="5.2" trunc="true">tw</w><w nite:id="e">no times</w>
+<vocalsound nite:id="f" starttime="6.0" endtime="6.5" type="laugh"/></nite:root>""")
+            (words / "XX1000a.B.words.xml").write_text(f"""<?xml version="1.0"?><nite:root {ns}>
+<w nite:id="g" starttime="7.0" endtime="7.4">two</w><gap nite:id="h" starttime="8.0" endtime="8.0"/></nite:root>""")
+            (words / "XX1000b.A.words.xml").write_text(f"""<?xml version="1.0"?><nite:root {ns}><w nite:id="i" starttime="0.1" endtime="0.2">other</w></nite:root>""")
+            w, g = N.manual_marks("XX1000a", tmp)
+            self.assertEqual([(x["start"], x["end"]) for x in w], [(1.0, 1.5), (2.0, 2.5), (5.0, 5.2), (7.0, 7.4)])  # every word with times, both files, none of the other meeting
+            self.assertEqual(g, [(3.0, 4.5), (8.0, 8.0)])  # the whole span of a gap
+            with self.assertRaises(N.EmptyReference) as c:
+                N.manual_marks("XX9999", tmp)
+            self.assertTrue(str(c.exception).startswith("XX9999"))
 
     def test_rows_carry_stretch_licence_and_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             x, src = synthetic(tmp)
-            rows, n = N.meeting_rows(src, Path(tmp) / "c", x, N.common.load_rttm(src["rttm"]), WORDS, [])
+            rows, n, _ = N.meeting_rows(src, Path(tmp) / "c", x, N.common.load_rttm(src["rttm"]), WORDS, [])
             self.assertEqual(len({r["stretch"] for r in rows}), n)
             for r in rows:
                 self.assertTrue(r["stretch"].startswith("m-s") and r["licence"] == "CC BY 4.0" and "AMI" in r["origin"] and r["language"] == "en")
@@ -199,16 +291,42 @@ class NoReferenceWordsInsideTests(unittest.TestCase):
                 turns = N.common.load_rttm(next(s["rttm"] for s in N.sources() if s["id"] == m))
             words, gaps = N.manual_marks(m)
             ref[m] = (turns, words)
-            self.assertFalse([r["id"] for r in rows if r["from_meeting"] == m and any(r["start"] <= g <= r["end"] for g in gaps)], m)  # no clip holds a gap mark
+            self.assertFalse([r["id"] for r in rows if r["from_meeting"] == m and any(gs <= r["end"] and ge >= r["start"] for gs, ge in gaps)], m)  # no clip meets a gap mark
         self.assertEqual(violations(rows, ref), [])
         self.assertGreater(sum(r["source"] == "ami" for r in rows), 1000)  # the check had clips to look at
         self.assertTrue(all(r["seconds"] <= N.MAX_S + 1e-9 for r in rows))
+
+    def test_no_two_judged_clips_of_a_meeting_overlap_on_the_host(self):
+        rows, _ = _saved()
+        judged = [r for r in rows if r["judged"] and r["source"] == "ami"]
+        self.assertGreater(len(judged), 500)
+        by = {}
+        for r in judged:
+            by.setdefault(r["from_meeting"], []).append((r["start"], r["end"], r["id"]))
+        for m, spans in by.items():
+            spans.sort()
+            self.assertEqual([b[2] for a, b in zip(spans, spans[1:]) if b[0] < a[1] - 1e-9], [], m)
+        self.assertTrue(all(r["judged"] for r in rows if r["source"] == "made"))
+        self.assertTrue(all(r["judged"] for r in rows if r["kind"] == "long"))
+        short_not_judged = [r for r in rows if r["kind"] == "short" and not r["judged"]]
+        self.assertTrue(short_not_judged)  # the overlap exists, and each of these meets a long piece of its stretch
+        longs = {}
+        for r in rows:
+            if r["kind"] == "long":
+                longs.setdefault(r["stretch"], []).append((r["start"], r["end"]))
+        for r in short_not_judged:
+            self.assertTrue(any(r["start"] < e and s < r["end"] for s, e in longs.get(r["stretch"], [])), r["id"])
+        for r in rows:
+            if r["kind"] == "short" and r["judged"]:
+                self.assertFalse(any(r["start"] < e and s < r["end"] for s, e in longs.get(r["stretch"], [])), r["id"])
 
     def test_saved_clips_hold_the_samples_of_the_meetings_on_disk(self):
         rows, _ = _saved()
         n = 0
         for src in N.sources():
             mine = [r for r in rows if r["from_meeting"] == src["id"]]
+            if not mine:
+                continue  # left out for its pitch
             self.assertEqual(wrong_samples(mine, N.common.load_audio(src["audio"])), [], src["id"])
             n += len(mine)
         self.assertGreater(n, 500)
@@ -218,11 +336,12 @@ class NoReferenceWordsInsideTests(unittest.TestCase):
         if not summary["fetched"]:
             raise unittest.SkipTest("no meeting was fetched")
         try:
-            import nonspeech_fetch as F
+            import pyarrow  # noqa: F401
         except ImportError as e:
             raise unittest.SkipTest(f"needs the data venv: {e}")
         m = summary["fetched"][0]
-        x, turns, _ = F.meeting(m, F.index(N.src_dir() / "index.json")[m])
+        with tempfile.TemporaryDirectory() as tmp:
+            x, turns, _ = F.Cache([m], F.index(N.src_dir() / "index.json"), Path(tmp)).meeting(m)
         self.assertEqual(wrong_samples([r for r in rows if r["from_meeting"] == m], x), [])
         self.assertTrue([r for r in rows if r["from_meeting"] == m])
 
@@ -244,41 +363,59 @@ class CountsOnHost(unittest.TestCase):
                 self.assertTrue(any(g in s for s in summary["shortfall"]), f"{g}: {len(by[g])} clips and no shortfall noted")
         self.assertEqual(summary["clips"], {g: len(v) for g, v in by.items()})
         ami = [r for r in rows if r["source"] == "ami"]
-        self.assertEqual(summary["voiced_clips"]["all"], sum(r["voice_seconds"] >= N.VOICE_MIN_S for r in rows))
+        voiced = lambda rs: sum(r["voice_seconds"] >= N.VOICE_MIN_S for r in rs)  # noqa: E731
+        self.assertEqual(summary["voiced_clips"]["all"], voiced(rows))
+        self.assertEqual(summary["judged_voiced_clips"]["all"], voiced([r for r in rows if r["judged"]]))
+        self.assertEqual(summary["judged_voiced_clips"]["made"], 0)
         self.assertEqual(summary["voiced_stretches"], len({r["stretch"] for r in ami if r["voice_seconds"] >= N.VOICE_MIN_S}))
         self.assertEqual(summary["stretch_ids"], len({r["stretch"] for r in ami}))
         for m, v in summary["meetings"].items():  # the per-meeting figures add up to the totals
             mine = [r for r in ami if r["from_meeting"] == m]
-            self.assertEqual((v["clips"], v["voiced_clips"]), (len(mine), sum(r["voice_seconds"] >= N.VOICE_MIN_S for r in mine)), m)
+            self.assertEqual((v["clips"], v["voiced_clips"], v["judged_voiced_clips"], v["judged_clips"]),
+                             (len(mine), voiced(mine), voiced([r for r in mine if r["judged"]]), sum(r["judged"] for r in mine)), m)
             self.assertEqual(v["voiced_stretches"], len({r["stretch"] for r in mine if r["voice_seconds"] >= N.VOICE_MIN_S}), m)
+            self.assertEqual(v["pitch_share"], summary["pitch_share"][m])
+            self.assertLessEqual(v["pitch_share"], N.PITCH_MAX_SHARE, m)
+        self.assertEqual(sum(v["judged_voiced_clips"] for v in summary["meetings"].values()), summary["judged_voiced_clips"]["short"] + summary["judged_voiced_clips"]["long"])
         self.assertEqual(sum(v["voiced_clips"] for v in summary["meetings"].values()), summary["voiced_clips"]["short"] + summary["voiced_clips"]["long"])
-        if summary["voiced_clips"]["all"] < N.WANT["voiced"]:
+        if summary["judged_voiced_clips"]["all"] < N.WANT["voiced"]:
             self.assertTrue(any(s.startswith("voiced") for s in summary["shortfall"]))
         self.assertEqual(len({r["id"] for r in rows}), len(rows))
         for r in rows:
             self.assertEqual(r["language"], "en")
-            self.assertTrue(r["licence"] and r["origin"] and r["stretch"] if r["source"] == "ami" else r["licence"] and r["origin"])
+            self.assertIn(r["judged"], (True, False))
+            self.assertTrue(r["licence"] and r["origin"] and (r["stretch"] if r["source"] == "ami" else True))
             info = sf.info(r["audio"])
             self.assertEqual((info.samplerate, info.channels), (16000, 1), r["id"])
             self.assertAlmostEqual(info.frames / 16000, r["seconds"], delta=0.001, msg=r["id"])
         self.assertEqual(sum(m["clips"] for m in summary["meetings"].values()), len(by["short"]) + len(by["long"]))
-        self.assertEqual(len(summary["meetings"]), 16 + len(summary["fetched"]))
+        pitched = {m for m, why in summary["left_out"].items() if "talking pitch" in why}
+        self.assertEqual(pitched, {m for m, sh in summary["pitch_share"].items() if sh > N.PITCH_MAX_SHARE})
+        self.assertEqual(len(summary["meetings"]), 16 + len(summary["evaluated"]) - len(pitched))
+        self.assertEqual(set(summary["meetings"]), set(N.sources_ids()) - pitched | set(summary["fetched"]))
+        for m in pitched:
+            self.assertNotIn(m, summary["meetings"])
+            self.assertFalse([r for r in rows if r["from_meeting"] == m])
+            self.assertFalse(list((N.RUN / "data" / "quiet").glob(f"{m}-*")))
+        self.assertLessEqual(summary["fetched_bytes"], 20 * 10 ** 9)
 
-    def test_the_meetings_added_follow_the_rule_and_stop_at_150_voiced_clips(self):
+    def test_the_meetings_added_follow_the_rule_and_stop_at_150_judged_voiced_clips(self):
         rows, summary = _saved()
-        fetched = summary["fetched"]
-        if not fetched:
+        evaluated = summary["evaluated"]
+        if not evaluated:
             raise unittest.SkipTest("no meeting was fetched")
         idx = json.loads((N.src_dir() / "index.json").read_text())
-        used = set(summary["meetings"]) - set(fetched) | {i for s in ("new-en", "reserve-en") for i in sets.SETS[s]}
-        chosen, skipped = N.choose(list(idx), N.speakers_of_meetings(), used, N.LATER_PEOPLE)
-        self.assertEqual(fetched, chosen[:len(fetched)])
-        self.assertEqual(summary["left_out"], skipped)
-        voiced = sum(v["voiced_clips"] for m, v in summary["meetings"].items() if m not in fetched)
-        for i, m in enumerate(fetched):
-            self.assertLess(voiced, N.FETCH_UNTIL, f"{m} was added after {voiced} voiced clips")
-            voiced += summary["meetings"][m]["voiced_clips"]
-        self.assertTrue(voiced >= N.FETCH_UNTIL or len(fetched) == len(chosen), f"{voiced} voiced clips and meetings left")
+        used = {m for m in N.sources_ids()} | {i for s in ("new-en", "reserve-en") for i in sets.SETS[s]}
+        chosen, never = N.choose(list(idx), N.speakers_of_meetings(), used, N.LATER_PEOPLE)
+        self.assertEqual(evaluated, chosen[:len(evaluated)])  # alphabetical, nothing skipped, nothing out of order
+        for m, why in never.items():
+            self.assertEqual(summary["left_out"][m], why)
+        voiced = sum(v["judged_voiced_clips"] for m, v in summary["meetings"].items() if m not in evaluated)
+        for m in evaluated:
+            self.assertLess(voiced, N.FETCH_UNTIL, f"{m} was looked at after {voiced} judged voiced clips")
+            voiced += summary["meetings"][m]["judged_voiced_clips"] if m in summary["meetings"] else 0
+        self.assertTrue(voiced >= N.FETCH_UNTIL or len(evaluated) == len(chosen), f"{voiced} judged voiced clips and meetings left")
+        self.assertEqual(voiced, summary["judged_voiced_clips"]["short"] + summary["judged_voiced_clips"]["long"])
 
     def test_the_voice_measure_tells_clips_apart(self):
         rows, _ = _saved()
@@ -372,12 +509,98 @@ class OnlyAllowedSetsTests(unittest.TestCase):
         self.assertEqual(check_sets(rows, summary), [])
         self.assertEqual({r["from_set"] for r in rows}, set(N.FROM_SETS))
         extra = {m for m, v in summary["meetings"].items() if v["from_set"] == "quiet-only"}
-        self.assertEqual(extra, set(N.EXTRA) | set(summary["fetched"]))
+        self.assertEqual(extra, (set(N.EXTRA) - set(summary["left_out"])) | set(summary["fetched"]))
         self.assertFalse(extra & {i for ids in sets.SETS.values() for i in ids})  # these are used for nothing else
         # the speakers by the corpus's own meeting list (not the rttm) are not in a new or reserve recording either
         who = N.speakers_of_meetings()
         self.assertFalse([m for m in extra if who[m] & N.LATER_PEOPLE])
         self.assertTrue(all(m not in N.NEVER for m in extra))
+
+
+class MemoryTests(unittest.TestCase):
+    def test_fast_len_is_the_next_length_with_no_prime_factor_over_5(self):
+        def smooth(n):
+            for p in (2, 3, 5):
+                while n % p == 0:
+                    n //= p
+            return n == 1
+        for n in (1, 2, 7, 11, 640, 641, 4000037, 84_000_001):
+            got = N.fast_len(n)
+            self.assertTrue(got >= n and smooth(got), (n, got))
+            self.assertFalse([k for k in range(n, min(got, n + 2000)) if smooth(k)], n)
+
+    def test_the_pitch_filter_of_a_prime_length_recording_stays_small_in_memory(self):
+        """4000037 samples is prime: without padding the two FFTs need about six times the memory of a padded length."""
+        code = ("import sys, resource, numpy as np\n"
+                f"sys.path.insert(0, {str(HERE)!r})\n"
+                "import nonspeech as N\n"
+                "x = np.random.default_rng(0).standard_normal(4000037).astype(np.float32)\n"
+                "peak = lambda: resource.getrusage(resource.RUSAGE_SELF).ru_maxrss\n"
+                "before = peak()\n"
+                "y, gate = N.pitch_prepare(x)\n"
+                "print((peak() - before) // 1024, len(y))\n")
+        extra_mb, n = map(int, subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True, check=True, timeout=60).stdout.split())
+        self.assertEqual(n, 4000037)  # the padding is cut off again
+        self.assertLess(extra_mb, 250)
+
+
+class _Column:
+    def __init__(self, values):
+        self.values = values
+
+    def to_pylist(self):
+        return self.values
+
+
+class _Table:
+    """The part of a pyarrow table the cache uses, over (name, int16 samples)."""
+
+    def __init__(self, meetings):
+        self.meetings = meetings
+
+    def column(self, name):
+        chunk = types.SimpleNamespace(field=lambda f: _Column([f"{m}.Array1-01.wav" for m, _ in self.meetings]))
+        return types.SimpleNamespace(chunks=[chunk])
+
+    def slice(self, i, n):
+        rows = []
+        for m, x in self.meetings[i:i + n]:
+            buf = io.BytesIO()
+            sf.write(buf, x, 16000, subtype="PCM_16", format="WAV")
+            rows.append({"audio": {"bytes": buf.getvalue()}, "timestamps_start": [2.0, 1.0], "timestamps_end": [2.5, 1.5], "speakers": [m + "b", m + "a"]})
+        return _Column(rows)
+
+
+class CacheTests(unittest.TestCase):
+    def test_a_row_group_is_read_once_and_a_meeting_is_gone_once_used(self):
+        rng = np.random.default_rng(3)
+        audio = {m: rng.integers(-32768, 32767, 1000, dtype=np.int16) for m in ("a", "b", "c", "d")}
+        groups = {0: ["a", "b", "c"], 1: ["d"]}  # c is not wanted
+        reads = []
+
+        def fake_file(path):
+            def read(rg):
+                reads.append(rg)
+                return _Table([(m, audio[m]) for m in groups[rg]])
+            return types.SimpleNamespace(metadata=types.SimpleNamespace(row_group=lambda rg: types.SimpleNamespace(total_byte_size=1)), read_row_group=read)
+
+        where = {m: ("shard", rg) for rg, ms in groups.items() for m in ms}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(F, "_file", fake_file), mock.patch.object(F, "check_space", lambda *a: None):
+            spill = Path(tmp) / "spill"
+            x, turns, speakers = F.Cache(["a", "b", "d"], where, spill).meeting("a")
+            np.testing.assert_array_equal(x, audio["a"].astype(np.float32) / 32768)  # the very samples
+            self.assertEqual((turns, speakers), ([(1.0, 1.5, "aa"), (2.0, 2.5, "ab")], ["aa", "ab"]))
+            self.assertEqual(sorted(p.name for p in spill.iterdir()), ["a.flac", "a.json", "b.flac", "b.json"])
+            restarted = F.Cache(["a", "b", "d"], where, spill)  # a restart reads nothing again
+            restarted.done("a")
+            np.testing.assert_array_equal(restarted.meeting("b")[0], audio["b"].astype(np.float32) / 32768)
+            self.assertEqual(reads, [0])
+            self.assertEqual(sorted(p.name for p in spill.iterdir()), ["b.flac", "b.json"])  # a is gone
+            restarted.done("b")
+            restarted.meeting("d")
+            self.assertEqual(reads, [0, 1])
+            restarted.clear()
+            self.assertFalse(spill.exists())
 
 
 class EmptyReferenceTests(unittest.TestCase):

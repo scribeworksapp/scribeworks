@@ -102,21 +102,23 @@ def meeting_stretches(name: str, turns, words) -> list[tuple[float, float]]:
     return stretches(turns, words)
 
 
-def manual_marks(meeting: str) -> tuple[list[dict], list[float]]:
-    """From the AMI manual annotations: every word with times (as {start, end}, no text kept) and the times of the `gap` marks."""
-    files = sorted(glob.glob(f"{MANUAL}/words/{meeting}.*.words.xml"))
+def manual_marks(meeting: str, manual: str = MANUAL) -> tuple[list[dict], list[tuple[float, float]]]:
+    """From the AMI manual annotations: every word with times (as {start, end}, no text kept) and the spans (start, end) of the `gap` marks."""
+    files = sorted(glob.glob(f"{manual}/words/{meeting}.*.words.xml"))
     if not files:
-        raise EmptyReference(f"{meeting}: no manual word file under {MANUAL}")
+        raise EmptyReference(f"{meeting}: no manual word file under {manual}")
     words, gaps = [], []
     for f in files:
         for el in ET.parse(f).getroot().iter():
             tag = el.tag.rsplit("}", 1)[-1]
             if el.get("starttime") is None:
                 continue
+            start = float(el.get("starttime"))
+            end = float(el.get("endtime") if el.get("endtime") is not None else start)
             if tag == "w":
-                words.append({"start": float(el.get("starttime")), "end": float(el.get("endtime"))})
+                words.append({"start": start, "end": end})
             elif tag == "gap":
-                gaps.append(float(el.get("starttime")))
+                gaps.append((start, end))
     return words, sorted(gaps)
 
 
@@ -192,6 +194,84 @@ def sources(run: Path | None = None) -> list[dict]:
     return out
 
 
+PITCH_BAND = (150.0, 3400.0)
+PITCH_FRAME = 640  # 40 ms
+PITCH_LAGS = (45, 199)  # 80 to 355 Hz
+PITCH_CORR = 0.6
+PITCH_OVER_DB = 10.0
+PITCH_FLOOR_PERCENTILE = 10
+PITCH_MAX_SHARE = 0.10  # a meeting with a larger share of talking-pitch frames in its short clips is left out
+
+
+def fast_len(n: int) -> int:
+    """The smallest length of at least `n` whose only prime factors are 2, 3 and 5. An FFT of a length with a large prime factor needs many times
+    the memory (a whole recording then takes over 10 GB). Written here because the data venv has no scipy."""
+    best, p5 = 2 * n, 1
+    while p5 < best:
+        p35 = p5
+        while p35 < best:
+            p = p35
+            while p < n:
+                p *= 2
+            best = min(best, p)
+            p35 *= 3
+        p5 *= 5
+    return best
+
+
+def pitch_prepare(x: np.ndarray) -> tuple[np.ndarray, float]:
+    """The recording cut to the 150 to 3400 Hz band (a spectral mask), and the energy a frame needs to count: PITCH_OVER_DB over the recording's own
+    10th percentile frame (frames of PITCH_FRAME samples)."""
+    size = fast_len(len(x))  # zeros added at the end, cut off again below
+    spec = np.fft.rfft(x.astype(np.float32, copy=False), size)
+    step = RATE / size  # Hz per bin
+    spec[:int(np.ceil(PITCH_BAND[0] / step))] = 0
+    spec[int(np.floor(PITCH_BAND[1] / step)) + 1:] = 0
+    y = np.fft.irfft(spec, size)[:len(x)].astype(np.float32, copy=False)
+    del spec
+    n = len(y) // PITCH_FRAME
+    rms = np.empty(n)
+    for i in range(0, n, 4096):  # in blocks: a float64 copy of a whole recording is large too
+        f = y[i * PITCH_FRAME:min(n, i + 4096) * PITCH_FRAME].reshape(-1, PITCH_FRAME).astype(np.float64)
+        rms[i:i + len(f)] = np.sqrt((f ** 2).mean(axis=1))
+    return y, float(np.percentile(rms, PITCH_FLOOR_PERCENTILE)) * 10 ** (PITCH_OVER_DB / 20)
+
+
+def pitched_frames(y: np.ndarray, start: float, end: float, gate: float) -> tuple[int, int]:
+    """(frames with a steady talking pitch, frames) in y[start:end] seconds. Frames of PITCH_FRAME samples start at the clip's start. A frame counts
+    when its rms is at least `gate` and its normalised autocorrelation (the product at a lag over the energies of the two stretches it uses) is over
+    PITCH_CORR at some lag in PITCH_LAGS."""
+    seg = y[round(start * RATE):round(end * RATE)]
+    n = len(seg) // PITCH_FRAME
+    if n == 0:
+        return 0, 0
+    f = seg[:n * PITCH_FRAME].reshape(n, PITCH_FRAME).astype(np.float64)
+    rms = np.sqrt((f ** 2).mean(axis=1))
+    spec = np.fft.rfft(f, 2 * PITCH_FRAME, axis=1)
+    ac = np.fft.irfft(spec * np.conj(spec), axis=1)[:, :PITCH_LAGS[1] + 1]
+    cum = np.concatenate([np.zeros((n, 1)), np.cumsum(f ** 2, axis=1)], axis=1)
+    best = np.full(n, -1.0)
+    for lag in range(PITCH_LAGS[0], PITCH_LAGS[1] + 1):
+        e_head, e_tail = cum[:, PITCH_FRAME - lag], cum[:, -1] - cum[:, lag]
+        best = np.maximum(best, ac[:, lag] / np.sqrt(np.maximum(e_head * e_tail, 1e-30)))
+    return int(((rms >= gate) & (best > PITCH_CORR)).sum()), n
+
+
+def pitch_share(x: np.ndarray, clips: list[tuple[float, float]]) -> tuple[float, int]:
+    """(share of frames with a talking pitch, frames) over the short clips (start, end) of one meeting."""
+    y, gate = pitch_prepare(x)
+    hit = total = 0
+    for s, e in clips:
+        a, b = pitched_frames(y, s, e, gate)
+        hit, total = hit + a, total + b
+    return (hit / total if total else 0.0), total
+
+
+def sources_ids() -> list[str]:
+    """The 16 meetings on disk, by id."""
+    return [i for n in ("tune-en", "check-en") for i in sets.SETS[n]] + list(EXTRA)
+
+
 def _wav(path: Path, x: np.ndarray) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     sf.write(path, x, RATE, subtype="PCM_16")
@@ -232,8 +312,25 @@ def voice_seconds(paths: list[str]) -> list[float]:
     return got
 
 
-def meeting_rows(src: dict, out_dir: Path, x: np.ndarray | None = None, turns=None, words=None, gaps=None) -> tuple[list[dict], int]:
-    """Writes the clips of one meeting; returns their rows and the number of stretches. `x` and `turns` default to the meeting's files on disk."""
+def _overlap(a, b) -> bool:
+    return a[0] < b[1] and b[0] < a[1]
+
+
+def plan_clips(stretch_list, gaps) -> list[dict]:
+    """The clips of every stretch, as {stretch, start, end, kind, judged}. A clip whose span meets a gap mark's span is dropped. A long piece is
+    judged; a short clip is judged when no kept long piece of its stretch overlaps it, so no sound is judged twice."""
+    out = []
+    for stretch in stretch_list:
+        pieces = [(s, e, k) for s, e, k in cut(stretch) if not any(gs <= e and ge >= s for gs, ge in gaps or [])]  # a gap mark is speech nobody could make out
+        longs = [(s, e) for s, e, k in pieces if k == "long"]
+        for s, e, k in pieces:
+            out.append({"stretch_start": stretch[0], "start": s, "end": e, "kind": k, "judged": k == "long" or not any(_overlap((s, e), L) for L in longs)})
+    return out
+
+
+def meeting_rows(src: dict, out_dir: Path, x: np.ndarray | None = None, turns=None, words=None, gaps=None) -> tuple[list[dict], int, float]:
+    """Plans and writes the clips of one meeting; returns (rows, number of stretches, share of frames with a talking pitch in its short clips). A
+    meeting over PITCH_MAX_SHARE gets no clip and nothing is written. `x` and `turns` default to the meeting's files on disk."""
     if x is None:
         x = common.load_audio(src["audio"])
     if turns is None:
@@ -241,83 +338,127 @@ def meeting_rows(src: dict, out_dir: Path, x: np.ndarray | None = None, turns=No
     if words is None:
         words, gaps = manual_marks(src["id"])
     found = meeting_stretches(src["id"], turns, words)
+    plan = plan_clips(found, gaps)
+    share, _ = pitch_share(x, [(c["start"], c["end"]) for c in plan if c["kind"] == "short"])
+    if share > PITCH_MAX_SHARE:
+        return [], len(found), share
     rows = []
-    for stretch in found:
-        sid = f"{src['id']}-s{round(stretch[0] * 1000):07d}"
-        for s, e, kind in cut(stretch):
-            if any(s <= g <= e for g in gaps or []):
-                continue  # a gap mark is speech nobody could make out
-            cid = f"{src['id']}-{round(s * 1000):07d}-{round(e * 1000):07d}-{kind}"
-            _wav(out_dir / f"{cid}.wav", x[round(s * RATE):round(e * RATE)])
-            rows.append({"id": cid, "source": "ami", "kind": kind, "from_meeting": src["id"], "from_set": src["from_set"], "stretch": sid, "start": s,
-                         "end": e, "seconds": round(e - s, 3), "audio": str(out_dir / f"{cid}.wav"), "language": "en", "licence": LICENCE, "origin": ORIGIN})
-    return rows, len(found)
+    for c in plan:
+        s, e, kind = c["start"], c["end"], c["kind"]
+        sid = f"{src['id']}-s{round(c['stretch_start'] * 1000):07d}"
+        cid = f"{src['id']}-{round(s * 1000):07d}-{round(e * 1000):07d}-{kind}"
+        _wav(out_dir / f"{cid}.wav", x[round(s * RATE):round(e * RATE)])
+        rows.append({"id": cid, "source": "ami", "kind": kind, "from_meeting": src["id"], "from_set": src["from_set"], "stretch": sid, "start": s,
+                     "end": e, "seconds": round(e - s, 3), "audio": str(out_dir / f"{cid}.wav"), "language": "en", "judged": c["judged"],
+                     "licence": LICENCE, "origin": ORIGIN})
+    return rows, len(found), share
 
 
-def _meeting_entry(src: dict, rows: list[dict], n: int, speakers) -> dict:
+def _count(rows: list[dict], judged_only: bool = False) -> int:
+    return sum(r["voice_seconds"] >= VOICE_MIN_S for r in rows if r["judged"] or not judged_only)
+
+
+def _meeting_entry(src: dict, rows: list[dict], n: int, speakers, share: float) -> dict:
     voiced = [r for r in rows if r["voice_seconds"] >= VOICE_MIN_S]
-    return {"from_set": src["from_set"], "stretches": n, "clips": len(rows), "voiced_clips": len(voiced), "voiced_stretches": len({r["stretch"] for r in voiced}),
+    return {"from_set": src["from_set"], "stretches": n, "clips": len(rows), "judged_clips": sum(r["judged"] for r in rows), "voiced_clips": len(voiced),
+            "judged_voiced_clips": _count(rows, True), "voiced_stretches": len({r["stretch"] for r in voiced}), "pitch_share": round(share, 4),
             "speakers": sorted(speakers), "shared_with_later": sorted(set(speakers) & LATER_PEOPLE)}
+
+
+def _left_out(share: float) -> str:
+    return f"talking pitch in {share * 100:.1f}% of the frames of its short clips, over {PITCH_MAX_SHARE * 100:.0f}%"
 
 
 def build(run: Path | None = None, seed: int = SEED, fetch: bool = True, resume: bool = False) -> dict:
     """Writes the clips, `quiet.jsonl` and `quiet-summary.json` under `run`; returns the summary. Without `resume` the old clips are removed first.
-    With `fetch` (the data venv, network) meetings are added by `choose` until FETCH_UNTIL clips hold voice."""
+    With `fetch` (the data venv, network) meetings are added by `choose`, one at a time, until FETCH_UNTIL judged clips hold voice."""
     run = run or RUN
     out_dir, parts = run / "data" / "quiet", run / "data" / "quiet-parts"
     if not resume:
         for d in (out_dir, parts):
             shutil.rmtree(d, ignore_errors=True)
-    rows, per_meeting = [], {}
+    rows, per_meeting, skipped, shares, fetched, stopped = [], {}, {}, {}, [], None
 
-    def add(src, got, n, spk):
+    def add(src, got, n, spk, share):
+        shares[src["id"]] = round(share, 4)
+        if not got and share > PITCH_MAX_SHARE:
+            skipped[src["id"]] = _left_out(share)
+            return
         for row, v in zip(got, voice_seconds([r["audio"] for r in got])):
             row["voice_seconds"] = v
         rows.extend(got)
-        per_meeting[src["id"]] = _meeting_entry(src, got, n, spk)
+        per_meeting[src["id"]] = _meeting_entry(src, got, n, spk, share)
 
     for src in sources(run):
-        add(src, *meeting_rows(src, out_dir), {t[2] for t in common.load_rttm(src["rttm"])})
-    voiced = lambda: sum(r["voice_seconds"] >= VOICE_MIN_S for r in rows)  # noqa: E731
-    skipped, fetched = {}, []
+        part = parts / f"{src['id']}.json"
+        spk = {t[2] for t in common.load_rttm(src["rttm"])}
+        if resume and part.is_file():
+            d = json.loads(part.read_text())
+            got, n, share = d["rows"], d["stretches"], d["share"]
+            shares[src["id"]] = round(share, 4)
+            if got:
+                rows.extend(got)
+                per_meeting[src["id"]] = _meeting_entry(src, got, n, spk, share)
+            else:
+                skipped[src["id"]] = _left_out(share)
+            continue
+        got, n, share = meeting_rows(src, out_dir)
+        add(src, got, n, spk, share)
+        parts.mkdir(parents=True, exist_ok=True)
+        part.write_text(json.dumps({"rows": [r for r in got if "voice_seconds" in r] if got else [], "stretches": n, "speakers": sorted(spk), "share": share}))
+    judged = lambda: sum(m["judged_voiced_clips"] for m in per_meeting.values())  # noqa: E731
     if fetch:
         import nonspeech_fetch as F
         where = F.index(src_dir(run) / "index.json")
-        used = set(per_meeting) | {i for s in ("new-en", "reserve-en") for i in sets.SETS[s]}
-        chosen, skipped = choose(list(where), speakers_of_meetings(), used, LATER_PEOPLE)
+        used = set(shares) | {i for s in ("new-en", "reserve-en") for i in sets.SETS[s]}
+        chosen, never = choose(list(where), speakers_of_meetings(), used, LATER_PEOPLE)
+        skipped.update(never)
+        F.use_ledger(run / "data" / "quiet-fetched-bytes.json")
+        cache = F.Cache([m for m in chosen if not (resume and (parts / f"{m}.json").is_file())], where, src_dir(run) / "spill")
         for m in chosen:
-            if voiced() >= FETCH_UNTIL:
+            if judged() >= FETCH_UNTIL:
                 break
             part = parts / f"{m}.json"
             src = {"id": m, "from_set": "quiet-only"}
             if resume and part.is_file():
                 d = json.loads(part.read_text())
-                got, n, spk = d["rows"], d["stretches"], d["speakers"]
-                rows.extend(got)
-                per_meeting[m] = _meeting_entry(src, got, n, spk)
+                got, n, spk, share = d["rows"], d["stretches"], d["speakers"], d["share"]
             else:
-                x, turns, spk = F.meeting(m, where[m])
+                try:
+                    x, turns, spk = cache.meeting(m)
+                except F.FetchLimit as e:
+                    stopped = str(e)
+                    break
                 words, gaps = manual_marks(m)
-                got, n = meeting_rows(src, out_dir, x, turns, words, gaps)
+                got, n, share = meeting_rows(src, out_dir, x, turns, words, gaps)
                 del x
                 for row, v in zip(got, voice_seconds([r["audio"] for r in got])):
                     row["voice_seconds"] = v
-                rows.extend(got)
-                per_meeting[m] = _meeting_entry(src, got, n, spk)
                 write_rttm(src_dir(run) / f"{m}.rttm", m, turns)
                 parts.mkdir(parents=True, exist_ok=True)
-                part.write_text(json.dumps({"rows": got, "stretches": n, "speakers": sorted(spk)}))
+                part.write_text(json.dumps({"rows": got, "stretches": n, "speakers": sorted(spk), "share": share}))
+                cache.done(m)
+            shares[m] = round(share, 4)
             fetched.append(m)
+            if not got and share > PITCH_MAX_SHARE:
+                skipped[m] = _left_out(share)
+                continue
+            rows.extend(got)
+            per_meeting[m] = _meeting_entry(src, got, n, spk, share)
+        cache.clear()
+        fetch_bytes = F.fetched_bytes()
+    else:
+        fetch_bytes = 0
     made = make_made(out_dir, seed)
     for row, v in zip(made, voice_seconds([r["audio"] for r in made])):
         row["voice_seconds"] = v
+        row["judged"] = True
         row["licence"], row["origin"] = "none, generated", "made by nonspeech.py with a saved seed"
     rows += made
     (run / "data").mkdir(parents=True, exist_ok=True)
     (run / "data" / "quiet.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     summary = summarise(rows, per_meeting, seed)
-    summary["fetched"] = fetched
-    summary["left_out"] = skipped
+    summary.update({"fetched": [m for m in fetched if m in per_meeting], "evaluated": fetched, "left_out": skipped, "pitch_share": shares, "fetched_bytes": fetch_bytes, "stopped_by_fetch_limit": stopped})
     common.write_json(run / "data" / "quiet-summary.json", summary)
     return summary
 
@@ -330,14 +471,17 @@ def summarise(rows: list[dict], per_meeting: dict, seed: int) -> dict:
     by = {g: [r for r in rows if kind_group(r) == g] for g in ("short", "long", "made")}
     counts = {g: len(v) for g, v in by.items()}
     voiced = {g: sum(r["voice_seconds"] >= VOICE_MIN_S for r in v) for g, v in by.items()}
+    judged_voiced = {g: sum(r["voice_seconds"] >= VOICE_MIN_S for r in v if r["judged"]) for g, v in by.items()}
+    ami = [r for r in rows if r["source"] == "ami"]
     shortfall = [f"{g}: {counts[g]} clips, the brief expects about {WANT[g]}" for g in ("short", "long", "made") if counts[g] < WANT[g]]
-    if (total := sum(voiced.values())) < WANT["voiced"]:
-        shortfall.append(f"voiced: {total} clips hold {VOICE_MIN_S:g} s of voice or more, at least {WANT['voiced']} are needed")
-    voiced_stretches = {r["stretch"] for r in rows if r["source"] == "ami" and r["voice_seconds"] >= VOICE_MIN_S}
-    return {"seed": seed, "margin_s": MARGIN_S, "min_stretch_s": MIN_S, "clips": counts, "voiced_clips": {**voiced, "all": sum(voiced.values())},
-            "voiced_stretches": len(voiced_stretches), "stretch_ids": len({r["stretch"] for r in rows if r["source"] == "ami"}),
-            "voice_min_s": VOICE_MIN_S, "quiet_minutes": round(sum(r["seconds"] for r in by["short"]) / 60, 2),
-            "stretches": sum(m["stretches"] for m in per_meeting.values()), "meetings": per_meeting, "shortfall": shortfall}
+    if (total := sum(judged_voiced.values())) < WANT["voiced"]:
+        shortfall.append(f"voiced: {total} judged clips hold {VOICE_MIN_S:g} s of voice or more, at least {WANT['voiced']} are needed")
+    return {"seed": seed, "margin_s": MARGIN_S, "min_stretch_s": MIN_S, "clips": counts, "judged_clips": {g: sum(r["judged"] for r in v) for g, v in by.items()},
+            "voiced_clips": {**voiced, "all": sum(voiced.values())}, "judged_voiced_clips": {**judged_voiced, "all": total},
+            "voiced_stretches": len({r["stretch"] for r in ami if r["voice_seconds"] >= VOICE_MIN_S}),
+            "stretch_ids": len({r["stretch"] for r in ami}), "voice_min_s": VOICE_MIN_S,
+            "quiet_minutes": round(sum(r["seconds"] for r in by["short"]) / 60, 2), "stretches": sum(m["stretches"] for m in per_meeting.values()),
+            "meetings": per_meeting, "shortfall": shortfall}
 
 
 if __name__ == "__main__":
