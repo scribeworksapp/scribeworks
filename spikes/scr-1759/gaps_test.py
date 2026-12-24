@@ -39,6 +39,7 @@ CHANGE = "SCR-1753"
 MODEL = "parakeet"
 ARMS = [f"gap-g{g}-p{p}" for g in (500, 800) for p in (500, 1500)]
 EARLIER_ARM = "gap-g500-p1500"  # SCR-1555's settings
+FROZEN = None  # the arm `tune` picked, written here in the freeze commit
 CHOOSE_ON = ("tune-internal", "tune-en")
 TIE_POINTS = 0.05
 # SCR-1555's figures for F-same-p1.5@D-gap: rise in agreement in points per reference, words recovered and lost (first reference).
@@ -361,5 +362,73 @@ def lost() -> None:
     save("lost", out)
 
 
+# ---------------------------------------------------------------- the proof and the verdict
+
+NOT_TESTED = [
+    "speed and battery on a phone",
+    "whether the phone's speech binding really hands over token times and durations (its types have them; nobody ran it on a phone)",
+    "languages other than English with Parakeet, and several languages switched on",
+    "vocabulary words, and transcribing while recording (off by default)",
+    "Whisper and the Thai model: the rule passes them through, so nothing is claimed for them",
+    "the added words' capitals and punctuation: they go in lower case with none, and nobody judged how that reads",
+    "word times of the added words: the piece's tokens and times stay those of the first decode",
+    "pieces with no text (SCR-1752)",
+    "noisy or far-field microphones beyond these recordings, and recordings with more than the meetings' few speakers",
+]
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(HERE), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def freeze_commit() -> str:
+    return git("log", "-1", "--format=%H", "--", f"arms/{FROZEN}.json", "rules/gap-fill.ts")
+
+
+def ratio_with_interval(lost_n: int, recovered: int) -> tuple[float | None, list | None]:
+    """Lost per recovered, with the exact 95% interval of lost out of lost and recovered turned into a ratio."""
+    if recovered == 0:
+        return None, None
+    low, high = (p / 100 for p in verdict.rate_interval(lost_n, lost_n + recovered))
+    return lost_n / recovered, [low / (1 - low), high / (1 - high) if high < 1 else 1e9]
+
+
+def per_recording(m: dict) -> list[dict]:
+    out = []
+    for base, row in zip(m["base_rows"], m["rows"]):
+        out.append({"meeting": row["meeting"], "group": row["group"], "agree_gain": 100 * (row["agree_ref"] - base["agree_ref"]),
+                    "error_change": 100 * (row["error"] - base["error"]), "speaker_change": 100 * (row["speaker"]["error"] - base["speaker"]["error"]),
+                    **{k: row["vs_base"][k] for k in ("recovered", "lost", "added", "unmatched")}})
+    return out
+
+
+def prove() -> None:
+    if FROZEN is None:
+        raise SystemExit("choose and freeze first")
+    measured, out = {}, {}
+    for name in ("new-en", "check-en", "check-internal", "tune-en", "tune-internal"):
+        measured[name] = measure(name, FROZEN)
+        out[name] = {**summary(measured[name]), "recordings": per_recording(measured[name]),
+                     "groups": scoring.compare(measured[name]["base_rows"], measured[name]["rows"], "agree_ref")["groups"]}
+    save("prove", {"arm": FROZEN, "frozen_commit": freeze_commit(), "sets": out})
+    write_verdict(measured["new-en"])
+
+
+def write_verdict(m: dict) -> None:
+    s = summary(m)
+    value, interval = ratio_with_interval(s["lost"], s["recovered"])
+    bars = [{"name": n, "n": s["filled"]} for n in ("agreement-gain", "agreement-gain-interval-low", "word-error-not-up")]
+    bars.append({"name": "words-lost-per-recovered", "value": value, "n": s["recovered"], "interval": interval})
+    notes = [
+        f"n of the first three bars is the gaps filled on new-en, counted from the saved runs: {s['filled']}",
+        "the interval of words lost per recovered is the exact 95% interval of lost out of lost plus recovered, turned into a ratio",
+        "new-en is 7 recordings of 2 groups of people, so its intervals are narrower than the truth",
+        f"extra decoding on new-en: {100 * s['extra_share']:.0f}% more audio than today's app",
+    ]
+    path = verdict.write(CHANGE, FROZEN, {"new-en:parakeet": m["rows"]}, bars, NOT_TESTED, notes, frozen_commit=freeze_commit(),
+                         base_rows_by_set={"new-en:parakeet": m["base_rows"]}, affects=["new-en"])
+    print(path.read_text())
+
+
 if __name__ == "__main__":
-    {"tune": tune, "repeat": repeat, "voice": voice, "lost": lost}[sys.argv[1]]()
+    {"tune": tune, "repeat": repeat, "voice": voice, "lost": lost, "prove": prove}[sys.argv[1]]()
