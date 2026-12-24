@@ -1,0 +1,100 @@
+[
+ {
+  "index": 0,
+  "startMs": 0,
+  "endMs": 35000,
+  "turns": [
+   {
+    "startMs": 2000,
+    "endMs": 8000,
+    "local": 0
+   },
+   {
+    "startMs": 9500,
+    "endMs": 15000,
+    "local": 1
+   },
+   {
+    "startMs": 17000,
+    "endMs": 24000,
+    "local": 0
+   },
+   {
+    "startMs": 25000,
+    "endMs": 31000,
+    "local": 1
+   }
+  ],
+  "speakers": [
+   {
+    "local": 0,
+    "centroid": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "speechMs": 13000
+   },
+   {
+    "local": 1,
+    "centroid": [
+     0.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "speechMs": 11500
+   }
+  ]
+ },
+ {
+  "index": 1,
+  "startMs": 25000,
+  "endMs": 60000,
+  "turns": [
+   {
+    "startMs": 25000,
+    "endMs": 31000,
+    "local": 0
+   },
+   {
+    "startMs": 33000,
+    "endMs": 41000,
+    "local": 1
+   },
+   {
+    "startMs": 42500,
+    "endMs": 49000,
+    "local": 0
+   },
+   {
+    "startMs": 51000,
+    "endMs": 58000,
+    "local": 1
+   }
+  ],
+  "speakers": [
+   {
+    "local": 0,
+    "centroid": [
+     0.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "speechMs": 15000
+   },
+   {
+    "local": 1,
+    "centroid": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "speechMs": 12500
+   }
+  ]
+ }
+]

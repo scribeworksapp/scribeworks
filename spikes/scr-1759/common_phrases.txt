@@ -1,0 +1,27 @@
+# Everyday phrases, one per line, five words or more. Five-word runs inside them are never flagged by private_check.py.
+# Add a phrase only when it is ordinary English that could be in anyone's meeting.
+at the end of the day
+at the end of the
+at the beginning of the
+by the end of the day
+thank you very much for
+thank you so much for
+i think that is a good
+i do not know if
+you know what i mean
+if you want to do
+we are going to have to
+we need to make sure that
+i would like to say that
+at the same time as
+on the other hand we
+to be able to do
+for the first time in
+in the middle of the
+as far as i know
+it is going to be
+a lot of people are
+one of the things that
+the rest of the team
+at the moment we have
+let us have a look at
