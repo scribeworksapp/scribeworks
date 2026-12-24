@@ -81,6 +81,9 @@ JOB_GROUPS = [
     [_job(f"new-{lang}-{mode.lower()}", mode, (f"new-{lang}",), 200) for mode in ("Verbatim", "Polished") for lang in ("en", "th")],
 ]
 JOBS = [job for group in JOB_GROUPS for job in group]
+# Not made, to finish in time: these would be asked after the Thai Light lines of `new`, whose Whisper runs arrive last, so only
+# they push the end back. The other reporting and choosing jobs run while those runs are still being made.
+CUT = ("new-th-verbatim", "new-th-polished")
 
 
 class Refused(Exception):
@@ -318,7 +321,7 @@ def counts(lines: list[dict], tallies: list[dict], not_ready: dict[str, list[str
         mine = [x for x in lines if x["job"] == job["name"]]
         jobs[job["name"]] = {"target": job["target"], "picked": len(mine), **{s: sum(x["state"] == s for x in mine) for s in states},
                              "shortfall": None if job["target"] is None else job["target"] - len(mine),
-                             "runs_missing": not_ready.get(job["name"], [])}
+                             "runs_missing": not_ready.get(job["name"], []), "cut": job["name"] in CUT}
     by = {}
     for x in lines:
         key = (x["job"], x["language"], x["mode"], x["model"], x["meeting"])
@@ -457,7 +460,7 @@ def run_jobs(folder: Path, internal: tuple, *, ask=send, cap=cap_for, url=None, 
     while True:
         not_ready = {}
         for job in JOBS:
-            if job["name"] in planned:
+            if job["name"] in planned or job["name"] in CUT:
                 continue
             absent = missing_runs(job, load)
             if absent:
@@ -528,6 +531,9 @@ def _run_on_host():
 
 def _plan():
     for job in JOBS:
+        if job["name"] in CUT:
+            print(f"{job['name']}: cut")
+            continue
         absent = missing_runs(job)
         if absent:
             print(f"{job['name']}: {len(absent)} runs missing")

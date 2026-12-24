@@ -235,6 +235,18 @@ class Pick(Temp):
             self.assertLessEqual(abs(models[meeting, "parakeet"] - models[meeting, "whisper-small"]), 1)
 
 
+class Cut(Temp):
+    def test_a_cut_job_is_never_asked_and_shows_its_whole_shortfall(self):
+        run(self.folder)
+        jobs = counts_in(self.folder)["jobs"]
+        for name in ("new-th-verbatim", "new-th-polished"):
+            self.assertEqual((jobs[name]["picked"], jobs[name]["shortfall"], jobs[name]["cut"]), (0, 200, True), name)
+        self.assertFalse({r["job"] for r in c.read_rows(self.folder / "replies.jsonl")} & set(c.CUT))
+        for name in ("new-en-light", "new-th-light", "new-en-verbatim"):  # and the others are asked
+            self.assertGreater(jobs[name]["paired"], 0, name)
+            self.assertFalse(jobs[name]["cut"], name)
+
+
 class Server(BaseHTTPRequestHandler):
     hits: list = []
     bodies: list = []
@@ -349,6 +361,9 @@ class CountsOnHost(unittest.TestCase):
         made = Counter((p["set"], p["mode"]) for p in pairs)
         for job in c.JOBS:
             got = counts["jobs"][job["name"]]
+            if job["name"] in c.CUT:
+                self.assertEqual((got["picked"], got["shortfall"]), (0, job["target"]), job["name"])
+                continue
             self.assertEqual(c.missing_runs(job), [], job["name"])
             expected = min(job["target"], sum(map(len, c.candidates(job).values())))
             self.assertEqual(got["picked"], expected, job["name"])
