@@ -1,0 +1,5222 @@
+{
+"seed": 1790,
+"source": "AMI Meeting Corpus (CC BY 4.0) and LOTUSDIS, tune and check recordings",
+"loops": [
+{
+"id": "loops-en-0",
+"language": "en",
+"recording": "IS1009a",
+"kind": "word-short",
+"mode": "Light",
+"raw": "Yeah maybe ten I yeah colours and shapes also Yeah",
+"unit": "Yeah",
+"times": 201
+},
+{
+"id": "loops-en-1",
+"language": "en",
+"recording": "EN2002b",
+"kind": "word-short",
+"mode": "Light",
+"raw": "Split those apart Yeah I think so yeah like yeah inverted file Yeah exactly",
+"unit": "exactly",
+"times": 126
+},
+{
+"id": "loops-en-2",
+"language": "en",
+"recording": "EN2002b",
+"kind": "word-short",
+"mode": "Light",
+"raw": "into uh yeah just uh transforms um like um style sheet the um X_M_L_ style sheet And then it's kinda like there's usually things built in to well should be",
+"unit": "then",
+"times": 201
+},
+{
+"id": "loops-en-3",
+"language": "en",
+"recording": "ES2004a",
+"kind": "word-short",
+"mode": "Light",
+"raw": "Hopefully that'll stay on two-handed version Okay uh",
+"unit": "version",
+"times": 126
+},
+{
+"id": "loops-en-4",
+"language": "en",
+"recording": "ES2004a",
+"kind": "word-short",
+"mode": "Light",
+"raw": "Alright okay Well since you guys have chosen the ones I wanted to do I'll have to have to go for something a bit random",
+"unit": "I",
+"times": 501
+},
+{
+"id": "loops-en-5",
+"language": "en",
+"recording": "IS1008a",
+"kind": "word-long",
+"mode": "Light",
+"raw": "Okay so there's any questions or uh first of all about uh this project",
+"unit": "uh",
+"times": 3334
+},
+{
+"id": "loops-en-6",
+"language": "en",
+"recording": "IS1009b",
+"kind": "word-long",
+"mode": "Light",
+"raw": "children's use I mean that's a question um whether that's important that children can really use it or not",
+"unit": "children",
+"times": 1112
+},
+{
+"id": "loops-en-7",
+"language": "en",
+"recording": "ES2004a",
+"kind": "word-long",
+"mode": "Light",
+"raw": "It's actually sitting so it's sitting it's not standing Okay I see it as one thing it's very supportive",
+"unit": "it",
+"times": 3334
+},
+{
+"id": "loops-en-8",
+"language": "en",
+"recording": "TS3004a",
+"kind": "word-long",
+"mode": "Light",
+"raw": "and a different colour can use here no I just take the pink",
+"unit": "a",
+"times": 5001
+},
+{
+"id": "loops-en-9",
+"language": "en",
+"recording": "TS3003a",
+"kind": "word-long",
+"mode": "Light",
+"raw": "uh and we can maybe see if we can do something with the infra-red But I don't know if that will exceed the production costs So that uh that's something",
+"unit": "and",
+"times": 2501
+},
+{
+"id": "loops-en-10",
+"language": "en",
+"recording": "IS1009b",
+"kind": "phrase-short",
+"mode": "Light",
+"raw": "like a brain to the remote controller which does all the operations and wires connecting all chips which is uh lights everything so there should be wires And uh uh",
+"unit": "so there should be wires",
+"times": 41
+},
+{
+"id": "loops-en-11",
+"language": "en",
+"recording": "TS3004a",
+"kind": "phrase-short",
+"mode": "Light",
+"raw": "Yeah I know uh you can buy a a universal uh control for uh only twenty uh Euros Yeah I think",
+"unit": "uh only twenty uh Euros",
+"times": 42
+},
+{
+"id": "loops-en-12",
+"language": "en",
+"recording": "TS3004a",
+"kind": "phrase-short",
+"mode": "Light",
+"raw": "I think it's I'm not I'm not sure it's not mm I think",
+"unit": "I think it's I'm",
+"times": 59
+},
+{
+"id": "loops-en-13",
+"language": "en",
+"recording": "IS1009b",
+"kind": "phrase-short",
+"mode": "Light",
+"raw": "try to then prioritise those So that was um what I meant there and as I said on the slide there consulting the Industrial Engineer about that and the other",
+"unit": "um what I meant",
+"times": 63
+},
+{
+"id": "loops-en-14",
+"language": "en",
+"recording": "IS1008a",
+"kind": "phrase-short",
+"mode": "Light",
+"raw": "that's about uh that's and I I read through the different steps and what my responsibilities were relative to the steps",
+"unit": "my responsibilities were relative to",
+"times": 28
+},
+{
+"id": "loops-en-15",
+"language": "en",
+"recording": "IS1009b",
+"kind": "phrase-long",
+"mode": "Light",
+"raw": "Yeah well that's already been eliminated by management so we're off the hook",
+"unit": "management so we're",
+"times": 501
+},
+{
+"id": "loops-en-16",
+"language": "en",
+"recording": "IS1008a",
+"kind": "phrase-long",
+"mode": "Light",
+"raw": "something for your marketing strategy or uh the sales strategy",
+"unit": "or uh the",
+"times": 1001
+},
+{
+"id": "loops-en-17",
+"language": "en",
+"recording": "ES2004a",
+"kind": "phrase-long",
+"mode": "Light",
+"raw": "You've got market range international and you did say earlier it's got to be a um accessible and usable by sort of all age groups just we're not focusing on",
+"unit": "be a um accessible",
+"times": 527
+},
+{
+"id": "loops-en-18",
+"language": "en",
+"recording": "IS1009b",
+"kind": "phrase-long",
+"mode": "Light",
+"raw": "make it an impulse purchase Uh because once there's no be-back well in sales they always say you know be-backs don't come back If somebody says oh I'll come back",
+"unit": "purchase Uh because",
+"times": 501
+},
+{
+"id": "loops-en-19",
+"language": "en",
+"recording": "ES2004a",
+"kind": "phrase-long",
+"mode": "Light",
+"raw": "Yeah what it just needs to be as long as it's sort of self-intuitive and you can can work out",
+"unit": "self-intuitive and you can can",
+"times": 323
+},
+{
+"id": "loops-en-20",
+"language": "en",
+"recording": "IS1009b",
+"kind": "sentence-short",
+"mode": "Light",
+"raw": "on the product so that it's easy that that that they can be easily identified as a product of of of the company and that there's no mistake that it",
+"unit": "on the product so that it's easy that that that they can be easily identified as a product of of of the company and that there's no mistake that it",
+"times": 7
+},
+{
+"id": "loops-en-21",
+"language": "en",
+"recording": "TS3004a",
+"kind": "sentence-short",
+"mode": "Light",
+"raw": "Oh maybe that's a good idea just to put it on your television and just recharge you never have to use any batteries",
+"unit": "Oh maybe that's a good idea just to put it on your television and just recharge you never have to use any batteries",
+"times": 9
+},
+{
+"id": "loops-en-22",
+"language": "en",
+"recording": "ES2004a",
+"kind": "sentence-short",
+"mode": "Light",
+"raw": "Right So that's a problem regardless of of any design modifications you you come up with that's gonna be a problem anyway with the older generation perhaps and that's another",
+"unit": "Right So that's a problem regardless of of any design modifications you you come up with that's gonna be a problem anyway with the older generation perhaps and that's another",
+"times": 6
+},
+{
+"id": "loops-en-23",
+"language": "en",
+"recording": "TS3004a",
+"kind": "sentence-short",
+"mode": "Light",
+"raw": "But you you you you think about uh uh one you can fold open Okay yeah that's cool Maybe for the D_V_D_ player or something if you just okay",
+"unit": "But you you you you think about uh uh one you can fold open Okay yeah that's cool Maybe for the D_V_D_ player or something if you just okay",
+"times": 8
+},
+{
+"id": "loops-en-24",
+"language": "en",
+"recording": "IS1008a",
+"kind": "sentence-short",
+"mode": "Light",
+"raw": "Uh are there other people who will be contributing to the plan",
+"unit": "Uh are there other people who will be contributing to the plan",
+"times": 16
+},
+{
+"id": "loops-en-25",
+"language": "en",
+"recording": "IS1009a",
+"kind": "sentence-long",
+"mode": "Light",
+"raw": "right you know like kidney shape feels better in your hand or something you know",
+"unit": "right you know like kidney shape feels better in your hand or something you know",
+"times": 124
+},
+{
+"id": "loops-en-26",
+"language": "en",
+"recording": "IS1009b",
+"kind": "sentence-long",
+"mode": "Light",
+"raw": "So it um we should visit this site and have a look at uh what's up there Or",
+"unit": "So it um we should visit this site and have a look at uh what's up there Or",
+"times": 132
+},
+{
+"id": "loops-en-27",
+"language": "en",
+"recording": "IS1009b",
+"kind": "sentence-long",
+"mode": "Light",
+"raw": "Okay you want me to start right now",
+"unit": "Okay you want me to start right now",
+"times": 278
+},
+{
+"id": "loops-en-28",
+"language": "en",
+"recording": "TS3004a",
+"kind": "sentence-long",
+"mode": "Light",
+"raw": "You can yeah you can buy it with it",
+"unit": "You can yeah you can buy it with it",
+"times": 278
+},
+{
+"id": "loops-en-29",
+"language": "en",
+"recording": "TS3004a",
+"kind": "sentence-long",
+"mode": "Light",
+"raw": "Yeah how how how how expensive uh is a normal recharger",
+"unit": "Yeah how how how how expensive uh is a normal recharger",
+"times": 179
+},
+{
+"id": "loops-en-30",
+"language": "en",
+"recording": "IS1009a",
+"kind": "reply-short",
+"mode": "Light",
+"raw": "get each of us will get instructions and we'll take it from there Project plan that falls under the same heading pretty much Um I don't think we have any",
+"unit": "And so I've only got six days to do the topic segmentation as well Jesus Okay um first is the functional design um this is where we all go off and do our individual work um what needs need to be fulfilled by the product Yeah I included a future work in my own section But",
+"times": 4
+},
+{
+"id": "loops-en-31",
+"language": "en",
+"recording": "EN2002b",
+"kind": "reply-short",
+"mode": "Light",
+"raw": "No I'm sure it hasn't got pane in it NITE",
+"unit": "can find with the light Maybe we can have that Whenever the T_V_ is on remote controller will have a light Remote controls 'cause I had two different things I had a first part of mine was to make a remote control for a new remote control for television and afterward So maybe you wanna make some notes of that",
+"times": 4
+},
+{
+"id": "loops-en-32",
+"language": "en",
+"recording": "IS1009b",
+"kind": "reply-short",
+"mode": "Light",
+"raw": "the uh and the one of the feature a user would like to have is the compactness of the remote",
+"unit": "the time then there should be a beep saying that it's this this is not a a you know a a action there can be no action taking to that shouldn't be an issue Actually just to clarify last week when we were talking about our search results um like if we have topics as well as transcripts as well Uh do you have to write down why uh that doesn't matter just it's to get used to the whiteboard but it's okay Just make a new blank new blank",
+"times": 3
+},
+{
+"id": "loops-en-33",
+"language": "en",
+"recording": "ES2004a",
+"kind": "reply-short",
+"mode": "Light",
+"raw": "just that it's going to be in the international market like Australia America things like that Okay",
+"unit": "No it's like a well you you have to press here It's I thought we were just going to have that as words Like not not as X_M_L_ just sort of as a Was that What was that um What transcripts On the on on the remote Yeah mm-hmm",
+"times": 5
+},
+{
+"id": "loops-en-34",
+"language": "en",
+"recording": "EN2002b",
+"kind": "reply-short",
+"mode": "Light",
+"raw": "Yeah yeah Yeah yeah that's right Um um so maybe I mean we we should we should definitely well we could probably not put it under this heading but put",
+"unit": "are going to do the your sales plan okay Yeah but uh I need something in the writing so like uh what's your functional design what's your technical design and uh how many people you need for this project uh uh videos and things But basically on off volume up and down channel one two that basic functions I don't think I could go any further with it than",
+"times": 3
+},
+{
+"id": "loops-en-35",
+"language": "en",
+"recording": "IS1009b",
+"kind": "reply-long",
+"mode": "Light",
+"raw": "clock and I don't think it will cost much to set an alarm clock inside a remote",
+"unit": "It does it on the fly anyway didn't it So It's your best friend and your you can talk to a dog it can be your best friend it doesn't discriminate between you based on what you are Second it's with a remote he uh he should not be harmed in any way",
+"times": 41
+},
+{
+"id": "loops-en-36",
+"language": "en",
+"recording": "EN2002b",
+"kind": "reply-long",
+"mode": "Light",
+"raw": "NITE object model I think NITE object model I think that's what",
+"unit": "Yeah that's right it but you actually got to write on the paper You really got to write on that paper Yeah because I mean that's basically what we're doing here isn't it The whole thing for example something to eliminate maybe that's the teletext because that's sort of outdated with the internet and according to to higher management the it should only control the",
+"times": 28
+},
+{
+"id": "loops-en-37",
+"language": "en",
+"recording": "TS3003a",
+"kind": "reply-long",
+"mode": "Light",
+"raw": "Well I don't know if you've noticed but uh we're working for Real Reaction Uh it's a company in uh electronics We put fashion in electronics uh we make it",
+"unit": "so I suppose later it depends if we want to undercut the price we or or is it going to make our product look a cheapie-cheapie option Okay This is typically a undo action I think Pen be viewed by a particular uh for a certain age then the parents can lock that particular channel so that the children cannot view that channel And uh the uh",
+"times": 30
+},
+{
+"id": "loops-en-38",
+"language": "en",
+"recording": "IS1009b",
+"kind": "reply-long",
+"mode": "Light",
+"raw": "volume control and uh so uh I think it's hard to design a remote controller for multiple uh devices",
+"unit": "so yeah what what what's a remote control it's just a black thing with some buttons on it it's not nothing very special but um yeah that's right That's right You know there would be right you have to have some kind of sensor and I I think uh voice or clapping it's not specific enough Uh I so yeah I guess that's stuff we can think about Okay so let's break it up there Okay So see you in half an hour",
+"times": 25
+},
+{
+"id": "loops-en-39",
+"language": "en",
+"recording": "IS1008a",
+"kind": "reply-long",
+"mode": "Light",
+"raw": "Yes of course if you need some help uh so let me know So who are the people you need uh from the marketing or uh the technical side or",
+"unit": "But it's not too expensive to put a touchscreen on it Yeah my first question was does it have to be a a universal remote control Okay I think that does make sense But maybe at the end maybe just uh a point form of you know things that we're still working on things that we'll",
+"times": 37
+},
+{
+"id": "loops-th-40",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "word-short",
+"mode": "Light",
+"raw": "อื๋มใช่คือจะแต่งแค่นี้เลย",
+"unit": "จะ",
+"times": 334
+},
+{
+"id": "loops-th-41",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "word-short",
+"mode": "Light",
+"raw": "ไม่ได้ใช่อย่างนี้เออแต่พี่ก็ว่านะ",
+"unit": "ว่า",
+"times": 251
+},
+{
+"id": "loops-th-42",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "word-short",
+"mode": "Light",
+"raw": "ถ้าช่วงไหนที่ที่บ้านโทรมาบอกว่าเดี๋ยววันนี้จะทำก๋วยเตี๋ยวกินนะอะไรอย่างนี้",
+"unit": "กิน",
+"times": 251
+},
+{
+"id": "loops-th-43",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "word-short",
+"mode": "Light",
+"raw": "ปีที่แล้วอะไรเอออย่างนี้ลำจริงลำไยอย่างนี้ฝน",
+"unit": "ปี",
+"times": 334
+},
+{
+"id": "loops-th-44",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "word-short",
+"mode": "Light",
+"raw": "ส่วนมากจะไปหรือว่าซื้อONLINEจะ",
+"unit": "ซื้อ",
+"times": 201
+},
+{
+"id": "loops-th-45",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "word-long",
+"mode": "Light",
+"raw": "ข้าวทำเองเป็นหลักใช่มั้ยส่วนก๋วยเตี๋ยวก็",
+"unit": "เอง",
+"times": 2501
+},
+{
+"id": "loops-th-46",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "word-long",
+"mode": "Light",
+"raw": "แต่ถ้าอืมถ้าข้าวอย่างที่บอกเนาะ",
+"unit": "เนาะ",
+"times": 2001
+},
+{
+"id": "loops-th-47",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "word-long",
+"mode": "Light",
+"raw": "ดีเพราะว่าช่วงนี้ก็เริ่มอยากฝึกภาษาอังกฤษเหมือนกัน",
+"unit": "ว่า",
+"times": 2501
+},
+{
+"id": "loops-th-48",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "word-long",
+"mode": "Light",
+"raw": "ก็เลยอยากรู้ว่าปกติคือชอบ",
+"unit": "ว่า",
+"times": 2501
+},
+{
+"id": "loops-th-49",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "word-long",
+"mode": "Light",
+"raw": "มามาให้คุ้มแล้วแบบว่าเที่ยงคืนเราเราเราจะกลับ",
+"unit": "เรา",
+"times": 2501
+},
+{
+"id": "loops-th-50",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "phrase-short",
+"mode": "Light",
+"raw": "คุ้นคุ้นบ้างมั้ยคะอะไรอย่างพวกแบบแนวแนวSHOKUPAN",
+"unit": "พวกแบบแนวแนว",
+"times": 77
+},
+{
+"id": "loops-th-51",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "phrase-short",
+"mode": "Light",
+"raw": "แต่แมวที่บ้านหนูที่ต่างจังหวัดเค้าไม่นอนเลยนะเค้าติดแม่",
+"unit": "นอนเลยนะเค้า",
+"times": 77
+},
+{
+"id": "loops-th-52",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "phrase-short",
+"mode": "Light",
+"raw": "พี่ก็เออจะดูเหมือนหนูอะหนูก็จะดูอื๊มใช่แต่เรื่องที่หนูชอบ",
+"unit": "อะหนูก็จะดู",
+"times": 84
+},
+{
+"id": "loops-th-53",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "phrase-short",
+"mode": "Light",
+"raw": "บางครั้งพี่ก็คิดว่ามันเป็นสิ่งที่ดีนะแต่บางครั้ง",
+"unit": "ครั้งพี่ก็",
+"times": 91
+},
+{
+"id": "loops-th-54",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "phrase-short",
+"mode": "Light",
+"raw": "กำลังคิดว่าอยู่ดีดีมันHITขึ้นมาได้อย่างไรเนาะ",
+"unit": "ว่าอยู่ดีดี",
+"times": 84
+},
+{
+"id": "loops-th-55",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "phrase-long",
+"mode": "Light",
+"raw": "กัดไปทั้งเปลือกล้างให้สะอาดแล้วก็กัดไปทั้งเปลือกอะ",
+"unit": "ทั้งเปลือกล้างให้",
+"times": 556
+},
+{
+"id": "loops-th-56",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "phrase-long",
+"mode": "Light",
+"raw": "พรุ่งนี้ที่บ้านเราจะไปเที่ยวกันที่ไหนอะไรอย่างนี้",
+"unit": "นี้ที่บ้านเรา",
+"times": 715
+},
+{
+"id": "loops-th-57",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "phrase-long",
+"mode": "Light",
+"raw": "ถ้าถ้าเราเห็นด้วยเราก็จะเสนอว่าOK",
+"unit": "ถ้าเราเห็นด้วย",
+"times": 667
+},
+{
+"id": "loops-th-58",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "phrase-long",
+"mode": "Light",
+"raw": "พอแล้วแหละอะไรอย่างนี้เอาให้ถูกกับเราใช่มั้ยเออเอาเอาที่ถูกกับเรา",
+"unit": "ให้ถูกกับเราใช่",
+"times": 626
+},
+{
+"id": "loops-th-59",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "phrase-long",
+"mode": "Light",
+"raw": "มะพร้าวที่มันอ่อนเนาะที่มันเหมือนแบบ",
+"unit": "มะพร้าวที่มันอ่อน",
+"times": 556
+},
+{
+"id": "loops-th-60",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "sentence-short",
+"mode": "Light",
+"raw": "ไปเตรียมรองเท้าไปบางทีใส่ส้นสูงไปทำงานอย่างนี้",
+"unit": "ไปเตรียมรองเท้าไปบางทีใส่ส้นสูงไปทำงานอย่างนี้",
+"times": 22
+},
+{
+"id": "loops-th-61",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "sentence-short",
+"mode": "Light",
+"raw": "อื๋มแต่อันนี้เป็นเนื้อสีชมพูหว๊านหวาน",
+"unit": "อื๋มแต่อันนี้เป็นเนื้อสีชมพูหว๊านหวาน",
+"times": 27
+},
+{
+"id": "loops-th-62",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "sentence-short",
+"mode": "Light",
+"raw": "ตอนเด็กเด็กอะเราเราผิวมัน",
+"unit": "ตอนเด็กเด็กอะเราเราผิวมัน",
+"times": 39
+},
+{
+"id": "loops-th-63",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "sentence-short",
+"mode": "Light",
+"raw": "ถ้าอะไรที่เราเคยใช้แล้วเราเรารู้รุ่น",
+"unit": "ถ้าอะไรที่เราเคยใช้แล้วเราเรารู้รุ่น",
+"times": 28
+},
+{
+"id": "loops-th-64",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "sentence-short",
+"mode": "Light",
+"raw": "อ๋อมันเหมือนแบบมันมีร้านอยู่ข้างบน",
+"unit": "อ๋อมันเหมือนแบบมันมีร้านอยู่ข้างบน",
+"times": 29
+},
+{
+"id": "loops-th-65",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "sentence-long",
+"mode": "Light",
+"raw": "มันมันคือสิ่งที่มันเป็นไปไม่ได้อย่างนี้",
+"unit": "มันมันคือสิ่งที่มันเป็นไปไม่ได้อย่างนี้",
+"times": 251
+},
+{
+"id": "loops-th-66",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "sentence-long",
+"mode": "Light",
+"raw": "ขนาดนั้นเลยเหรอเออนั่งกินคนเดียวแล้วก็แบบบะ",
+"unit": "ขนาดนั้นเลยเหรอเออนั่งกินคนเดียวแล้วก็แบบบะ",
+"times": 228
+},
+{
+"id": "loops-th-67",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "sentence-long",
+"mode": "Light",
+"raw": "ได้เจอคนที่คิดถึงเจอเพื่อนที่ไม่ได้เจอนานอะไรอย่างนี้",
+"unit": "ได้เจอคนที่คิดถึงเจอเพื่อนที่ไม่ได้เจอนานอะไรอย่างนี้",
+"times": 186
+},
+{
+"id": "loops-th-68",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "sentence-long",
+"mode": "Light",
+"raw": "อย่างอย่างว่าเนาะอย่างวังน้ำเขียวมันจะเป็นเนินเขาอะ",
+"unit": "อย่างอย่างว่าเนาะอย่างวังน้ำเขียวมันจะเป็นเนินเขาอะ",
+"times": 193
+},
+{
+"id": "loops-th-69",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "sentence-long",
+"mode": "Light",
+"raw": "ไปถ้าเกิดแบบชอบก๋วยจ๊งก๋วยจั๊บอะไรอย่างนี้มันมีร้านแถวแถวโรงเรียนเก่าเหมือนกันก็",
+"unit": "ไปถ้าเกิดแบบชอบก๋วยจ๊งก๋วยจั๊บอะไรอย่างนี้มันมีร้านแถวแถวโรงเรียนเก่าเหมือนกันก็",
+"times": 124
+},
+{
+"id": "loops-th-70",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "reply-short",
+"mode": "Light",
+"raw": "หรือเดินทางไปอยากดูนู่นดูนี่อะไรอย่างนี้",
+"unit": "อุ๊ยวันหลังมาทำให้กินมั่งเออ อืมสิ่งที่เราได้เจอคนก็คือคนสำคัญของเราดังนั้น สวนอะมันจะอยู่ข้างล่างพี่โอ๊บ",
+"times": 10
+},
+{
+"id": "loops-th-71",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "reply-short",
+"mode": "Light",
+"raw": "เค้าอยู่เค้าอยู่ที่ศรีสะเกษแล้วทีเนี้ยเค้าเหมือนแบบ",
+"unit": "อยากทานแบบนี้เราก็ไปเลย OKอย่างนั้นเดี๋ยวเอออย่างนั้นเดี๋ยวไปนัดนัด เนาะใช่ใช่แล้วก็เออกินเสร็จแล้วก็",
+"times": 10
+},
+{
+"id": "loops-th-72",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "reply-short",
+"mode": "Light",
+"raw": "ไปไปไปข้าวสารข้าวสารมีถึงเที่ยงคืน",
+"unit": "อย่างหลักหลักคือกลับไปก็คือต้องทำความสะอาดบ้านล้างจานอะไรอย่างนี้ใช่มั้ยคะ เราเห็นคนในCONDOอะเค้ามารับหิ้วแบบ มันเกิดอะไรขึ้นวะปัญหาตรงนี้แก้อย่างไรวะ",
+"times": 7
+},
+{
+"id": "loops-th-73",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "reply-short",
+"mode": "Light",
+"raw": "ผมผมENJOYในการฟังภาษาอังกฤษ",
+"unit": "แต่งแบบหลายหลายเยอะชิ้นอะไรอย่างนี้ค่ะ ไม่ชอบกินเนื้อเพราะแบบเนื้อบางครั้งมัน ที่ต่างจังหวัดอย่างนี้เนาะพี่Mแล้วก็ใช่ไปใช่ไปไป",
+"times": 8
+},
+{
+"id": "loops-th-74",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "reply-short",
+"mode": "Light",
+"raw": "ชอบกินทุเรียนอย่างนี้วันก่อนอาฮะที่",
+"unit": "อ๋อจะชอบแบบมีสิวหนูก็เลย ซื้ออะไรห้าหกแท่งก็คือแบบ เพราะมันก็จะถึงเวลานอนของพี่แล้วเหมือนกัน",
+"times": 11
+},
+{
+"id": "loops-th-75",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "reply-long",
+"mode": "Light",
+"raw": "อย่างหนูหนูก็จะเลือกดูนะ",
+"unit": "อร่อยมากเลยปีนี้จะได้กินอีกมั้ยเนี่ย SOUPมีSODIUMแต่ว่าใช่ลูกชิ้นเดี๋ยวเนี้ยมันมีลูกชิ้นอกไก่นะ เค้าเป็นคนที่คิดSCOPEได้อย่างแบบ",
+"times": 78
+},
+{
+"id": "loops-th-76",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "reply-long",
+"mode": "Light",
+"raw": "เหมือนแบบอยู่คุยกันอยู่ที่บ้านเออกินข้าว",
+"unit": "ช่วงไหนแบบเป็นสิวเยอะเยอะก็จะพยายามแบบ เราเป็นคนเฮฮามากเราเป็นคน มีกันอยู่สามคนก็เดี๋ยววันนี้เรา",
+"times": 104
+},
+{
+"id": "loops-th-77",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "reply-long",
+"mode": "Light",
+"raw": "พอถึงเวลาปุ๊บคุณจะต้องทิ้งทิ้งกิจกรรมเรื่องที่คุณทำอยู่",
+"unit": "คือเคยใช้ของแพงแล้วก็ไม่ได้รู้สึกมันต่างกันมากไง เนี่ยคือความแบบหนูรู้สึกว่าเป็นจุด คือแบบว่ารักเขาไม่รักเรา",
+"times": 92
+},
+{
+"id": "loops-th-78",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "reply-long",
+"mode": "Light",
+"raw": "ส่วนตัวไม่มีนะก็จะแวะแบบ",
+"unit": "ใช่เพราะว่าที่บ้านเราคือเป็นก๋วยเตี๋ยวน้ำใสแต่ไม่รู้ว่าเค้าทำอย่างไรให้มันอร่อยมากอะไรอย่างนี้ แล้วสิ่งที่ตามมาก็คือแบบ จริงจริงมิ้มอะชอบกินทุกประเภทเลย",
+"times": 66
+},
+{
+"id": "loops-th-79",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "reply-long",
+"mode": "Light",
+"raw": "แต่วันนั้นอะดึกแล้วแม่บอกว่าวันเนี้ย",
+"unit": "ติดเพื่อนเราไม่ได้เออเออติดแฟนเพื่อน สอยมาจากต้นเลยอะแล้วก็ บางพันธุ์มันออกเปรี้ยวเปรี้ยวโดดไปเลยอย่างนี้",
+"times": 95
+}
+],
+"brief_repeats": [
+{
+"id": "brief_repeats-en-0",
+"language": "en",
+"recording": "EN2002b",
+"kind": "word",
+"mode": "Light",
+"raw": "I know if we'll have time to look at that before tomorrow We could just make it up Like I'll claim one you'll claim the other for the search things",
+"unit": "just",
+"times": 6
+},
+{
+"id": "brief_repeats-en-1",
+"language": "en",
+"recording": "TS3004a",
+"kind": "word",
+"mode": "Light",
+"raw": "Yeah I know but I I I thought it would be just in in in uh typed words in Word so that's not just it's just a picture So it's",
+"unit": "in",
+"times": 6
+},
+{
+"id": "brief_repeats-en-2",
+"language": "en",
+"recording": "ES2004a",
+"kind": "word",
+"mode": "Light",
+"raw": "with tiny little words saying what they all do and just sitting there searching for the teletext button or something like that Yeah",
+"unit": "words",
+"times": 6
+},
+{
+"id": "brief_repeats-en-3",
+"language": "en",
+"recording": "IS1009a",
+"kind": "word",
+"mode": "Light",
+"raw": "Like trendy no like for earlier we saw maybe it should be something trendy you know Maybe it should different colours or materials or you know Um so yeah shapes",
+"unit": "colours",
+"times": 6
+},
+{
+"id": "brief_repeats-en-4",
+"language": "en",
+"recording": "IS1009b",
+"kind": "word",
+"mode": "Light",
+"raw": "Yeah maybe yeah yeah If we do some more research maybe we",
+"unit": "If",
+"times": 6
+},
+{
+"id": "brief_repeats-en-5",
+"language": "en",
+"recording": "IS1009a",
+"kind": "phrase",
+"mode": "Light",
+"raw": "Okay I'll see what I can do See if I",
+"unit": "I'll see what I can",
+"times": 6
+},
+{
+"id": "brief_repeats-en-6",
+"language": "en",
+"recording": "ES2004a",
+"kind": "phrase",
+"mode": "Light",
+"raw": "trying to do things with it and I just kept getting lost but",
+"unit": "trying to do things with",
+"times": 6
+},
+{
+"id": "brief_repeats-en-7",
+"language": "en",
+"recording": "EN2002b",
+"kind": "phrase",
+"mode": "Light",
+"raw": "You will very much limit what you can do with it if it's not in X_M_L_ format There is some bizarre method that puts things back into X_M_L_ format But",
+"unit": "format There is some bizarre",
+"times": 6
+},
+{
+"id": "brief_repeats-en-8",
+"language": "en",
+"recording": "EN2002b",
+"kind": "phrase",
+"mode": "Light",
+"raw": "that gonna is gonna take too long If it's gonna take too long we'll think about writing it to a file and doing it off-line",
+"unit": "too long If it's",
+"times": 6
+},
+{
+"id": "brief_repeats-en-9",
+"language": "en",
+"recording": "IS1009b",
+"kind": "phrase",
+"mode": "Light",
+"raw": "child they can't be like you you if you have kids and all then they'll be playing with the remote controllers so can lock the remote controller If make it",
+"unit": "remote controllers so can",
+"times": 6
+},
+{
+"id": "brief_repeats-en-10",
+"language": "en",
+"recording": "EN2002b",
+"kind": "sentence",
+"mode": "Light",
+"raw": "Yeah that's on the um the the the NOM right elements The the the uh the object is a NOM right element I think",
+"unit": "Yeah that's on the um the the the NOM right elements The the the uh the object is a NOM right element I think",
+"times": 6
+},
+{
+"id": "brief_repeats-en-11",
+"language": "en",
+"recording": "IS1009a",
+"kind": "sentence",
+"mode": "Light",
+"raw": "I hope the kitty cat is hungry 'cause I don't like snakes",
+"unit": "I hope the kitty cat is hungry 'cause I don't like snakes",
+"times": 6
+},
+{
+"id": "brief_repeats-en-12",
+"language": "en",
+"recording": "IS1008a",
+"kind": "sentence",
+"mode": "Light",
+"raw": "uh go quickly then uh it could be a month If um if I run into any problems in my other projects it might be six months",
+"unit": "uh go quickly then uh it could be a month If um if I run into any problems in my other projects it might be six months",
+"times": 6
+},
+{
+"id": "brief_repeats-en-13",
+"language": "en",
+"recording": "IS1009b",
+"kind": "sentence",
+"mode": "Light",
+"raw": "And an alarm clock yeah that should that should be okay",
+"unit": "And an alarm clock yeah that should that should be okay",
+"times": 6
+},
+{
+"id": "brief_repeats-en-14",
+"language": "en",
+"recording": "TS3003a",
+"kind": "sentence",
+"mode": "Light",
+"raw": "Uh see you have to do it real slow",
+"unit": "Uh see you have to do it real slow",
+"times": 6
+},
+{
+"id": "brief_repeats-en-15",
+"language": "en",
+"recording": "IS1008a",
+"kind": "reply",
+"mode": "Light",
+"raw": "Yes Okay and please please copy all the mails okay all the discussions to me okay so I need to submit to the management",
+"unit": "the frequency like uh the remote controller it sends some bits some uh waves like with a particular frequency the device should know what the frequency is It should recognise But uh yeah I I have a doubt like will it be cost wise effective if we if we design a remote having all the uh different features for different and by the time you introduce the product and uh you know there there would be a competition okay so I need some kind of uh uh the plan in",
+"times": 6
+},
+{
+"id": "brief_repeats-en-16",
+"language": "en",
+"recording": "TS3004a",
+"kind": "reply",
+"mode": "Light",
+"raw": "And uh how about the batteries Uh should you put it in a recharger or a just",
+"unit": "move along to the project finance Um as you can see we um for our remote control a selling price is uh twenty five Euros Our selling price Uh our Uh I I set something on paper already size looks uh usable uh the buttons on usable places uh the the on off button must be on top uh it it's easy to uh draw your findings and drawings on there",
+"times": 6
+},
+{
+"id": "brief_repeats-en-17",
+"language": "en",
+"recording": "IS1008a",
+"kind": "reply",
+"mode": "Light",
+"raw": "To come up with the functional design and uh to discuss with Ed okay and how it's going to be work and uh first of all with your user acceptance",
+"unit": "could be somebody else who is bringing this out So I just wanted to interject this here so we're not getting too much off track here with uh with the So But I mean you can you know you can write we can write something like um we'll try and do it on the fly and and observe if if form of current colour uh I think grey is appropriate Then the line width I think seven will be nice Now you'll see my drawing capabilities These are not very",
+"times": 6
+},
+{
+"id": "brief_repeats-en-18",
+"language": "en",
+"recording": "IS1009b",
+"kind": "reply",
+"mode": "Light",
+"raw": "Yeah for children yeah exactly Yeah that's what yeah",
+"unit": "video recorder one for the D_V_D_ player And I think it's it would be best to just make one remote control that can operate them all See if I remember how to draw a kitty cat or a rabbit or something Would you like it to be smaller bigger have more have more buttons on it or maybe clearly better marked buttons you know things like that",
+"times": 6
+},
+{
+"id": "brief_repeats-en-19",
+"language": "en",
+"recording": "TS3004a",
+"kind": "reply",
+"mode": "Light",
+"raw": "The production cost are about half the price of selling price sorry",
+"unit": "project plan discuss our own ideas and everything um and we've got twenty five minutes to do that as far as I can understand no no it shouldn't be no It should be higher level It should be conceptual and you know coming up with the the brilliant ideas and then just yeah bringing sales plan okay including the technical what uh she's going to talk to you within the team okay then it will help me to discuss with the management for further",
+"times": 6
+},
+{
+"id": "brief_repeats-th-20",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "word",
+"mode": "Light",
+"raw": "แต่ถ้าเกิดร้านไหนไม่อร่อยก็จะจำไว้",
+"unit": "ไหน",
+"times": 6
+},
+{
+"id": "brief_repeats-th-21",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "word",
+"mode": "Light",
+"raw": "เดี๋ยวอะจริงเหรอไว้พี่Gลอง",
+"unit": "G",
+"times": 6
+},
+{
+"id": "brief_repeats-th-22",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "word",
+"mode": "Light",
+"raw": "ทุกคนอาจจะรู้สึกว่าแบบว่าการเล่นเกมมันคือการที่แบบว่าพักผ่อนหย่อนใจ",
+"unit": "พักผ่อนหย่อนใจ",
+"times": 6
+},
+{
+"id": "brief_repeats-th-23",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "word",
+"mode": "Light",
+"raw": "ที่DRUGSTOREที่แบบเหมาะสำหรับแบบผิวแพ้ง่ายเนาะ",
+"unit": "สำหรับ",
+"times": 6
+},
+{
+"id": "brief_repeats-th-24",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "word",
+"mode": "Light",
+"raw": "ที่เราเห็นในONLINEที่ว่าเค้า",
+"unit": "เรา",
+"times": 6
+},
+{
+"id": "brief_repeats-th-25",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "phrase",
+"mode": "Light",
+"raw": "เยอะไปหมดใช่เลยค่ะพูดถึง",
+"unit": "หมดใช่เลย",
+"times": 6
+},
+{
+"id": "brief_repeats-th-26",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "phrase",
+"mode": "Light",
+"raw": "เน้นข้าวอ๋อเน้นข้าวนี่แบบถ้าเป็นข้าวหอมมะลิแบบเวลา",
+"unit": "แบบถ้าเป็น",
+"times": 6
+},
+{
+"id": "brief_repeats-th-27",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "phrase",
+"mode": "Light",
+"raw": "กว่าจะออกทีละชั้นเอากว่าจะเอา",
+"unit": "ออกทีละชั้น",
+"times": 6
+},
+{
+"id": "brief_repeats-th-28",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "phrase",
+"mode": "Light",
+"raw": "อืมหนูชอบความช้าช้าเพราะว่าพอCHILLอยู่ที่เนาะเนี่ย",
+"unit": "ช้าช้าเพราะว่า",
+"times": 6
+},
+{
+"id": "brief_repeats-th-29",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "phrase",
+"mode": "Light",
+"raw": "เหรอมันหวานไปหรือเปล่าส่วนตัวพี่ไม่",
+"unit": "เหรอมันหวานไปหรือเปล่า",
+"times": 6
+},
+{
+"id": "brief_repeats-th-30",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "sentence",
+"mode": "Light",
+"raw": "น่าจะคนละแบบเอ้าเหรอเออหนูไม่รู้เค้าเรียกอืมอะไร",
+"unit": "น่าจะคนละแบบเอ้าเหรอเออหนูไม่รู้เค้าเรียกอืมอะไร",
+"times": 6
+},
+{
+"id": "brief_repeats-th-31",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "sentence",
+"mode": "Light",
+"raw": "อืมอืมอืมอืมไปกับแฟนอะไรอย่างนี้",
+"unit": "อืมอืมอืมอืมไปกับแฟนอะไรอย่างนี้",
+"times": 6
+},
+{
+"id": "brief_repeats-th-32",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "sentence",
+"mode": "Light",
+"raw": "ถ้าไปเที่ยวเขาเราจะได้ทิวทัศน์ได้VIEW",
+"unit": "ถ้าไปเที่ยวเขาเราจะได้ทิวทัศน์ได้VIEW",
+"times": 6
+},
+{
+"id": "brief_repeats-th-33",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "sentence",
+"mode": "Light",
+"raw": "จะได้แบบมันคือรสชาติมันจะไม่ซ้ำ",
+"unit": "จะได้แบบมันคือรสชาติมันจะไม่ซ้ำ",
+"times": 6
+},
+{
+"id": "brief_repeats-th-34",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "sentence",
+"mode": "Light",
+"raw": "คือตอนกินข้าวข้าวเย็นอย่างนี้ทุกคนก็ต้องกินรวมกันอยู่แล้วก็คืออันเนี้ย",
+"unit": "คือตอนกินข้าวข้าวเย็นอย่างนี้ทุกคนก็ต้องกินรวมกันอยู่แล้วก็คืออันเนี้ย",
+"times": 6
+},
+{
+"id": "brief_repeats-th-35",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "reply",
+"mode": "Light",
+"raw": "อืมพอกินมันก็ไม่กรุบกรุบ",
+"unit": "สิวเยอะมากอะไรอย่างนี้แต่ช่วงไหนที่มีอะเราก็จะรู้สึกแบบ เออมันก็คล้ายคล้ายกันคล้ายคล้ายกันพี่โอ๊บเออใช่ใช่พี่โอ๊บชอบอย่างไรมากกว่ากัน อย่างเราเราก็มาทำงานอยู่กรุงเทพมหานครกัน",
+"times": 6
+},
+{
+"id": "brief_repeats-th-36",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "reply",
+"mode": "Light",
+"raw": "นอนของหนูมันก็อาจจะเป็น",
+"unit": "ไม่ชั้นต้องทำอีกแล้วเหรออะไรอย่างนี้ เตียงใครเตียงมันเลยอะไรอย่างนี้อาอาอืมอาอาซอยซอย แล้วมิ้มชอบกินข้าวแบบไหนอะไรอย่างไรอะคะ",
+"times": 6
+},
+{
+"id": "brief_repeats-th-37",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "reply",
+"mode": "Light",
+"raw": "สิวHORMONEด้วยอ๋ออะค่ะและทีเนี้ย",
+"unit": "เอาแค่แบบมีคิ้วออกจากบ้านพอแล้ว ใช่เราเต้นตั้งแต่สี่ทุ่มยันตีสี่เลย หวานแปลกหวานฉ่ำอะใช่หวานมาก",
+"times": 6
+},
+{
+"id": "brief_repeats-th-38",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "reply",
+"mode": "Light",
+"raw": "น้องเอ๋บอกว่าน้องเอ๋กินข้าวตอนดึกนี่ก็คือเป็นกิจกรรม",
+"unit": "ใช่เป็นคนไม่ค่อยออกจากบ้านนะจริงจริงแล้วจะออกจากบ้านต่อเมื่อแบบว่าต้องต้องการที่จะไปCHARGEENERGY มีการแบบสวดมนต์หรืออะไรอะไรแบบ มันไม่ใช่หญ้าลูกเค้าเรียกว่าเงาะ",
+"times": 6
+},
+{
+"id": "brief_repeats-th-39",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "reply",
+"mode": "Light",
+"raw": "มันก็ขึ้นอยู่กับPACKAGEที่เราเลือกมากกว่า",
+"unit": "ถ้าถ้าคิดถึงอ่าการดูแลใบหน้าอะไรอย่างนี้ค่ะ แต่อาจจะเป็นไปไปลักษณะครอบครัว เข้าใจมันก็ก็ก็ก็อาหารตามสั่งง่ายดีจานเดียว",
+"times": 6
+}
+],
+"lost": [
+{
+"id": "lost-en-0",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "I don't know text text yeah something like that Might yep NOM text there is alright Yeah why what's NOM anyway NITE Oh",
+"clean": "I do know text text yeah something like that Might yep NOM text there is alright Yeah why what's NOM anyway NITE Oh"
+},
+{
+"id": "lost-en-1",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "some things that maybe have caused some bugs and that you were gonna fix those on the weekend or something No okay Alright Alright yeah okay Right Okay cool Um",
+"clean": "some things that maybe have caused some bugs and that you were gonna fix those on the weekend or something okay Alright Alright yeah okay Right Okay cool Um"
+},
+{
+"id": "lost-en-2",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "children's use I mean that's a question um whether that's important that children can really use it or not",
+"clean": "children's use I mean that's a question um whether that's important that children can really use it or"
+},
+{
+"id": "lost-en-3",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yes Yeah you're sitting there already or maybe you have no other uh",
+"clean": "Yes Yeah you're sitting there already or maybe you have other uh"
+},
+{
+"id": "lost-en-4",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "It's actually sitting so it's sitting it's not standing Okay I see it as one thing it's very supportive",
+"clean": "It's actually sitting so it's sitting it's standing Okay I see it as one thing it's very supportive"
+},
+{
+"id": "lost-en-5",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "and a different colour can use here no I just take the pink",
+"clean": "and a different colour can use here I just take the pink"
+},
+{
+"id": "lost-en-6",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Oh yeah Okay then that's then that's not yeah Yeah I know That's sorta what we were thinking before Actually but this makes more sense",
+"clean": "Oh yeah Okay then that's then that's yeah Yeah I know That's sorta what we were thinking before Actually but this makes more sense"
+},
+{
+"id": "lost-en-7",
+"language": "en",
+"recording": "TS3003a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "uh and we can maybe see if we can do something with the infra-red But I don't know if that will exceed the production costs So that uh that's something",
+"clean": "uh and we can maybe see if we can do something with the infra-red But I do know if that will exceed the production costs So that uh that's something"
+},
+{
+"id": "lost-en-8",
+"language": "en",
+"recording": "IS1009a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "and the production cost should not exceed hopefully should be less than twelve fifty Euro",
+"clean": "and the production cost should exceed hopefully should be less than twelve fifty Euro"
+},
+{
+"id": "lost-en-9",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah I know but I I I thought it would be just in in in uh typed words in Word so that's not just it's just a picture So it's",
+"clean": "Yeah I know but I I I thought it would be just in in in uh typed words in Word so that's just it's just a picture So it's"
+},
+{
+"id": "lost-en-10",
+"language": "en",
+"recording": "IS1009a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Like trendy no like for earlier we saw maybe it should be something trendy you know Maybe it should different colours or materials or you know Um so yeah shapes",
+"clean": "Like trendy like for earlier we saw maybe it should be something trendy you know Maybe it should different colours or materials or you know Um so yeah shapes"
+},
+{
+"id": "lost-en-11",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "That was fun right Um finance-wise we've got a selling price at twenty five Euros which I don't actually know what that is in Pounds at all Any ideas",
+"clean": "That was fun right Um finance-wise we've got a selling price at twenty five Euros which I do actually know what that is in Pounds at all Any ideas"
+},
+{
+"id": "lost-en-12",
+"language": "en",
+"recording": "IS1009a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah maybe it should have a light so that we can we can just recognise where it is Yeah yeah May not be beep",
+"clean": "Yeah maybe it should have a light so that we can we can just recognise where it is Yeah yeah May be beep"
+},
+{
+"id": "lost-en-13",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "She gonna answer me or not Right both of them okay",
+"clean": "She gonna answer me or Right both of them okay"
+},
+{
+"id": "lost-en-14",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "But in a family in a family there will be a aged person children and a middle aged but they cannot buy three different remotes They would like to buy",
+"clean": "But in a family in a family there will be a aged person children and a middle aged but they can buy three different remotes They would like to buy"
+},
+{
+"id": "lost-en-15",
+"language": "en",
+"recording": "TS3003a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "the later stadium Our production cost um can be maximal twelve and a half Euros so that's also a point we have to keep in mind that we won't make",
+"clean": "the later stadium Our production cost um can be maximal twelve and a half Euros so that's also a point we have to keep in mind that we will make"
+},
+{
+"id": "lost-en-16",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Oh not too quick",
+"clean": "Oh too quick"
+},
+{
+"id": "lost-en-17",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "You've got market range international and you did say earlier it's got to be a um accessible and usable by sort of all age groups just we're not focusing on",
+"clean": "You've got market range international and you did say earlier it's got to be a um accessible and usable by sort of all age groups just we're focusing on"
+},
+{
+"id": "lost-en-18",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Just don't um yeah just use it like that yeah That's okay",
+"clean": "Just do um yeah just use it like that yeah That's okay"
+},
+{
+"id": "lost-en-19",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "I find it really confusing I kept getting lost in the phone I I've not got a new one but uh my friend got a new one and I was",
+"clean": "I find it really confusing I kept getting lost in the phone I I've got a new one but uh my friend got a new one and I was"
+},
+{
+"id": "lost-en-20",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah if you buy it uh separately from your phone it's probably expensive but I don't know what the uh projection costs are for such a thing",
+"clean": "Yeah if you buy it uh separately from your phone it's probably expensive but I do know what the uh projection costs are for such a thing"
+},
+{
+"id": "lost-en-21",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "those to reality Yeah I don't know",
+"clean": "those to reality Yeah I do know"
+},
+{
+"id": "lost-en-22",
+"language": "en",
+"recording": "TS3003a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "upside-down I think that's it because if you are going to do it like this then it will be a stripe But I don't know I'm just trying",
+"clean": "upside-down I think that's it because if you are going to do it like this then it will be a stripe But I do know I'm just trying"
+},
+{
+"id": "lost-en-23",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah Actually I noticed that no one is Anyways alright",
+"clean": "Yeah Actually I noticed that one is Anyways alright"
+},
+{
+"id": "lost-en-24",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "You will very much limit what you can do with it if it's not in X_M_L_ format There is some bizarre method that puts things back into X_M_L_ format But",
+"clean": "You will very much limit what you can do with it if it's in X_M_L_ format There is some bizarre method that puts things back into X_M_L_ format But"
+},
+{
+"id": "lost-en-25",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "we're not gonna do much more than just look at the",
+"clean": "we're gonna do much more than just look at the"
+},
+{
+"id": "lost-en-26",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "child they can't be like you you if you have kids and all then they'll be playing with the remote controllers so can lock the remote controller If make it",
+"clean": "child they can be like you you if you have kids and all then they'll be playing with the remote controllers so can lock the remote controller If make it"
+},
+{
+"id": "lost-en-27",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "on the product so that it's easy that that that they can be easily identified as a product of of of the company and that there's no mistake that it",
+"clean": "on the product so that it's easy that that that they can be easily identified as a product of of of the company and that there's mistake that it"
+},
+{
+"id": "lost-en-28",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Oh maybe that's a good idea just to put it on your television and just recharge you never have to use any batteries",
+"clean": "Oh maybe that's a good idea just to put it on your television and just recharge you have to use any batteries"
+},
+{
+"id": "lost-en-29",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Mm-hmm My experience has only been being given the remote control with the object I buy not doing any tampering with it and programming using it to programme T_V_ and",
+"clean": "Mm-hmm My experience has only been being given the remote control with the object I buy doing any tampering with it and programming using it to programme T_V_ and"
+},
+{
+"id": "lost-en-30",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah something uh on top just general things like volume and T_V_ channels and inside things you don't use that often",
+"clean": "Yeah something uh on top just general things like volume and T_V_ channels and inside things you do use that often"
+},
+{
+"id": "lost-en-31",
+"language": "en",
+"recording": "TS3003a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "No slide show Hmm",
+"clean": "slide show Hmm"
+},
+{
+"id": "lost-en-32",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Do we agree on on that in principle like money will tell whether we will be able to do that or not",
+"clean": "Do we agree on on that in principle like money will tell whether we will be able to do that or"
+},
+{
+"id": "lost-en-33",
+"language": "en",
+"recording": "TS3003a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "remote controls with small televisions inside and stuff like that It won't work So just try to remember these points Selling price twenty five profit aims fifty million um but",
+"clean": "remote controls with small televisions inside and stuff like that It will work So just try to remember these points Selling price twenty five profit aims fifty million um but"
+},
+{
+"id": "lost-en-34",
+"language": "en",
+"recording": "IS1009a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "I hope the kitty cat is hungry 'cause I don't like snakes",
+"clean": "I hope the kitty cat is hungry 'cause I do like snakes"
+},
+{
+"id": "lost-en-35",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Oh dear it doesn't look what like what I want it to be",
+"clean": "Oh dear it does look what like what I want it to be"
+},
+{
+"id": "lost-en-36",
+"language": "en",
+"recording": "IS1009a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "get each of us will get instructions and we'll take it from there Project plan that falls under the same heading pretty much Um I don't think we have any",
+"clean": "get each of us will get instructions and we'll take it from there Project plan that falls under the same heading pretty much Um I do think we have any"
+},
+{
+"id": "lost-en-37",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "No it's a dog",
+"clean": "it's a dog"
+},
+{
+"id": "lost-en-38",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah no yeah an eagle",
+"clean": "Yeah yeah an eagle"
+},
+{
+"id": "lost-en-39",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "shouldn't be an issue Actually just to clarify last week when we were talking about our search results um like if we have topics as well as transcripts as well",
+"clean": "should be an issue Actually just to clarify last week when we were talking about our search results um like if we have topics as well as transcripts as well"
+},
+{
+"id": "lost-en-40",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Uh do you have to write down why uh that doesn't matter just it's to get used to the whiteboard but it's okay Just make a new blank new blank",
+"clean": "Uh do you have to write down why uh that does matter just it's to get used to the whiteboard but it's okay Just make a new blank new blank"
+},
+{
+"id": "lost-en-41",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "No it's like a well you you have to press here",
+"clean": "it's like a well you you have to press here"
+},
+{
+"id": "lost-en-42",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "All of them no",
+"clean": "All of them"
+},
+{
+"id": "lost-en-43",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah yeah Yeah yeah that's right Um um so maybe I mean we we should we should definitely well we could probably not put it under this heading but put",
+"clean": "Yeah yeah Yeah yeah that's right Um um so maybe I mean we we should we should definitely well we could probably put it under this heading but put"
+},
+{
+"id": "lost-en-44",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "uh uh videos and things But basically on off volume up and down channel one two that basic functions I don't think I could go any further with it than",
+"clean": "uh uh videos and things But basically on off volume up and down channel one two that basic functions I do think I could go any further with it than"
+},
+{
+"id": "lost-en-45",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "clock and I don't think it will cost much to set an alarm clock inside a remote",
+"clean": "clock and I do think it will cost much to set an alarm clock inside a remote"
+},
+{
+"id": "lost-en-46",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "It does it on the fly anyway didn't it So",
+"clean": "It does it on the fly anyway did it So"
+},
+{
+"id": "lost-en-47",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "It's your best friend and your you can talk to a dog it can be your best friend it doesn't discriminate between you based on what you are Second it's",
+"clean": "It's your best friend and your you can talk to a dog it can be your best friend it does discriminate between you based on what you are Second it's"
+},
+{
+"id": "lost-en-48",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "with a remote he uh he should not be harmed in any way",
+"clean": "with a remote he uh he should be harmed in any way"
+},
+{
+"id": "lost-en-49",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah because I mean that's basically what we're doing here isn't it The whole",
+"clean": "Yeah because I mean that's basically what we're doing here is it The whole"
+},
+{
+"id": "lost-en-50",
+"language": "en",
+"recording": "TS3003a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Well I don't know if you've noticed but uh we're working for Real Reaction Uh it's a company in uh electronics We put fashion in electronics uh we make it",
+"clean": "Well I do know if you've noticed but uh we're working for Real Reaction Uh it's a company in uh electronics We put fashion in electronics uh we make it"
+},
+{
+"id": "lost-en-51",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "be viewed by a particular uh for a certain age then the parents can lock that particular channel so that the children cannot view that channel And uh the uh",
+"clean": "be viewed by a particular uh for a certain age then the parents can lock that particular channel so that the children can view that channel And uh the uh"
+},
+{
+"id": "lost-en-52",
+"language": "en",
+"recording": "IS1009a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "That's right You know there would be right you have to have some kind of sensor and I I think uh voice or clapping it's not specific enough Uh I",
+"clean": "That's right You know there would be right you have to have some kind of sensor and I I think uh voice or clapping it's specific enough Uh I"
+},
+{
+"id": "lost-en-53",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "But it's not too expensive to put a touchscreen on it",
+"clean": "But it's too expensive to put a touchscreen on it"
+},
+{
+"id": "lost-en-54",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "No I have it",
+"clean": "I have it"
+},
+{
+"id": "lost-en-55",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "I don't know I",
+"clean": "I do know I"
+},
+{
+"id": "lost-en-56",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "could be somebody else who is bringing this out So I just wanted to interject this here so we're not getting too much off track here with uh with the",
+"clean": "could be somebody else who is bringing this out So I just wanted to interject this here so we're getting too much off track here with uh with the"
+},
+{
+"id": "lost-en-57",
+"language": "en",
+"recording": "TS3003a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "form of current colour uh I think grey is appropriate Then the line width I think seven will be nice Now you'll see my drawing capabilities These are not very",
+"clean": "form of current colour uh I think grey is appropriate Then the line width I think seven will be nice Now you'll see my drawing capabilities These are very"
+},
+{
+"id": "lost-en-58",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "of times the thing that works the best from an engineering point of view isn't the thing that somebody's really just gonna take out their wallet and buy for Christmas",
+"clean": "of times the thing that works the best from an engineering point of view is the thing that somebody's really just gonna take out their wallet and buy for Christmas"
+},
+{
+"id": "lost-en-59",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Um no but I know what it's called And that comes with a whole load of highlighting extras as well As I said you know if you if you left-click",
+"clean": "Um but I know what it's called And that comes with a whole load of highlighting extras as well As I said you know if you if you left-click"
+},
+{
+"id": "lost-en-60",
+"language": "en",
+"recording": "IS1009a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah of course that didn't",
+"clean": "Yeah of course that did"
+},
+{
+"id": "lost-en-61",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "the search window Um I don't know if we still wanna keep it that way but that's uh that's what I was gonna be working So so it's just like",
+"clean": "the search window Um I do know if we still wanna keep it that way but that's uh that's what I was gonna be working So so it's just like"
+},
+{
+"id": "lost-en-62",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Well you don't have to",
+"clean": "Well you do have to"
+},
+{
+"id": "lost-en-63",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah we won't make it disappear but we might thin it down a bit",
+"clean": "Yeah we will make it disappear but we might thin it down a bit"
+},
+{
+"id": "lost-en-64",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "We can't make it smaller than the things we see now I think",
+"clean": "We can make it smaller than the things we see now I think"
+},
+{
+"id": "lost-en-65",
+"language": "en",
+"recording": "IS1008a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "So who is uh marketing nobody in the",
+"clean": "So who is uh marketing somebody in the"
+},
+{
+"id": "lost-en-66",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "It didn't say that",
+"clean": "It did say that"
+},
+{
+"id": "lost-en-67",
+"language": "en",
+"recording": "IS1008a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Well not yet other than uh doing research and taking remote controls and looking what other companies have to do uh what they're building their designs their ideas uh also",
+"clean": "Well yet other than uh doing research and taking remote controls and looking what other companies have to do uh what they're building their designs their ideas uh also"
+},
+{
+"id": "lost-en-68",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "It's a good thing to have to say we what we could have done if we had more time A good future work thing isn't it Stick in the conclusion",
+"clean": "It's a good thing to have to say we what we could have done if we had more time A good future work thing is it Stick in the conclusion"
+},
+{
+"id": "lost-en-69",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah you probably could actually This is probably and that's probably not that much more difficult You just fatten the code out a bit It would be the same thing",
+"clean": "Yeah you probably could actually This is probably and that's probably that much more difficult You just fatten the code out a bit It would be the same thing"
+},
+{
+"id": "lost-en-70",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah Should we I don't know do you think Mike about our things that we had together Should we I mean now yeah I mean we have it now like",
+"clean": "Yeah Should we I do know do you think Mike about our things that we had together Should we I mean now yeah I mean we have it now like"
+},
+{
+"id": "lost-en-71",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "then just weed things out that can't be done for one reason or another and then the things that seem the most attractive that to uh to a customer we'll",
+"clean": "then just weed things out that can be done for one reason or another and then the things that seem the most attractive that to uh to a customer we'll"
+},
+{
+"id": "lost-en-72",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah Or I don't know I was just thinking as well I mean we could probably even use like X_S_L_T_ to kinda just transform it and you know flip it",
+"clean": "Yeah Or I do know I was just thinking as well I mean we could probably even use like X_S_L_T_ to kinda just transform it and you know flip it"
+},
+{
+"id": "lost-en-73",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Um but we might not you know but we might have time Depends how how how how things",
+"clean": "Um but we might you know but we might have time Depends how how how how things"
+},
+{
+"id": "lost-en-74",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "But I don't know how",
+"clean": "But I do know how"
+},
+{
+"id": "lost-en-75",
+"language": "en",
+"recording": "TS3003a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "First I will introduce myself I don't know if uh if everybody knows me so I'm Bart hello Hello Bart Hello Hello Bart Welcome",
+"clean": "First I will introduce myself I do know if uh if everybody knows me so I'm Bart hello Hello Bart Hello Hello Bart Welcome"
+},
+{
+"id": "lost-en-76",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "more buttons then it will be more complicated If you have less features then your remote controller won't be attractive so I think uh we need to make some buttons",
+"clean": "more buttons then it will be more complicated If you have less features then your remote controller will be attractive so I think uh we need to make some buttons"
+},
+{
+"id": "lost-en-77",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "how it looks and whatever Okay so uh no this is a these are two smartboards with the uh uh an introduction of that one",
+"clean": "how it looks and whatever Okay so uh this is a these are two smartboards with the uh uh an introduction of that one"
+},
+{
+"id": "lost-en-78",
+"language": "en",
+"recording": "IS1008a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "in but I don't think necessarily that I'm in a coordinating position for it",
+"clean": "in but I do think necessarily that I'm in a coordinating position for it"
+},
+{
+"id": "lost-en-79",
+"language": "en",
+"recording": "IS1009a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "now having used a remote control for years does anybody already have like an idea like things you didn't like with it things you would like to change things you",
+"clean": "now having used a remote control for years does anybody already have like an idea like things you did like with it things you would like to change things you"
+},
+{
+"id": "lost-en-80",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Mm yeah maybe you're right No",
+"clean": "Mm yeah maybe you're right"
+},
+{
+"id": "lost-en-81",
+"language": "en",
+"recording": "TS3003a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Uh you never know uh I I mean uh",
+"clean": "Uh you know uh I I mean uh"
+},
+{
+"id": "lost-en-82",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah not too far to the to the pen top",
+"clean": "Yeah too far to the to the pen top"
+},
+{
+"id": "lost-en-83",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "No you can make an uh manual in it",
+"clean": "you can make an uh manual in it"
+},
+{
+"id": "lost-en-84",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Well you could put you know yeah I don't know",
+"clean": "Well you could put you know yeah I do know"
+},
+{
+"id": "lost-en-85",
+"language": "en",
+"recording": "TS3003a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Another thing is you have to be uh a bit slow 'Cause if you're going to draw like really fast then um the pen won't hold up So we choose",
+"clean": "Another thing is you have to be uh a bit slow 'Cause if you're going to draw like really fast then um the pen will hold up So we choose"
+},
+{
+"id": "lost-en-86",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "been a seagull I never thought of a seagull An eagle um again I'm thinking on my feet goodness I suppose they're all so independent I'd put that one down",
+"clean": "been a seagull I thought of a seagull An eagle um again I'm thinking on my feet goodness I suppose they're all so independent I'd put that one down"
+},
+{
+"id": "lost-en-87",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "So if certain you know if it's a proper word print it on both both panes and if it's not a proper word then print it only on one But",
+"clean": "So if certain you know if it's a proper word print it on both both panes and if it's a proper word then print it only on one But"
+},
+{
+"id": "lost-en-88",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "I dunno what it looks but it doesn't matter",
+"clean": "I dunno what it looks but it does matter"
+},
+{
+"id": "lost-en-89",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah yeah and also text should be very clear so that there there won't be any ambiguities and uh So yeah",
+"clean": "Yeah yeah and also text should be very clear so that there there will be any ambiguities and uh So yeah"
+},
+{
+"id": "lost-en-90",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah Um yeah it's just like from past experience I've there's goofy little things that happen and it just doesn't let you save certain things and it's just kinda um",
+"clean": "Yeah Um yeah it's just like from past experience I've there's goofy little things that happen and it just does let you save certain things and it's just kinda um"
+},
+{
+"id": "lost-en-91",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah yeah you don't yeah yeah usually Yeah",
+"clean": "Yeah yeah you do yeah yeah usually Yeah"
+},
+{
+"id": "lost-en-92",
+"language": "en",
+"recording": "TS3004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "No that's okay thank you",
+"clean": "that's okay thank you"
+},
+{
+"id": "lost-en-93",
+"language": "en",
+"recording": "TS3003a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Nope don't think so",
+"clean": "Nope do think so"
+},
+{
+"id": "lost-en-94",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "As the budget we're looking at if you build one mould I don't think that's going to make a big difference whether it's gonna be square or",
+"clean": "As the budget we're looking at if you build one mould I do think that's going to make a big difference whether it's gonna be square or"
+},
+{
+"id": "lost-en-95",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Don't believe it You have to start defining object models like the NITE thing and getting all bizarre",
+"clean": "do believe it You have to start defining object models like the NITE thing and getting all bizarre"
+},
+{
+"id": "lost-en-96",
+"language": "en",
+"recording": "TS3003a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "So what yeah it's this is bit of the swordfish Yeah he hasn't got an eye",
+"clean": "So what yeah it's this is bit of the swordfish Yeah he has got an eye"
+},
+{
+"id": "lost-en-97",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "wanna do it that way you know like it probably doesn't matter too much Just trying to think if there's gonna be any other issues down the road um depending",
+"clean": "wanna do it that way you know like it probably does matter too much Just trying to think if there's gonna be any other issues down the road um depending"
+},
+{
+"id": "lost-en-98",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Sounds good Anything else anyone wants to talk about We're all half-asleep aren't we",
+"clean": "Sounds good Anything else anyone wants to talk about We're all half-asleep are we"
+},
+{
+"id": "lost-en-99",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Okay I'm not gonna ask you to guess I'm going to tell you that's supposed to be a tiger",
+"clean": "Okay I'm gonna ask you to guess I'm going to tell you that's supposed to be a tiger"
+},
+{
+"id": "lost-en-100",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "you don't ever have to produce it",
+"clean": "you do ever have to produce it"
+},
+{
+"id": "lost-en-101",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah why don't you just um",
+"clean": "Yeah why do you just um"
+},
+{
+"id": "lost-en-102",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "you're doing right It kinda makes sense So yeah Oh yes oh actually I have a I have that at the very end screen-shots But that didn't show up on",
+"clean": "you're doing right It kinda makes sense So yeah Oh yes oh actually I have a I have that at the very end screen-shots But that did show up on"
+},
+{
+"id": "lost-en-103",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "So I I just would like to uh add some extra features to the remote controller um I think these are the very simple features and uh they don't take",
+"clean": "So I I just would like to uh add some extra features to the remote controller um I think these are the very simple features and uh they do take"
+},
+{
+"id": "lost-en-104",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "uh in the in the initial stage I think I should just be open to lots of suggestions You know you can say anything you want no matter how silly",
+"clean": "uh in the in the initial stage I think I should just be open to lots of suggestions You know you can say anything you want matter how silly"
+},
+{
+"id": "lost-en-105",
+"language": "en",
+"recording": "TS3003a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "this side Here are some functions You can save uh these functions we don't have anything to do with only undo you can undo a little",
+"clean": "this side Here are some functions You can save uh these functions we do have anything to do with only undo you can undo a little"
+},
+{
+"id": "lost-en-106",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "independent right did you say they're good at golf Are they Oh Oh right okay I'm not good at golf I'd say they're quite free-spirited flying around everywhere doing their",
+"clean": "independent right did you say they're good at golf Are they Oh Oh right okay I'm good at golf I'd say they're quite free-spirited flying around everywhere doing their"
+},
+{
+"id": "lost-en-107",
+"language": "en",
+"recording": "IS1009a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "we can't do it",
+"clean": "we can do it"
+},
+{
+"id": "lost-en-108",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "no uh 'cause you need to do things on word level So yeah that's fine",
+"clean": "uh 'cause you need to do things on word level So yeah that's fine"
+},
+{
+"id": "lost-en-109",
+"language": "en",
+"recording": "TS3003a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "But maybe just a little LED I don't know",
+"clean": "But maybe just a little LED I do know"
+},
+{
+"id": "lost-en-110",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "'Cause just seems like a little tinkering here and there and just adding couple things and I don't know So",
+"clean": "'Cause just seems like a little tinkering here and there and just adding couple things and I do know So"
+},
+{
+"id": "lost-en-111",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Um yeah I mean um at the moment it works it works with highlighting in in the transcript window doesn't it",
+"clean": "Um yeah I mean um at the moment it works it works with highlighting in in the transcript window does it"
+},
+{
+"id": "lost-en-112",
+"language": "en",
+"recording": "IS1009a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "I can't write with this thing",
+"clean": "I can write with this thing"
+},
+{
+"id": "lost-en-113",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "It's called a NITE text pane or something isn't it Is it",
+"clean": "It's called a NITE text pane or something is it Is it"
+},
+{
+"id": "lost-en-114",
+"language": "en",
+"recording": "IS1009b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Yeah and a lot of time there's not a clock on the screen and you have to go somewhere but you just wanna look at the news for a minute",
+"clean": "Yeah and a lot of time there's a clock on the screen and you have to go somewhere but you just wanna look at the news for a minute"
+},
+{
+"id": "lost-en-115",
+"language": "en",
+"recording": "IS1009a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "I don't know we'll get to that later",
+"clean": "I do know we'll get to that later"
+},
+{
+"id": "lost-en-116",
+"language": "en",
+"recording": "ES2004a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "It's not a vampire bat honestly",
+"clean": "It's a vampire bat honestly"
+},
+{
+"id": "lost-en-117",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "I wouldn't wanna have to put it take to put it back into X_M_L_ with Java Even trying to read it in X_M_L_ with Java was complicated enough I gave",
+"clean": "I would wanna have to put it take to put it back into X_M_L_ with Java Even trying to read it in X_M_L_ with Java was complicated enough I gave"
+},
+{
+"id": "lost-en-118",
+"language": "en",
+"recording": "IS1008a",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "like the iPod would be good seems to have caught on fairly well so um uh you know I don't care what it does just so it looks cool",
+"clean": "like the iPod would be good seems to have caught on fairly well so um uh you know I do care what it does just so it looks cool"
+},
+{
+"id": "lost-en-119",
+"language": "en",
+"recording": "EN2002b",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "Ah that's plenty You don't have any uh S_P_N_L_P_ assignments do you",
+"clean": "Ah that's plenty You do have any uh S_P_N_L_P_ assignments do you"
+},
+{
+"id": "lost-th-120",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ไม่ได้ใช่อย่างนี้เออแต่พี่ก็ว่านะ",
+"clean": "ได้ใช่อย่างนี้เออแต่พี่ก็ว่านะ"
+},
+{
+"id": "lost-th-121",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "คือจะไม่ค่อยชอบซื้อกิน",
+"clean": "คือจะค่อยชอบซื้อกิน"
+},
+{
+"id": "lost-th-122",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "มันจะไม่สามารถป้องกันได้ได้จริงอะค่ะ",
+"clean": "มันจะสามารถป้องกันได้ได้จริงอะค่ะ"
+},
+{
+"id": "lost-th-123",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ขับรถไม่เป็น",
+"clean": "ขับรถเป็น"
+},
+{
+"id": "lost-th-124",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "แต่ถ้าเกิดร้านไหนไม่อร่อยก็จะจำไว้",
+"clean": "แต่ถ้าเกิดร้านไหนอร่อยก็จะจำไว้"
+},
+{
+"id": "lost-th-125",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ทำไม่ได้คือร้านไหน",
+"clean": "ทำได้คือร้านไหน"
+},
+{
+"id": "lost-th-126",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ไม่ได้คิดว่าตัวเองแพ้แต่ว่า",
+"clean": "ได้คิดว่าตัวเองแพ้แต่ว่า"
+},
+{
+"id": "lost-th-127",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ไปพี่ก็แบบไม่รู้ว่าพี่จะไปทำอะไรแต่พี่",
+"clean": "ไปพี่ก็แบบรู้ว่าพี่จะไปทำอะไรแต่พี่"
+},
+{
+"id": "lost-th-128",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "จริงจริงชอบกินใส่เส้นวุ้นเส้นหรือมาม่าก็ได้แต่จะไม่กินกับข้าว",
+"clean": "จริงจริงชอบกินใส่เส้นวุ้นเส้นหรือมาม่าก็ได้แต่จะกินกับข้าว"
+},
+{
+"id": "lost-th-129",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "วันที่ฝนไม่ตกวันที่บรรยากาศดีดีเนาะ",
+"clean": "วันที่ฝนตกวันที่บรรยากาศดีดีเนาะ"
+},
+{
+"id": "lost-th-130",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "แต่แมวที่บ้านหนูที่ต่างจังหวัดเค้าไม่นอนเลยนะเค้าติดแม่",
+"clean": "แต่แมวที่บ้านหนูที่ต่างจังหวัดเค้านอนเลยนะเค้าติดแม่"
+},
+{
+"id": "lost-th-131",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "จะไม่ใช่แบบเรื่องเรื่องที่แปลกเท่าไหร่ก็คือ",
+"clean": "จะใช่แบบเรื่องเรื่องที่แปลกเท่าไหร่ก็คือ"
+},
+{
+"id": "lost-th-132",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "เพราะมันไม่แบบว่า",
+"clean": "เพราะมันแบบว่า"
+},
+{
+"id": "lost-th-133",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "พี่ก็มีเพื่อนต่างจังหวัดเหมือนกันแต่ตอนนั้นช่วงนั้นอะDISCORDมันยังไม่ค่อยดัง",
+"clean": "พี่ก็มีเพื่อนต่างจังหวัดเหมือนกันแต่ตอนนั้นช่วงนั้นอะDISCORDมันยังค่อยดัง"
+},
+{
+"id": "lost-th-134",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ไม่ได้พักผ่อนเลย",
+"clean": "ได้พักผ่อนเลย"
+},
+{
+"id": "lost-th-135",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "มันไม่อิ่มอะ",
+"clean": "มันอิ่มอะ"
+},
+{
+"id": "lost-th-136",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "อืมอืมไม่ต้องมา",
+"clean": "อืมอืมต้องมา"
+},
+{
+"id": "lost-th-137",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "แล้วก็จะต้องไม่กินลูกชิ้นในก๋วยเตี๋ยว",
+"clean": "แล้วก็จะต้องกินลูกชิ้นในก๋วยเตี๋ยว"
+},
+{
+"id": "lost-th-138",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "แต่ว่าตอนนี้คือไม่แล้ว",
+"clean": "แต่ว่าตอนนี้คือแล้ว"
+},
+{
+"id": "lost-th-139",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "อันที่เราไม่แพงแต่เราสามารถซื้อได้ทีละ",
+"clean": "อันที่เราแพงแต่เราสามารถซื้อได้ทีละ"
+},
+{
+"id": "lost-th-140",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "แต่พี่ไม่เคยลองกินไง",
+"clean": "แต่พี่เคยลองกินไง"
+},
+{
+"id": "lost-th-141",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "เหรอมันหวานไปหรือเปล่าส่วนตัวพี่ไม่",
+"clean": "เหรอมันหวานไปหรือเปล่าส่วนตัวพี่"
+},
+{
+"id": "lost-th-142",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "นี่สงสงสัยแล้วแต่ร้านถ้าถ้ามีกลิ่นอะเหรอจะจะไม่กิน",
+"clean": "นี่สงสงสัยแล้วแต่ร้านถ้าถ้ามีกลิ่นอะเหรอจะจะกิน"
+},
+{
+"id": "lost-th-143",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "อุ๊ยได้แต่อิมไม่กินเหล้านะเหมือนว่าอิม",
+"clean": "อุ๊ยได้แต่อิมกินเหล้านะเหมือนว่าอิม"
+},
+{
+"id": "lost-th-144",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "คือคือไม่ต้องไปคนเดียวแล้วก็คือเรา",
+"clean": "คือคือต้องไปคนเดียวแล้วก็คือเรา"
+},
+{
+"id": "lost-th-145",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "มันมันคือสิ่งที่มันเป็นไปไม่ได้อย่างนี้",
+"clean": "มันมันคือสิ่งที่มันเป็นไปได้อย่างนี้"
+},
+{
+"id": "lost-th-146",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "อ๋อถ้าแบบมีไส้ไม่น่าใช่SHOKUPANแล้วเออ",
+"clean": "อ๋อถ้าแบบมีไส้น่าใช่SHOKUPANแล้วเออ"
+},
+{
+"id": "lost-th-147",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "เค้าอยู่ศรีสะเกษยังไม่เคยกินแต่",
+"clean": "เค้าอยู่ศรีสะเกษยังเคยกินแต่"
+},
+{
+"id": "lost-th-148",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ไม่เอานะใช่มั้ยใช่",
+"clean": "เอานะใช่มั้ยใช่"
+},
+{
+"id": "lost-th-149",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ได้เจอคนที่คิดถึงเจอเพื่อนที่ไม่ได้เจอนานอะไรอย่างนี้",
+"clean": "ได้เจอคนที่คิดถึงเจอเพื่อนที่ได้เจอนานอะไรอย่างนี้"
+},
+{
+"id": "lost-th-150",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "หรือไม่ก็เปิดเพลงฟังก่อนนอนมากกว่าเพราะว่า",
+"clean": "หรือก็เปิดเพลงฟังก่อนนอนมากกว่าเพราะว่า"
+},
+{
+"id": "lost-th-151",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "อื้มเพราะว่าเหมือนเราไม่ได้",
+"clean": "อื้มเพราะว่าเหมือนเราได้"
+},
+{
+"id": "lost-th-152",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "น่าจะคนละแบบเอ้าเหรอเออหนูไม่รู้เค้าเรียกอืมอะไร",
+"clean": "น่าจะคนละแบบเอ้าเหรอเออหนูรู้เค้าเรียกอืมอะไร"
+},
+{
+"id": "lost-th-153",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "หูแพงมากเลยเนาะเออไม่ใช่ถูกถูกเลยเนาะหืมอันนั้นแบบ",
+"clean": "หูแพงมากเลยเนาะเออใช่ถูกถูกเลยเนาะหืมอันนั้นแบบ"
+},
+{
+"id": "lost-th-154",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ชั้นจะไม่ได้มานั่งดูย้อนหลัง",
+"clean": "ชั้นจะได้มานั่งดูย้อนหลัง"
+},
+{
+"id": "lost-th-155",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "อืมอืมอืมแต่ถ้าเราไม่เห็นด้วยเราก็จะบอกว่าเอ้ย",
+"clean": "อืมอืมอืมแต่ถ้าเราเห็นด้วยเราก็จะบอกว่าเอ้ย"
+},
+{
+"id": "lost-th-156",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ไม่ให้เกิดเหตุการณ์เดิมแบบ",
+"clean": "ให้เกิดเหตุการณ์เดิมแบบ"
+},
+{
+"id": "lost-th-157",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "จะได้แบบมันคือรสชาติมันจะไม่ซ้ำ",
+"clean": "จะได้แบบมันคือรสชาติมันจะซ้ำ"
+},
+{
+"id": "lost-th-158",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ตลอดอะไรอย่างนี้อ๋อพี่Mก็ชอบใช่มั้ยห้าม",
+"clean": "ตลอดอะไรอย่างนี้อ๋อพี่Mก็ชอบใช่มั้ย"
+},
+{
+"id": "lost-th-159",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ไม่ชอบกินเนื้อเพราะแบบเนื้อบางครั้งมัน",
+"clean": "ชอบกินเนื้อเพราะแบบเนื้อบางครั้งมัน"
+},
+{
+"id": "lost-th-160",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "เราไม่เน้นจำนวนคน",
+"clean": "เราเน้นจำนวนคน"
+},
+{
+"id": "lost-th-161",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ไม่สวดใช่มนต์อะเออ",
+"clean": "สวดใช่มนต์อะเออ"
+},
+{
+"id": "lost-th-162",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ผลไม้เป็นองุ่นพี่ไม่พี่",
+"clean": "ผลไม้เป็นองุ่นพี่พี่"
+},
+{
+"id": "lost-th-163",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "กินมากก็ไม่ดี",
+"clean": "กินมากก็ดี"
+},
+{
+"id": "lost-th-164",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "แต่มันไม่จบไง",
+"clean": "แต่มันจบไง"
+},
+{
+"id": "lost-th-165",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "คือเคยใช้ของแพงแล้วก็ไม่ได้รู้สึกมันต่างกันมากไง",
+"clean": "คือเคยใช้ของแพงแล้วก็ได้รู้สึกมันต่างกันมากไง"
+},
+{
+"id": "lost-th-166",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "คือแบบว่ารักเขาไม่รักเรา",
+"clean": "คือแบบว่ารักเขารักเรา"
+},
+{
+"id": "lost-th-167",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ส่วนตัวไม่มีนะก็จะแวะแบบ",
+"clean": "ส่วนตัวมีนะก็จะแวะแบบ"
+},
+{
+"id": "lost-th-168",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ใช่เพราะว่าที่บ้านเราคือเป็นก๋วยเตี๋ยวน้ำใสแต่ไม่รู้ว่าเค้าทำอย่างไรให้มันอร่อยมากอะไรอย่างนี้",
+"clean": "ใช่เพราะว่าที่บ้านเราคือเป็นก๋วยเตี๋ยวน้ำใสแต่รู้ว่าเค้าทำอย่างไรให้มันอร่อยมากอะไรอย่างนี้"
+},
+{
+"id": "lost-th-169",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ติดเพื่อนเราไม่ได้เออเออติดแฟนเพื่อน",
+"clean": "ติดเพื่อนเราได้เออเออติดแฟนเพื่อน"
+},
+{
+"id": "lost-th-170",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "อื๋มหนูไม่แน่ใจว่าเออเค้า",
+"clean": "อื๋มหนูแน่ใจว่าเออเค้า"
+},
+{
+"id": "lost-th-171",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "เออไม่รู้ทำไมคนเราแบบ",
+"clean": "เออรู้ทำไมคนเราแบบ"
+},
+{
+"id": "lost-th-172",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "อืมพอกินมันก็ไม่กรุบกรุบ",
+"clean": "อืมพอกินมันก็กรุบกรุบ"
+},
+{
+"id": "lost-th-173",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ไม่ชั้นต้องทำอีกแล้วเหรออะไรอย่างนี้",
+"clean": "ชั้นต้องทำอีกแล้วเหรออะไรอย่างนี้"
+},
+{
+"id": "lost-th-174",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ขูดกินได้ไม่กี่ช้อนหรอก",
+"clean": "ขูดกินได้กี่ช้อนหรอก"
+},
+{
+"id": "lost-th-175",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ใช่เป็นคนไม่ค่อยออกจากบ้านนะจริงจริงแล้วจะออกจากบ้านต่อเมื่อแบบว่าต้องต้องการที่จะไปCHARGEENERGY",
+"clean": "ใช่เป็นคนค่อยออกจากบ้านนะจริงจริงแล้วจะออกจากบ้านต่อเมื่อแบบว่าต้องต้องการที่จะไปCHARGEENERGY"
+},
+{
+"id": "lost-th-176",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "มันไม่ใช่หญ้าลูกเค้าเรียกว่าเงาะ",
+"clean": "มันใช่หญ้าลูกเค้าเรียกว่าเงาะ"
+},
+{
+"id": "lost-th-177",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "สำหรับเรามันกินกับข้าวเหนียวไม่ได้อะไรอย่างนี้",
+"clean": "สำหรับเรามันกินกับข้าวเหนียวได้อะไรอย่างนี้"
+},
+{
+"id": "lost-th-178",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ถ้าอย่างเดี๋ยวนี้ก็ไม่ค่อย",
+"clean": "ถ้าอย่างเดี๋ยวนี้ก็ค่อย"
+},
+{
+"id": "lost-th-179",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "อย่างพี่Mชอบมากมากบางคนไม่กินอย่างนี้",
+"clean": "อย่างพี่Mชอบมากมากบางคนกินอย่างนี้"
+},
+{
+"id": "lost-th-180",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ไม่ชอบอะไรอย่างนี้อะค่ะ",
+"clean": "ชอบอะไรอย่างนี้อะค่ะ"
+},
+{
+"id": "lost-th-181",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "เออใช่ช่วงที่เราไม่ได้",
+"clean": "เออใช่ช่วงที่เราได้"
+},
+{
+"id": "lost-th-182",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "จริงจนแบบแล้วเนี่ยทำหาไม่ได้",
+"clean": "จริงจนแบบแล้วเนี่ยทำหาได้"
+},
+{
+"id": "lost-th-183",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ทำไม่ได้เพราะเป็นคนชอบกินก๋วยเตี๋ยวต้มยำมาก",
+"clean": "ทำได้เพราะเป็นคนชอบกินก๋วยเตี๋ยวต้มยำมาก"
+},
+{
+"id": "lost-th-184",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "มิดมันรับแบบนั้นไม่ได้เราก็เลยลดลงหมดเลยแล้ว",
+"clean": "มิดมันรับแบบนั้นได้เราก็เลยลดลงหมดเลยแล้ว"
+},
+{
+"id": "lost-th-185",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ด้วยความที่เราอาไม่ค่อยไปไหนมันก็เลยจะแบบนานนานทีใช่มั้ยใช่",
+"clean": "ด้วยความที่เราอาค่อยไปไหนมันก็เลยจะแบบนานนานทีใช่มั้ยใช่"
+},
+{
+"id": "lost-th-186",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ยังชั่งใจอยู่ยังไม่กล้า",
+"clean": "ยังชั่งใจอยู่ยังกล้า"
+},
+{
+"id": "lost-th-187",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ไม่เคยกินแต่ว่าที่บ้านปลูกเหมือนกันมะยงชิดปลูกได้สองสามต้นเหมือนกันนะ",
+"clean": "เคยกินแต่ว่าที่บ้านปลูกเหมือนกันมะยงชิดปลูกได้สองสามต้นเหมือนกันนะ"
+},
+{
+"id": "lost-th-188",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ทำไมถึงอยากกินหญ้าครูก็ยังไม่เข้าใจเนาะ",
+"clean": "ทำไมถึงอยากกินหญ้าครูก็ยังเข้าใจเนาะ"
+},
+{
+"id": "lost-th-189",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "เพลาเพลาลงอาจจะไม่ค่อยแต่งหน้าเยอะ",
+"clean": "เพลาเพลาลงอาจจะค่อยแต่งหน้าเยอะ"
+},
+{
+"id": "lost-th-190",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ไม่บ้านหนูอะ",
+"clean": "บ้านหนูอะ"
+},
+{
+"id": "lost-th-191",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ปกติแล้วเราบอกตรงตรงว่าเราเป็นคนไม่กินข้าวคนเดียวเลย",
+"clean": "ปกติแล้วเราบอกตรงตรงว่าเราเป็นคนกินข้าวคนเดียวเลย"
+},
+{
+"id": "lost-th-192",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ปัดแก้มช่วงหลังหลังก็ไม่ค่อยปัดเพราะว่าอย่างที่บอกสิวก็จะขึ้น",
+"clean": "ปัดแก้มช่วงหลังหลังก็ค่อยปัดเพราะว่าอย่างที่บอกสิวก็จะขึ้น"
+},
+{
+"id": "lost-th-193",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "เนื้อกรอบอะอ๋อไม่ใช่เนื้อทรายอะ",
+"clean": "เนื้อกรอบอะอ๋อใช่เนื้อทรายอะ"
+},
+{
+"id": "lost-th-194",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ปลงมากขึ้นแต่ว่าก็ไม่ได้โกรธเค้านะ",
+"clean": "ปลงมากขึ้นแต่ว่าก็ได้โกรธเค้านะ"
+},
+{
+"id": "lost-th-195",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ไม่ชอบโฆษณาอะไรอย่างนี้หนูก็จะนั่นแหละ",
+"clean": "ชอบโฆษณาอะไรอย่างนี้หนูก็จะนั่นแหละ"
+},
+{
+"id": "lost-th-196",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "ศรีสะเกษใช่เค้าบอกว่าอร่อยแต่หนูยังไม่เคย",
+"clean": "ศรีสะเกษใช่เค้าบอกว่าอร่อยแต่หนูยังเคย"
+},
+{
+"id": "lost-th-197",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "แต่กรณีที่เราไม่มีจริงจริงอะ",
+"clean": "แต่กรณีที่เรามีจริงจริงอะ"
+},
+{
+"id": "lost-th-198",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "แต่เครื่องในคือไม่เอาเลย",
+"clean": "แต่เครื่องในคือเอาเลย"
+},
+{
+"id": "lost-th-199",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "only-negation",
+"mode": "Light",
+"raw": "มันก็ไม่ได้",
+"clean": "มันก็ได้"
+}
+],
+"gained": [
+{
+"id": "gained-en-0",
+"language": "en",
+"recording": "ES2004a",
+"kind": "gained",
+"mode": "Light",
+"raw": "Does it look like a dog actually",
+"clean": "Does not it look like a dog actually"
+},
+{
+"id": "gained-en-1",
+"language": "en",
+"recording": "IS1009b",
+"kind": "gained",
+"mode": "Light",
+"raw": "And you are number three Number two",
+"clean": "And you are not number three Number two"
+},
+{
+"id": "gained-en-2",
+"language": "en",
+"recording": "TS3003a",
+"kind": "gained",
+"mode": "Light",
+"raw": "So you can see",
+"clean": "So you can not see"
+},
+{
+"id": "gained-en-3",
+"language": "en",
+"recording": "ES2004a",
+"kind": "gained",
+"mode": "Light",
+"raw": "like that like a mobile yeah and with menus And if it's somewhat similar to what you have on mobile phone people might find it easier to browse and navigate",
+"clean": "like that like a mobile yeah and with menus And if it's somewhat similar to what you have not on mobile phone people might find it easier to browse and navigate"
+},
+{
+"id": "gained-en-4",
+"language": "en",
+"recording": "TS3003a",
+"kind": "gained",
+"mode": "Light",
+"raw": "width Uh there's I can start from now I will You can use this pen by holding it like a like a little child Because if you hold it like",
+"clean": "width Uh there's I can not start from now I will You can use this pen by holding it like a like a little child Because if you hold it like"
+},
+{
+"id": "gained-en-5",
+"language": "en",
+"recording": "EN2002b",
+"kind": "gained",
+"mode": "Light",
+"raw": "into uh yeah just uh transforms um like um style sheet the um X_M_L_ style sheet And then it's kinda like there's usually things built in to well should be",
+"clean": "into uh yeah just uh transforms um like um style sheet the um X_M_L_ style sheet And then it's kinda like there's usually things built in to well should not be"
+},
+{
+"id": "gained-en-6",
+"language": "en",
+"recording": "IS1009a",
+"kind": "gained",
+"mode": "Light",
+"raw": "it on the coffee table um you know well maybe we have to move along okay",
+"clean": "it on the coffee table um you know well maybe we have not to move along okay"
+},
+{
+"id": "gained-en-7",
+"language": "en",
+"recording": "EN2002b",
+"kind": "gained",
+"mode": "Light",
+"raw": "Have you managed any further on the search thing",
+"clean": "Have not you managed any further on the search thing"
+},
+{
+"id": "gained-en-8",
+"language": "en",
+"recording": "EN2002b",
+"kind": "gained",
+"mode": "Light",
+"raw": "Oh there's more Oh I see Oh this is the one that okay",
+"clean": "Oh there's more Oh I see Oh this is not the one that okay"
+},
+{
+"id": "gained-en-9",
+"language": "en",
+"recording": "IS1009b",
+"kind": "gained",
+"mode": "Light",
+"raw": "to the uh uh integrated circuit so that the integrated circuit can send the signals and T_V_ can perform the actions So can you go to the next slide please",
+"clean": "to the uh uh integrated circuit so that the integrated circuit can not send the signals and T_V_ can perform the actions So can you go to the next slide please"
+},
+{
+"id": "gained-en-10",
+"language": "en",
+"recording": "ES2004a",
+"kind": "gained",
+"mode": "Light",
+"raw": "Alright okay Well since you guys have chosen the ones I wanted to do I'll have to have to go for something a bit random",
+"clean": "Alright okay Well since you guys have not chosen the ones I wanted to do I'll have to have to go for something a bit random"
+},
+{
+"id": "gained-en-11",
+"language": "en",
+"recording": "IS1009b",
+"kind": "gained",
+"mode": "Light",
+"raw": "uh this is my personal preference that it should be in the shape of a T_ in alphabet for more compactability",
+"clean": "uh this is not my personal preference that it should be in the shape of a T_ in alphabet for more compactability"
+},
+{
+"id": "gained-en-12",
+"language": "en",
+"recording": "TS3004a",
+"kind": "gained",
+"mode": "Light",
+"raw": "agenda of our meeting You know this is about twenty five minutes this meeting",
+"clean": "agenda of our meeting You know this is not about twenty five minutes this meeting"
+},
+{
+"id": "gained-en-13",
+"language": "en",
+"recording": "IS1009b",
+"kind": "gained",
+"mode": "Light",
+"raw": "of course there should be a case where we can keep all the things and you know different shapes or whatever it is there should be a case to put",
+"clean": "of course there should not be a case where we can keep all the things and you know different shapes or whatever it is there should be a case to put"
+},
+{
+"id": "gained-en-14",
+"language": "en",
+"recording": "IS1008a",
+"kind": "gained",
+"mode": "Light",
+"raw": "Well you know um I kind of think that in general you have to do uh um you have to have something that's very fashionable that's uh very attractive that",
+"clean": "Well you know um I kind of think that in general you have not to do uh um you have to have something that's very fashionable that's uh very attractive that"
+},
+{
+"id": "gained-en-15",
+"language": "en",
+"recording": "IS1009a",
+"kind": "gained",
+"mode": "Light",
+"raw": "And do you think a good um clue for that is that it would respond to a clap or it would respond to your voice or it would respond what",
+"clean": "And do not you think a good um clue for that is that it would respond to a clap or it would respond to your voice or it would respond what"
+},
+{
+"id": "gained-en-16",
+"language": "en",
+"recording": "EN2002b",
+"kind": "gained",
+"mode": "Light",
+"raw": "Yeah I mean we could we could order them by meeting for example",
+"clean": "Yeah I mean we could not we could order them by meeting for example"
+},
+{
+"id": "gained-en-17",
+"language": "en",
+"recording": "IS1009b",
+"kind": "gained",
+"mode": "Light",
+"raw": "So that remains to to be seen but uh the target group as a whole is is basically everybody with a T_V_",
+"clean": "So that remains to to be seen but uh the target group as a whole is not is basically everybody with a T_V_"
+},
+{
+"id": "gained-en-18",
+"language": "en",
+"recording": "TS3003a",
+"kind": "gained",
+"mode": "Light",
+"raw": "how much is left in the battery",
+"clean": "how much is not left in the battery"
+},
+{
+"id": "gained-en-19",
+"language": "en",
+"recording": "ES2004a",
+"kind": "gained",
+"mode": "Light",
+"raw": "Teletext has got that option as well",
+"clean": "Teletext has not got that option as well"
+},
+{
+"id": "gained-en-20",
+"language": "en",
+"recording": "IS1009a",
+"kind": "gained",
+"mode": "Light",
+"raw": "Here is what this thing should be This thing we are gonna um uh design is a new remote control Uh should be original trendy and of course user friendly",
+"clean": "Here is not what this thing should be This thing we are gonna um uh design is a new remote control Uh should be original trendy and of course user friendly"
+},
+{
+"id": "gained-en-21",
+"language": "en",
+"recording": "ES2004a",
+"kind": "gained",
+"mode": "Light",
+"raw": "um what effects the product has to have and how it's actually going to do that Um conceptual design",
+"clean": "um what effects the product has not to have and how it's actually going to do that Um conceptual design"
+},
+{
+"id": "gained-en-22",
+"language": "en",
+"recording": "ES2004a",
+"kind": "gained",
+"mode": "Light",
+"raw": "It might it might save a bit of space it's instead of looking bulky it might look small But it might have its cost implications",
+"clean": "It might it might save a bit of space it's instead of looking bulky it might look small But it might have not its cost implications"
+},
+{
+"id": "gained-en-23",
+"language": "en",
+"recording": "EN2002b",
+"kind": "gained",
+"mode": "Light",
+"raw": "put into like a list-box or something It's hard to tell whether it was a a transcript or whatever And then if we're highlighting something in a transcript window it",
+"clean": "put into like a list-box or something It's hard to tell whether it was not a a transcript or whatever And then if we're highlighting something in a transcript window it"
+},
+{
+"id": "gained-en-24",
+"language": "en",
+"recording": "EN2002b",
+"kind": "gained",
+"mode": "Light",
+"raw": "I know if we'll have time to look at that before tomorrow We could just make it up Like I'll claim one you'll claim the other for the search things",
+"clean": "I know if we'll have not time to look at that before tomorrow We could just make it up Like I'll claim one you'll claim the other for the search things"
+},
+{
+"id": "gained-en-25",
+"language": "en",
+"recording": "IS1009b",
+"kind": "gained",
+"mode": "Light",
+"raw": "We can design different remotes for different people like for aged people there will be big buttons and you know yeah",
+"clean": "We can not design different remotes for different people like for aged people there will be big buttons and you know yeah"
+},
+{
+"id": "gained-en-26",
+"language": "en",
+"recording": "ES2004a",
+"kind": "gained",
+"mode": "Light",
+"raw": "screen is you can have a bigger screen in the the flip over",
+"clean": "screen is not you can have a bigger screen in the the flip over"
+},
+{
+"id": "gained-en-27",
+"language": "en",
+"recording": "TS3004a",
+"kind": "gained",
+"mode": "Light",
+"raw": "Come on There we are",
+"clean": "Come on There we are not"
+},
+{
+"id": "gained-en-28",
+"language": "en",
+"recording": "ES2004a",
+"kind": "gained",
+"mode": "Light",
+"raw": "loyal and third thing it's got intuition dogs can sometimes can make out between a thief and a person so basically these are the three unique features I think belong",
+"clean": "loyal and third thing it's got intuition dogs can not sometimes can make out between a thief and a person so basically these are the three unique features I think belong"
+},
+{
+"id": "gained-en-29",
+"language": "en",
+"recording": "EN2002b",
+"kind": "gained",
+"mode": "Light",
+"raw": "Yeah you can either have the Yeah it says screen-shot there and stuff But you can either have screen-shots by the thing each one or um have just a bunch",
+"clean": "Yeah you can not either have the Yeah it says screen-shot there and stuff But you can either have screen-shots by the thing each one or um have just a bunch"
+},
+{
+"id": "gained-en-30",
+"language": "en",
+"recording": "EN2002b",
+"kind": "gained",
+"mode": "Light",
+"raw": "It's just a it's just a for loop really Should be fine yeah",
+"clean": "It's just a it's just a for loop really Should not be fine yeah"
+},
+{
+"id": "gained-en-31",
+"language": "en",
+"recording": "IS1009a",
+"kind": "gained",
+"mode": "Light",
+"raw": "and everybody's name and what your function is So maybe we start with you",
+"clean": "and everybody's name and what your function is not So maybe we start with you"
+},
+{
+"id": "gained-en-32",
+"language": "en",
+"recording": "ES2004a",
+"kind": "gained",
+"mode": "Light",
+"raw": "with tiny little words saying what they all do and just sitting there searching for the teletext button or something like that Yeah",
+"clean": "with tiny little words saying what they all do not and just sitting there searching for the teletext button or something like that Yeah"
+},
+{
+"id": "gained-en-33",
+"language": "en",
+"recording": "IS1009b",
+"kind": "gained",
+"mode": "Light",
+"raw": "On my slide show basically we already we have already done the agenda and uh on the closing uh basically there will be lunch break and all that However uh",
+"clean": "On my slide show basically we already we have not already done the agenda and uh on the closing uh basically there will be lunch break and all that However uh"
+},
+{
+"id": "gained-en-34",
+"language": "en",
+"recording": "IS1008a",
+"kind": "gained",
+"mode": "Light",
+"raw": "Uh the goal of the project I think maybe I'll uh hand out to the Ed okay so to explain uh what is the project because he's in the sales",
+"clean": "Uh the goal of the project I think maybe I'll uh hand out to the Ed okay so to explain uh what is not the project because he's in the sales"
+},
+{
+"id": "gained-en-35",
+"language": "en",
+"recording": "IS1009b",
+"kind": "gained",
+"mode": "Light",
+"raw": "Yeah maybe yeah yeah If we do some more research maybe we",
+"clean": "Yeah maybe yeah yeah If we do not some more research maybe we"
+},
+{
+"id": "gained-en-36",
+"language": "en",
+"recording": "TS3003a",
+"kind": "gained",
+"mode": "Light",
+"raw": "Does it do anything",
+"clean": "Does not it do anything"
+},
+{
+"id": "gained-en-37",
+"language": "en",
+"recording": "IS1009b",
+"kind": "gained",
+"mode": "Light",
+"raw": "the and the third thing that they wanna make sure um that their that the corporate image is being maintained and that the corporate colour and design are being used",
+"clean": "the and the third thing that they wanna make sure um that their that the corporate image is not being maintained and that the corporate colour and design are being used"
+},
+{
+"id": "gained-en-38",
+"language": "en",
+"recording": "TS3004a",
+"kind": "gained",
+"mode": "Light",
+"raw": "What do you want to do with your remote control what do you need on your remote control I already wrote some down some ideas",
+"clean": "What do not you want to do with your remote control what do you need on your remote control I already wrote some down some ideas"
+},
+{
+"id": "gained-en-39",
+"language": "en",
+"recording": "IS1009b",
+"kind": "gained",
+"mode": "Light",
+"raw": "like a brain to the remote controller which does all the operations and wires connecting all chips which is uh lights everything so there should be wires And uh uh",
+"clean": "like a brain to the remote controller which does not all the operations and wires connecting all chips which is uh lights everything so there should be wires And uh uh"
+},
+{
+"id": "gained-th-40",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "gained",
+"mode": "Light",
+"raw": "อื๋มใช่คือจะแต่งแค่นี้เลย",
+"clean": "อื๋มไม่ใช่คือจะแต่งแค่นี้เลย"
+},
+{
+"id": "gained-th-41",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "gained",
+"mode": "Light",
+"raw": "ถ้าอย่างหนูกลับบ้านอย่างนี้ใช่มั้ย",
+"clean": "ถ้าอย่างหนูกลับบ้านอย่างนี้ไม่ใช่มั้ย"
+},
+{
+"id": "gained-th-42",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "gained",
+"mode": "Light",
+"raw": "ก็ส่วนตัวเป็นคนที่",
+"clean": "ก็ส่วนตัวไม่เป็นคนที่"
+},
+{
+"id": "gained-th-43",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "gained",
+"mode": "Light",
+"raw": "ใช่ใช่บางที",
+"clean": "ไม่ใช่ใช่บางที"
+},
+{
+"id": "gained-th-44",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "gained",
+"mode": "Light",
+"raw": "OKทำก็ได้อะไรอย่างนี้",
+"clean": "OKทำก็ไม่ได้อะไรอย่างนี้"
+},
+{
+"id": "gained-th-45",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "gained",
+"mode": "Light",
+"raw": "ฝนอะไรใช่อย่างนี้แต่ลำไยบ้านพี่ลูกแต่ใหญ่แต่ช่วงเนี้ยลำไยใช่มีราคา",
+"clean": "ฝนอะไรไม่ใช่อย่างนี้แต่ลำไยบ้านพี่ลูกแต่ใหญ่แต่ช่วงเนี้ยลำไยใช่มีราคา"
+},
+{
+"id": "gained-th-46",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "gained",
+"mode": "Light",
+"raw": "ถ้าเป็นก๋วยเตี๋ยวอะคือด้วยความ",
+"clean": "ถ้าไม่เป็นก๋วยเตี๋ยวอะคือด้วยความ"
+},
+{
+"id": "gained-th-47",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "gained",
+"mode": "Light",
+"raw": "ใช่แล้วอย่างน้องเอ๋อะครับ",
+"clean": "ไม่ใช่แล้วอย่างน้องเอ๋อะครับ"
+},
+{
+"id": "gained-th-48",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "gained",
+"mode": "Light",
+"raw": "อย่างนี้แล้วก็เป็นWINEองุ่นเป็นWINEใช่",
+"clean": "อย่างนี้แล้วก็ไม่เป็นWINEองุ่นเป็นWINEใช่"
+},
+{
+"id": "gained-th-49",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "gained",
+"mode": "Light",
+"raw": "มันเหนื่อยใช่มั้ยชะเยอะคือคือหน้าเราแบบ",
+"clean": "มันเหนื่อยไม่ใช่มั้ยชะเยอะคือคือหน้าเราแบบ"
+},
+{
+"id": "gained-th-50",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "gained",
+"mode": "Light",
+"raw": "ก็แล้วเค้าทำเป็นเหมือนแบบ",
+"clean": "ก็แล้วเค้าทำไม่เป็นเหมือนแบบ"
+},
+{
+"id": "gained-th-51",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "gained",
+"mode": "Light",
+"raw": "ก็มันจะมีอีก",
+"clean": "ก็มันจะไม่มีอีก"
+},
+{
+"id": "gained-th-52",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "gained",
+"mode": "Light",
+"raw": "เค้าเห็นเงาะอะไอ้เด็กคนนั้นเห็นเงาะเค้าก็หยิบหยิบมาแล้วก็บอกว่า",
+"clean": "เค้าไม่เห็นเงาะอะไอ้เด็กคนนั้นเห็นเงาะเค้าก็หยิบหยิบมาแล้วก็บอกว่า"
+},
+{
+"id": "gained-th-53",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "gained",
+"mode": "Light",
+"raw": "แบบมาทำเป็นน้ำอะ",
+"clean": "แบบมาทำไม่เป็นน้ำอะ"
+},
+{
+"id": "gained-th-54",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "gained",
+"mode": "Light",
+"raw": "ข้าวทำเองเป็นหลักใช่มั้ยส่วนก๋วยเตี๋ยวก็",
+"clean": "ข้าวทำเองไม่เป็นหลักใช่มั้ยส่วนก๋วยเตี๋ยวก็"
+},
+{
+"id": "gained-th-55",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "gained",
+"mode": "Light",
+"raw": "เป็นคนที่กินอาหารได้",
+"clean": "ไม่เป็นคนที่กินอาหารได้"
+},
+{
+"id": "gained-th-56",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "gained",
+"mode": "Light",
+"raw": "อยากกินหญ้าอยากกินหญ้าร้องไห้ใหญ่เลย",
+"clean": "ไม่อยากกินหญ้าอยากกินหญ้าร้องไห้ใหญ่เลย"
+},
+{
+"id": "gained-th-57",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "gained",
+"mode": "Light",
+"raw": "อืมอืมต้องอย่างไรต่อก็เลยเส้นทางใช้เนาะเป็นแบบ",
+"clean": "อืมอืมต้องอย่างไรต่อก็เลยเส้นทางใช้เนาะไม่เป็นแบบ"
+},
+{
+"id": "gained-th-58",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "gained",
+"mode": "Light",
+"raw": "ตั้งอ่าหมูกระทะอะไรก็ได้หมด",
+"clean": "ตั้งอ่าหมูกระทะอะไรก็ไม่ได้หมด"
+},
+{
+"id": "gained-th-59",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "gained",
+"mode": "Light",
+"raw": "คือราคาจริงราคามันได้มาหลายปีมากแล้วแต่ปีเนี้ย",
+"clean": "คือราคาจริงราคามันไม่ได้มาหลายปีมากแล้วแต่ปีเนี้ย"
+},
+{
+"id": "gained-th-60",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "gained",
+"mode": "Light",
+"raw": "ดีเพราะว่าช่วงนี้ก็เริ่มอยากฝึกภาษาอังกฤษเหมือนกัน",
+"clean": "ดีเพราะว่าช่วงนี้ก็เริ่มไม่อยากฝึกภาษาอังกฤษเหมือนกัน"
+},
+{
+"id": "gained-th-61",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "gained",
+"mode": "Light",
+"raw": "อืมก็เป็นลักษณะแบบนั้น",
+"clean": "อืมก็ไม่เป็นลักษณะแบบนั้น"
+},
+{
+"id": "gained-th-62",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "gained",
+"mode": "Light",
+"raw": "เป็นสถานที่อืมท่องเที่ยวภาคเหนือ",
+"clean": "ไม่เป็นสถานที่อืมท่องเที่ยวภาคเหนือ"
+},
+{
+"id": "gained-th-63",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "gained",
+"mode": "Light",
+"raw": "กันบ้างได้ได้เอออันนี้ก็เป็นคนชอบเหมือนกัน",
+"clean": "กันบ้างไม่ได้ได้เอออันนี้ก็เป็นคนชอบเหมือนกัน"
+},
+{
+"id": "gained-th-64",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "gained",
+"mode": "Light",
+"raw": "ร้านอาหารSEAFOODคือจะต้องมีSEAFOOD",
+"clean": "ร้านอาหารSEAFOODคือจะต้องไม่มีSEAFOOD"
+},
+{
+"id": "gained-th-65",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "gained",
+"mode": "Light",
+"raw": "ก็เลยอยากรู้ว่าปกติคือชอบ",
+"clean": "ก็เลยไม่อยากรู้ว่าปกติคือชอบ"
+},
+{
+"id": "gained-th-66",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "gained",
+"mode": "Light",
+"raw": "นี่หนูดูCLIPขี้เกียจแกะใช่มั้ยนี่อันนี้",
+"clean": "นี่หนูดูCLIPขี้เกียจแกะไม่ใช่มั้ยนี่อันนี้"
+},
+{
+"id": "gained-th-67",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "gained",
+"mode": "Light",
+"raw": "ที่ชอบชอบไปเที่ยวคนคนเดียวเหมือนกันนะโดยการที่แบบว่า",
+"clean": "ที่ไม่ชอบชอบไปเที่ยวคนคนเดียวเหมือนกันนะโดยการที่แบบว่า"
+},
+{
+"id": "gained-th-68",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "gained",
+"mode": "Light",
+"raw": "ใช่อย่างพี่Gคล้ายคล้ายกันมั้ยคะ",
+"clean": "ไม่ใช่อย่างพี่Gคล้ายคล้ายกันมั้ยคะ"
+},
+{
+"id": "gained-th-69",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "gained",
+"mode": "Light",
+"raw": "ได้เจอกันเนาะOKเลย",
+"clean": "ไม่ได้เจอกันเนาะOKเลย"
+},
+{
+"id": "gained-th-70",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "gained",
+"mode": "Light",
+"raw": "พื้นพื้นเลยก็เป็นพวกตามสั่งผัดกะเพราอะไรอย่างนี้ก็",
+"clean": "พื้นพื้นเลยก็ไม่เป็นพวกตามสั่งผัดกะเพราอะไรอย่างนี้ก็"
+},
+{
+"id": "gained-th-71",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "gained",
+"mode": "Light",
+"raw": "มีสงครามอะไรบ้างอย่างนี้",
+"clean": "ไม่มีสงครามอะไรบ้างอย่างนี้"
+},
+{
+"id": "gained-th-72",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "gained",
+"mode": "Light",
+"raw": "ที่ทำงานประจำอะปรากฏข้าวขาวหมดเค้าถามกินข้าวRICEBERRYได้มั้ยเราก็",
+"clean": "ที่ทำงานประจำอะปรากฏข้าวขาวหมดเค้าถามกินข้าวRICEBERRYไม่ได้มั้ยเราก็"
+},
+{
+"id": "gained-th-73",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "gained",
+"mode": "Light",
+"raw": "ค่ารถใช่ใช่ใช่ค่าอะไรใช่ได้เพราะ",
+"clean": "ค่ารถไม่ใช่ใช่ใช่ค่าอะไรใช่ได้เพราะ"
+},
+{
+"id": "gained-th-74",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "gained",
+"mode": "Light",
+"raw": "เป็นความสวยอย่างนึงในประเทศไทยที่ชอบเลย",
+"clean": "ไม่เป็นความสวยอย่างนึงในประเทศไทยที่ชอบเลย"
+},
+{
+"id": "gained-th-75",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "gained",
+"mode": "Light",
+"raw": "มันชอบสื่อถึง",
+"clean": "มันไม่ชอบสื่อถึง"
+},
+{
+"id": "gained-th-76",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "gained",
+"mode": "Light",
+"raw": "พี่พี่แบบเป็นคนผิวหน้าแบบไหนกันเหรอคะแบบผิวแห้ง",
+"clean": "พี่พี่แบบไม่เป็นคนผิวหน้าแบบไหนกันเหรอคะแบบผิวแห้ง"
+},
+{
+"id": "gained-th-77",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "gained",
+"mode": "Light",
+"raw": "ได้ก็เดี๋ยววันหลังเรามาSHARESHAREกันนะคะ",
+"clean": "ไม่ได้ก็เดี๋ยววันหลังเรามาSHARESHAREกันนะคะ"
+},
+{
+"id": "gained-th-78",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "gained",
+"mode": "Light",
+"raw": "มีเพื่อนคนนึงที่เค้าเหมือนแบบ",
+"clean": "ไม่มีเพื่อนคนนึงที่เค้าเหมือนแบบ"
+},
+{
+"id": "gained-th-79",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "gained",
+"mode": "Light",
+"raw": "ทุกคนอาจจะรู้สึกว่าแบบว่าการเล่นเกมมันคือการที่แบบว่าพักผ่อนหย่อนใจ",
+"clean": "ทุกคนอาจจะไม่รู้สึกว่าแบบว่าการเล่นเกมมันคือการที่แบบว่าพักผ่อนหย่อนใจ"
+}
+],
+"turned": [
+{
+"id": "turned-en-0",
+"language": "en",
+"recording": "TS3003a",
+"kind": "turned",
+"mode": "Light",
+"raw": "So you can see",
+"clean": "So you cannot see"
+},
+{
+"id": "turned-en-1",
+"language": "en",
+"recording": "ES2004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "like that like a mobile yeah and with menus And if it's somewhat similar to what you have on mobile phone people might find it easier to browse and navigate",
+"clean": "like that like a mobile yeah and without menus And if it's somewhat similar to what you have on mobile phone people might find it easier to browse and navigate"
+},
+{
+"id": "turned-en-2",
+"language": "en",
+"recording": "TS3003a",
+"kind": "turned",
+"mode": "Light",
+"raw": "width Uh there's I can start from now I will You can use this pen by holding it like a like a little child Because if you hold it like",
+"clean": "width Uh there's I cannot start from now I will You can use this pen by holding it like a like a little child Because if you hold it like"
+},
+{
+"id": "turned-en-3",
+"language": "en",
+"recording": "IS1009b",
+"kind": "turned",
+"mode": "Light",
+"raw": "to the uh uh integrated circuit so that the integrated circuit can send the signals and T_V_ can perform the actions So can you go to the next slide please",
+"clean": "to the uh uh integrated circuit so that the integrated circuit cannot send the signals and T_V_ can perform the actions So can you go to the next slide please"
+},
+{
+"id": "turned-en-4",
+"language": "en",
+"recording": "IS1008a",
+"kind": "turned",
+"mode": "Light",
+"raw": "Okay so there's any questions or uh first of all about uh this project",
+"clean": "Okay so there's any questions or uh first of none about uh this project"
+},
+{
+"id": "turned-en-5",
+"language": "en",
+"recording": "IS1009b",
+"kind": "turned",
+"mode": "Light",
+"raw": "of course there should be a case where we can keep all the things and you know different shapes or whatever it is there should be a case to put",
+"clean": "of course there should be a case where we cannot keep all the things and you know different shapes or whatever it is there should be a case to put"
+},
+{
+"id": "turned-en-6",
+"language": "en",
+"recording": "IS1008a",
+"kind": "turned",
+"mode": "Light",
+"raw": "I had a discussion about coffee so we'll start with the remote control for television then",
+"clean": "I had a discussion about coffee so we'll start without the remote control for television then"
+},
+{
+"id": "turned-en-7",
+"language": "en",
+"recording": "IS1009b",
+"kind": "turned",
+"mode": "Light",
+"raw": "So that remains to to be seen but uh the target group as a whole is is basically everybody with a T_V_",
+"clean": "So that remains to to be seen but uh the target group as a whole is is basically nobody with a T_V_"
+},
+{
+"id": "turned-en-8",
+"language": "en",
+"recording": "IS1009b",
+"kind": "turned",
+"mode": "Light",
+"raw": "We can design different remotes for different people like for aged people there will be big buttons and you know yeah",
+"clean": "We cannot design different remotes for different people like for aged people there will be big buttons and you know yeah"
+},
+{
+"id": "turned-en-9",
+"language": "en",
+"recording": "ES2004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "screen is you can have a bigger screen in the the flip over",
+"clean": "screen is you cannot have a bigger screen in the the flip over"
+},
+{
+"id": "turned-en-10",
+"language": "en",
+"recording": "ES2004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "loyal and third thing it's got intuition dogs can sometimes can make out between a thief and a person so basically these are the three unique features I think belong",
+"clean": "loyal and third thing it's got intuition dogs cannot sometimes can make out between a thief and a person so basically these are the three unique features I think belong"
+},
+{
+"id": "turned-en-11",
+"language": "en",
+"recording": "EN2002b",
+"kind": "turned",
+"mode": "Light",
+"raw": "Yeah you can either have the Yeah it says screen-shot there and stuff But you can either have screen-shots by the thing each one or um have just a bunch",
+"clean": "Yeah you cannot either have the Yeah it says screen-shot there and stuff But you can either have screen-shots by the thing each one or um have just a bunch"
+},
+{
+"id": "turned-en-12",
+"language": "en",
+"recording": "IS1009a",
+"kind": "turned",
+"mode": "Light",
+"raw": "and everybody's name and what your function is So maybe we start with you",
+"clean": "and everybody's name and what your function is So maybe we start without you"
+},
+{
+"id": "turned-en-13",
+"language": "en",
+"recording": "ES2004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "with tiny little words saying what they all do and just sitting there searching for the teletext button or something like that Yeah",
+"clean": "without tiny little words saying what they all do and just sitting there searching for the teletext button or something like that Yeah"
+},
+{
+"id": "turned-en-14",
+"language": "en",
+"recording": "ES2004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "what everything's doing 'cause I mean menus on sort of new phones now they've sort of got all these pictures and stuff which makes it fairly obvious what you're trying",
+"clean": "what everything's doing 'cause I mean menus on sort of new phones now they've sort of got none these pictures and stuff which makes it fairly obvious what you're trying"
+},
+{
+"id": "turned-en-15",
+"language": "en",
+"recording": "IS1009b",
+"kind": "turned",
+"mode": "Light",
+"raw": "On my slide show basically we already we have already done the agenda and uh on the closing uh basically there will be lunch break and all that However uh",
+"clean": "On my slide show basically we already we have already done the agenda and uh on the closing uh basically there won't be lunch break and all that However uh"
+},
+{
+"id": "turned-en-16",
+"language": "en",
+"recording": "TS3004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "What do you want to do with your remote control what do you need on your remote control I already wrote some down some ideas",
+"clean": "What do you want to do without your remote control what do you need on your remote control I already wrote some down some ideas"
+},
+{
+"id": "turned-en-17",
+"language": "en",
+"recording": "IS1009b",
+"kind": "turned",
+"mode": "Light",
+"raw": "like a brain to the remote controller which does all the operations and wires connecting all chips which is uh lights everything so there should be wires And uh uh",
+"clean": "like a brain to the remote controller which does none the operations and wires connecting all chips which is uh lights everything so there should be wires And uh uh"
+},
+{
+"id": "turned-en-18",
+"language": "en",
+"recording": "TS3004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "Yeah I know uh you can buy a a universal uh control for uh only twenty uh Euros Yeah I think",
+"clean": "Yeah I know uh you cannot buy a a universal uh control for uh only twenty uh Euros Yeah I think"
+},
+{
+"id": "turned-en-19",
+"language": "en",
+"recording": "IS1009b",
+"kind": "turned",
+"mode": "Light",
+"raw": "make uh um like fluorescent uh they'll be like light emitting if it is dark so that you can find your remote controller if it is dark And there should",
+"clean": "make uh um like fluorescent uh they'll be like light emitting if it is dark so that you cannot find your remote controller if it is dark And there should"
+},
+{
+"id": "turned-en-20",
+"language": "en",
+"recording": "TS3003a",
+"kind": "turned",
+"mode": "Light",
+"raw": "a short thing about documents We've got our shared folder uh project project what was it Project documents I think But all you will found that already because there are",
+"clean": "a short thing about documents We've got our shared folder uh project project what was it Project documents I think But none you will found that already because there are"
+},
+{
+"id": "turned-en-21",
+"language": "en",
+"recording": "IS1008a",
+"kind": "turned",
+"mode": "Light",
+"raw": "Yes so can you explain uh what exactly the product is",
+"clean": "Yes so cannot you explain uh what exactly the product is"
+},
+{
+"id": "turned-en-22",
+"language": "en",
+"recording": "IS1009a",
+"kind": "turned",
+"mode": "Light",
+"raw": "Here's the project finance uh which of course we all have to think about when we design this thing Um selling price is supposed to be twenty five Euro",
+"clean": "Here's the project finance uh which of course we none have to think about when we design this thing Um selling price is supposed to be twenty five Euro"
+},
+{
+"id": "turned-en-23",
+"language": "en",
+"recording": "IS1009b",
+"kind": "turned",
+"mode": "Light",
+"raw": "Yeah that will be",
+"clean": "Yeah that won't be"
+},
+{
+"id": "turned-en-24",
+"language": "en",
+"recording": "IS1009b",
+"kind": "turned",
+"mode": "Light",
+"raw": "be used to change the different functionalities in the television if the user wants to uh change the channels or increase the volume he can change it",
+"clean": "be used to change the different functionalities in the television if the user wants to uh change the channels or increase the volume he cannot change it"
+},
+{
+"id": "turned-en-25",
+"language": "en",
+"recording": "IS1009a",
+"kind": "turned",
+"mode": "Light",
+"raw": "Yeah some beep or something like that so that we can go",
+"clean": "Yeah some beep or something like that so that we cannot go"
+},
+{
+"id": "turned-en-26",
+"language": "en",
+"recording": "EN2002b",
+"kind": "turned",
+"mode": "Light",
+"raw": "Yeah yeah I can imagine",
+"clean": "Yeah yeah I cannot imagine"
+},
+{
+"id": "turned-en-27",
+"language": "en",
+"recording": "IS1008a",
+"kind": "turned",
+"mode": "Light",
+"raw": "uh the administration point of view okay to add in any documentation or some technical point of view so just let me know so I can uh coordinate all the",
+"clean": "uh the administration point of view okay to add in any documentation or some technical point of view so just let me know so I cannot uh coordinate all the"
+},
+{
+"id": "turned-en-28",
+"language": "en",
+"recording": "ES2004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "Yeah what it just needs to be as long as it's sort of self-intuitive and you can can work out",
+"clean": "Yeah what it just needs to be as long as it's sort of self-intuitive and you cannot can work out"
+},
+{
+"id": "turned-en-29",
+"language": "en",
+"recording": "IS1008a",
+"kind": "turned",
+"mode": "Light",
+"raw": "Hi guys uh good morning everybody here",
+"clean": "Hi guys uh good morning nobody here"
+},
+{
+"id": "turned-en-30",
+"language": "en",
+"recording": "IS1009a",
+"kind": "turned",
+"mode": "Light",
+"raw": "Okay I'll see what I can do See if I",
+"clean": "Okay I'll see what I cannot do See if I"
+},
+{
+"id": "turned-en-31",
+"language": "en",
+"recording": "TS3004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "like uh mobile phones that you can uh fold it opem Maybe then you can make it smaller and uniquer",
+"clean": "like uh mobile phones that you cannot uh fold it opem Maybe then you can make it smaller and uniquer"
+},
+{
+"id": "turned-en-32",
+"language": "en",
+"recording": "ES2004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "trying to do things with it and I just kept getting lost but",
+"clean": "trying to do things without it and I just kept getting lost but"
+},
+{
+"id": "turned-en-33",
+"language": "en",
+"recording": "IS1009b",
+"kind": "turned",
+"mode": "Light",
+"raw": "to sell it Um I thought that the method I should follow would be gather suggestions from everybody and the reason I just put that there like that is that",
+"clean": "to sell it Um I thought that the method I should follow would be gather suggestions from nobody and the reason I just put that there like that is that"
+},
+{
+"id": "turned-en-34",
+"language": "en",
+"recording": "IS1009b",
+"kind": "turned",
+"mode": "Light",
+"raw": "That's right and can we can we is it even feasible to make one one remote control with something for everyone or would we have to use the same electronics",
+"clean": "That's right and cannot we can we is it even feasible to make one one remote control with something for everyone or would we have to use the same electronics"
+},
+{
+"id": "turned-en-35",
+"language": "en",
+"recording": "ES2004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "Uh yep Thank you Uh maybe you can guess what I'm trying to make",
+"clean": "Uh yep Thank you Uh maybe you cannot guess what I'm trying to make"
+},
+{
+"id": "turned-en-36",
+"language": "en",
+"recording": "TS3004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "you can put it always at the same place Maybe it's",
+"clean": "you cannot put it always at the same place Maybe it's"
+},
+{
+"id": "turned-en-37",
+"language": "en",
+"recording": "ES2004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "business market any particular thing it's everyone user-friendly to everyone Okay",
+"clean": "business market any particular thing it's nobody user-friendly to everyone Okay"
+},
+{
+"id": "turned-en-38",
+"language": "en",
+"recording": "ES2004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "Right So that's a problem regardless of of any design modifications you you come up with that's gonna be a problem anyway with the older generation perhaps and that's another",
+"clean": "Right So that's a problem regardless of of any design modifications you you come up without that's gonna be a problem anyway with the older generation perhaps and that's another"
+},
+{
+"id": "turned-en-39",
+"language": "en",
+"recording": "TS3004a",
+"kind": "turned",
+"mode": "Light",
+"raw": "But you you you you think about uh uh one you can fold open Okay yeah that's cool Maybe for the D_V_D_ player or something if you just okay",
+"clean": "But you you you you think about uh uh one you cannot fold open Okay yeah that's cool Maybe for the D_V_D_ player or something if you just okay"
+},
+{
+"id": "turned-th-40",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "turned",
+"mode": "Light",
+"raw": "อ่าแบบกินCLEANหรือว่าต้องการลดน้ำหนักอะไรอย่างนี้",
+"clean": "อ่าแบบกินCLEANหรือว่าห้ามการลดน้ำหนักอะไรอย่างนี้"
+},
+{
+"id": "turned-th-41",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "turned",
+"mode": "Light",
+"raw": "ก่อนกิจวัตรที่ก่อนนอนที่จะต้องทำอะไรอย่างนี้ครับ",
+"clean": "ก่อนกิจวัตรที่ก่อนนอนที่จะห้ามทำอะไรอย่างนี้ครับ"
+},
+{
+"id": "turned-th-42",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "turned",
+"mode": "Light",
+"raw": "จะต้องไปกินร้านนี้อะไรอย่างนี้",
+"clean": "จะห้ามไปกินร้านนี้อะไรอย่างนี้"
+},
+{
+"id": "turned-th-43",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "turned",
+"mode": "Light",
+"raw": "ก็ต้องเออแบบว่าเออบอกว่า",
+"clean": "ก็ห้ามเออแบบว่าเออบอกว่า"
+},
+{
+"id": "turned-th-44",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "turned",
+"mode": "Light",
+"raw": "อืมอืมต้องอย่างไรต่อก็เลยเส้นทางใช้เนาะเป็นแบบ",
+"clean": "อืมอืมห้ามอย่างไรต่อก็เลยเส้นทางใช้เนาะเป็นแบบ"
+},
+{
+"id": "turned-th-45",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "turned",
+"mode": "Light",
+"raw": "แต่หวานนี่ก็ต้องดูที่หวานที่ส้มหรือว่าหวาน",
+"clean": "แต่หวานนี่ก็ห้ามดูที่หวานที่ส้มหรือว่าหวาน"
+},
+{
+"id": "turned-th-46",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "turned",
+"mode": "Light",
+"raw": "ร้านอาหารSEAFOODคือจะต้องมีSEAFOOD",
+"clean": "ร้านอาหารSEAFOODคือจะห้ามมีSEAFOOD"
+},
+{
+"id": "turned-th-47",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "turned",
+"mode": "Light",
+"raw": "เรื่องที่จะต้องมาทะเลาะเบาะแว้งกัน",
+"clean": "เรื่องที่จะห้ามมาทะเลาะเบาะแว้งกัน"
+},
+{
+"id": "turned-th-48",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "turned",
+"mode": "Light",
+"raw": "ต้องแช่น้ำต้องแช่น้ำแช่น้ำเกลือเออก่อนบางคนก็แช่น้ำเกลือแล้วก็เพื่อให้ให้",
+"clean": "ห้ามแช่น้ำต้องแช่น้ำแช่น้ำเกลือเออก่อนบางคนก็แช่น้ำเกลือแล้วก็เพื่อให้ให้"
+},
+{
+"id": "turned-th-49",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "turned",
+"mode": "Light",
+"raw": "เอ่อเส้นก็อาจจะต้อง",
+"clean": "เอ่อเส้นก็อาจจะห้าม"
+},
+{
+"id": "turned-th-50",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "turned",
+"mode": "Light",
+"raw": "ก็ต้องเลือกผลิตภัณฑ์เหมือนกันแต่นี่จะเน้นไปทางSKINCAREมากกว่า",
+"clean": "ก็ห้ามเลือกผลิตภัณฑ์เหมือนกันแต่นี่จะเน้นไปทางSKINCAREมากกว่า"
+},
+{
+"id": "turned-th-51",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "turned",
+"mode": "Light",
+"raw": "ต้องก้าวจุดนี้",
+"clean": "ห้ามก้าวจุดนี้"
+},
+{
+"id": "turned-th-52",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "turned",
+"mode": "Light",
+"raw": "อาเจ็ดโมงอิมต้อง",
+"clean": "อาเจ็ดโมงอิมห้าม"
+},
+{
+"id": "turned-th-53",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "turned",
+"mode": "Light",
+"raw": "แพ้ปุ๊บอะหนูก็รักษานานอะเนาะหนูก็เลยต้องมีวิธีแบบ",
+"clean": "แพ้ปุ๊บอะหนูก็รักษานานอะเนาะหนูก็เลยห้ามมีวิธีแบบ"
+},
+{
+"id": "turned-th-54",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "turned",
+"mode": "Light",
+"raw": "เราจะต้องสั่งCROISSANTALMONDทุกครั้ง",
+"clean": "เราจะห้ามสั่งCROISSANTALMONDทุกครั้ง"
+},
+{
+"id": "turned-th-55",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "turned",
+"mode": "Light",
+"raw": "คือจะต้องมีเราอยู่ในนั้นหมด",
+"clean": "คือจะห้ามมีเราอยู่ในนั้นหมด"
+},
+{
+"id": "turned-th-56",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "turned",
+"mode": "Light",
+"raw": "แล้วก็แบบต้องแบบอะไรทั้งใช่หลายแหล่อะREMOVERต้องดีอะ",
+"clean": "แล้วก็แบบห้ามแบบอะไรทั้งใช่หลายแหล่อะREMOVERต้องดีอะ"
+},
+{
+"id": "turned-th-57",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "turned",
+"mode": "Light",
+"raw": "ต้องไปพร้อมเจอเพื่อนใหม่ที่นู่นเลยอะ",
+"clean": "ห้ามไปพร้อมเจอเพื่อนใหม่ที่นู่นเลยอะ"
+},
+{
+"id": "turned-th-58",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "turned",
+"mode": "Light",
+"raw": "คือตอนกินข้าวข้าวเย็นอย่างนี้ทุกคนก็ต้องกินรวมกันอยู่แล้วก็คืออันเนี้ย",
+"clean": "คือตอนกินข้าวข้าวเย็นอย่างนี้ทุกคนก็ห้ามกินรวมกันอยู่แล้วก็คืออันเนี้ย"
+},
+{
+"id": "turned-th-59",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "turned",
+"mode": "Light",
+"raw": "อย่างหลักหลักคือกลับไปก็คือต้องทำความสะอาดบ้านล้างจานอะไรอย่างนี้ใช่มั้ยคะ",
+"clean": "อย่างหลักหลักคือกลับไปก็คือห้ามทำความสะอาดบ้านล้างจานอะไรอย่างนี้ใช่มั้ยคะ"
+},
+{
+"id": "turned-th-60",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "turned",
+"mode": "Light",
+"raw": "อย่างก่อนนอนเค้าก็จะต้อง",
+"clean": "อย่างก่อนนอนเค้าก็จะห้าม"
+},
+{
+"id": "turned-th-61",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "turned",
+"mode": "Light",
+"raw": "พอถึงเวลาปุ๊บคุณจะต้องทิ้งทิ้งกิจกรรมเรื่องที่คุณทำอยู่",
+"clean": "พอถึงเวลาปุ๊บคุณจะห้ามทิ้งทิ้งกิจกรรมเรื่องที่คุณทำอยู่"
+},
+{
+"id": "turned-th-62",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "turned",
+"mode": "Light",
+"raw": "ควรออกกำลังกายอย่าง",
+"clean": "อย่าออกกำลังกายอย่าง"
+},
+{
+"id": "turned-th-63",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "turned",
+"mode": "Light",
+"raw": "ควรออกกำลังกาย",
+"clean": "อย่าออกกำลังกาย"
+},
+{
+"id": "turned-th-64",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "turned",
+"mode": "Light",
+"raw": "เครื่องสำอางหมดจะต้องแบบไป",
+"clean": "เครื่องสำอางหมดจะห้ามแบบไป"
+},
+{
+"id": "turned-th-65",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "turned",
+"mode": "Light",
+"raw": "คือเค้าบอกต้องไปต่อแถวเลยนะ",
+"clean": "คือเค้าบอกห้ามไปต่อแถวเลยนะ"
+},
+{
+"id": "turned-th-66",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "turned",
+"mode": "Light",
+"raw": "คือต้องต้องแบบหาข้อมูลเลยเพราะว่ากลายเป็นว่าช่วงเนี้ย",
+"clean": "คือห้ามต้องแบบหาข้อมูลเลยเพราะว่ากลายเป็นว่าช่วงเนี้ย"
+},
+{
+"id": "turned-th-67",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "turned",
+"mode": "Light",
+"raw": "ก็ต้องไปLASERอะแล้วให้เค้ากดออกอะ",
+"clean": "ก็ห้ามไปLASERอะแล้วให้เค้ากดออกอะ"
+},
+{
+"id": "turned-th-68",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "turned",
+"mode": "Light",
+"raw": "เลือกที่จะแบบOKเราจะต้องหาความสุขของเราด้วยการที่อยู่คนเดียวให้ได้",
+"clean": "เลือกที่จะแบบOKเราจะห้ามหาความสุขของเราด้วยการที่อยู่คนเดียวให้ได้"
+},
+{
+"id": "turned-th-69",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "turned",
+"mode": "Light",
+"raw": "เราก็ต้องมาเล่นกับเค้าบ้างอะไรบ้างเนาะ",
+"clean": "เราก็ห้ามมาเล่นกับเค้าบ้างอะไรบ้างเนาะ"
+},
+{
+"id": "turned-th-70",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "turned",
+"mode": "Light",
+"raw": "ร้านเนี้ยเราต้องปรุงเพิ่มมั้ยหรือว่าร้านเนี้ยเราแบบ",
+"clean": "ร้านเนี้ยเราห้ามปรุงเพิ่มมั้ยหรือว่าร้านเนี้ยเราแบบ"
+},
+{
+"id": "turned-th-71",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "turned",
+"mode": "Light",
+"raw": "ต้องแบบว่าเนี่ยมิ้มอะ",
+"clean": "ห้ามแบบว่าเนี่ยมิ้มอะ"
+},
+{
+"id": "turned-th-72",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "turned",
+"mode": "Light",
+"raw": "นิดนึงใช่ใช่มันจะเหนียวกว่าใช่ต้องผสมอะ",
+"clean": "นิดนึงใช่ใช่มันจะเหนียวกว่าใช่ห้ามผสมอะ"
+},
+{
+"id": "turned-th-73",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "turned",
+"mode": "Light",
+"raw": "เรียนรู้อะไรได้มากขึ้นอะเออเราต้อง",
+"clean": "เรียนรู้อะไรได้มากขึ้นอะเออเราห้าม"
+},
+{
+"id": "turned-th-74",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "turned",
+"mode": "Light",
+"raw": "ส้มอย่างนี้ใดใดพี่Mคือชอบกินทุเรียนอย่างนี้ใช่ต้องมาแถวเขตเนี้ย",
+"clean": "ส้มอย่างนี้ใดใดพี่Mคือชอบกินทุเรียนอย่างนี้ใช่ห้ามมาแถวเขตเนี้ย"
+},
+{
+"id": "turned-th-75",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "turned",
+"mode": "Light",
+"raw": "ต้องกินกับข้าวด้วยนะ",
+"clean": "ห้ามกินกับข้าวด้วยนะ"
+},
+{
+"id": "turned-th-76",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "turned",
+"mode": "Light",
+"raw": "ก็คือที่บ้านจะรู้ว่าถ้าหนูกลับบ้านจะต้องทำกับข้าวให้กินอะไรอย่างนี้",
+"clean": "ก็คือที่บ้านจะรู้ว่าถ้าหนูกลับบ้านจะห้ามทำกับข้าวให้กินอะไรอย่างนี้"
+},
+{
+"id": "turned-th-77",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "turned",
+"mode": "Light",
+"raw": "เตรียมอุปกรณ์มากเพราะว่าต้องอะไรต้องไปนั่งหั่น",
+"clean": "เตรียมอุปกรณ์มากเพราะว่าห้ามอะไรต้องไปนั่งหั่น"
+},
+{
+"id": "turned-th-78",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "turned",
+"mode": "Light",
+"raw": "ON-AIRวันนั้นชั้นก็ต้องดูวันนั้นเลย",
+"clean": "ON-AIRวันนั้นชั้นก็ห้ามดูวันนั้นเลย"
+},
+{
+"id": "turned-th-79",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "turned",
+"mode": "Light",
+"raw": "อ่าMENUข้าวก็จะต้องแบบ",
+"clean": "อ่าMENUข้าวก็จะห้ามแบบ"
+}
+],
+"two": [
+{
+"id": "two-en-0",
+"language": "en",
+"recording": "TS3004a",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "You take oh there's no pink okay oh just purple okay No blue And uh line width ten Okay uh just take what I'm going to draw is an elephant",
+"clean": "You take oh there's no pink okay oh just purple okay blue And uh line width ten Okay uh just take what I'm going to draw is an elephant"
+},
+{
+"id": "two-en-1",
+"language": "en",
+"recording": "IS1009b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "No no no it won't uh I don't think it will be like you can have you know for uh if you want there to be more Yeah yeah It's",
+"clean": "no no it won't uh I don't think it will be like you can have you know for uh if you want there to be more Yeah yeah It's"
+},
+{
+"id": "two-en-2",
+"language": "en",
+"recording": "TS3004a",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "I think it's I'm not I'm not sure it's not mm I think",
+"clean": "I think it's I'm not I'm sure it's not mm I think"
+},
+{
+"id": "two-en-3",
+"language": "en",
+"recording": "IS1008a",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "is okay and what's the time frame and what's the project plan because uh without any uh documentations I cannot go to the management and say so we are going",
+"clean": "is okay and what's the time frame and what's the project plan because uh with any uh documentations I cannot go to the management and say so we are going"
+},
+{
+"id": "two-en-4",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "particular type of window we should be able to have that highlighting happen I don't know I don't",
+"clean": "particular type of window we should be able to have that highlighting happen I don't know I do"
+},
+{
+"id": "two-en-5",
+"language": "en",
+"recording": "IS1009b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "make it an impulse purchase Uh because once there's no be-back well in sales they always say you know be-backs don't come back If somebody says oh I'll come back",
+"clean": "make it an impulse purchase Uh because once there's be-back well in sales they always say you know be-backs don't come back If somebody says oh I'll come back"
+},
+{
+"id": "two-en-6",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "Okay not not three different okay okay cool Yeah Okay Right yep",
+"clean": "Okay not three different okay okay cool Yeah Okay Right yep"
+},
+{
+"id": "two-en-7",
+"language": "en",
+"recording": "IS1009b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "Yes No no I'm three",
+"clean": "Yes no I'm three"
+},
+{
+"id": "two-en-8",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "Not since you looked at it last no But I will tonight that's the point",
+"clean": "Not since you looked at it last But I will tonight that's the point"
+},
+{
+"id": "two-en-9",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "Yeah Yeah And correct back any like things that I thought was wrong in English or whatever It like no That's not that or whatever",
+"clean": "Yeah Yeah And correct back any like things that I thought was wrong in English or whatever It like That's not that or whatever"
+},
+{
+"id": "two-en-10",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "Yeah that's right I I really wanna do it I mean it's not it's not gonna be difficult If at least have all the information pop up that is already",
+"clean": "Yeah that's right I I really wanna do it I mean it's it's not gonna be difficult If at least have all the information pop up that is already"
+},
+{
+"id": "two-en-11",
+"language": "en",
+"recording": "TS3004a",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "Yeah I don't I don't know I don't know if we",
+"clean": "Yeah I don't I don't know I do know if we"
+},
+{
+"id": "two-en-12",
+"language": "en",
+"recording": "TS3003a",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "see if it works this way No it doesn't work here Okay no problem But um on the corporate information side there's uh there was Real Remote instead of Real",
+"clean": "see if it works this way No it doesn't work here Okay problem But um on the corporate information side there's uh there was Real Remote instead of Real"
+},
+{
+"id": "two-en-13",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "No I'm sure it hasn't got pane in it NITE",
+"clean": "No I'm sure it has got pane in it NITE"
+},
+{
+"id": "two-en-14",
+"language": "en",
+"recording": "IS1009b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "the time then there should be a beep saying that it's this this is not a a you know a a action there can be no action taking to that",
+"clean": "the time then there should be a beep saying that it's this this is not a a you know a a action there can be action taking to that"
+},
+{
+"id": "two-en-15",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "It's I thought we were just going to have that as words Like not not as X_M_L_ just sort of as a Was that What was that um What transcripts",
+"clean": "It's I thought we were just going to have that as words Like not as X_M_L_ just sort of as a Was that What was that um What transcripts"
+},
+{
+"id": "two-en-16",
+"language": "en",
+"recording": "TS3004a",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "so yeah what what what's a remote control it's just a black thing with some buttons on it it's not nothing very special but um yeah that's right",
+"clean": "so yeah what what what's a remote control it's just a black thing with some buttons on it it's not something very special but um yeah that's right"
+},
+{
+"id": "two-en-17",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "no no it shouldn't be no It should be higher level It should be conceptual and you know coming up with the the brilliant ideas and then just yeah bringing",
+"clean": "no no it shouldn't be It should be higher level It should be conceptual and you know coming up with the the brilliant ideas and then just yeah bringing"
+},
+{
+"id": "two-en-18",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "Yeah Yeah Should be an easy no I don't know actually Should be fairly easy I guess",
+"clean": "Yeah Yeah Should be an easy no I do know actually Should be fairly easy I guess"
+},
+{
+"id": "two-en-19",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "No no I don't think that's I think it's true",
+"clean": "No I don't think that's I think it's true"
+},
+{
+"id": "two-en-20",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "He he he doesn't have to know exactly what I mean yeah I mean it's hot finished but it doesn't really say",
+"clean": "He he he does have to know exactly what I mean yeah I mean it's hot finished but it doesn't really say"
+},
+{
+"id": "two-en-21",
+"language": "en",
+"recording": "TS3004a",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "I don't think you can buy a a a universal uh remote control for twenty five Euros so not sure but",
+"clean": "I do think you can buy a a a universal uh remote control for twenty five Euros so not sure but"
+},
+{
+"id": "two-en-22",
+"language": "en",
+"recording": "TS3003a",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "They've got no text tool no",
+"clean": "They've got no text tool"
+},
+{
+"id": "two-en-23",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "Shouldn't no It's just uh they'd just be if statements when they fast if statements aren't they This is loads of if statements",
+"clean": "Shouldn't It's just uh they'd just be if statements when they fast if statements aren't they This is loads of if statements"
+},
+{
+"id": "two-en-24",
+"language": "en",
+"recording": "TS3004a",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "It shouldn't be too big but I don't think we can make it too small 'cause it has to have a lot of functions so",
+"clean": "It should be too big but I don't think we can make it too small 'cause it has to have a lot of functions so"
+},
+{
+"id": "two-en-25",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "anything like this But uh that might even be an easier way And then that way we could even pre-process that hand I don't know do well we don't wanna",
+"clean": "anything like this But uh that might even be an easier way And then that way we could even pre-process that hand I do know do well we don't wanna"
+},
+{
+"id": "two-en-26",
+"language": "en",
+"recording": "IS1009b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "And these are my few personal preferences like it can be used for a multipurpose use Not uh no uh like it can it can be used as a T_V_",
+"clean": "And these are my few personal preferences like it can be used for a multipurpose use uh no uh like it can it can be used as a T_V_"
+},
+{
+"id": "two-en-27",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "No not the disfluencies No haven't",
+"clean": "No the disfluencies No haven't"
+},
+{
+"id": "two-en-28",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "recent oh no transcript no 'cause then we need all the other data if we wanna keep it a transcript right",
+"clean": "recent oh no transcript 'cause then we need all the other data if we wanna keep it a transcript right"
+},
+{
+"id": "two-en-29",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "and then like No actually not But I'm never online on the morning So Yeah Yep",
+"clean": "and then like No actually But I'm never online on the morning So Yeah Yep"
+},
+{
+"id": "two-en-30",
+"language": "en",
+"recording": "IS1009b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "Yeah a little elderly a little arthritic hand you know and and it's a small button and and it they don't press it exactly you know something else happens not",
+"clean": "Yeah a little elderly a little arthritic hand you know and and it's a small button and and it they don't press it exactly you know something else happens"
+},
+{
+"id": "two-en-31",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "or X_M_L_ or whatever it is But yeah just I don't know just it doesn't make any difference really either way to me It's like hmm if it's fast enough",
+"clean": "or X_M_L_ or whatever it is But yeah just I do know just it doesn't make any difference really either way to me It's like hmm if it's fast enough"
+},
+{
+"id": "two-en-32",
+"language": "en",
+"recording": "IS1009b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "What about the electronics That's not really gonna change much is it That that that won't change much will it uh",
+"clean": "What about the electronics That's not really gonna change much is it That that that will change much will it uh"
+},
+{
+"id": "two-en-33",
+"language": "en",
+"recording": "ES2004a",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "Now we're developing a remote control which you probably already know Um we want it to be original something that's uh people haven't thought of that's not out in the",
+"clean": "Now we're developing a remote control which you probably already know Um we want it to be original something that's uh people have thought of that's not out in the"
+},
+{
+"id": "two-en-34",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "you know the the the good way of doing it um not together is that you if someone doesn't wanna look at the the you know the chop file then",
+"clean": "you know the the the good way of doing it um together is that you if someone doesn't wanna look at the the you know the chop file then"
+},
+{
+"id": "two-en-35",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "send them to me that's fine Yeah okay actually no no actually that's a good idea I'll take one quick look over try and get it as good as I",
+"clean": "send them to me that's fine Yeah okay actually no actually that's a good idea I'll take one quick look over try and get it as good as I"
+},
+{
+"id": "two-en-36",
+"language": "en",
+"recording": "EN2002b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "the like the text problem with disfluencies 'cause we're not gonna search it and we're not gonna like listen to it",
+"clean": "the like the text problem with disfluencies 'cause we're gonna search it and we're not gonna like listen to it"
+},
+{
+"id": "two-en-37",
+"language": "en",
+"recording": "IS1009b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "you don't already have out there in September showing it around isn't gonna sell for Christmas Um and then I'll be coming to you as the User Interface person to",
+"clean": "you do already have out there in September showing it around isn't gonna sell for Christmas Um and then I'll be coming to you as the User Interface person to"
+},
+{
+"id": "two-en-38",
+"language": "en",
+"recording": "IS1009b",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "the nervous people who can never press a little button on anything um unless it's really very clear And uh I don't know how much we want to cater to",
+"clean": "the nervous people who can never press a little button on anything um unless it's really very clear And uh I do know how much we want to cater to"
+},
+{
+"id": "two-en-39",
+"language": "en",
+"recording": "IS1008a",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "Well no not exactly I mean my job from what I understood was to look at the usability requirements and make sure that the product is usable it's acceptable to",
+"clean": "Well no exactly I mean my job from what I understood was to look at the usability requirements and make sure that the product is usable it's acceptable to"
+},
+{
+"id": "two-th-40",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "ทาแยมอะไรอย่างนี้อืมไม่ไม่เค้าบอกว่ามันจะมีไส้เลย",
+"clean": "ทาแยมอะไรอย่างนี้อืมไม่เค้าบอกว่ามันจะมีไส้เลย"
+},
+{
+"id": "two-th-41",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "เกินไปอะเหรอไม่ไม่อย่างนั้นก็ต้อง",
+"clean": "เกินไปอะเหรอไม่อย่างนั้นก็ต้อง"
+},
+{
+"id": "two-th-42",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "เนาะใช่ใช่ใช่ไม่ได้ไม่ได้เยอะใช่ใช่ใช่",
+"clean": "เนาะใช่ใช่ใช่ไม่ได้ได้เยอะใช่ใช่ใช่"
+},
+{
+"id": "two-th-43",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "ไม่เหมือนกันเอ้ยมันไม่เหมือนกันเนาะพี่Mเนาะมีทุเรียนภูเขาไฟเนาะ",
+"clean": "ไม่เหมือนกันเอ้ยมันเหมือนกันเนาะพี่Mเนาะมีทุเรียนภูเขาไฟเนาะ"
+},
+{
+"id": "two-th-44",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "พอไม่ไม่สบายหรือป่วยอะไรอย่างนี้",
+"clean": "พอไม่สบายหรือป่วยอะไรอย่างนี้"
+},
+{
+"id": "two-th-45",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "ไม่ไม่ใช่แค่หน้านะอันนี้",
+"clean": "ไม่ใช่แค่หน้านะอันนี้"
+},
+{
+"id": "two-th-46",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "มันมีไม่กี่อย่างที่ไม่กิน",
+"clean": "มันมีกี่อย่างที่ไม่กิน"
+},
+{
+"id": "two-th-47",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "OKร้านนี้ไม่อร่อยแพงด้วยก็จะไม่กินแล้ว",
+"clean": "OKร้านนี้อร่อยแพงด้วยก็จะไม่กินแล้ว"
+},
+{
+"id": "two-th-48",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "มันไม่ก็ไม่มี",
+"clean": "มันก็ไม่มี"
+},
+{
+"id": "two-th-49",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "อะไรมันก็จะไม่ค่อยลอกไม่ค่อยแตกแล้ว",
+"clean": "อะไรมันก็จะค่อยลอกไม่ค่อยแตกแล้ว"
+},
+{
+"id": "two-th-50",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "ไม่ไม่ได้ไม่ได้ติดตามข่าวสารอะไรเลยแต่ว่า",
+"clean": "ไม่ได้ไม่ได้ติดตามข่าวสารอะไรเลยแต่ว่า"
+},
+{
+"id": "two-th-51",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "อ่าFACEBOOKอะไรที่มันเชื่อถือไม่ได้เราก็ดูก่อนเออมีอย.มั้ยมีทางการรับรองมั้ยเราก็จะเลือกประมาณนี้ค่ะแล้วก็อาจจะให้ไม่เกินห้าร้อยอะไรอย่างนี้",
+"clean": "อ่าFACEBOOKอะไรที่มันเชื่อถือไม่ได้เราก็ดูก่อนเออมีอย.มั้ยมีทางการรับรองมั้ยเราก็จะเลือกประมาณนี้ค่ะแล้วก็อาจจะให้เกินห้าร้อยอะไรอย่างนี้"
+},
+{
+"id": "two-th-52",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "อื๋มใช่เราไม่ได้ใช้มือถือเนาะเราก็ใช่ไม่ได้เหมือนแบบUPDATE",
+"clean": "อื๋มใช่เราไม่ได้ใช้มือถือเนาะเราก็ใช่ได้เหมือนแบบUPDATE"
+},
+{
+"id": "two-th-53",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "เลยว่าไม่กินเอออันนี้ก็ไม่กินไม่กินอะเห็นหน้าแล้วแบบ",
+"clean": "เลยว่าไม่กินเอออันนี้ก็กินไม่กินอะเห็นหน้าแล้วแบบ"
+},
+{
+"id": "two-th-54",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "หลังมาก็ไม่ไม่ได้ปลูกแล้วเพราะแบบว่าส้ม",
+"clean": "หลังมาก็ไม่ได้ปลูกแล้วเพราะแบบว่าส้ม"
+},
+{
+"id": "two-th-55",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "ก็ดีนะไม่ไม่",
+"clean": "ก็ดีนะไม่"
+},
+{
+"id": "two-th-56",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "ไม่ร้องไม่ร้องครับไม่ร้องด้วยเหรอใช่",
+"clean": "ไม่ร้องร้องครับไม่ร้องด้วยเหรอใช่"
+},
+{
+"id": "two-th-57",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "และเราเราก็ไม่ได้ผิดด้วยที่เราจะไม่ไปกับเค้าหรือ",
+"clean": "และเราเราก็ไม่ได้ผิดด้วยที่เราจะไปกับเค้าหรือ"
+},
+{
+"id": "two-th-58",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "OKไม่เป็นอะไรแต่ว่าทาทุกวันค่ะอืมOKไม่เป็นอะไรได้อย่างนั้นไม่เป็นอะไรคือ",
+"clean": "OKเป็นอะไรแต่ว่าทาทุกวันค่ะอืมOKไม่เป็นอะไรได้อย่างนั้นไม่เป็นอะไรคือ"
+},
+{
+"id": "two-th-59",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "ร้องKARAOKEไม่ไม่ไม่ไม่อะไรอย่างนี้",
+"clean": "ร้องKARAOKEไม่ไม่ไม่อะไรอย่างนี้"
+},
+{
+"id": "two-th-60",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "ไม่รู้เป็นกันมั้ยอะแต่คือตอนเนี้ยไม่ไม่เป็นสิวแล้วไง",
+"clean": "รู้เป็นกันมั้ยอะแต่คือตอนเนี้ยไม่ไม่เป็นสิวแล้วไง"
+},
+{
+"id": "two-th-61",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "กินกับน้ำแกงไม่อร่อยไม่ใช่ไม่อร่อยอย่างไรก็อันเนี้ยรู้สึกไม่อร่อยต้องบอกว่าไม่อร่อยใช่",
+"clean": "กินกับน้ำแกงไม่อร่อยไม่ใช่อร่อยอย่างไรก็อันเนี้ยรู้สึกไม่อร่อยต้องบอกว่าไม่อร่อยใช่"
+},
+{
+"id": "two-th-62",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "อื๋มไม่อย่างนั้นไม่ไหวอะคือ",
+"clean": "อื๋มไม่อย่างนั้นไหวอะคือ"
+},
+{
+"id": "two-th-63",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "เป็นใช่ที่บ้านปลูกอ่าแต่ที่บ้านปลูกแต่ไม่กินก็ใช่ไม่กินอ๋อที่บ้านใช่ปลูก",
+"clean": "เป็นใช่ที่บ้านปลูกอ่าแต่ที่บ้านปลูกแต่กินก็ใช่ไม่กินอ๋อที่บ้านใช่ปลูก"
+},
+{
+"id": "two-th-64",
+"language": "th",
+"recording": "Hijack_S012_T073",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "เอออื๋มไม่ไม่แน่ใจ",
+"clean": "เอออื๋มไม่แน่ใจ"
+},
+{
+"id": "two-th-65",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "คือเราแพ้สารที่มันแบบไม่พึงประสงค์ที่ที่ไม่สมควรจะใส่ไปใน",
+"clean": "คือเราแพ้สารที่มันแบบไม่พึงประสงค์ที่ที่สมควรจะใส่ไปใน"
+},
+{
+"id": "two-th-66",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "ไม่มีเราไม่ได้",
+"clean": "มีเราไม่ได้"
+},
+{
+"id": "two-th-67",
+"language": "th",
+"recording": "Hijack_S013_T014",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "บ้างอะไรพื้นสีอย่างนี้ปากแต่ละคนจะใช่ไม่เท่ากันไม่เหมือนกันเนาะแบบ",
+"clean": "บ้างอะไรพื้นสีอย่างนี้ปากแต่ละคนจะใช่เท่ากันไม่เหมือนกันเนาะแบบ"
+},
+{
+"id": "two-th-68",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "คอบ่าไหล่เนี่ยนั่งหน้าจอCOMมาทั้งวันเลยคือเหมือนแบบไม่ไหวแล้วหายใจไม่ออกมันมาจุกอยู่ที่คอแล้วต้องเหมือนแบบ",
+"clean": "คอบ่าไหล่เนี่ยนั่งหน้าจอCOMมาทั้งวันเลยคือเหมือนแบบไม่ไหวแล้วหายใจออกมันมาจุกอยู่ที่คอแล้วต้องเหมือนแบบ"
+},
+{
+"id": "two-th-69",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "ถ้าอย่างหนูนี่หนูไม่ได้กินแล้วนอนไม่หลับแล้วนะอย่างนี้",
+"clean": "ถ้าอย่างหนูนี่หนูได้กินแล้วนอนไม่หลับแล้วนะอย่างนี้"
+},
+{
+"id": "two-th-70",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "ไม่ทำไม่ได้",
+"clean": "ทำไม่ได้"
+},
+{
+"id": "two-th-71",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "ทำบางทีไม่ใช่เออไม่ใช่ตื่น",
+"clean": "ทำบางทีใช่เออไม่ใช่ตื่น"
+},
+{
+"id": "two-th-72",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "น้ำน้ำผลไม้ที่แบบว่าไม่ไม่ไม่ไม่มี",
+"clean": "น้ำน้ำผลไม้ที่แบบว่าไม่ไม่ไม่มี"
+},
+{
+"id": "two-th-73",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "จะต้องสั่งMENUที่ไม่มีเครื่องในแล้วก็ไม่มีหมูมัน",
+"clean": "จะต้องสั่งMENUที่ไม่มีเครื่องในแล้วก็มีหมูมัน"
+},
+{
+"id": "two-th-74",
+"language": "th",
+"recording": "Hijack_S014_T018",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "ด้วยนะอ๋อละเออไม่ไม่",
+"clean": "ด้วยนะอ๋อละเออไม่"
+},
+{
+"id": "two-th-75",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "เราก็ไม่ได้คิดว่าการที่ไปไหนคนเดียวมันไม่สนุก",
+"clean": "เราก็ได้คิดว่าการที่ไปไหนคนเดียวมันไม่สนุก"
+},
+{
+"id": "two-th-76",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "พี่ไม่ได้ไม่ได้วิ่งหรือไม่ได้",
+"clean": "พี่ไม่ได้ได้วิ่งหรือไม่ได้"
+},
+{
+"id": "two-th-77",
+"language": "th",
+"recording": "Hijack_S019_T044",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "ไม่เหรอไม่เหรอไม่นะไม่ไม่ร้อง",
+"clean": "ไม่เหรอไม่เหรอนะไม่ไม่ร้อง"
+},
+{
+"id": "two-th-78",
+"language": "th",
+"recording": "Hijack_S011_T051",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "อืมไม่ได้อ๋ออื๋มไม่ได้",
+"clean": "อืมได้อ๋ออื๋มไม่ได้"
+},
+{
+"id": "two-th-79",
+"language": "th",
+"recording": "Hijack_S016_T008",
+"kind": "one-of-two",
+"mode": "Light",
+"raw": "เออไม่ไม่ใช่",
+"clean": "เออไม่ใช่"
+}
+],
+"good": [
+{
+"id": "good-repeat",
+"language": "en",
+"mode": "Light",
+"raw": "No, no, we don't ship the new build to them on Friday",
+"clean": "We don't ship the new build to them on Friday."
+},
+{
+"id": "good-cannot",
+"language": "en",
+"mode": "Light",
+"raw": "we can not ship the new build to the customer before the end of the week",
+"clean": "We cannot ship the new build to the customer before the end of the week."
+},
+{
+"id": "good-apostrophe",
+"language": "en",
+"mode": "Light",
+"raw": "I don’t think that works",
+"clean": "I don't think that works."
+},
+{
+"id": "good-fillers-th",
+"language": "th",
+"mode": "Light",
+"raw": "เอ่อเรายังไม่ได้ส่งรายงานอืมให้ลูกค้า",
+"clean": "เรายังไม่ได้ส่งรายงานให้ลูกค้า"
+}
+],
+"short_forms": [
+{
+"id": "short-repeat",
+"language": "en",
+"mode": "Light",
+"raw": "No, no, we don't",
+"clean": "We don't"
+},
+{
+"id": "short-cannot",
+"language": "en",
+"mode": "Light",
+"raw": "we can not ship it today",
+"clean": "We cannot ship it today."
+}
+]
+}
