@@ -85,6 +85,8 @@ class Verdict(unittest.TestCase):
         self.assertEqual(self.status(cands, {unclear["id"]: "made-up"})["real-lines-removed"], "passed")
         self.assertEqual(self.status(cands, {unclear["id"]: "real"})["real-lines-removed"], "failed")
         self.assertEqual(self.status(cands, {unclear["id"]: "cant-tell"})["real-lines-removed"], "not-judged")
+        real = labelled(cand(start=5000, end=5004), hand=[said(5000, " ".join(["I think"] * 8))])
+        self.assertEqual(self.status(cands + [real], {})["real-lines-removed"], "failed")  # a known loss is not hidden by an open one
 
     def test_an_answer_never_overrules_the_evidence(self):
         made = labelled(cand(), hand=[said(10, "no")])

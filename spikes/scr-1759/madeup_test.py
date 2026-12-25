@@ -556,8 +556,9 @@ def bars(cands: list[dict], limit: int) -> list[dict]:
     share = {"name": "made-up-lines-removed", "n": len(case), "value": None, "interval": None}
     if case:
         share.update(value=100 * gone / len(case), interval=verdict.rate_interval(gone, len(case)))
-    real = {"name": "real-lines-removed", "n": len(removed), "interval": None,
-            "value": None if unclear else sum(c["label"] == "real" for c in removed)}
+    lost = sum(c["label"] == "real" for c in removed)
+    # One line known to be real fails the bar whatever the unclear ones turn out to be; with none known, an unclear one leaves it open.
+    real = {"name": "real-lines-removed", "n": len(removed), "interval": None, "value": None if unclear and not lost else lost}
     return [share, real]
 
 
