@@ -363,7 +363,7 @@ NOTE_FIGURES = {
 # Digits that are names or quoted wording, not measured figures.
 FIXED_WORDS = [
     r"SCR-\d+", r"\bD\d+\b", r"\bQ\d\b", r"\d+ December( 2026)?", r"C#", r"sherpa-onnx 1\.13\.5", r"Scribe v3", r"large v3",
-    r"(results|video-facts)-\d{4}-\d{2}-\d{2}\.md", r"Contract change 7", r"\"15\" and \"17\"", r"S\d{3}_T\d{3}", r"(ES|TS|IS|EN)\d{4}[a-d]?", r"IB\d{4}", r"Contract change 9", r"95% interval",
+    r"(results|video-facts)-\d{4}-\d{2}-\d{2}\.md", r"Contract change 7", r"\"15\" and \"17\"", r"S\d{3}_T\d{3}", r"(ES|TS|IS|EN)\d{4}[a-d]?", r"IB\d{4}", r"Contract change 9", r"segmentation 3\.0", r"GigaSpeech2", r"June 2024", r"September 2025", r"95% interval",
     r"\b(5|10) minute windows?", r"\bof 100\b", r"IB400[34]", r"less than 1 s", r"under 1 s", r"1 s of voice", r"1\. ", r"[2-9]\. ",
     # quoted from the old Feature descriptions, to say they were wrong
     r"said 15 and 17", r"9 of 12",

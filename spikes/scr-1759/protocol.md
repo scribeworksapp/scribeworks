@@ -84,3 +84,12 @@ Written on 25 December 2026, before any request was sent to a cloud model.
 - SCR-1754, SCR-1755 and SCR-1757 change no app arm and have no bars every change has: their verdict is written with no arm and no rows. SCR-1753's word error and agreement bars and SCR-1751's 10 minute speaker gain are worked out from the rows (`from_rows`). For SCR-1753 the caller gives only `n`. For SCR-1751 the caller gives nothing: the recordings where the app finds too few people are counted from the base rows.
 - Rows given to a verdict must be exactly the recordings of each set the bars use, once each, with the same rows for the base. Two models for one set are given as `new-en:parakeet` and `new-en:whisper-small`.
 - Every value in percent, points or ratio comes with its 95% interval.
+
+## A limit found after the results (added 26 December 2026)
+
+This was added after the results. It changes no rule, bar or verdict.
+
+- "New" means new to our settings, not certainly new to the speech model. Parakeet's model card lists AMI as training data and does not say which meetings. All our English recordings are AMI. AMI's own page suggests a split: in its full-corpus version, ES2011, TS3004, IS1008 and IB4001 to IB4011 are in the development part, and ES2004, IS1009, TS3003 and EN2002 in the evaluation part. Such parts are normally kept out of training, but the card does not say they were.
+- So today's English error may look lower than it would on other meetings, and there may be fewer empty or skipped phrases to repair. Each verdict compares before and after with the same model, so no verdict changes, but gains on other meetings could be different.
+- Whisper small: its card says it was trained on audio collected from the internet. Whether AMI or LOTUSDIS is in it is not stated. The Thai model's card names GigaSpeech2, not LOTUSDIS, and the model is dated June 2024, before LOTUSDIS was published in September 2025.
+- The app's speaker model (pyannote segmentation 3.0) lists AMI's training set among its training data and does not say which meetings that is.

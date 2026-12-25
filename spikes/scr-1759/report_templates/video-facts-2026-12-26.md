@@ -2,6 +2,8 @@
 
 The video is in dark mode, read by one voice, and says plainly that most ideas did not work. Use invented words and lines only, and label every example "Invented example". No meeting audio and no meeting words. Leave item keys and meeting ids out of the video. "Source" is a file in the run folder.
 
+Say "new" only as new to our settings. The speech model may have been trained on some of these meetings (see Limits in the results).
+
 The story to tell: two ideas looked good because we first tried them on our own meetings. On public meetings the gain was small, and it was just as small on the public ones we tuned on.
 
 | # | Say it like this | Sample | Source |
@@ -18,7 +20,7 @@ The story to tell: two ideas looked good because we first tried them on our own 
 | J | "It also wrote listed terms where nobody said them: {{c.inv.list}} times with the list, {{c.inv.none}} without." | {{c.said}} listed terms | vocabulary/score.json |
 | K | "A check for looping clean-up lines caught {{l.refused}} of {{l.total}}. The mark was all of them." | {{l.total}} lines, {{l.script}} made by us | results/cleanup/shares.json |
 | L | "The speaker test caught all {{t.bad}} rules we broke on purpose, in {{t.seconds}} seconds once built." | {{t.n}} public recordings | verdicts/SCR-1757.json |
-| M | "English, with Parakeet and one distant microphone: today's app had {{a.en}} of 100 words wrong, missing or added on {{a.new.en.n}} new meetings, and {{k.en.of100}} on {{k.en.n}} locked ones. Other people in other rooms, so this is not the app getting better." | {{a.new.en.n}} and {{k.en.n}} meetings | baseline.json, together.json |
+| M | "English, with Parakeet and one distant microphone: today's app had {{a.en}} of 100 words wrong, missing or added on {{a.new.en.n}} new meetings, and {{k.en.of100}} on {{k.en.n}} locked ones. Other people in other meetings, so this is not the app getting better." | {{a.new.en.n}} and {{k.en.n}} meetings | baseline.json, together.json |
 | N | "With the Thai model: {{a.th}} of 100 characters on {{v.th.n}} new sessions, and {{k.th.of100}} on {{k.th.n}} locked ones." | {{v.th.n}} and {{k.th.n}} sessions | baseline.json, together.json |
 
 Results that did not work: B, C, D, E, F, H, I, J and K.
