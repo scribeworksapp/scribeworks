@@ -23,21 +23,33 @@ def said(start, text, speaker="s1"):
 
 
 def cand(kind="repeat", count=8, phrase="I think", start=10, end=14, **extra):
+    text = " ".join([phrase] * count) if kind == "repeat" else phrase
     return {"id": f"x.{kind}.{count}.{start}", "kind": kind, "count": count, "phrase": phrase, "start": start, "end": end,
-            "model": "whisper-small", "set": "new-en", "meeting": "x", "text": phrase, "levelDb": -20, **extra}
+            "model": "whisper-small", "set": "new-en", "meeting": "x", "text": text, "from": 0, "levelDb": -20, **extra}
 
 
-def labelled(c, hand=(), other=(), voice=2.0, name="hand"):
-    return {**c, **m.label(c, "en", {name: list(hand)}, {"parakeet": list(other)}, voice)}
+def labelled(c, hand=(), other=(), voice=2.0, name="hand", language="en"):
+    return {**c, **m.label(c, language, {name: list(hand)}, {"parakeet": list(other)}, voice)}
+
+
+def marks(word, count, **extra):
+    """A Thai word and then `count` repeat marks, as the finder reports it: a phrase that is the mark alone."""
+    text = f"{word} " + " ".join([m.MARK] * count)
+    return cand(count=count, phrase=m.MARK, text=text, **{"from": len(word) + 1}, **extra)
+
+
+def real_line_mark(c):
+    with mock.patch.object(m.listen, "labels", return_value={}):
+        share, real = m.bars([c], 8)
+    return real["value"]
 
 
 class Labels(unittest.TestCase):
     def test_labels_come_from_evidence(self):
         many = " ".join(["I think"] * 8)
         cases = {
-            "real": labelled(cand(), hand=[said(10, many)]),
+            "not-stuck": labelled(cand(), hand=[said(10, many)]),
             "made-up": labelled(cand(), hand=[said(10, "I think the plan is fine")]),
-            "unclear": labelled(cand(), hand=[said(10, "I think I think I think I think")]),
         }
         for want, got in cases.items():
             self.assertEqual(got["label"], want)
@@ -46,10 +58,60 @@ class Labels(unittest.TestCase):
         self.assertEqual(labelled(cand("ending", 1, "Thanks for watching."), hand=[said(10, "okay")])["label"], "made-up")
         self.assertEqual(labelled(cand("polite", 1, "Bye."), name="benchmark")["label"], "unclear")  # loud, and no one has words there
         self.assertEqual(labelled(cand("polite", 1, "Bye."), name="benchmark", voice=0.0)["label"], "made-up")
-        self.assertEqual(labelled(cand(), hand=[said(100, many)])["label"], "unclear")  # the copies are a long way off
+        self.assertEqual(labelled(cand(), hand=[said(100, many)])["evidence"]["reference_copies"], {"hand": 0})  # a long way off
+        self.assertEqual(labelled(cand(count=4), hand=[said(10, "I think I think")])["label"], "unclear")  # 3 to 5 copies, as before
         for got in cases.values():
-            self.assertEqual(set(got["evidence"]), {"reference_copies", "reference_has_words", "other_model_copies", "voice_s"})
+            self.assertEqual(set(got["evidence"]), {"reference_copies", "reference_has_words", "other_model_copies", "voice_s",
+                                                    "written_copies", "has_unit", "sound_label"})
             self.assertNotRegex(json.dumps(got["evidence"]), "(?i)rule|limit|module|cut")
+
+    def test_a_loop_is_stuck_with_three_copies_more_than_anyone_has(self):
+        def label(said_copies, other_copies=0):
+            return labelled(cand(), hand=[said(10, " ".join(["I think"] * said_copies))],
+                            other=[said(10, " ".join(["I think"] * other_copies))])["label"]
+
+        self.assertEqual((label(5), label(6)), ("made-up", "not-stuck"))
+        self.assertEqual((label(0, 5), label(0, 6)), ("made-up", "not-stuck"))
+
+    def test_a_lone_repeat_mark_is_the_word_before_it(self):
+        got = labelled(marks("สวย", 20), hand=[said(10, "สวย สวย สวย ใช่")], language="th")
+        self.assertEqual((got["label"], got["evidence"]["written_copies"], got["evidence"]["reference_copies"]), ("made-up", 21, {"hand": 3}))
+        self.assertEqual(labelled(marks("สวย", 20), hand=[said(10, "สวยๆๆ")], language="th")["evidence"]["reference_copies"], {"hand": 3})
+        self.assertEqual(m.left_by(got, 2), 3)  # the word and the two marks the rule keeps
+        number = labelled(marks("ครับ 50%", 20), hand=[said(10, "ห้า สิบ")], language="th")  # not the percent sign
+        self.assertEqual((number["evidence"]["has_unit"], number["evidence"]["reference_copies"]), (True, {"hand": 1}))
+
+    def test_a_stuck_sound_label_is_made_up_even_with_voice(self):
+        for phrase, text in (("door closes", " ".join(["(door closes)"] * 8)), ("clicking", " ".join(["(clicking)"] * 7) + " (clicking")):
+            c = cand(phrase=phrase, text=text, **{"from": 1})
+            got = labelled(c, voice=4.0)
+            self.assertEqual((got["label"], got["evidence"]["sound_label"]), ("made-up", True), text)
+            self.assertFalse(m.lost(got, 8, 2))
+            self.assertEqual(m.clip_label(c, {"source": "ami", "kind": "short"}, [], 4.0)["label"], "made-up")
+        words = cand(phrase="I think", text="(laughs) " + " ".join(["I think"] * 8), **{"from": 9})
+        self.assertFalse(labelled(words)["evidence"]["sound_label"])
+        self.assertEqual(m.clip_label(words, {"source": "ami", "kind": "short"}, [], 4.0)["label"], "unclear")
+
+    def test_cutting_below_what_was_said_fails_the_real_line_mark(self):
+        kept_two = labelled(cand(count=21, phrase="sit"), hand=[said(10, "we sit sit sit down")])
+        self.assertEqual((kept_two["label"], m.left_by(kept_two, 2), real_line_mark(kept_two)), ("made-up", 2, 1))
+        kept_three = labelled(marks("สวย", 20), hand=[said(10, "สวย สวย สวย")], language="th")
+        self.assertEqual((m.left_by(kept_three, 2), real_line_mark(kept_three)), (3, 0))
+        # A finder that starts in the middle of a Thai word still sees all three copies.
+        mid = cand(count=21, phrase="ง นั่", text="นั่ง " * 21, **{"from": 3})
+        got = labelled(mid, hand=[said(10, "นั่ง นั่ง นั่ง นึ่ง")], language="th")
+        self.assertEqual((got["evidence"]["reference_copies"], got["evidence"]["written_copies"], m.left_by(got, 2)), ({"hand": 3}, 21, 2))
+
+    def test_what_is_left_is_what_the_module_really_leaves(self):
+        cases = [(cand(count=21, phrase="sit"), "en"), (marks("สวย", 20), "th")]
+        for c, language in cases:
+            got = labelled(c, language=language)
+            run = {"turns": [], "raw_lines": [{"i": 0, "start": 10, "end": 14, "text": c["text"], "speaker": None, "levelDb": -20,
+                                              "language": language}]}
+            out = m.replay([run], m.setting(8, 2))[0][0]["text"]
+            word = m.unit_of(c, language)[0]
+            left = out.count(m.MARK) + 1 if m.MARK in out else m.copies_in(m.tokens_of(language, out), word)
+            self.assertEqual(m.left_by(got, 2), left, out)
 
     def test_two_speakers_repeating_in_turn_are_not_one_loop(self):
         entries = [said(10 + k * 0.1, "yes", speaker=f"s{k % 2}") for k in range(4)]
@@ -62,13 +124,15 @@ class ClipLabels(unittest.TestCase):
         loop, ending = cand(count=8, phrase="I think"), cand("ending", 1, "Thanks for watching.")
         heard = [{"text": " ".join(["I think"] * 8)}]
         self.assertEqual(m.clip_label(loop, meeting, heard, 2.0)["label"], "real")
+        self.assertEqual(m.clip_label(marks("สวย", 8), noise, [], 0.0)["label"], "made-up")
         self.assertEqual(m.clip_label(loop, meeting, [], 2.0)["label"], "unclear")
         self.assertEqual(m.clip_label(loop, meeting, [], 0.0)["label"], "made-up")
         self.assertEqual(m.clip_label(loop, noise, [], 2.0)["label"], "made-up")
         self.assertEqual(m.clip_label(ending, meeting, [], 2.0)["label"], "made-up")
         self.assertEqual(m.clip_label(ending, meeting, [{"text": "thanks for watching"}], 0.0)["label"], "real")
         self.assertEqual(set(m.clip_label(loop, meeting, [], 0.0)["evidence"]),
-                         {"clip_source", "clip_kind", "voice_s", "other_model_copies", "video_ending"})
+                         {"clip_source", "clip_kind", "voice_s", "other_model_copies", "video_ending", "written_copies", "has_unit",
+                          "sound_label"})
 
 
 class Verdict(unittest.TestCase):
@@ -78,14 +142,15 @@ class Verdict(unittest.TestCase):
         return {b["name"]: b["status"] for b in verdict.judge_all(verdict.spec_for("SCR-1756")[-2:], got, "SCR-1756")}
 
     def test_joels_labels_change_the_verdict(self):
-        unclear = labelled(cand(start=50, end=54), hand=[said(50, "I think I think I think I think")])
+        unclear = labelled(cand("ending", 1, "Thanks for watching.", start=50, end=54), hand=[said(50, "okay")],
+                           other=[said(50, "thanks for watching")])
         self.assertEqual(unclear["label"], "unclear")
         cands = [labelled(cand(start=10 + 100 * k, end=14 + 100 * k), hand=[said(10 + 100 * k, "no")]) for k in range(20)] + [unclear]
         self.assertEqual(self.status(cands, {})["real-lines-removed"], "not-judged")
         self.assertEqual(self.status(cands, {unclear["id"]: "made-up"})["real-lines-removed"], "passed")
         self.assertEqual(self.status(cands, {unclear["id"]: "real"})["real-lines-removed"], "failed")
         self.assertEqual(self.status(cands, {unclear["id"]: "cant-tell"})["real-lines-removed"], "not-judged")
-        real = labelled(cand(start=5000, end=5004), hand=[said(5000, " ".join(["I think"] * 8))])
+        real = labelled(cand("ending", 1, "Thanks for watching.", start=5000, end=5004), hand=[said(5000, "thanks for watching")])
         self.assertEqual(self.status(cands + [real], {})["real-lines-removed"], "failed")  # a known loss is not hidden by an open one
 
     def test_an_answer_never_overrules_the_evidence(self):

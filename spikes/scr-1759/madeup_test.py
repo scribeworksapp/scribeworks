@@ -15,21 +15,28 @@ COUNT, the one method of step 1. Source: spikes/scr-1355 cache/decodes.sqlite, W
 row anywhere in the piece; "polite" = the whole text is one of the app's polite phrases; "ending" = the whole text is a video ending.
 A distinct place is a recording with overlapping sample ranges merged, counted per kind.
 
-LABELS, written before any candidate was looked at. `r` is the copies the decode holds. A reference is every reference there is for
-the recording (hand-made for public ones; benchmark, second and agreed for internal ones). "Holds n" is the most copies in a row one
-speaker has in the entries within 2 s of the line. The other models are the app's saved runs of the same recording, within 2 s.
-  repeat:  real if a reference holds r-1 or more. made-up if every reference and every other model holds at most 2, r is at least 3
-           more than the references hold, and either a reference has other words at that time or the line has under 0.3 s of voice.
-           Otherwise unclear.
+LABELS. The first version was written before any candidate was looked at. Contract change 9 changed it AFTER the figures were known
+(25 December 2026): the repeat mark, sound labels, and the two separate questions below. The same code labels every set.
+A reference is every reference there is for the recording (hand-made for public ones; benchmark, second and agreed for internal ones).
+"Holds n" is the most copies in a row one speaker has in the entries within 2 s of the line, whichever letter or word of the loop the
+count starts at. The other models are the app's saved runs of the same recording, within 2 s. `written` is the copies the line holds.
+  repeat mark: a phrase made only of the Thai repeat mark is read as the word before it, so the word and 5 marks are 6 copies.
+  sound label: 6 or more copies wholly inside brackets, such as "(door closes)", are made-up, on recordings and on quiet clips.
+  stuck loop (6 or more copies on a recording): made-up if `written` is at least 3 more than every reference and every other model
+           holds, otherwise not-stuck. Whether it cut something said is a separate question, answered where the bar is made: a removed
+           loop is a real loss when the references hold more copies than the rule leaves, one word included.
+  repeat of 3 to 5 (never removed): real if a reference holds `written`-1 or more. made-up if every reference and other model holds
+           at most 2, `written` is at least 3 more than the references hold, and either a reference has other words at that time or
+           the line has under 0.3 s of voice. Otherwise unclear.
   polite and ending:  real if a reference holds the phrase. unclear if only another model has it. Otherwise made-up for a public
            recording with words at that time; for an internal one (no hand-made reference) made-up only if it also has under 0.3 s
            of voice or a reference has other words at that time; otherwise unclear.
-  quiet clips (Contract change 8, written before any clip line was read): a line is not made up just for being there. Only the lines a
-           rule removes (6 or more in a row, and video endings) are labelled; the others are only counted. A made clip (silence, noise,
-           hum) holds no speech: made-up. A clip cut from a meeting: the other model is Parakeet on the same clip, voice is the whole
-           clip's. repeat: real if Parakeet holds r-1 or more; made-up if it holds at most 2, r is at least 3 more, and there is under
-           0.3 s of voice. ending: real if Parakeet holds it, otherwise made-up (a video sign-off is the text's own evidence in a
-           meeting). Anything else is unclear.
+  quiet clips (Contract change 8): a line is not made up just for being there. Only the lines a rule removes (6 or more in a row, and
+           video endings) are labelled; the others are only counted. A made clip (silence, noise, hum) holds no speech: made-up. A
+           clip cut from a meeting: the other model is Parakeet on the same clip, voice is the whole clip's. repeat: real if Parakeet
+           holds `written`-1 or more; made-up if it holds at most 2, `written` is at least 3 more, and there is under 0.3 s of voice.
+           ending: real if Parakeet holds it, otherwise made-up (a video sign-off is the text's own evidence in a meeting). Anything
+           else is unclear.
 Joel's answer on the listening page replaces "unclear" and nothing else.
 
 CHOICE, written before any figure was looked at (`choose` does it). On tune-internal, tune-en and tune-th, all app runs:
@@ -204,7 +211,7 @@ def candidates(run: dict, model: str, meeting_id: str) -> list[dict]:
     for raw, a, b in zip(run["raw_lines"], low, high):
         repeats = list(b["repeats"])
         repeats += [x for x in a["repeats"] if not any(x["from"] < y["to"] and y["from"] < x["to"] for y in b["repeats"])]
-        found = [{"kind": "repeat", "count": x["count"], "phrase": x["phrase"]} for x in sorted(repeats, key=lambda x: x["from"])]
+        found = [{"kind": "repeat", "count": x["count"], "phrase": x["phrase"], "from": x["from"]} for x in sorted(repeats, key=lambda x: x["from"])]
         if a["ending"]:
             found.append({"kind": "ending", "count": 1, "phrase": raw["text"]})
         if a["polite"]:
@@ -246,12 +253,18 @@ def near(entries, start: float, end: float) -> list[dict]:
     return [e for e in entries if e["start"] < end + NEAR_S and e["end"] > start - NEAR_S]
 
 
+def copies_in(haystack: list[str], needle: list[str]) -> int:
+    """most_in_a_row from whichever token of the loop the count starts: a finder that cuts a Thai loop in the middle of a word
+    must not make the transcript look one copy short."""
+    return max((most_in_a_row(haystack, needle[k:] + needle[:k]) for k in range(len(needle))), default=0)
+
+
 def heard(language: str, entries: list[dict], needle: list[str]) -> int:
     """The most copies in a row any one speaker has among the entries."""
     by_speaker = defaultdict(list)
     for e in sorted(entries, key=lambda e: e["start"]):
         by_speaker[e.get("speaker")].append(e["text"])
-    return max((most_in_a_row(tokens_of(language, " ".join(t)), needle) for t in by_speaker.values()), default=0)
+    return max((copies_in(tokens_of(language, " ".join(t)), needle) for t in by_speaker.values()), default=0)
 
 
 def references(meeting: dict) -> dict[str, list[dict]]:
@@ -259,53 +272,130 @@ def references(meeting: dict) -> dict[str, list[dict]]:
     return named or {"hand": json.loads(Path(meeting["reference"]).read_text())}
 
 
+MARK = "\u0e46"  # the Thai repeat mark: "say the word before it again"
+
+
+def is_sound_label(c: dict) -> bool:
+    """The loop lies wholly inside brackets (the last one may never close)."""
+    if c["kind"] != "repeat":
+        return False
+    text, at = c["text"], c.get("from", 0)
+    inside, depth = [], 0
+    for ch in text:
+        depth += ch in "(["
+        inside.append(depth > 0)
+        depth -= ch in ")]" and depth > 0
+    seen = 0
+    for k in range(at, len(text)):
+        if not text[k].isalnum():
+            continue
+        if not inside[k]:
+            return False
+        seen += 1
+        if seen >= c["count"] * sum(ch.isalnum() for ch in c["phrase"]):
+            break
+    return seen > 0
+
+
+def unit_of(c: dict, language: str) -> tuple[list[str], int, int]:
+    """What the loop repeats, how many copies of it one unit of the finder holds, and how many copies the line holds."""
+    text, phrase = c["text"], c["phrase"]
+    if c["kind"] == "repeat" and set("".join(phrase.split())) == {MARK}:
+        at = c["from"]
+        lo, hi = at, at
+        while lo and (text[lo - 1] == MARK or text[lo - 1].isspace()):
+            lo -= 1
+        while hi < len(text) and (text[hi] == MARK or text[hi].isspace()):
+            hi += 1
+        from pythainlp.tokenize import word_tokenize
+        before = [w for w in word_tokenize(text[:lo], keep_whitespace=False) if tokens_of(language, w)]
+        needle = tokens_of(language, before[-1]) if before else []
+        return needle, phrase.count(MARK), 1 + text[lo:hi].count(MARK)
+    needle = tokens_of(language, phrase)
+    # "word, mark" is two copies of the word once the mark is read: count the word.
+    size = next((n for n in range(1, len(needle)) if len(needle) % n == 0 and needle == needle[:n] * (len(needle) // n)), len(needle))
+    per = len(needle) // size if size else 1
+    needle = needle[:size]
+    written = copies_in(tokens_of(language, text), needle)
+    return needle, per, max(written, c["count"] * per) if c["kind"] == "repeat" else c["count"]
+
+
+def decide(c: dict, sound_rule: bool = True, split: bool = True) -> str:
+    """The label from the candidate's evidence alone. The two switches take points 2 and 3 of Contract change 9 out, to show how
+    much each moves the result."""
+    e = c["evidence"]
+    loop = c["kind"] == "repeat" and c["count"] >= AIMED
+    if loop and e["sound_label"]:
+        return "made-up" if sound_rule else "unclear"
+    written = e["written_copies"]
+    if "clip_source" in e:
+        other = e["other_model_copies"]["parakeet"]
+        if e["clip_source"] == "made":
+            return "made-up"
+        if not e["has_unit"]:
+            return "unclear"
+        if c["kind"] == "ending":
+            return "real" if other else "made-up"
+        if other >= written - 1:
+            return "real"
+        return "made-up" if other <= 2 and written >= other + 3 and e["voice_s"] < QUIET_VOICE_S else "unclear"
+    best_ref = max(e["reference_copies"].values(), default=0)
+    best_model = max(e["other_model_copies"].values(), default=0)
+    has_words, quiet = any(e["reference_has_words"].values()), e["voice_s"] < QUIET_VOICE_S
+    if not e["has_unit"]:
+        return "unclear"
+    if c["kind"] == "repeat":
+        if loop and split:
+            return "made-up" if written >= max(best_ref, best_model) + 3 else "not-stuck"
+        if best_ref >= written - 1:
+            return "real"
+        return "made-up" if best_ref <= 2 and best_model <= 2 and written >= best_ref + 3 and (has_words or quiet) else "unclear"
+    if best_ref >= 1:
+        return "real"
+    if best_model >= 1:
+        return "unclear"
+    by_hand = "hand" in e["reference_copies"]
+    return "made-up" if (has_words and by_hand) or (not by_hand and (quiet or has_words)) else "unclear"
+
+
 def label(c: dict, language: str, refs: dict, others: dict, voice_s: float) -> dict:
     """One candidate's label and the evidence it rests on. The rule being tested has no part in it."""
-    needle = tokens_of(language, c["phrase"])
+    needle, per, written = unit_of(c, language)
     in_refs = {name: heard(language, near(entries, c["start"], c["end"]), needle) for name, entries in refs.items()}
     words_there = {name: bool(near(entries, c["start"], c["end"])) for name, entries in refs.items()}
-    in_models = {name: most_in_a_row(tokens_of(language, " ".join(line["text"] for line in near(lines, c["start"], c["end"]))), needle)
+    in_models = {name: copies_in(tokens_of(language, " ".join(line["text"] for line in near(lines, c["start"], c["end"]))), needle)
                  for name, lines in others.items()}
-    by_hand = "hand" in refs
-    has_words, quiet = any(words_there.values()), voice_s < QUIET_VOICE_S
-    best_ref, best_model = max(in_refs.values(), default=0), max(in_models.values(), default=0)
-    if not needle:
-        what = "unclear"
-    elif c["kind"] == "repeat":
-        if best_ref >= c["count"] - 1:
-            what = "real"
-        elif best_ref <= 2 and best_model <= 2 and c["count"] >= best_ref + 3 and (has_words or quiet):
-            what = "made-up"
-        else:
-            what = "unclear"
-    elif best_ref >= 1:
-        what = "real"
-    elif best_model >= 1:
-        what = "unclear"
-    else:
-        what = "made-up" if (has_words and by_hand) or (not by_hand and (quiet or has_words)) else "unclear"
-    return {"label": what, "evidence": {"reference_copies": in_refs, "reference_has_words": words_there,
-                                        "other_model_copies": in_models, "voice_s": round(voice_s, 2)}}
+    evidence = {"reference_copies": in_refs, "reference_has_words": words_there, "other_model_copies": in_models,
+                "voice_s": round(voice_s, 2), "written_copies": written, "has_unit": bool(needle), "sound_label": is_sound_label(c)}
+    return {"label": decide({**c, "evidence": evidence}), "evidence": evidence, "per": per}
 
 
 def clip_label(c: dict, clip: dict, other: list[dict], voice_s: float) -> dict:
     """A removed line of a quiet clip (Contract change 8): the kind of clip, its voice, the other model and the text decide."""
-    needle = tokens_of("en", c["phrase"])
-    heard_by_other = most_in_a_row(tokens_of("en", " ".join(line["text"] for line in other)), needle)
-    if clip["source"] == "made":
-        what = "made-up"
-    elif not needle:
-        what = "unclear"
-    elif c["kind"] == "ending":
-        what = "real" if heard_by_other else "made-up"
-    elif heard_by_other >= c["count"] - 1:
-        what = "real"
-    elif heard_by_other <= 2 and c["count"] >= heard_by_other + 3 and voice_s < QUIET_VOICE_S:
-        what = "made-up"
-    else:
-        what = "unclear"
-    return {"label": what, "evidence": {"clip_source": clip["source"], "clip_kind": clip["kind"], "voice_s": round(voice_s, 2),
-                                        "other_model_copies": {"parakeet": heard_by_other}, "video_ending": c["kind"] == "ending"}}
+    language = "th" if MARK in c["text"] else "en"
+    needle, per, written = unit_of(c, language)
+    heard_by_other = copies_in(tokens_of(language, " ".join(line["text"] for line in other)), needle)
+    evidence = {"clip_source": clip["source"], "clip_kind": clip["kind"], "voice_s": round(voice_s, 2),
+                "other_model_copies": {"parakeet": heard_by_other}, "video_ending": c["kind"] == "ending",
+                "written_copies": written, "has_unit": bool(needle), "sound_label": is_sound_label(c)}
+    return {"label": decide({**c, "evidence": evidence}), "evidence": evidence, "per": per}
+
+
+def left_by(c: dict, keep: int) -> int:
+    """The copies of the loop that are left once the rule has cut it to `keep` of the finder's units."""
+    return c["evidence"]["written_copies"] - (c["count"] - keep) * c["per"]
+
+
+def lost(c: dict, limit: int, keep: int, split: bool = True) -> bool:
+    """Whether removing this candidate takes away something said: an open question for no label, one word included."""
+    if not cut_by(c, limit):
+        return False
+    if c["label"] == "real":
+        return True
+    said = c["evidence"].get("reference_copies")
+    if not split or c["kind"] != "repeat" or c["label"] == "unclear" or said is None or c["evidence"]["sound_label"]:
+        return False
+    return min(max(said.values(), default=0), c["evidence"]["written_copies"]) > left_by(c, keep)
 
 
 def voice_of(meeting: dict, found: list[dict]) -> list[float]:
@@ -428,7 +518,7 @@ def measure_settings(names: list[str], cands: list[dict]) -> dict:
                 "limit": limit, "keep": keep, "runs_changed": len(lost), "words_lost": sum(lost.values()),
                 "lost_by_run": {k: v for k, v in lost.items() if v},
                 "aimed_made_up_removed": sum(aimed(c) and c["label"] == "made-up" for c in cut),
-                "cut": dict(Counter(c["label"] for c in cut))}
+                "cut": dict(Counter("real" if lost(c, limit, keep) else c["label"] for c in cut))}
     return table
 
 
@@ -546,7 +636,7 @@ def with_answers(cands: list[dict]) -> list[dict]:
             if c["label"] == "unclear" and answers.get(c["id"]) in ("real", "made-up") else c for c in cands]
 
 
-def bars(cands: list[dict], limit: int) -> list[dict]:
+def bars(cands: list[dict], limit: int, keep: int = 2, split: bool = True) -> list[dict]:
     """The change's own two bars from labelled candidates (new sets and judged quiet clips)."""
     cands = with_answers(cands)
     case = [c for c in cands if aimed(c) and c["label"] == "made-up"]
@@ -556,9 +646,9 @@ def bars(cands: list[dict], limit: int) -> list[dict]:
     share = {"name": "made-up-lines-removed", "n": len(case), "value": None, "interval": None}
     if case:
         share.update(value=100 * gone / len(case), interval=verdict.rate_interval(gone, len(case)))
-    lost = sum(c["label"] == "real" for c in removed)
+    count = sum(lost(c, limit, keep, split) for c in removed)
     # One line known to be real fails the bar whatever the unclear ones turn out to be; with none known, an unclear one leaves it open.
-    real = {"name": "real-lines-removed", "n": len(removed), "interval": None, "value": None if unclear and not lost else lost}
+    real = {"name": "real-lines-removed", "n": len(removed), "interval": None, "value": None if unclear and not count else count}
     return [share, real]
 
 
@@ -632,7 +722,17 @@ def funnel(base: dict, limit: int, options: dict) -> dict:
 
 def removed_counts(cands: list[dict], limit: int) -> dict:
     removed = [c for c in cands if cut_by(c, limit)]
-    return dict(Counter(f"{c['set']}:{c['model']}:{c['label']}" for c in removed))
+    return dict(Counter(f"{c['set']}:{c['model']}:{c['label']}" + (":cut-something-said" if lost(c, limit, 2) else "") for c in removed))
+
+
+def without(judged: list[dict], limit: int) -> dict:
+    """The change's two bars with a point of Contract change 9 taken out."""
+    out = {}
+    for name, sound_rule, split in (("all of change 9", True, True), ("without point 2", False, True), ("without point 3", True, False)):
+        cands = [{**c, "label": decide(c, sound_rule, split)} for c in judged]
+        specs = verdict.spec_for(CHANGE)[-2:]
+        out[name] = verdict.judge_all(specs, bars(cands, limit, split=split), CHANGE)
+    return out
 
 
 def measure_arm(arm: str, judged: list[dict]) -> dict:
@@ -658,7 +758,7 @@ def measure_arm(arm: str, judged: list[dict]) -> dict:
     words = {k: scoring.compare(base_rows[k], rows[k], "words") for k in rows}
     left_in = Counter(f"{c['set']}:{c['kind']}:{c['label']}" for c in judged if c["set"] != "new-quiet" and not cut_by(c, limit))
     return {"rows": rows, "base_rows": base_rows, "limit": limit,
-            "figures": {"options": opts, "bars": bars(judged, limit), "removed": removed_counts(with_answers(judged), limit),
+            "figures": {"options": opts, "bars": bars(judged, limit), "without": without(judged, limit), "removed": removed_counts(with_answers(judged), limit),
                         "left_in": dict(left_in), "funnel": funnels, "changed_runs": changed,
                         "words_lost": sum(v["lost"] for v in changed.values()),
                         "word_error_change": {k: {x: round(v[x], 4) for x in ("diff", "low", "high")} for k, v in words.items()}}}
