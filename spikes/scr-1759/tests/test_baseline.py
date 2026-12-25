@@ -37,10 +37,10 @@ class Folder(unittest.TestCase):
                    {"start": 5.0, "end": 9.0, "speaker": "p1", "text": "gold gray rose tan"}]
         return [made_up.make_row(self.dir, name, entries, set_name="tune-en") for name in ("m1", "m2")]
 
-    def save(self, row, item, lines=None):
+    def save(self, row, item, lines=None, turns=None):
         path = baseline._run_file(self.dir / "run", item, row["id"])
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"meeting": row["id"], "lines": lines or [], "turns": [[0, 4000, "a"], [5000, 9000, "b"]]}))
+        path.write_text(json.dumps({"meeting": row["id"], "lines": lines or [], "turns": turns or [[0, 4000, "a"], [5000, 9000, "b"]]}))
 
 
 ITEM = {"set": "tune-en", "model": "parakeet", "window": 10, "speakers_only": False}
@@ -72,6 +72,27 @@ class BuildTests(Folder):
         self.assertEqual(data["pooled"][key]["meeting"], "pooled")
         self.assertEqual(data["failed"], [])
         self.assertAlmostEqual(data["pooled"][key]["speaker"]["error"], 0.0, places=1)
+
+    def test_each_window_scores_its_own_file_and_only_10_minutes_has_words(self):
+        rows = self.rows()[:1]
+        five = {**ITEM, "window": 5, "speakers_only": True}
+        words = [{"start": 0.0, "end": 4.0, "speaker": "a", "text": "red blue green pink"}]
+        self.save(rows[0], ITEM, lines=words)
+        self.save(rows[0], five, turns=[[0, 4000, "a"], [5000, 9000, "a"]])  # one person too few, unlike the 10 minute file
+        data = baseline.build([ITEM, five], self.dir / "run", rows_of=lambda name: rows)
+        for place in ("rows", "pooled"):
+            pick = (lambda key: data[place][key]["m1"]) if place == "rows" else (lambda key: data[place][key])
+            ten, short = pick("tune-en:parakeet:w10"), pick("tune-en:parakeet:w5")
+            self.assertEqual((ten["found_tokens"], ten["error"], ten["missing"]), (4, 0.5, 0.5), place)
+            self.assertEqual((ten["speaker"]["people_found"], short["speaker"]["people_found"]), (2, 1), place)
+            self.assertAlmostEqual(ten["speaker"]["error"], 0.0, places=1)
+            self.assertGreater(short["speaker"]["error"], 0.4)
+            self.assertEqual([short[f] for f in baseline.WORD_FIELDS], [None] * len(baseline.WORD_FIELDS), place)
+            for block in short["blocks"].values():
+                self.assertEqual([block[f] for f in baseline.WORD_BLOCK_FIELDS], [None] * len(baseline.WORD_BLOCK_FIELDS))
+                self.assertGreater(block["spk_total"], 0)
+            self.assertEqual(short["ref_tokens"], 8)
+        self.assertIn("| 5 min | 1 | - |", baseline.table(data))
 
     def test_a_failed_recording_is_named_and_the_others_finish(self):
         rows = self.rows()
@@ -130,6 +151,13 @@ class ReserveCheckTests(Folder):
             with self.assertRaises(ValueError):
                 baseline.write(planted, self.dir)
         self.assertFalse((self.dir / "baseline.json").exists())
+
+    def test_an_id_only_in_a_pooled_row_and_a_bare_reserve_key_are_found(self):
+        pooled = {"rows": {}, "pooled": {"tune-en:parakeet:w10": {"blocks": {"IB4001:0": {}}}}, "failed": []}
+        self.assertEqual(baseline.reserve_found(pooled), ["IB4001"])
+        for name in ("reserve-en", "reserve-th"):
+            self.assertEqual(baseline.reserve_found({"rows": {name: {}}}), [name])
+            self.assertEqual(baseline.reserve_found({"rows": {f"{name}:thai:w10": {}}}), [name])
 
 
 class BaselineOnHost(unittest.TestCase):

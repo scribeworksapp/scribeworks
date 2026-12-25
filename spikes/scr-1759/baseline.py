@@ -8,11 +8,13 @@
 What is measured (`plan`): every recording of the sets below, with the models that take its language, at 10 minutes (words and
 speakers). The 5 minute windows give speaker figures only, and use `parakeet` (English) or `thai` (Thai): the speakers do not depend
 on the model. A run that threw is written to `<run>/baseline-errors.jsonl` (meeting, model, window and the name of the error, never
-its message); the other runs go on. `build` names every run that is missing under `failed`; the reserve is never read by `build`.
+its message); the other runs go on. No words are decoded for a 5 minute row, so its word
+fields are null. `build` names every run that is missing under `failed`; the reserve is never read by `build`.
 """
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -29,6 +31,9 @@ WORDS_SETS = ("tune-internal", "tune-en", "tune-th", "check-internal", "check-en
 RESERVE_SETS = ("reserve-en", "reserve-th")
 MODELS = {"en": ("parakeet", "whisper-small"), "th": ("thai", "whisper-small")}
 SPEAKER_MODEL = {"en": "parakeet", "th": "thai"}
+# What a Row (and each of its blocks) says about the words of a run. A speakers only run has none, so these are null there.
+WORD_FIELDS = ("found_tokens", "error", "missing", "wrong", "added", "agree_ref", "agree_run", "aligned", "wrong_speaker")
+WORD_BLOCK_FIELDS = ("errors", "aligned", "wrong_speaker", "ref_matched", "run_tokens", "run_matched")
 
 
 def language_of(set_name: str) -> str:
@@ -84,9 +89,16 @@ def reserve_ids() -> set[str]:
 
 
 def reserve_found(data: dict) -> list[str]:
-    """Reserve recording ids anywhere in a baseline: as a row, a pooled row or a failed entry."""
+    """Reserve recording ids and reserve set names anywhere in a baseline: as a row, inside a pooled row (its blocks are
+    keyed "<id>:<minute>"), a failed entry or a key."""
     text = json.dumps(data)
-    return sorted(i for i in reserve_ids() if f'"{i}"' in text)
+    return sorted(name for name in reserve_ids() | set(RESERVE_SETS) if re.search(f'"{re.escape(name)}[":]', text))
+
+
+def without_words(row: dict) -> dict:
+    """The Row of a speakers only run: the speaker figures and the reference's own counts stay, the word figures are null."""
+    blocks = {k: {**b, **dict.fromkeys(WORD_BLOCK_FIELDS)} for k, b in row["blocks"].items()}
+    return {**row, **dict.fromkeys(WORD_FIELDS), "blocks": blocks, "references": {}}
 
 
 def _run_file(root: Path, item, meeting_id: str) -> Path:
@@ -128,9 +140,13 @@ def build(items=None, root: Path | None = None, rows_of=sets.recordings) -> dict
                                       "error": known.get((meeting["id"], item["model"], item["window"]), "no saved run")})
                 continue
             rows[meeting["id"]] = scoring.score(meeting, json.loads(path.read_text()))
+        pooled = scoring.pooled(rows.values()) if rows else None
+        if item["speakers_only"]:
+            rows = {i: without_words(r) for i, r in rows.items()}
+            pooled = pooled and without_words(pooled)
         out["rows"][key] = rows
-        if rows:
-            out["pooled"][key] = scoring.pooled(rows.values())
+        if pooled:
+            out["pooled"][key] = pooled
     return out
 
 
