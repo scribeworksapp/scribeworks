@@ -288,6 +288,32 @@ class ScoreTest(Case):
         self.assertEqual(out["verdict"], "dont-build")
 
 
+    def test_more_invented_terms_with_the_list_fail_the_verdict_with_their_count(self):
+        # With a list the word comes back twice where it was said once: every term is right, and one more is invented per phrase.
+        self.fake.default = lambda request: (200, {"text": "Zorblat Zorblat" if listed(request) == ["Zorblat"] else ""})
+        self.send()
+        out = self.score()
+        self.assertEqual(self.bars(out), {"listed-terms-right-gain": (100.0, 120, "passed"),
+                                          "invented-listed-terms-not-more": (120, 120, "failed"),
+                                          "silent-clips-repeating-list": (60, 60, "failed")})
+        self.assertEqual(out["verdict"], "dont-build")
+
+    def test_the_model_with_the_documented_list_decides_and_not_the_second(self):
+        clips = {v.wav_bytes(second_of(500 + i)) for i in range(60)}
+
+        def reply(request):
+            wav = next(p for p in request["parts"] if p[0] == "file")[3]
+            hears = fields(request)["model"] == "v/prompt" and listed(request) == ["Zorblat"] and wav not in clips
+            return 200, {"text": "Zorblat" if hears else ""}
+
+        self.fake.default = reply
+        self.send()
+        out = self.score()
+        self.assertEqual(out["models"]["prompt"]["pass"], "build")  # the second model would pass every bar
+        self.assertEqual(self.bars(out)["listed-terms-right-gain"], (0.0, 120, "failed"))
+        self.assertEqual(out["verdict"], "dont-build")
+
+
 class TrialTest(Case):
     def setUp(self):
         super().setUp()

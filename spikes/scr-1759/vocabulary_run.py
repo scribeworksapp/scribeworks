@@ -500,6 +500,9 @@ def score(plan: dict, lists: dict, rows: dict, run: Path, frozen: str) -> dict:
         "whole recordings: only the planned phrases and clips were sent, with more phrases holding a listed term than not",
         "quiet clips in Thai: every clip is English",
         "other cloud models, speaker results, and the on-device models",
+        "the gain that is left after the clean-up step, which already gets the vocabulary",
+        "a real word list in which most words are never said: here every listed term is said in its recording, the best case for the gain",
+        "how much the deciding model differs from itself between two runs of the same request",
     ]
     cost = cost_of(plan, have, run)
     path = verdict.write("SCR-1754", None, {}, bars, not_tested, notes, frozen_commit=frozen, base_rows_by_set={})
