@@ -566,6 +566,11 @@ def twelve() -> list[str]:
     return [i.strip(" .") for i in text.split("The clips: ", 1)[1].split("\n", 1)[0].split(",")]
 
 
+def stretch_of(clip: dict) -> str:
+    """A made clip has no stretch id: it is a stretch of its own."""
+    return clip.get("stretch", clip["id"])
+
+
 def clip_candidates() -> tuple[list[dict], dict]:
     """The lines of the quiet clips that a rule removes (6 or more in a row, video endings), each labelled from evidence, and counts
     only of everything else."""
@@ -585,7 +590,7 @@ def clip_candidates() -> tuple[list[dict], dict]:
             raise SystemExit(f"no Parakeet run of the clip {clip['id']}")
         voice_s = voice_of({"audio": clip["audio"]}, [{"start": 0.0, "end": clip["seconds"]}])[0]
         out.append({**c, "id": f"whisper-small.{clip['id']}.{c['id'].rsplit('.', 1)[1]}", "meeting": clip["id"], "set": "new-quiet",
-                    "start": 0.0, "end": clip["seconds"], "judged": clip["judged"], "stretch": clip["stretch"],
+                    "start": 0.0, "end": clip["seconds"], "judged": clip["judged"], "stretch": stretch_of(clip),
                     **clip_label(c, clip, other["raw_lines"], voice_s), "labelled_at": datetime.now(timezone.utc).isoformat()})
     stats = {}
     twelve_ids = set(twelve())
@@ -596,7 +601,7 @@ def clip_candidates() -> tuple[list[dict], dict]:
             pick = [(r, run) for r, run in zip(rows, runs[arm]) if keep_row(r)]
             with_line = [r for r, run in pick if run["lines"]]
             stats[name][arm] = {"clips": len(pick), "clips_with_a_line": len(with_line), "lines": sum(len(run["lines"]) for _, run in pick),
-                                "stretches": len({r["stretch"] for r, _ in pick}), "stretches_with_a_line": len({r["stretch"] for r in with_line})}
+                                "stretches": len({stretch_of(r) for r, _ in pick}), "stretches_with_a_line": len({stretch_of(r) for r in with_line})}
     stats["lines left alone, counted only"] = dict(Counter(f"{c['kind']}" for c in found if not aimed(c)))
     return out, stats
 
