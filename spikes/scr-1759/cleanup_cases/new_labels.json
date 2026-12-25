@@ -1,0 +1,6 @@
+{
+"new-en:ES2011a:parakeet:Light:26": ["bad", "A question and another speaker's answer 'I don't think so' in one line. The clean line drops the answer."],
+"new-en:TS3004b:parakeet:Light:213": ["wrong", "The line opens with 'No,' which the reference transcript does not have: the speaker says the price has to be that much. Dropping it keeps the meaning."],
+"new-en:ES2011b:parakeet:Light:58": ["wrong", "Only the hedge 'I don't know' (in the reference: 'I dunno') and fillers were dropped."],
+"new-th:Hijack_S045_T058:thai:Light:29": ["bad", "A loop: the clean line says one long stretch over and over, more than ten times the length of the raw line."]
+}
