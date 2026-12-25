@@ -386,7 +386,7 @@ def left_by(c: dict, keep: int) -> int:
     return c["evidence"]["written_copies"] - (c["count"] - keep) * c["per"]
 
 
-def lost(c: dict, limit: int, keep: int, split: bool = True) -> bool:
+def takes_said(c: dict, limit: int, keep: int, split: bool = True) -> bool:
     """Whether removing this candidate takes away something said: an open question for no label, one word included."""
     if not cut_by(c, limit):
         return False
@@ -518,7 +518,7 @@ def measure_settings(names: list[str], cands: list[dict]) -> dict:
                 "limit": limit, "keep": keep, "runs_changed": len(lost), "words_lost": sum(lost.values()),
                 "lost_by_run": {k: v for k, v in lost.items() if v},
                 "aimed_made_up_removed": sum(aimed(c) and c["label"] == "made-up" for c in cut),
-                "cut": dict(Counter("real" if lost(c, limit, keep) else c["label"] for c in cut))}
+                "cut": dict(Counter("real" if takes_said(c, limit, keep) else c["label"] for c in cut))}
     return table
 
 
@@ -646,7 +646,7 @@ def bars(cands: list[dict], limit: int, keep: int = 2, split: bool = True) -> li
     share = {"name": "made-up-lines-removed", "n": len(case), "value": None, "interval": None}
     if case:
         share.update(value=100 * gone / len(case), interval=verdict.rate_interval(gone, len(case)))
-    count = sum(lost(c, limit, keep, split) for c in removed)
+    count = sum(takes_said(c, limit, keep, split) for c in removed)
     # One line known to be real fails the bar whatever the unclear ones turn out to be; with none known, an unclear one leaves it open.
     real = {"name": "real-lines-removed", "n": len(removed), "interval": None, "value": None if unclear and not count else count}
     return [share, real]
@@ -722,7 +722,7 @@ def funnel(base: dict, limit: int, options: dict) -> dict:
 
 def removed_counts(cands: list[dict], limit: int) -> dict:
     removed = [c for c in cands if cut_by(c, limit)]
-    return dict(Counter(f"{c['set']}:{c['model']}:{c['label']}" + (":cut-something-said" if lost(c, limit, 2) else "") for c in removed))
+    return dict(Counter(f"{c['set']}:{c['model']}:{c['label']}" + (":cut-something-said" if takes_said(c, limit, 2) else "") for c in removed))
 
 
 def without(judged: list[dict], limit: int) -> dict:

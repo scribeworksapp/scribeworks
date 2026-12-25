@@ -86,7 +86,7 @@ class Labels(unittest.TestCase):
             c = cand(phrase=phrase, text=text, **{"from": 1})
             got = labelled(c, voice=4.0)
             self.assertEqual((got["label"], got["evidence"]["sound_label"]), ("made-up", True), text)
-            self.assertFalse(m.lost(got, 8, 2))
+            self.assertFalse(m.takes_said(got, 8, 2))
             self.assertEqual(m.clip_label(c, {"source": "ami", "kind": "short"}, [], 4.0)["label"], "made-up")
         words = cand(phrase="I think", text="(laughs) " + " ".join(["I think"] * 8), **{"from": 9})
         self.assertFalse(labelled(words)["evidence"]["sound_label"])
@@ -173,6 +173,14 @@ class Verdict(unittest.TestCase):
         table = {"a": row(6, 1, 3, lost=1), "b": row(6, 2, 3, lost=1), "c": row(8, 2, 2), "d": row(10, 2, 1)}
         self.assertEqual(m.choose(table), ("c", True))
         self.assertEqual(m.choose({n: row(s["limit"], s["keep"], 0) for n, s in table.items()}), ("b", True))
+
+
+class Settings(unittest.TestCase):
+    def test_a_loop_cut_below_what_was_said_counts_as_a_real_line_in_the_choice(self):
+        c = labelled(cand(count=21, phrase="sit"), hand=[said(10, "we sit sit sit down")])
+        with mock.patch.object(m.sets, "recordings", return_value=[]), mock.patch.object(m, "replay", return_value=[]):
+            table = m.measure_settings(["tune-en"], [c])
+        self.assertEqual({tuple(row["cut"].items()) for row in table.values()}, {(("real", 1),)})
 
 
 class Queue(unittest.TestCase):
