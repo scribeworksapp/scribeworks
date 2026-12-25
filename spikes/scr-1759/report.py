@@ -134,6 +134,9 @@ NEG = "results/cleanup/negations.json"
 MADE = "results/made-up-lines/figures.json"
 MADE_TUNE = "results/made-up-lines/tune.json"
 TOGETHER = "together.json"
+GAPS_TUNE = "results/gaps/tune.json"
+FROZEN_GAPS = "table/gap-g800-p1500"
+JUDGE = "results/cleanup/judge.json"
 
 
 def together_rows(field):
@@ -305,15 +308,56 @@ FIGURES.update({
     "m.removed": Fig(MADE, "frozen/removed/*", how="sum"),
 })
 
+
+def locked_blocks(arm, field):
+    """A count summed over the one-minute blocks of the locked English meetings."""
+    return Fig(TOGETHER, f"results/rows/{arm}/reserve-en:parakeet/*/blocks/*/{field}", "int", "sum")
+
+
+def locked_decoded(field):
+    return Fig(TOGETHER, f"results/decoding/together-SCR-1753/reserve-en:parakeet/*/{field}", "int", "sum")
+
+
+_matched = locked_blocks("app", "run_matched")
+_tried_tune = Fig("empty/tune.json", "empty-2s-8s/*/speech_retried", how="sum")
+FIGURES.update({
+    "k.agree": Calc("%", Calc("-", locked_blocks("together-SCR-1753", "run_matched"), _matched),
+                    locked_blocks("app", "ref_agree_tokens"), "f2"),
+    "k.own": Calc("%", Calc("-", locked_blocks("app", "run_tokens"), _matched), locked_blocks("app", "run_tokens")),
+    "k.extra": Calc("%", locked_decoded("extra_decoded_audio_s"), locked_decoded("app_decoded_audio_s"), "f1"),
+    "e.own.back": Fig("empty/tune.json", "empty-2s-8s/[set=tune-internal]/back", how="sum"),
+    "e.own.speech": Fig("empty/tune.json", "empty-2s-8s/[set=tune-internal]/speech", how="sum"),
+    "e.pub.back": Fig("empty/tune.json", "empty-2s-8s/[set=tune-en]/back", how="sum"),
+    "e.pub.speech": Fig("empty/tune.json", "empty-2s-8s/[set=tune-en]/speech", how="sum"),
+    "e.tune.tried": _tried_tune,
+    "e.try.share": Calc("%", Fig(EMPTY, f"{EMPTY_NEW}/speech_retried", how="sum"),
+                        Fig(EMPTY, f"{EMPTY_NEW}/speech", how="sum")),
+    "eng.still": Calc("-", Fig(ENGINE, "sets/new-en/pieces/empty_speech"),
+                      Fig(ENGINE, "sets/new-en/pieces/back_speech")),
+    "p.own": Fig(GAPS_TUNE, f"{FROZEN_GAPS}/tune-internal/agree_gain", "f2"),
+    "p.pub": Fig(GAPS_TUNE, f"{FROZEN_GAPS}/tune-en/agree_gain", "f2"),
+    "p.own.filled": Fig(GAPS_TUNE, f"{FROZEN_GAPS}/tune-internal/filled"),
+    "p.pub.filled": Fig(GAPS_TUNE, f"{FROZEN_GAPS}/tune-en/filled"),
+    "p.old.back.tune": Fig("results/gaps/repeat.json", "tune-internal/earlier/recovered"),
+    "p.old.back.check": Fig("results/gaps/repeat.json", "check-internal/earlier/recovered"),
+    "p.old.lost": Calc("+", Fig("results/gaps/repeat.json", "tune-internal/earlier/lost"),
+                       Fig("results/gaps/repeat.json", "check-internal/earlier/lost")),
+    "c.said": Fig(VOC, f"{SCRIBE}/figures/all/all/said"),
+    "c.more": Calc("-", Fig(VOC, f"{SCRIBE}/recordings/*/right|right|judged|right", how="sum"),
+                   Fig(VOC, f"{SCRIBE}/recordings/*/none|right|judged|right", how="sum")),
+    "l.script": Calc("+", Fig(SHARES, "loops/made/n"), Fig(SHARES, "loops/made_short_repeats/n")),
+    "l.internal": Fig(SHARES, "loops/real_internal/n"),
+    "l.nots.en": Fig(JUDGE, "other_variants/number/new:en:Light/newly_refused"),
+    "l.nots.th": Fig(JUDGE, "other_variants/number/new:th:Light/newly_refused"),
+})
+
 # A figure that no JSON file holds as a value: (file, list in it or None for a text file's lines, pattern, format).
 NOTE_FIGURES = {
     "v.floor": (_verdict("SCR-1751"), "notes", r"cannot get below ([\d.]+)% speaker error", None),
     "t.build": (_verdict("SCR-1757"), "notes", r"The C# build \((\d+) s on", None),
-    # locked recordings: the gap count and the agreement gain are only in the second route's printout, and the share
-    # of today's own words only in the reviewer's sentence on the results page
+    # locked recordings: the count of filled gaps is in no JSON file, only in the second route's printout
     "k.filled": ("together-second-route.txt", None, r"^reserve-en \{'filled': (\d+),", None),
-    "k.agree": ("together-second-route.txt", None, r"^reserve-en \{.*'agreement_gain': ([\d.]+)", "f2"),
-    "k.own": ("together-2026-12-25.md", None, r"against (\d+)% of today's own words", None),
+    "t.find": (_verdict("SCR-1757"), "notes", r"about ([\d.]+) hours for", None),
 }
 
 # Digits that are names or quoted wording, not measured figures.
@@ -358,8 +402,8 @@ def figure(load, name: str) -> str:
         change = name.split(":")[1]
         entries = load(_verdict(change))["worse"]
         if not entries:
-            return "No recording is listed as worse."
-        return "\n".join(f"- {w['meeting']} ({w['set']}), {w['what']}: {w['points']:.2f} points worse" for w in entries)
+            return "No recording got worse."
+        return "\n".join(f"- {w['meeting']}: {w['points']:.2f}" for w in entries)
     if name in NOTE_FIGURES:
         file, key, pattern, fmt = NOTE_FIGURES[name]
         lines = load(file) if key is None else load(file)[key]

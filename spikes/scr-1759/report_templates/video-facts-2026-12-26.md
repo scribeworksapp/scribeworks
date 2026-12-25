@@ -1,26 +1,26 @@
 # Facts for the results video (SCR-1759)
 
-The video is in dark mode, read by one voice, and says plainly that most ideas did not work. Use invented words and lines only. No meeting audio and no meeting words. "Source" is a file in the run folder.
+The video is in dark mode, read by one voice, and says plainly that most ideas did not work. Use invented words and lines only, and label every example "Invented example". No meeting audio and no meeting words. Leave item keys and meeting ids out of the video. "Source" is a file in the run folder.
 
-The story to tell: an idea can look good on the recordings it was built on and fail on recordings it has never seen.
+The story to tell: two ideas looked good because we first tried them on our own meetings. On public meetings the gain was small, and it was just as small on the public ones we tuned on.
 
 | # | Say it like this | Sample | Source |
 |---|---|---|---|
 | A | "We tested seven ideas. No change to transcripts passed. One thing is worth building: a test for our own code." | Seven ideas | verdicts/, together.json |
-| B | "On the recordings we tuned on, a second try brought back {{e.tune.back}} of {{e.tune.speech}} empty phrases. On new ones, {{e.back}} of {{e.speech}}." | {{e.tune.speech}} and {{e.speech}} phrases | empty/tune.json, empty/prove.json |
-| C | "The mark was {{e.limit}}% and it reached {{e.share}}%. Most empty phrases were too quiet for the rule to even try: {{e.skipped}} of {{e.speech}}." | {{e.speech}} phrases | empty/prove.json |
-| D | "Listening to the gaps again looked worth {{p.tune.int}} points on our own meetings. On new meetings it was {{p.gain}}, and we wanted {{p.bar}}." | {{p.filled}} filled gaps, {{p.n}} new meetings | results/gaps/repeat.json, verdicts/SCR-1753.json |
-| E | "It is too small to judge, and the words it added were wrong more often than the app's own. Our advice is not to build this version." | {{p.filled}} gaps on new meetings, {{p.min}} needed; {{k.filled}} on locked | verdicts/SCR-1753.json, together.json |
-| F | "On tuning recordings, cutting stuck repeats removed {{m.tune.removed}} of {{m.tune.n}} and cut nothing real. On new ones it removed {{m.removed}} of {{m.n}} and cut a word someone really said." | {{m.tune.n}} tuning loops, {{m.n}} new loops | results/made-up-lines/tune.json, figures.json |
-| G | "On new Thai sessions, keeping similar voices apart took Thai speaker error from {{v.spk.app}}% to {{v.spk.rule}}%." | {{v.th.n}} new Thai sessions | baseline.json, verdicts/SCR-1751.json |
-| H | "But Thai words got worse, from {{v.th.app}}% wrong to {{v.th.rule}}%. So we don't build it." | {{v.th.n}} new Thai sessions | baseline.json, verdicts/SCR-1751.json |
-| I | "Telling a cloud model your words helps: {{c.right.none}} of {{c.n}} terms right without the list, {{c.right.list}} with it." | {{c.recordings}} public recordings | vocabulary/score.json |
-| J | "It also wrote more listed words that nobody said: {{c.inv.list}} against {{c.inv.none}}." | {{c.n}} judged terms | vocabulary/score.json |
-| K | "A check for looping clean-up lines caught {{l.refused}} of {{l.total}}. The mark was all of them." | {{l.total}} lines, many made by us | results/cleanup/shares.json |
+| B | "On our own tuning meetings, a second try brought back {{e.own.back}} of {{e.own.speech}} empty phrases. On public meetings it brought back {{e.pub.back}} of {{e.pub.speech}} while we were tuning, and {{e.back}} of {{e.speech}} on new ones." | {{e.own.speech}}, {{e.pub.speech}} and {{e.speech}} phrases | empty/tune.json, empty/prove.json |
+| C | "The mark was {{e.limit}}% and it reached {{e.share}}%. The rule only retries a phrase with at least a second of voice, and {{e.skipped}} of the {{e.speech}} held less. Of the {{e.tried}} it tried, {{e.back}} came back." | {{e.speech}} phrases | empty/prove.json |
+| D | "Listening to the gaps again gained {{p.own}} points of agreement with another recorder on our own meetings. Against the transcripts of public meetings it gained {{p.pub}} while we were tuning and {{p.gain}} on new ones. We wanted {{p.bar}}." | {{p.own.filled}}, {{p.pub.filled}} and {{p.filled}} filled gaps | results/gaps/tune.json, verdicts/SCR-1753.json |
+| E | "We needed {{p.min}} filled gaps to judge it and got {{p.filled}}, so by our own rules it stays open. On the locked meetings, {{k.unmatched.share}}% of the words it added ({{k.unmatched}} of {{k.added}}) are not in the transcript, against {{k.own}}% of the app's own words. Our advice is not to build this version." | {{k.added}} added words | verdicts/SCR-1753.json, together.json |
+| F | "When a model gets stuck and repeats a phrase, the rule cuts it to two. It did that for {{m.tune.removed}} of {{m.tune.n}} loops on tuning recordings, and for {{m.removed}} of {{m.n}} on new recordings and quiet clips. That is {{m.share}}%, and we asked for {{m.bar}}. It also cut one word someone really said." | {{m.tune.n}} and {{m.n}} loops | results/made-up-lines/tune.json, figures.json |
+| G | "On new Thai sessions, keeping similar voices apart took speaker error from {{v.spk.app}}% to {{v.spk.rule}}%." | {{v.th.n}} new Thai sessions | baseline.json, verdicts/SCR-1751.json |
+| H | "But the Thai text got worse: from {{v.th.app}} to {{v.th.rule}} wrong characters in every hundred. We allowed one more, so we don't build it." | {{v.th.n}} new Thai sessions | baseline.json, verdicts/SCR-1751.json |
+| I | "Telling a cloud model your words helps: {{c.right.none}} of {{c.n}} terms right without the list, {{c.right.list}} with it. That is {{c.gain}} points more, and we asked for {{c.bar}}." | {{c.recordings}} public recordings | vocabulary/score.json |
+| J | "It also wrote listed terms where nobody said them: {{c.inv.list}} times with the list, {{c.inv.none}} without." | {{c.said}} listed terms | vocabulary/score.json |
+| K | "A check for looping clean-up lines caught {{l.refused}} of {{l.total}}. The mark was all of them." | {{l.total}} lines, {{l.script}} made by us | results/cleanup/shares.json |
 | L | "The speaker test caught all {{t.bad}} rules we broke on purpose, in {{t.seconds}} seconds once built." | {{t.n}} public recordings | verdicts/SCR-1757.json |
 | M | "English, with Parakeet and one distant microphone: today's app had {{a.en}} of 100 words wrong, missing or added on {{a.new.en.n}} new meetings, and {{k.en.of100}} on {{k.en.n}} locked ones. Other people in other rooms, so this is not the app getting better." | {{a.new.en.n}} and {{k.en.n}} meetings | baseline.json, together.json |
 | N | "With the Thai model: {{a.th}} of 100 characters on {{v.th.n}} new sessions, and {{k.th.of100}} on {{k.th.n}} locked ones." | {{v.th.n}} and {{k.th.n}} sessions | baseline.json, together.json |
 
-Results that did not work: B and C, D, F, H, K.
+Results that did not work: B, C, D, E, F, H, I, J and K.
 
 Invented examples to show on screen: an empty line where someone said "Let's move the review to Friday." A loop such as "see you see you see you see you". A list word "Priya Nandakumar" written where nobody said it.

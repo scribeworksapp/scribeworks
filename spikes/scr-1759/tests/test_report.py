@@ -17,6 +17,17 @@ DENY_LIST = Path.home() / "_PROJECTS/scribeworks-dropped-words-video/checks/vide
 ON_THE_LIST_AND_NEEDED = {"thai", "scr-"}  # a language and our own task keys, not brands
 
 
+HEADLINES = {
+    "v.spk.app": "53.1", "v.spk.rule": "40.0", "v.th.app": "24.6", "v.th.rule": "26.4",
+    "e.back": "9", "e.speech": "68", "e.own.back": "8", "e.own.speech": "12", "e.pub.back": "3", "e.pub.speech": "21",
+    "p.gain": "0.14", "p.own": "0.42", "p.pub": "0.13", "p.filled": "19",
+    "c.right.none": "588", "c.right.list": "652", "c.n": "756", "c.inv.list": "17", "c.inv.none": "12",
+    "l.refused": "131", "l.total": "143", "m.removed": "70", "m.n": "78", "t.bad": "4",
+    "k.en": "27.8", "k.agree": "0.16", "k.filled": "27", "k.unmatched": "26", "k.added": "91", "k.own": "9",
+    "verdict:SCR-1751": "don't build as tested", "verdict:SCR-1753": "needs more", "verdict:SCR-1757": "build",
+}
+
+
 def have_run() -> bool:
     return (report.run_dir() / "verdicts").is_dir()
 
@@ -83,7 +94,7 @@ class TestSevenVerdicts(Fixture):
 class TestWorse(Fixture):
     def test_worse_recordings_are_named(self):
         root = fake_run(self.tmp / "run")
-        self.assertEqual("- M1 (s), word error: 2.50 points worse", report.render("{{worse:SCR-1751}}", root))
+        self.assertEqual("- M1: 2.50", report.render("{{worse:SCR-1751}}", root))
 
 
 class TestMissing(Fixture):
@@ -131,10 +142,17 @@ class TestDocumentsOnHost(Fixture):
         results = next(d for n, (_, d) in self.documents.items() if n.startswith("results-"))
         named = 0
         for change in report.CHANGES:
+            section = results.split(f"### {change},")[1].split("\n### ")[0].split("\n## ")[0]
             for entry in json.loads((self.root / "verdicts" / f"{change}.json").read_text())["worse"]:
-                self.assertIn(f"{entry['meeting']} ({entry['set']})", results, change)
+                self.assertIn(f"- {entry['meeting']}: {entry['points']:.2f}", section, change)
                 named += 1
         self.assertGreater(named, 0)
+
+    def test_headline_figures_are_the_known_ones(self):
+        # The page and the check read one table of paths, so a wrong path would pass both. These are typed here.
+        load = report.loader(self.root)
+        for name, value in HEADLINES.items():
+            self.assertEqual(value, report.figure(load, name), name)
 
     def test_private_check_passes_and_no_brand_name(self):
         for name, (_, document) in self.documents.items():
