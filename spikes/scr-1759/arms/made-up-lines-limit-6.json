@@ -1,0 +1,8 @@
+{
+  "name": "made-up-lines-limit-6",
+  "change": "SCR-1756-limit-6",
+  "join": null,
+  "piece": [],
+  "lines": {"module": "rules/made-up-lines.ts", "options": {"repeatLimit": 6, "keep": 2, "videoEndings": true}},
+  "engine": "1.12.35"
+}
