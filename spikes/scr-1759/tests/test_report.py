@@ -21,7 +21,7 @@ HEADLINES = {
     "v.spk.app": "53.1", "v.spk.rule": "40.0", "v.th.app": "24.6", "v.th.rule": "26.4",
     "e.back": "9", "e.speech": "68", "e.own.back": "8", "e.own.speech": "12", "e.pub.back": "3", "e.pub.speech": "21",
     "p.gain": "0.14", "p.own": "0.42", "p.pub": "0.13", "p.filled": "19",
-    "c.right.none": "588", "c.right.list": "652", "c.n": "756", "c.inv.list": "17", "c.inv.none": "12",
+    "c.terms": "454", "c.said": "1,076", "c.right.none": "588", "c.right.list": "652", "c.n": "756", "c.inv.list": "17", "c.inv.none": "12",
     "l.refused": "131", "l.total": "143", "m.removed": "70", "m.n": "78", "t.bad": "4",
     "k.en": "27.8", "k.agree": "0.16", "k.filled": "27", "k.unmatched": "26", "k.added": "91", "k.own": "9",
     "verdict:SCR-1751": "don't build as tested", "verdict:SCR-1753": "needs more", "verdict:SCR-1757": "build",
