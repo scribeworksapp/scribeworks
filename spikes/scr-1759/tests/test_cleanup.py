@@ -143,7 +143,17 @@ class Funnel(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             t.shares(result, {})
         got = t.shares(result, {i: ["unclear" if ":4" in i else "bad", ""] for i in ids})["en"]
-        self.assertEqual(got, {"bad": 1, "wrong": 0, "unclear": 1, "errors": 1, "judged": 2})
+        self.assertEqual(got, {"bad": 1, "wrong": 0, "unclear": 1, "errors": 1, "judged": 2, "left_out": 0})
+
+    def test_lines_of_a_cut_off_reply_are_not_good_lines(self):
+        self.write(self.lines("new-en") + self.lines("new-th"), cut=["new-en:M:x:Light:2", "new-en:M:x:Light:3", "new-en:M:x:Light:4"])
+        pairs, cut = t.read_pairs(("new",), self.folder)
+        left_out = t.from_cut_replies(pairs, cut)
+        # line 3 is refused today and line 4 is a natural loop: neither was among the good lines to begin with
+        self.assertEqual(left_out, {"new-en:M:x:Light:2"})
+        result = t.funnel(pairs, cut, FROZEN)
+        labels = {x["id"]: ["bad", ""] for x in result["newly_refused"]}
+        self.assertEqual(t.shares(result, labels, left_out)["en"]["judged"], t.shares(result, labels)["en"]["judged"] - 1)
 
 
     def test_a_loop_that_starts_from_a_stutter_is_still_a_loop(self):

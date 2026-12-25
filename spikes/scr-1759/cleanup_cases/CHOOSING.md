@@ -54,3 +54,8 @@ stuttered the same unit.
 Wrongly refused newly, divided by the Light lines that today's check keeps, less the cut-off lines and the ones judged really
 bad. A line that is not refused is counted as good without being read. Lines the model skipped and lines today's check
 refuses are shown in the funnel and are in neither number.
+
+## Added after the judging run (the conductor's ruling)
+
+Lines of a cut-off reply are not counted as good lines, whatever they hold. The share is shown with and without them. The guard
+and its values did not change.

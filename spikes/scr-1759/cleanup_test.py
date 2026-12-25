@@ -325,7 +325,15 @@ def judge(*, folder: Path | None = None, out: Path | None = None, files: list[Pa
 
 # ---------------------------------------------------------------- the verdict
 
-def shares(result: dict, labels: dict[str, list[str]]) -> dict:
+def from_cut_replies(pairs: list[dict], cut: set[str]) -> set[str]:
+    """The ids of the lines of cut-off replies that are not natural loops and that today's check keeps: whole lines, half lines
+    and whatever the loop finder missed. They are not counted as good lines (the share with them is shown beside it)."""
+    mine = [p for p in pairs if p["id"] in cut and not is_natural_loop(p, cut)]
+    today = judge_lines("app", mine)
+    return {p["id"] for p in mine if today[p["id"]][0]}
+
+
+def shares(result: dict, labels: dict[str, list[str]], left_out: set[str] = frozenset()) -> dict:
     """Per language: the Light lines of new, what was judged, and the share wrongly refused. Every newly refused public Light
     line needs a label: "bad" (really bad), "wrong" or "unclear" (counted as wrong)."""
     out = {}
@@ -336,9 +344,11 @@ def shares(result: dict, labels: dict[str, list[str]]) -> dict:
             raise RuntimeError(f"{language}: {len(ids)} refused lines listed, {counts.get('newly_refused', 0)} counted")
         if missing := [i for i in ids if labels.get(i, [None])[0] not in ("bad", "wrong", "unclear")]:
             raise RuntimeError(f"{language}: no label for {missing[:5]} ({len(missing)} lines)")
-        got = Counter(labels[i][0] for i in ids)
+        got = Counter(labels[i][0] for i in ids if i not in left_out)
+        out_here = [i for i in left_out if i.startswith(f"new-{language}:") and ":Light:" in i]
         out[language] = {"bad": got["bad"], "wrong": got["wrong"], "unclear": got["unclear"],
-                         "errors": got["wrong"] + got["unclear"], "judged": counts["kept_today"] - got["bad"]}
+                         "errors": got["wrong"] + got["unclear"], "judged": counts["kept_today"] - len(out_here) - got["bad"],
+                         "left_out": len(out_here)}
     return out
 
 
@@ -351,11 +361,18 @@ def write_verdict() -> Path:
     _save(results_dir() / "cases.json", scored)
     natural = result["natural_loops"] + json.loads((results_dir() / "choose.json").read_text())["brief"]["natural_loops"]
     loops = [scored["loops:en"], scored["loops:th"]]
-    n = sum(x["n"] for x in loops) + len(natural)
-    caught = sum(x["guard"] for x in loops) + sum(x["guard"] != "kept" for x in natural)
+    pairs, cut = read_pairs(("new",))
+    left_out = from_cut_replies(pairs, cut)
+    # A refused line of a cut-off reply that was judged really bad is a loop the finder missed (its unit is too long for it).
+    missed = [x for x in result["newly_refused"] if x["id"] in cut and labels[x["id"]][0] == "bad"]
+    n = sum(x["n"] for x in loops) + len(natural) + len(missed)
+    caught = sum(x["guard"] for x in loops) + sum(x["guard"] != "kept" for x in natural) + len(missed)
+    without, with_them = shares(result, labels, left_out), shares(result, labels)
+    _save(results_dir() / "shares.json", {"without_cut_off_lines": without, "with_cut_off_lines": with_them,
+                                          "loops": {"n": n, "refused": caught}})
     bars = [_bar("loops-refused", caught, n)]
     bars += [_bar(f"lost-negation-refused-{lang}", scored[f"lost:{lang}"]["guard"], scored[f"lost:{lang}"]["n"]) for lang in ("en", "th")]
-    for language, s in shares(result, labels).items():
+    for language, s in without.items():
         bars.append(_bar(f"good-lines-refused-{language}", s["errors"], s["judged"]))
     notes = [
         "The replies come from a small local model (3B) on public recordings. The server's model is larger and makes fewer "
@@ -365,10 +382,21 @@ def write_verdict() -> Path:
         f"The loop bar counts runaway loops only. Of {scored['brief_repeats:en']['n'] + scored['brief_repeats:th']['n']} units "
         f"repeated six times, the guard refuses {scored['brief_repeats:en']['guard'] + scored['brief_repeats:th']['guard']}.",
         "An empty vocabulary was used; the server's vocabulary check (KeepsTerms) was not run.",
+        "Lines that are not refused are counted as good without being read.",
+        "The chosen rule only sees a line lose all its negations or gain its first. A line that drops one of several gets "
+        "through: two such Thai lines of new lost a real 'not' (new-th:Hijack_S042_T075:thai:Light:3 and "
+        "new-th:Hijack_S009_T070:whisper-small:Light:46), found by reading the Light and Polished lines that lost some.",
+        "One Thai line of a cut-off reply repeats a unit longer than the 200 characters the loop finder reads. It was judged "
+        "by hand, counts as a refused loop, and is in no good line. judge.json still lists it as an ordinary line.",
+        "The good-line shares leave out every line of a cut-off reply. With those that today's check keeps: " + "; ".join(
+            f"{lang} {s['errors']} of {s['judged']}" for lang, s in with_them.items()) + ".",
+        "Today's check already refuses the brief's short good pairs ('No, no, we don't' to 'We don't', 'can not' to 'cannot').",
     ]
     return verdict.write(CHANGE, None, {}, bars, not_tested=[
         "The server's clean-up model", "Languages other than English and Thai", "Lines with a vocabulary",
-        "Verbatim and Polished lines of the new Thai recordings"], notes=notes,
+        "Thai Verbatim and Polished replies on the new recordings: not made (SCR-1813)",
+        "77 Thai lines that got no reply because it was cut off at its length cap (56 of them on the new recordings)",
+        "Several languages switched on, and vocabulary words"], notes=notes,
         frozen_commit=result["run"]["commit"], base_rows_by_set={})
 
 
