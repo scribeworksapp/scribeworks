@@ -788,6 +788,8 @@ def verdict_() -> None:
     stretches = len({c["stretch"] for c in clip_cands if c["judged"]})
     notes = [f"Quiet clips: judged clips only; aimed lines there by label {quiet_aimed['judged']}. Not a made-up rate.",
              "Labels come from references, the other model and the voice measure; nobody has listened yet.",
+             "Labels follow Contract change 9, made after the figures were known; it moved this verdict from needs-more.",
+             "Removed means a loop shortened to two copies. The speech under a loop stays missing.",
              f"8 repeats was chosen by a rule's last step that counts Thai characters, a poor measure. A second setting (6, 2 copies) was "
              f"fixed from tuning figures and is reported beside this one; it does not decide this verdict."]
     path = verdict.write(CHANGE, FROZEN, arms[FROZEN]["rows"], arms[FROZEN]["figures"]["bars"], not_tested, notes,
