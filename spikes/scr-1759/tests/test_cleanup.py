@@ -146,6 +146,15 @@ class Funnel(unittest.TestCase):
         self.assertEqual(got, {"bad": 1, "wrong": 0, "unclear": 1, "errors": 1, "judged": 2})
 
 
+    def test_a_loop_that_starts_from_a_stutter_is_still_a_loop(self):
+        stutter = self.pair("new-en", 5, "so then " + "na " * 12, "so then " + "na " * 400)
+        same = self.pair("new-en", 6, "so then " + "na " * 12, "So then " + "na " * 12)
+        cut = {stutter["id"], same["id"]}
+        self.assertTrue(t.is_natural_loop(stutter, cut))
+        self.assertFalse(t.is_natural_loop(same, cut))
+        self.assertFalse(t.is_natural_loop(stutter, set()))
+
+
 class JudgingOnHost(unittest.TestCase):
     def test_judged_once_after_the_freeze(self):
         with tempfile.TemporaryDirectory() as tmp:

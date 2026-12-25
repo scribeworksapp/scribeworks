@@ -39,10 +39,15 @@ Only a line that today's check keeps and the new guard refuses is judged. It is 
   take away the same thing.
 - **Unclear counts as wrongly refused.** That includes a raw line too broken to say what it meant.
 
-A natural loop is a line from a reply that was cut off at its cap, whose clean line says a unit six times or more in a row
-(30 characters or more of it) that the raw line does not. It is counted apart, as a loop the guard should refuse, and is in
-neither the good lines nor the judged ones. A clean line with such a repeat from a reply that ended by itself is an ordinary
-line, judged like any other. The other lines of a cut-off reply are ordinary lines too.
+A natural loop is a line from a reply that was cut off at its cap, whose clean line says a unit six times or more in a row for
+at least 30 characters more than the raw line does (the raw line may already stutter: the speech engine loops too). It is
+counted apart, as a loop the guard should refuse, and is in neither the good lines nor the judged ones. A clean line with such
+a repeat from a reply that ended by itself is an ordinary line, judged like any other. The other lines of a cut-off reply are
+ordinary lines too.
+
+Changed after the first `choose` run, before the freeze and with no line of `new` read: the first wording asked for a unit the
+raw line did not have, which missed four of the five lines of `tune` and `check` that ran on, because their raw line already
+stuttered the same unit.
 
 ## The share
 

@@ -1,0 +1,4 @@
+{
+"tune-en:IS1009a:whisper-small:Light:87": ["wrong", "A one word answer 'No' was dropped before a sentence that says the same thing. Unclear, so counted as wrong."],
+"tune-th:Hijack_S011_T051:thai:Light:21": ["wrong", "The model wrote the Thai 'not' without its tone mark. A reader takes it the same way; counted as wrong."]
+}

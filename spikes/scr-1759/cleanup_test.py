@@ -85,16 +85,18 @@ def read_pairs(families: tuple[str, ...], folder: Path | None = None) -> tuple[l
     return pairs, cut & {p["id"] for p in pairs}
 
 
-def _repeats(text: str) -> set[str]:
-    return {m.group(1) for m in REPEAT.finditer(text) if len(m.group(0)) >= MIN_REPEATED}
-
-
-def is_natural_loop(pair: dict, cut: set[str]) -> bool:
-    return pair["id"] in cut and any(u not in _repeats(pair["raw"]) for u in _repeats(pair["clean"]))
+def _repeated(text: str) -> int:
+    """The characters of the longest stretch that says one unit six times or more in a row, 0 under MIN_REPEATED."""
+    return max((len(m.group(0)) for m in REPEAT.finditer(text) if len(m.group(0)) >= MIN_REPEATED), default=0)
 
 
 def has_repeat(pair: dict) -> bool:
-    return any(u not in _repeats(pair["raw"]) for u in _repeats(pair["clean"]))
+    """The clean line repeats on for MIN_REPEATED characters more than the raw line does."""
+    return _repeated(pair["clean"]) >= _repeated(pair["raw"]) + MIN_REPEATED
+
+
+def is_natural_loop(pair: dict, cut: set[str]) -> bool:
+    return pair["id"] in cut and has_repeat(pair)
 
 
 # ---------------------------------------------------------------- the bad lines
@@ -375,9 +377,10 @@ def _bar(name: str, k: int, n: int) -> dict:
 
 
 def queue_internal(refused: list[dict]) -> int:
-    """Puts the newly refused internal lines on the private listening page, with text and clean. Returns how many."""
+    """Puts the newly refused internal lines that a script cannot settle on the private listening page, with text and clean.
+    A line that repeats on (has_repeat) is a loop and is settled. Returns how many were queued."""
     ids = {x["id"]: x["reason"] for x in refused if "-internal:" in x["id"]}
-    pairs, _ = read_pairs(("tune", "check"))
+    pairs = [p for p in read_pairs(("tune", "check"))[0] if not has_repeat(p)]
     items = []
     for p in pairs:
         if p["id"] not in ids:
