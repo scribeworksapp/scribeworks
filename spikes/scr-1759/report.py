@@ -342,6 +342,8 @@ FIGURES.update({
     "p.old.back.check": Fig("results/gaps/repeat.json", "check-internal/earlier/recovered"),
     "p.old.lost": Calc("+", Fig("results/gaps/repeat.json", "tune-internal/earlier/lost"),
                        Fig("results/gaps/repeat.json", "check-internal/earlier/lost")),
+    # the terms on the 13 lists themselves; c.said and c.n count the times they were said
+    "c.terms": Fig(str(Path(__file__).resolve().parent / "vocab/lists.json"), "*/right/*", how="count"),
     "c.said": Fig(VOC, f"{SCRIBE}/figures/all/all/said"),
     "c.more": Calc("-", Fig(VOC, f"{SCRIBE}/recordings/*/right|right|judged|right", how="sum"),
                    Fig(VOC, f"{SCRIBE}/recordings/*/none|right|judged|right", how="sum")),

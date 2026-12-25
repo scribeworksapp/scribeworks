@@ -60,7 +60,7 @@ Note for each: "Corrected after the test in SCR-1759."
 
 **SCR-1754.** Replace the bullet that begins "This has not been tested yet" with:
 
-- Tested in SCR-1759 on public recordings: {{c.right.list}} of {{c.n}} listed terms right with the list and {{c.right.none}} without. Listed terms written where nobody said them: {{c.inv.list}} with the list, {{c.inv.none}} without.
+- Tested in SCR-1759 on public recordings. Listed terms were said {{c.n}} times; the model got {{c.right.list}} of those right with the list and {{c.right.none}} without. It wrote a listed word where nobody said it {{c.inv.list}} times with the list, {{c.inv.none}} without.
 
 **SCR-1756.** In the table of counts, and in the bullet that begins "Some of the", the counts of repeats and polite phrases are replaced. Counted with one written method: {{m.places.repeat}} stuck repeats, {{m.places.polite}} polite lines and {{m.places.ending}} video ending.
 
