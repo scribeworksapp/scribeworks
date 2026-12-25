@@ -102,8 +102,20 @@ class Labels(unittest.TestCase):
         got = labelled(mid, hand=[said(10, "นั่ง นั่ง นั่ง นึ่ง")], language="th")
         self.assertEqual((got["evidence"]["reference_copies"], got["evidence"]["written_copies"], m.left_by(got, 2)), ({"hand": 3}, 21, 2))
 
+    def test_the_problem_count_is_harmed_by_a_cut_below_what_was_said(self):
+        from problems import made_up_lines
+
+        def lines(copies):
+            return [{"start": 10, "end": 14, "text": " ".join(["sit"] * copies)}]
+
+        c = labelled(cand(count=21, phrase="sit"), hand=[said(10, "we sit sit sit down")])
+        self.assertTrue(made_up_lines.harms({"language": "en"}, c, lines(21), lines(2)))
+        self.assertFalse(made_up_lines.harms({"language": "en"}, c, lines(21), lines(3)))
+
     def test_what_is_left_is_what_the_module_really_leaves(self):
-        cases = [(cand(count=21, phrase="sit"), "en"), (marks("สวย", 20), "th")]
+        # Marks written together: the finder's unit is two marks, and an odd one is left over.
+        joined = cand(count=20, phrase=m.MARK * 2, text="สวย" + m.MARK * 41, **{"from": 3})
+        cases = [(cand(count=21, phrase="sit"), "en"), (marks("สวย", 20), "th"), (joined, "th")]
         for c, language in cases:
             got = labelled(c, language=language)
             run = {"turns": [], "raw_lines": [{"i": 0, "start": 10, "end": 14, "text": c["text"], "speaker": None, "levelDb": -20,
