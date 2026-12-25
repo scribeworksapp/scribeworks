@@ -59,3 +59,9 @@ refuses are shown in the funnel and are in neither number.
 
 Lines of a cut-off reply are not counted as good lines, whatever they hold. The share is shown with and without them. The guard
 and its values did not change.
+
+## The loop mark, after the review
+
+"What a loop is" above left the brief repeats out of the bar. protocol.md says every loop is refused and names no smaller
+meaning, and the narrower one was written by the tester. The review and the conductor's ruling put them back: the loop mark
+counts every looping line, so the verdict is worked out with the brief repeats in it. The guard did not change.

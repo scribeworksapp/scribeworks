@@ -79,6 +79,51 @@ class GoodLines(unittest.TestCase):
         self.assertEqual(kept(case, FROZEN | {"polishedNegations": True}), [])
 
 
+class Limits(unittest.TestCase):
+    def test_a_line_that_gained_its_first_negation_is_refused(self):
+        # Today's check keeps an added ไม่ only in a long line (under 3% new character pairs).
+        head = "เมื่อวานนี้ทีมของเราประชุมกันที่สำนักงานใหญ่ตั้งแต่ช่วงเช้าจนถึงช่วงบ่ายเพื่อคุยเรื่องแผนงานของปีหน้าและงบประมาณที่ต้องใช้ในแต่ละแผนก"
+        tail = "หลังจากนั้นหัวหน้าฝ่ายการตลาดก็สรุปผลการสำรวจความพึงพอใจของลูกค้าให้ทุกคนฟังอย่างละเอียดพร้อมตัวอย่างหลายข้อ"
+        cases = [line("en", "we ship the new build to the customer on Friday", "We do not ship the new build to the customer on Friday."),
+                 line("th", head + "เราส่งรายงานให้ลูกค้าแล้ว" + tail, head + "เราไม่ส่งรายงานให้ลูกค้าแล้ว" + tail)]
+        self.assertEqual(sorted(k for k, v in t.judge_lines("app", cases).items() if v[0]), ["en", "th"])
+        self.assertEqual(kept(cases), [])
+
+    def test_the_length_limit_is_twice_the_raw_line_plus_40(self):
+        raw = "we should ship the new build on Friday"
+        limit = 2 * len(raw) + 40
+        # full stops add length and no word, so today's check keeps both
+        cases = [line(name, raw, raw + "." * (size - len(raw))) for name, size in (("at", limit), ("over", limit + 1))]
+        self.assertEqual({v[0] for v in t.judge_lines("app", cases).values()}, {True})
+        for options in (FROZEN, {}):
+            self.assertEqual(kept(cases, options), ["at"], options)
+
+
+class LoopMark(unittest.TestCase):
+    def test_short_repeats_are_in_the_loop_mark(self):
+        row = lambda n, today, guard: {"n": n, "today": today, "guard": guard}
+        scored = {"loops:en": row(12, 1, 12), "loops:th": row(10, 2, 10), "loops:en:real": row(2, 0, 2),
+                  "brief_repeats:en": row(5, 1, 3), "brief_repeats:th": row(5, 2, 4)}
+        got = t.loop_mark(scored, [{"today": "rejected", "guard": "app"}, {"today": "kept", "guard": "too-long"}], 1)
+        self.assertEqual(got["made_short_repeats"], row(10, 3, 7))
+        self.assertEqual(got["total"], row(35, 7, 32))
+
+
+class NegationCounts(unittest.TestCase):
+    def test_lines_today_refuses_are_counted_too(self):
+        tail = " the new build to the customer before the end of the week"
+        cases = [("gone-kept", "we will not ship" + tail, "We will ship" + tail),
+                 ("gone-refused", "we will not ship it", "something else entirely was written here"),
+                 ("some", "no we will not ship" + tail, "We will not ship" + tail),
+                 ("gained", "ship it", "do not ship it whatever anyone else here may say")]
+        pairs = [{"id": i, "raw": r, "clean": c, "mode": "Light", "language": "en"} for i, r, c in cases]
+        got = t.negation_counts(pairs, set())["en:Light"]
+        self.assertEqual(got, {"lines": 4,
+                               "all_gone": 2, "all_gone_refused_today": 1, "all_gone_refused_guard": 2,
+                               "some_gone": 1, "some_gone_refused_today": 0, "some_gone_refused_guard": 0,
+                               "gained_first": 1, "gained_first_refused_today": 1, "gained_first_refused_guard": 1})
+
+
 class Guard(unittest.TestCase):
     def test_rules_only_add(self):
         made = t.load_cases()

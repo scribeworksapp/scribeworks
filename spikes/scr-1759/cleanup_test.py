@@ -199,24 +199,23 @@ def funnel(pairs: list[dict], cut: set[str], options: dict) -> dict:
 
 
 def negation_counts(pairs: list[dict], cut: set[str]) -> dict:
-    """What the model did to negations on its own, per language and mode, natural loops left out: lines where it dropped the
-    only kind of negation the line had (all of them) or added one to a line without, and lines where it dropped only some."""
+    """What the model did to negations on its own, per language and mode, natural loops left out. Every other line counts,
+    those today's check refuses too. Per kind: the lines, how many today's check refuses and how many the guard refuses.
+    all_gone: the line had one or more and has none. some_gone: fewer, not none. gained_first: it had none and has one."""
     lines = [p for p in pairs if not is_natural_loop(p, cut)]
-    today = judge_lines("app", lines)
-    wide = {"factor": 1000, "extra": 1_000_000, "polishedNegations": True}
-    all_gone = judge_lines(GUARD, lines, wide | {"negations": "none"})
-    changed = judge_lines(GUARD, lines, wide | {"negations": "number"})
+    today, guard = judge_lines("app", lines), judge_lines(GUARD, lines, json.loads(FROZEN.read_text()))
+    found = judge_lines("negation-finder", lines)
     out = {}
     for p in lines:
         row = out.setdefault(f"{p['language']}:{p['mode']}", Counter())
-        key = p["id"]
         row["lines"] += 1
-        row["all_lost"] += all_gone[key][1] == "negation-lost"
-        row["all_lost_kept_today"] += all_gone[key][1] == "negation-lost" and today[key][0]
-        row["added_to_none"] += all_gone[key][1] == "negation-added"
-        row["added_to_none_kept_today"] += all_gone[key][1] == "negation-added" and today[key][0]
-        row["some_lost"] += changed[key][1] == "negation-lost" and all_gone[key][1] != "negation-lost"
-        row["some_lost_kept_today"] += changed[key][1] == "negation-lost" and all_gone[key][1] != "negation-lost" and today[key][0]
+        before, after = (int(x) for x in found[p["id"]][1].split("/"))
+        kind = ("gained_first" if after and not before else "all_gone" if before and not after
+                else "some_gone" if after < before else None)
+        if kind:
+            row[kind] += 1
+            row[f"{kind}_refused_today"] += not today[p["id"]][0]
+            row[f"{kind}_refused_guard"] += not guard[p["id"]][0]
     return {k: dict(v) for k, v in sorted(out.items())}
 
 
@@ -352,6 +351,22 @@ def shares(result: dict, labels: dict[str, list[str]], left_out: set[str] = froz
     return out
 
 
+def loop_mark(scored: dict, natural: list[dict], missed: int) -> dict:
+    """{kind: {n, today, guard}} and the total, for the loop mark: every looping line, the short repeats too (protocol.md,
+    "every loop"). `natural` holds the funnel's natural loops; `missed` counts the loops of cut-off replies the finder missed,
+    which today's check keeps and the guard refuses."""
+    def add(*keys):
+        return {f: sum(scored[k][f] for k in keys) for f in ("n", "today", "guard")}
+
+    real = add("loops:en:real")
+    made = {f: v - real[f] for f, v in add("loops:en", "loops:th").items()}
+    out = {"made": made, "made_short_repeats": add("brief_repeats:en", "brief_repeats:th"), "real_internal": real,
+           "natural": {"n": len(natural) + missed, "today": sum(x["today"] != "kept" for x in natural),
+                       "guard": sum(x["guard"] != "kept" for x in natural) + missed}}
+    out["total"] = {f: sum(v[f] for v in out.values()) for f in ("n", "today", "guard")}
+    return out
+
+
 def write_verdict() -> Path:
     result = json.loads((results_dir() / "judge.json").read_text())
     labels = json.loads((results_dir() / "labels.json").read_text())
@@ -360,17 +375,16 @@ def write_verdict() -> Path:
     scored = score_cases(options, cases, real)
     _save(results_dir() / "cases.json", scored)
     natural = result["natural_loops"] + json.loads((results_dir() / "choose.json").read_text())["brief"]["natural_loops"]
-    loops = [scored["loops:en"], scored["loops:th"]]
     pairs, cut = read_pairs(("new",))
     left_out = from_cut_replies(pairs, cut)
     # A refused line of a cut-off reply that was judged really bad is a loop the finder missed (its unit is too long for it).
     missed = [x for x in result["newly_refused"] if x["id"] in cut and labels[x["id"]][0] == "bad"]
-    n = sum(x["n"] for x in loops) + len(natural) + len(missed)
-    caught = sum(x["guard"] for x in loops) + sum(x["guard"] != "kept" for x in natural) + len(missed)
+    loops = loop_mark(scored, natural, len(missed))
     without, with_them = shares(result, labels, left_out), shares(result, labels)
-    _save(results_dir() / "shares.json", {"without_cut_off_lines": without, "with_cut_off_lines": with_them,
-                                          "loops": {"n": n, "refused": caught}})
-    bars = [_bar("loops-refused", caught, n)]
+    _save(results_dir() / "shares.json", {"without_cut_off_lines": without, "with_cut_off_lines": with_them, "loops": loops})
+    negations = {"new": negation_counts(pairs, cut), "tune_check": negation_counts(*read_pairs(("tune", "check")))}
+    _save(results_dir() / "negations.json", negations)
+    bars = [_bar("loops-refused", loops["total"]["guard"], loops["total"]["n"])]
     bars += [_bar(f"lost-negation-refused-{lang}", scored[f"lost:{lang}"]["guard"], scored[f"lost:{lang}"]["n"]) for lang in ("en", "th")]
     for language, s in without.items():
         bars.append(_bar(f"good-lines-refused-{language}", s["errors"], s["judged"]))
@@ -379,8 +393,10 @@ def write_verdict() -> Path:
         "mistakes: it may trip the rules less, and it may also rephrase differently. The share here is not the server's.",
         "The made bad lines use the same negation words as the rule, so catching them shows the rule is wired up, not how often a "
         "model's own mistake is caught.",
-        f"The loop bar counts runaway loops only. Of {scored['brief_repeats:en']['n'] + scored['brief_repeats:th']['n']} units "
-        f"repeated six times, the guard refuses {scored['brief_repeats:en']['guard'] + scored['brief_repeats:th']['guard']}.",
+        "The loop bar counts every looping line, short repeats too: " + "; ".join(
+            f"{kind.replace('_', ' ')} {x['guard']} of {x['n']} refused (today {x['today']})" for kind, x in loops.items()) + ".",
+        "The made loops add about 1,000 characters or more to short lines, so the length rule could hardly miss them.",
+        "The word list has no 'dunno', 'nah' or 'nope'.",
         "An empty vocabulary was used; the server's vocabulary check (KeepsTerms) was not run.",
         "Lines that are not refused are counted as good without being read.",
         "The chosen rule only sees a line lose all its negations or gain its first. A line that drops one of several gets "
@@ -396,7 +412,9 @@ def write_verdict() -> Path:
         "The server's clean-up model", "Languages other than English and Thai", "Lines with a vocabulary",
         "Thai Verbatim and Polished replies on the new recordings: not made (SCR-1813)",
         "77 Thai lines that got no reply because it was cut off at its length cap (56 of them on the new recordings)",
-        "Several languages switched on, and vocabulary words"], notes=notes,
+        "Several languages switched on, and vocabulary words",
+        "The server's way of asking: it sends no temperature and no token limit, and asks up to 6,000 tokens of consecutive lines "
+        "at once. These replies are probably better than real ones"], notes=notes,
         frozen_commit=result["run"]["commit"], base_rows_by_set={})
 
 
