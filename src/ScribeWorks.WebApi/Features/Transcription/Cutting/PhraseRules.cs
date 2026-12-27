@@ -1,3 +1,4 @@
+using System.Text;
 using Agoda.IoC.Core;
 using ScribeWorks.WebApi.Features.Summaries.Engine;
 using ScribeWorks.WebApi.Features.Transcription.Engine;
@@ -5,7 +6,7 @@ using ScribeWorks.WebApi.Features.Transcription.Engine;
 namespace ScribeWorks.WebApi.Features.Transcription.Cutting;
 
 // The per-phrase rules of the phone's cutter, ported: phraseGain.ts, phraseLevel.ts and thinRetry.ts (the second-decode rule the retry
-// trial picked, "whisper-thirds@2"). Constants keep the phone's names and values.
+// trial picked, "whisper-thirds@2", and Parakeet's retry of an empty one). Constants keep the phone's names and values.
 [RegisterSingleton(For = typeof(IPhraseRules))]
 public sealed class PhraseRules : IPhraseRules
 {
@@ -21,6 +22,11 @@ public sealed class PhraseRules : IPhraseRules
     private const int FRAMES_PER_SECOND = 50;
     private const int SMOOTH_FRAMES = 5; // cut points come from a 5-frame mean of the frame levels
     private const int TWELFTHS = 12;
+    private const int RATE = 16000;
+    private const double EMPTY_MIN_VOICE_S = 1;
+    private const int MIN_LETTERS = 2; // fewer is empty
+    private const int SIDE_SILENCE = 2 * RATE; // samples of silence on each side
+    private const int MIN_PADDED = 8 * RATE; // and more on both sides until the whole is this long
 
     // A cut falls in twelfths 3 to 5 and 7 to 9 of the piece.
     private static readonly (int From, int To)[] _cutWindows = [(3, 5), (7, 9)];
@@ -63,13 +69,17 @@ public sealed class PhraseRules : IPhraseRules
         return rms > 0 ? Math.Max(FLOOR_DB, 20 * Math.Log10(rms)) : FLOOR_DB;
     }
 
-    // Decodes one phrase. raw is the phrase as cut (the thin test reads only this), gain is what Gain made of it and the engine decodes
+    // Decodes one phrase. raw is the phrase as cut (the retry tests read only this), gain is what Gain made of it and the engine decodes
     // the raised samples. A thin Whisper phrase is cut in thirds at its quietest points and decoded again; the second result is kept
-    // only when it has more words and isn't a label or silence phrase.
+    // only when it has more words and isn't a label or silence phrase. An empty Parakeet phrase has its own rule, RetryEmptyAsync.
     public async Task<PhraseText> DecodeWithRetryAsync(Func<float[], Task<PhraseText>> decode, float[] raw, float gain, string modelId)
     {
         var gained = Raise(raw, gain);
         var first = await decode(gained);
+        if (modelId.StartsWith("parakeet-", StringComparison.Ordinal))
+        {
+            return await RetryEmptyAsync(decode, first, raw, gained);
+        }
         if (!modelId.StartsWith("whisper-", StringComparison.Ordinal))
         {
             return first;
@@ -98,6 +108,31 @@ public sealed class PhraseRules : IPhraseRules
         // The trial rejects a label or a silence phrase at any level, so the level is passed as the quietest there is.
         var fuller = CountWords(text) > CountWords(first.Text) && !NoiseLines.IsNoise(text, double.NegativeInfinity);
         return fuller ? new PhraseText(text, first.Language) : first;
+    }
+
+    // A Parakeet phrase with at least 1 s of voice that comes back with fewer than 2 letters is decoded once more with silence around
+    // it. The second result is kept only when it has letters and isn't noise at the raw phrase's own level.
+    private async Task<PhraseText> RetryEmptyAsync(Func<float[], Task<PhraseText>> decode, PhraseText first, float[] raw, float[] gained)
+    {
+        if (HasLetters(first.Text) || VoiceSeconds(FrameLevels(raw)) < EMPTY_MIN_VOICE_S)
+        {
+            return first;
+        }
+        var second = await decode(WithSilence(gained));
+        return HasLetters(second.Text) && !NoiseLines.IsNoise(second.Text, LevelDb(raw)) ? second : first;
+    }
+
+    // Runes, not chars, so a letter outside the basic plane counts once, as \p{L} does on the phone.
+    private static bool HasLetters(string text) => text.EnumerateRunes().Count(Rune.IsLetter) >= MIN_LETTERS;
+
+    // The samples with silence on both sides. An odd sample of the fill goes behind.
+    private static float[] WithSilence(float[] samples)
+    {
+        var fill = Math.Max(0, MIN_PADDED - samples.Length - 2 * SIDE_SILENCE);
+        var front = SIDE_SILENCE + fill / 2;
+        var padded = new float[samples.Length + 2 * SIDE_SILENCE + fill];
+        samples.CopyTo(padded, front);
+        return padded;
     }
 
     private static float[] Raise(float[] raw, float gain)

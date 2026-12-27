@@ -309,7 +309,7 @@ const noiseGoldens = noiseTexts.map(([text, levelDb]) => ({
 // ---- the thin-result retry
 
 // A scripted engine: the first call (the whole phrase) returns longWords words; later calls (the thirds) return
-// partWords words each; when partText is set, the first third returns it and the others nothing. The calls are recorded so the C# side checks what it was asked to decode.
+// partWords words each (for Parakeet, the second call is its second try); when partText is set, the first third returns it and the others nothing. The calls are recorded so the C# side checks what it was asked to decode.
 interface RetryScenario {
   name: string;
   parts: Part[];
@@ -366,7 +366,7 @@ const retryScenarios: RetryScenario[] = [
   {
     name: 'thin phrase on a model that is not whisper',
     parts: [loud(4000, 0.2), room(1000)],
-    modelId: 'parakeet-v3',
+    modelId: 'gigaspeech2-thai',
     longWords: 1,
     partWords: 4,
     language: 'en',
@@ -401,6 +401,113 @@ const retryScenarios: RetryScenario[] = [
     modelId: 'whisper-small',
     longWords: 1,
     partWords: 0,
+    language: 'en',
+  },
+  {
+    name: 'empty parakeet phrase, the second try has words',
+    parts: [loud(3000, 0.2), room(1000)],
+    modelId: 'parakeet-tdt-0.6b-int8',
+    longWords: 0,
+    partWords: 4,
+    language: 'en',
+  },
+  {
+    name: 'empty phrase on the server parakeet id',
+    parts: [loud(3000, 0.2), room(1000)],
+    modelId: 'parakeet-tdt-0.6b-v3-int8',
+    longWords: 0,
+    partWords: 4,
+    language: 'en',
+  },
+  {
+    name: 'parakeet phrase with one letter is retried',
+    parts: [loud(3000, 0.2), room(1000)],
+    modelId: 'parakeet-tdt-0.6b-int8',
+    longWords: 1,
+    partWords: 4,
+    language: 'en',
+  },
+  {
+    name: 'parakeet phrase with two letters is not retried',
+    parts: [loud(3000, 0.2), room(1000)],
+    modelId: 'parakeet-tdt-0.6b-int8',
+    longWords: 2,
+    partWords: 4,
+    language: 'en',
+  },
+  {
+    name: 'empty parakeet phrase with under a second of voice is not retried',
+    parts: [loud(800, 0.2), room(3000)],
+    modelId: 'parakeet-tdt-0.6b-int8',
+    longWords: 0,
+    partWords: 4,
+    language: 'en',
+  },
+  {
+    name: 'parakeet second try is empty, the first result stands',
+    parts: [loud(3000, 0.2), room(1000)],
+    modelId: 'parakeet-tdt-0.6b-int8',
+    longWords: 1,
+    partWords: 0,
+    language: 'en',
+  },
+  {
+    name: 'parakeet second try is one letter, the first result stands',
+    parts: [loud(3000, 0.2), room(1000)],
+    modelId: 'parakeet-tdt-0.6b-int8',
+    longWords: 0,
+    partWords: 1,
+    language: 'en',
+  },
+  {
+    name: 'parakeet second try is a label',
+    parts: [loud(3000, 0.2), room(1000)],
+    modelId: 'parakeet-tdt-0.6b-int8',
+    longWords: 0,
+    partWords: 0,
+    partText: '[music playing]',
+    language: 'en',
+  },
+  {
+    name: 'parakeet second try thanks, on a quiet phrase raised by gain',
+    parts: [loud(2000, 0.01), room(1000, 0.0005)],
+    modelId: 'parakeet-tdt-0.6b-int8',
+    longWords: 0,
+    partWords: 0,
+    partText: 'Thank you.',
+    language: 'en',
+  },
+  {
+    name: 'parakeet second try thanks, on a loud phrase',
+    parts: [loud(3000, 0.2), room(1000)],
+    modelId: 'parakeet-tdt-0.6b-int8',
+    longWords: 0,
+    partWords: 0,
+    partText: 'Thank you.',
+    language: 'en',
+  },
+  {
+    name: 'short parakeet phrase is filled up to eight seconds',
+    parts: [loud(1500, 0.2), room(500)],
+    modelId: 'parakeet-tdt-0.6b-int8',
+    longWords: 0,
+    partWords: 4,
+    language: 'en',
+  },
+  {
+    name: 'parakeet phrase over four seconds gets two seconds each side',
+    parts: [loud(5000, 0.2), room(1000)],
+    modelId: 'parakeet-tdt-0.6b-int8',
+    longWords: 0,
+    partWords: 4,
+    language: 'en',
+  },
+  {
+    name: 'quiet parakeet phrase, silence around the raised samples',
+    parts: [loud(3000, 0.01), room(500, 0.0001)],
+    modelId: 'parakeet-tdt-0.6b-int8',
+    longWords: 0,
+    partWords: 2,
     language: 'en',
   },
 ];

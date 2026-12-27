@@ -577,7 +577,7 @@
      "seed": 1045
     }
    ],
-   "modelId": "parakeet-v3",
+   "modelId": "gigaspeech2-thai",
    "longWords": 1,
    "partWords": 4,
    "language": "en",
@@ -740,6 +740,454 @@
     }
    ],
    "text": "w"
+  },
+  {
+   "name": "empty parakeet phrase, the second try has words",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 3000,
+     "amp": 0.2,
+     "seed": 1054
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1055
+    }
+   ],
+   "modelId": "parakeet-tdt-0.6b-int8",
+   "longWords": 0,
+   "partWords": 4,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 64000,
+     "first": 0.057819291949272156,
+     "sum": -37.96539406507119
+    },
+    {
+     "length": 128000,
+     "first": 0,
+     "sum": -37.96539406507119
+    }
+   ],
+   "text": "w w w w"
+  },
+  {
+   "name": "empty phrase on the server parakeet id",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 3000,
+     "amp": 0.2,
+     "seed": 1056
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1057
+    }
+   ],
+   "modelId": "parakeet-tdt-0.6b-v3-int8",
+   "longWords": 0,
+   "partWords": 4,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 64000,
+     "first": 0.05812933295965195,
+     "sum": -31.645342170969137
+    },
+    {
+     "length": 128000,
+     "first": 0,
+     "sum": -31.645342170969137
+    }
+   ],
+   "text": "w w w w"
+  },
+  {
+   "name": "parakeet phrase with one letter is retried",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 3000,
+     "amp": 0.2,
+     "seed": 1058
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1059
+    }
+   ],
+   "modelId": "parakeet-tdt-0.6b-int8",
+   "longWords": 1,
+   "partWords": 4,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 64000,
+     "first": 0.05843937769532204,
+     "sum": -9.489286149657843
+    },
+    {
+     "length": 128000,
+     "first": 0,
+     "sum": -9.489286149657843
+    }
+   ],
+   "text": "w w w w"
+  },
+  {
+   "name": "parakeet phrase with two letters is not retried",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 3000,
+     "amp": 0.2,
+     "seed": 1060
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1061
+    }
+   ],
+   "modelId": "parakeet-tdt-0.6b-int8",
+   "longWords": 2,
+   "partWords": 4,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 64000,
+     "first": 0.05874941870570183,
+     "sum": -0.1852332285872471
+    }
+   ],
+   "text": "w w"
+  },
+  {
+   "name": "empty parakeet phrase with under a second of voice is not retried",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 800,
+     "amp": 0.2,
+     "seed": 1062
+    },
+    {
+     "kind": "hiss",
+     "ms": 3000,
+     "amp": 0.002,
+     "seed": 1063
+    }
+   ],
+   "modelId": "parakeet-tdt-0.6b-int8",
+   "longWords": 0,
+   "partWords": 4,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 60800,
+     "first": 0.05905945971608162,
+     "sum": 21.17418561209728
+    }
+   ],
+   "text": ""
+  },
+  {
+   "name": "parakeet second try is empty, the first result stands",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 3000,
+     "amp": 0.2,
+     "seed": 1064
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1065
+    }
+   ],
+   "modelId": "parakeet-tdt-0.6b-int8",
+   "longWords": 1,
+   "partWords": 0,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 64000,
+     "first": 0.05936950072646141,
+     "sum": 7.298875064343813
+    },
+    {
+     "length": 128000,
+     "first": 0,
+     "sum": 7.298875064343813
+    }
+   ],
+   "text": "w"
+  },
+  {
+   "name": "parakeet second try is one letter, the first result stands",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 3000,
+     "amp": 0.2,
+     "seed": 1066
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1067
+    }
+   ],
+   "modelId": "parakeet-tdt-0.6b-int8",
+   "longWords": 0,
+   "partWords": 1,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 64000,
+     "first": 0.0596795454621315,
+     "sum": 9.734927524451404
+    },
+    {
+     "length": 128000,
+     "first": 0,
+     "sum": 9.734927524451404
+    }
+   ],
+   "text": ""
+  },
+  {
+   "name": "parakeet second try is a label",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 3000,
+     "amp": 0.2,
+     "seed": 1068
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1069
+    }
+   ],
+   "modelId": "parakeet-tdt-0.6b-int8",
+   "longWords": 0,
+   "partWords": 0,
+   "partText": "[music playing]",
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 64000,
+     "first": 0.05998958647251129,
+     "sum": 10.978983257240117
+    },
+    {
+     "length": 128000,
+     "first": 0,
+     "sum": 10.978983257240117
+    }
+   ],
+   "text": ""
+  },
+  {
+   "name": "parakeet second try thanks, on a quiet phrase raised by gain",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 2000,
+     "amp": 0.01,
+     "seed": 1070
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.0005,
+     "seed": 1071
+    }
+   ],
+   "modelId": "parakeet-tdt-0.6b-int8",
+   "longWords": 0,
+   "partWords": 0,
+   "partText": "Thank you.",
+   "language": "en",
+   "gainRaised": true,
+   "calls": [
+    {
+     "length": 48000,
+     "first": 0.030323175713419914,
+     "sum": 1.085054377109742
+    },
+    {
+     "length": 128000,
+     "first": 0,
+     "sum": 1.085054377109742
+    }
+   ],
+   "text": ""
+  },
+  {
+   "name": "parakeet second try thanks, on a loud phrase",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 3000,
+     "amp": 0.2,
+     "seed": 1072
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1073
+    }
+   ],
+   "modelId": "parakeet-tdt-0.6b-int8",
+   "longWords": 0,
+   "partWords": 0,
+   "partText": "Thank you.",
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 64000,
+     "first": 0.060609668493270874,
+     "sum": -13.316908982849583
+    },
+    {
+     "length": 128000,
+     "first": 0,
+     "sum": -13.316908982849583
+    }
+   ],
+   "text": "Thank you."
+  },
+  {
+   "name": "short parakeet phrase is filled up to eight seconds",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 1500,
+     "amp": 0.2,
+     "seed": 1074
+    },
+    {
+     "kind": "hiss",
+     "ms": 500,
+     "amp": 0.002,
+     "seed": 1075
+    }
+   ],
+   "modelId": "parakeet-tdt-0.6b-int8",
+   "longWords": 0,
+   "partWords": 4,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 32000,
+     "first": 0.060919713228940964,
+     "sum": -24.174490693029384
+    },
+    {
+     "length": 128000,
+     "first": 0,
+     "sum": -24.174490693029384
+    }
+   ],
+   "text": "w w w w"
+  },
+  {
+   "name": "parakeet phrase over four seconds gets two seconds each side",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 5000,
+     "amp": 0.2,
+     "seed": 1076
+    },
+    {
+     "kind": "hiss",
+     "ms": 1000,
+     "amp": 0.002,
+     "seed": 1077
+    }
+   ],
+   "modelId": "parakeet-tdt-0.6b-int8",
+   "longWords": 0,
+   "partWords": 4,
+   "language": "en",
+   "gainRaised": false,
+   "calls": [
+    {
+     "length": 96000,
+     "first": 0.061229754239320755,
+     "sum": 31.62565107186814
+    },
+    {
+     "length": 160000,
+     "first": 0,
+     "sum": 31.62565107186814
+    }
+   ],
+   "text": "w w w w"
+  },
+  {
+   "name": "quiet parakeet phrase, silence around the raised samples",
+   "parts": [
+    {
+     "kind": "hiss",
+     "ms": 3000,
+     "amp": 0.01,
+     "seed": 1078
+    },
+    {
+     "kind": "hiss",
+     "ms": 500,
+     "amp": 0.0001,
+     "seed": 1079
+    }
+   ],
+   "modelId": "parakeet-tdt-0.6b-int8",
+   "longWords": 0,
+   "partWords": 2,
+   "language": "en",
+   "gainRaised": true,
+   "calls": [
+    {
+     "length": 56000,
+     "first": 0.030860669910907745,
+     "sum": 7.076695354598073
+    },
+    {
+     "length": 128000,
+     "first": 0,
+     "sum": 7.076695354598073
+    }
+   ],
+   "text": "w w"
   }
  ]
 }

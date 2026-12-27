@@ -21,6 +21,7 @@ What the phone does with the list depends on the model:
 - GigaSpeech 2 Thai: every line is Thai.
 - SenseVoice Small: it reports the language it heard on each line.
 - Parakeet: it doesn't say which language it heard. With one language on, every line gets that language. With several on, lines get no language and no tag, and the first one that is on counts as the main language.
+- Parakeet: it sometimes returns no text for a phrase that holds speech. When that happens to a phrase with at least 1 second of voice, the app decodes it once more with silence before and after it: 2 seconds on each side, and more if the whole would be shorter than 8 seconds. This brings back some of these phrases, not all. The server does the same.
 
 A language the selected model doesn't know is greyed in Settings and dashed on the Record screen. Your list isn't changed, and the app tells you when the model doesn't know your default language. The setup wizard picks the best fit the first time its Speech model step opens, and you can change it there. After setup nothing switches the model for you: where another model fits your languages better, Settings suggests it and you choose.
 
