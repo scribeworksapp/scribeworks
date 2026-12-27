@@ -41,6 +41,18 @@ public class PhraseRulesEmptyRetryTests
         result.ShouldBe(new PhraseText("a.", "en"));
     }
 
+    [Test]
+    public async Task DecodeWithRetryAsync_WhenTheFirstTextIsTwoNonLatinLetters_ShouldDecodeOnce()
+    {
+        var raw = Phrase();
+        var calls = new List<float[]>();
+
+        var result = await _rules.DecodeWithRetryAsync(Scripted(calls, new("да", "ru"), new("we agreed", "fr")), raw, _rules.Gain(raw), MODEL_ID);
+
+        calls.Count.ShouldBe(1);
+        result.ShouldBe(new PhraseText("да", "ru"));
+    }
+
     // 47,999 samples: 2 s of quiet speech, so it is raised, then just under 1 s of room noise.
     private static float[] Phrase() =>
         [.. Enumerable.Range(0, 47_999).Select(i => (i < 32_000 ? 0.01f : 0.0001f) * (i % 2 == 0 ? 1f : -0.5f))];
