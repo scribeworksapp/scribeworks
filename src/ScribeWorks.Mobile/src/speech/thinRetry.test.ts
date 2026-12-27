@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { phraseGain } from './phraseGain';
 import { decodeWithRetry } from './thinRetry';
 import type { Decoded } from './types';
 
@@ -191,5 +192,59 @@ describe('decodeWithRetry', () => {
       return { text: '', language: 'en', ms: 5 };
     };
     await expect(decodeWithRetry(decode, x, x, PARAKEET)).rejects.toThrow('boom');
+  });
+
+  // `loudFrames` frames of 20 ms of voice at the start of 3 s of room noise.
+  function voiced(loudFrames: number): Float32Array {
+    return new Float32Array(3 * RATE).map((_, i) => (i < loudFrames * 320 ? 0.1 : 0.001));
+  }
+
+  async function callsFor(first: string, x: Float32Array = speech(3), modelId = PARAKEET) {
+    const { decode, calls } = engine([first, 'we agreed']);
+    await decodeWithRetry(decode, x, x, modelId);
+    return calls.length;
+  }
+
+  it('EmptyRetryCountsLettersNotCharacters', async () => {
+    expect(await callsFor('a.')).toBe(2);
+    expect(await callsFor('no')).toBe(1);
+  });
+
+  it('EmptyRetryCountsLettersOfAnyScript', async () => {
+    expect(await callsFor('я.')).toBe(2);
+    expect(await callsFor('да')).toBe(1);
+  });
+
+  it('EmptyRetryNeedsOneSecondOfVoice', async () => {
+    expect(await callsFor('', voiced(49))).toBe(1);
+    expect(await callsFor('', voiced(50))).toBe(2);
+  });
+
+  it('TheServersParakeetIdIsRetriedToo', async () => {
+    expect(await callsFor('', speech(3), 'parakeet-tdt-0.6b-v3-int8')).toBe(2);
+  });
+
+  it('APieceOverFourSecondsGetsTwoSecondsOfSilenceEachSide', async () => {
+    const x = speech(5);
+    const { decode, calls } = recorder(['', 'we agreed']);
+    await decodeWithRetry(decode, x, x, PARAKEET);
+    const second = calls[1]!;
+    expect(second.length).toBe(x.length + 4 * RATE);
+    expect(second.subarray(2 * RATE, 2 * RATE + x.length)).toEqual(x);
+  });
+
+  it('AQuietPiecesThankYouIsDroppedAtItsOwnLevel', async () => {
+    const raw = speech(3, 0.01);
+    const gained = phraseGain(raw);
+    expect(gained).not.toBe(raw);
+    const { decode, calls } = engine(['', 'Thank you.']);
+    expect((await decodeWithRetry(decode, raw, gained, PARAKEET)).text).toBe('');
+    expect(calls).toHaveLength(2);
+  });
+
+  it('ALoudPiecesThankYouIsKept', async () => {
+    const x = speech(3);
+    const { decode } = engine(['', 'Thank you.']);
+    expect((await decodeWithRetry(decode, x, x, PARAKEET)).text).toBe('Thank you.');
   });
 });
