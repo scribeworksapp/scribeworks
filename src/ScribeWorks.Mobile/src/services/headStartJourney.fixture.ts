@@ -572,7 +572,8 @@ function createEngineLog(context: EngineContext) {
         const tone = toneOf(samples, at);
         if (tone >= 0) heard.set(tagOfTone(tone), (heard.get(tagOfTone(tone)) ?? 0) + FRAME_MS);
       }
-      const text = [...heard].map(([tag, ms]) => `${tag}:${ms}`).join(' ');
+      // "ms" gives a lone burst two letters, so Parakeet's retry of an empty result leaves it alone.
+      const text = [...heard].map(([tag, ms]) => `${tag}:${ms}ms`).join(' ');
       call.text = text;
       end(call);
       return { text, language: '', ms: Math.max(1, Math.round(call.seconds * 10)) };
