@@ -11,6 +11,9 @@ export interface Decoded {
   // The language the engine reports, when it reports one; '' otherwise.
   language: string;
   ms: number;
+  // The text's tokens and when each starts, in seconds from the start of the audio given, from the engines that say.
+  tokenTexts?: readonly string[];
+  tokenTimes?: readonly number[];
 }
 
 export interface Decoder {

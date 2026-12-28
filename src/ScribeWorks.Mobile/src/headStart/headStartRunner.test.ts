@@ -1,3 +1,4 @@
+import { windowSimilarVoices } from '../core/speakers/windows.fixture';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LockCardNative, RecorderStatus } from '../../modules/lock-card';
 import type {
@@ -176,6 +177,74 @@ describe('headStartRunner', () => {
       { startMs: 0, endMs: 150_000, speaker: 1 },
       { startMs: 150_000, endMs: WINDOW, speaker: 2 },
     ]);
+  });
+
+  it('Runner_CutsAtAJoinThatLeavesOutTheFold', async () => {
+    const store = createMemoryHeadStartStore();
+    const t = await setup({ store });
+    const { id } = await t.card.start();
+    // A second voice nothing like the first, with less speech than the fold keeps.
+    await store.save({
+      version: 1,
+      recordingId: id!,
+      cut: 'turns',
+      windows: [
+        {
+          index: 0,
+          startMs: 0,
+          endMs: WINDOW,
+          turns: [
+            { startMs: 0, endMs: 2000, local: 0 },
+            { startMs: 2000, endMs: WINDOW, local: 1 },
+          ],
+          speakers: [
+            { local: 0, centroid: [1, 0], speechMs: 2000 },
+            { local: 1, centroid: [0, 1], speechMs: WINDOW - 2000 },
+          ],
+        },
+      ],
+      modelId: MODEL,
+      pieces: [],
+      coveredToMs: 0,
+      decodeMs: 0,
+      vocabularyHints: false,
+    });
+    t.card.advance(WINDOW);
+    t.start();
+    await settle();
+
+    const advance = t.jobs.calls[0]!;
+    if (advance.kind !== 'advance') throw new Error('No advance.');
+    expect(advance.cutTurns?.map((turn) => turn.speaker)).toEqual([1, 2]);
+  });
+
+  it.each([
+    ['parakeet-tdt-0.6b-int8', [1, 1]],
+    ['whisper-small', undefined],
+  ])('Runner_CarryingOnARecord_%s_PassesTheCutsOfThatModel', async (model, cutSpeakers) => {
+    const store = createMemoryHeadStartStore();
+    const t = await setup({ store });
+    await t.models.select(model);
+    const { id } = await t.card.start();
+    await store.save({
+      version: 1,
+      recordingId: id!,
+      cut: 'turns',
+      windows: [windowSimilarVoices(150_000, WINDOW)],
+      modelId: model,
+      pieces: [],
+      coveredToMs: 0,
+      decodeMs: 0,
+      vocabularyHints: false,
+    });
+    t.card.advance(WINDOW);
+    t.start();
+    await settle();
+
+    const advance = t.jobs.calls[0]!;
+    if (advance.kind !== 'advance') throw new Error('No advance.');
+    expect(advance.turns?.map((turn) => turn.speaker)).toEqual([1, 2]);
+    expect(advance.cutTurns?.map((turn) => turn.speaker)).toEqual(cutSpeakers);
   });
 
   it('Runner_WhenOpenedLate_CatchesUp', async () => {

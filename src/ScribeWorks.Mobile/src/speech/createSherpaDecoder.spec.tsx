@@ -388,6 +388,23 @@ describe('createSherpaDecoder', () => {
       expect((await decoder.decode(phrase, ['th'])).language).toBe('');
     });
 
+    it.each([
+      ['Thai model', () => thai],
+      ['Parakeet', () => parakeet],
+    ])('SherpaDecoder_When%s_ShouldReturnTokensAndTheirSeconds', async (_name, model) => {
+      const instance = engine();
+      instance.transcribeSamples.mockResolvedValueOnce({
+        text: 'ab',
+        lang: '',
+        tokens: ['a', 'b'],
+        timestamps: [0.25, 1.5],
+      } as never);
+      const decoder = await createSherpaDecoder(model());
+      const decoded = await decoder.decode(phrase, []);
+      expect(decoded.tokenTexts).toEqual(['a', 'b']);
+      expect(decoded.tokenTimes).toEqual([0.25, 1.5]);
+    });
+
     it('SherpaDecoder_WhenThaiModelIsAtTheLimit_ShouldNeverRetry', async () => {
       const instance = engine({ text: 'สวัสดี', lang: '', tokens: 6 });
       const decoder = await createSherpaDecoder(thai);

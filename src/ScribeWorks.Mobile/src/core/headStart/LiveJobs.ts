@@ -14,6 +14,8 @@ export interface AdvanceInput {
   toMs: number;
   // Joined over the windows so far; undefined = don't cut.
   turns?: SpeakerTurn[];
+  // Where to cut instead of turns.
+  cutTurns?: SpeakerTurn[];
   languages: readonly LanguageSpan[];
   // Asked before the engine loads and after every piece.
   keepGoing(): boolean;

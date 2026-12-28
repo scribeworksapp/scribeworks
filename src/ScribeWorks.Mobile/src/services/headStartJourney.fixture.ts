@@ -1001,7 +1001,15 @@ export async function createJourney(options: JourneyOptions = {}): Promise<Journ
         voicePrints: createFakeVoicePrintStore(null),
         headStarts,
       }),
-      createTranscribeStage({ transcriber, decoder, models, power, thermal, headStarts }),
+      createTranscribeStage({
+        transcriber,
+        decoder,
+        models,
+        power,
+        thermal,
+        headStarts,
+        windows: guardedWindows,
+      }),
       createUploadStage({
         api,
         settings: createFakeUploadSettings(),

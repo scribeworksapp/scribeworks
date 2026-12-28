@@ -4,6 +4,7 @@ import type { HeadStart, HeadStartRunner } from '../core/headStart/HeadStart';
 import type { LiveTranscription } from '../core/headStart/LiveJobs';
 import { APART_SECONDS, APART_THRESHOLD, JOIN_THRESHOLD } from '../core/speakers/speakerTuning';
 import { joinWindows } from '../core/speakers/speakerJoin';
+import { cutTurnsFor } from '../core/speakers/speakerVersion';
 import type { RecorderStatus } from '../../modules/lock-card';
 import type { HostEnv } from '../lockedSync/host';
 import type { HeadStartsDeps } from '../services/headStarts';
@@ -188,6 +189,9 @@ export function createHeadStartRunner(deps: HeadStartsDeps): HeadStartRunner {
           minSeconds: 0,
         }).turns
       : undefined;
+    const cutTurns = cutAtTurns
+      ? cutTurnsFor(hs.modelId, hs.windows, { numClusters: null, minShare: 0, minSeconds: 0 })
+      : undefined;
     // Between native's Stop and its event the recorder answers for another recording, and so does languages().
     if (lockCard.getStatus().id !== rec.id) return false;
     // Read with nothing awaited since the round checked the recording is going.
@@ -204,6 +208,7 @@ export function createHeadStartRunner(deps: HeadStartsDeps): HeadStartRunner {
         audio: { uri: audio.uri, dataOffset: audio.dataOffset },
         toMs,
         turns,
+        cutTurns,
         languages,
         keepGoing,
       });

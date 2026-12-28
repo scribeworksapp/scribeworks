@@ -144,6 +144,7 @@ async function setup() {
       deviceRamBytes: null,
     }),
     createTranscribeStage({
+      windows,
       headStarts: createFakeHeadStarts(),
       transcriber: createSherpaTranscriber({
         createDecoder: (model) => createSherpaDecoder(model),

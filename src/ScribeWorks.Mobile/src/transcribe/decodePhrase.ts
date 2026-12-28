@@ -1,5 +1,7 @@
 import type { LanguageSpan } from '../core/languages/spans';
 import { codesAt } from '../core/languages/spans';
+import { speakerVersion } from '../core/speakers/speakerVersion';
+import { splitPiece } from '../core/speakers/splitLines';
 import { cutAtTurns } from '../core/speakers/turnCut';
 import type { SpeakerTurnOf } from '../core/speakers/turnCut';
 import { phraseGain } from '../speech/phraseGain';
@@ -21,8 +23,12 @@ export interface DecodedPiece {
 export interface DecodePhraseInput {
   engine: Decoder;
   phrase: Phrase;
-  // Cuts the phrase where the speaker changes; undefined decodes it whole.
+  // The turns the speakers are named by. They also cut the phrase where the speaker changes, unless cutTurns does;
+  // undefined decodes it whole.
   turns: SpeakerTurnOf[] | undefined;
+  // Cuts the phrase instead of turns. For a model with split lines (C4), a piece that holds two of turns' speakers is
+  // then given as one piece for each, by the token times.
+  cutTurns?: SpeakerTurnOf[];
   languages: readonly LanguageSpan[];
   modelId: string;
   // Called with each piece that has text, as soon as it is decoded and before keepGoing is asked.
@@ -45,14 +51,17 @@ export async function decodePhrase({
   engine,
   phrase,
   turns,
+  cutTurns,
   languages,
   modelId,
   onPiece,
   keepGoing,
 }: DecodePhraseInput): Promise<DecodedPhrase> {
-  const cuts = turns
-    ? cutAtTurns({ startMs: phrase.startedAtMs, endMs: phrase.endedAtMs }, turns)
+  const cutBy = cutTurns ?? turns;
+  const cuts = cutBy
+    ? cutAtTurns({ startMs: phrase.startedAtMs, endMs: phrase.endedAtMs }, cutBy)
     : [{ startMs: phrase.startedAtMs, endMs: phrase.endedAtMs }];
+  const splitBy = cutTurns && speakerVersion(modelId) === 'split-lines' ? turns : undefined;
   const pieces: DecodedPiece[] = [];
   let decodeMs = 0;
   let stoppedAtMs = phrase.startedAtMs;
@@ -82,8 +91,21 @@ export async function decodePhrase({
         codes,
       };
       if (decoded.language) piece.language = decoded.language;
-      pieces.push(piece);
-      onPiece?.(piece);
+      // Every line of a split piece keeps the level of the whole piece, which the noise check reads.
+      const lines = splitBy
+        ? splitPiece(
+            { ...piece, tokens: decoded.tokenTexts ?? [], times: decoded.tokenTimes ?? [] },
+            splitBy,
+          ).lines.map(({ startMs, endMs, text }) => {
+            // A later line can start where other languages are on than at the piece's start, and a head start's line
+            // is dropped when its codes aren't those of its own start.
+            return { ...piece, startMs, endMs, text, codes: codesAt(languages, startMs) };
+          })
+        : [piece];
+      for (const line of lines) {
+        pieces.push(line);
+        onPiece?.(line);
+      }
     }
     if (!keepGoing()) break;
   }
