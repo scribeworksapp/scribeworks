@@ -1720,6 +1720,118 @@
           }
         ]
       }
+    },
+    {
+      "name": "two joined pairs do not join two voices of one window",
+      "description": "B and D join first (0.928), then A and C (0.856). The pairs are 0.64 alike, and C and D share a window: the second member of each pair.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 60000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 60000,
+              "local": 0
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [0.8, 0.6, 0, 0, 0],
+              "speechMs": 60000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "startMs": 60000,
+          "endMs": 120000,
+          "turns": [
+            {
+              "startMs": 60000,
+              "endMs": 120000,
+              "local": 0
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [0.8, 0, 0, 0.6, 0],
+              "speechMs": 60000
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "startMs": 120000,
+          "endMs": 240000,
+          "turns": [
+            {
+              "startMs": 120000,
+              "endMs": 180000,
+              "local": 0
+            },
+            {
+              "startMs": 180000,
+              "endMs": 240000,
+              "local": 1
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [0.8, 0.36, 0.48, 0, 0],
+              "speechMs": 60000
+            },
+            {
+              "local": 1,
+              "centroid": [0.8, 0, 0, 0.48, 0.36],
+              "speechMs": 60000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 2,
+        "speakerOf": {
+          "0:0": 1,
+          "1:0": 2,
+          "2:0": 1,
+          "2:1": 2
+        },
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 60000,
+            "speaker": 1
+          },
+          {
+            "startMs": 60000,
+            "endMs": 120000,
+            "speaker": 2
+          },
+          {
+            "startMs": 120000,
+            "endMs": 180000,
+            "speaker": 1
+          },
+          {
+            "startMs": 180000,
+            "endMs": 240000,
+            "speaker": 2
+          }
+        ]
+      }
     }
   ]
 }

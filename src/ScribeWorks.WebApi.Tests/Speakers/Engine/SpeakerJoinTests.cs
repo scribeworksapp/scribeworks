@@ -60,6 +60,21 @@ public class SpeakerJoinTests
     }
 
     [Test]
+    public void Join_WithDefaultOptions_ShouldKeepSimilarVoicesOfOneWindowApart()
+    {
+        // Two voices 0.65 alike that each spoke 45 s in the window.
+        var window = new SpeakerJoin.WindowResult(
+            0,
+            [new SpeakerJoin.WindowTurn(0, 45000, 0), new SpeakerJoin.WindowTurn(45000, 90000, 1)],
+            [new SpeakerJoin.WindowSpeaker(0, [1.0, 0.0], 45000), new SpeakerJoin.WindowSpeaker(1, [0.65, Math.Sqrt(1 - 0.65 * 0.65)], 45000)]);
+
+        var result = SpeakerJoin.Join([window], SpeakerJoin.JoinOptions.Default(null));
+
+        result.Count.ShouldBe(2);
+        result.Turns.Select(turn => turn.Speaker).ShouldBe([1, 2]);
+    }
+
+    [Test]
     public void Join_ShouldLeaveOutWindowSpeakersWithoutACentroid()
     {
         var window = new SpeakerJoin.WindowResult(

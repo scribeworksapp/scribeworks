@@ -112,6 +112,30 @@ describe('diarize stage', () => {
     expect(new Set(turns.map((x) => x.speaker))).toEqual(new Set([1, 2, 3, 4]));
   });
 
+  it('keeps two similar voices of one window apart', async () => {
+    // Two voices 0.65 alike that both spoke long in the first window; the other windows are silent.
+    const results: WindowResult[] = windowsFourSpeakers.map((w) => ({
+      ...w,
+      turns: [],
+      speakers: [],
+    }));
+    results[0] = {
+      ...results[0]!,
+      turns: [
+        { startMs: 0, endMs: 150_000, local: 0 },
+        { startMs: 150_000, endMs: 300_000, local: 1 },
+      ],
+      speakers: [
+        { local: 0, centroid: [1, 0], speechMs: 150_000 },
+        { local: 1, centroid: [0.65, Math.sqrt(1 - 0.65 ** 2)], speechMs: 150_000 },
+      ],
+    };
+    const t = await setup({ results });
+    await t.run();
+    expect((await t.get()).speakers).toMatchObject({ state: 'done', count: 2 });
+    expect((await t.repo.turns(t.id)).map((x) => x.speaker)).toEqual([1, 2]);
+  });
+
   it('resumes at the first unsaved window', async () => {
     const t = await setup({ row: rowWithSpeakers('running', { speakers: { tries: 1 } }) });
     await t.windows.append(t.id, windowsFourSpeakers[0]!);
