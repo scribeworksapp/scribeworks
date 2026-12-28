@@ -8,6 +8,6 @@ public interface IJourneyServer : IAsyncDisposable
 
     Uri Address { get; }
 
-    // Signs in the first time, then asks for a sign-in code. The sign-in limit is per address, so a run signs in once.
+    // Signs in the first time, then asks for a sign-in code. The password sign-in limit is per address, so a run signs in once. Each code is one exchange for ExchangeLimiter.
     Task<JourneyLogin> NewLoginAsync(CancellationToken ct);
 }

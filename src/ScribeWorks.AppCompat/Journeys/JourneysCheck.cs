@@ -1,5 +1,6 @@
 using ScribeWorks.AppCompat.AppReleases;
 using ScribeWorks.AppCompat.Checks;
+using ScribeWorks.WebApi.Features.DeviceSessions;
 
 namespace ScribeWorks.AppCompat.Journeys;
 
@@ -11,9 +12,13 @@ public sealed class JourneysCheck(
     JourneyFiles files,
     IJourneyServers servers,
     IJourneyRunner runner,
-    JourneyOutput output) : ICheck
+    JourneyOutput output,
+    TimeProvider clock) : ICheck
 {
     private const string CHECKOUT = "this checkout";
+
+    // One more second than ExchangeLimiter's window, so a sign-in never lands on its edge.
+    private static readonly TimeSpan SIGN_IN_WINDOW = TimeSpan.FromSeconds(61);
 
     public string Verb => "journeys";
 
@@ -67,12 +72,20 @@ public sealed class JourneysCheck(
                 return CheckResult.CouldNotRun;
             }
 
-            await using var server = options.Server is { } address ? await servers.UseAddressAsync(address, ct) : await servers.StartThisCheckoutAsync(ct);
-            await output.NoteAsync($"journeys: {distinct.Count} distinct file(s) against {server.Name} ({server.Address})");
+            // Every file signs in once, and a server allows PER_MINUTE sign-ins a minute from one address. Each batch gets a
+            // fresh server, whose count starts at zero. A server we were given can't be replaced, so there we wait instead.
             var worst = CheckResult.Passed;
-            foreach (var file in distinct)
+            var first = true;
+            foreach (var batch in distinct.Chunk(ExchangeLimiter.PER_MINUTE))
             {
-                worst = Worse(worst, await RunFileAsync(file, server, older: false, ct));
+                if (!first && options.Server != null)
+                {
+                    await output.NoteAsync($"journeys: waiting {SIGN_IN_WINDOW.TotalSeconds:0} seconds, because the server allows {ExchangeLimiter.PER_MINUTE} sign-ins a minute.");
+                    await Task.Delay(SIGN_IN_WINDOW, clock, ct);
+                }
+
+                first = false;
+                worst = Worse(worst, await RunBatchAsync(batch, options.Server, ct));
             }
 
             return worst;
@@ -82,6 +95,19 @@ public sealed class JourneysCheck(
             await output.ErrorAsync($"journeys: {e.Message}");
             return CheckResult.CouldNotRun;
         }
+    }
+
+    private async Task<CheckResult> RunBatchAsync(JourneyFile[] batch, Uri? address, CancellationToken ct)
+    {
+        await using var server = address != null ? await servers.UseAddressAsync(address, ct) : await servers.StartThisCheckoutAsync(ct);
+        await output.NoteAsync($"journeys: {batch.Length} distinct file(s) against {server.Name} ({server.Address})");
+        var worst = CheckResult.Passed;
+        foreach (var file in batch)
+        {
+            worst = Worse(worst, await RunFileAsync(file, server, older: false, ct));
+        }
+
+        return worst;
     }
 
     private async Task<CheckResult> RunOldServersAsync(GitHubRepository repository, IReadOnlyList<AppRelease> supported, string checkoutFile, CancellationToken ct)
