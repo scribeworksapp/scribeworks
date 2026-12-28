@@ -80,6 +80,22 @@ test('Thai splits between tokens but never before a combining mark', () => {
   assert.equal(tone.lines[0].text, 'ม้');
 });
 
+test('a token exactly on a cut goes to the part that begins there', () => {
+  const got = splitPiece(piece([' one', ' two'], [1, 5]), TWO);
+  assert.deepEqual(said(got.lines), [
+    ['one', 1],
+    ['two', 2],
+  ]);
+});
+
+test('a piece whose token times go back stays one line', () => {
+  const given = piece([' a', ' b', ' c', ' d'], [1, 6, 4, 7]);
+  assert.deepEqual(splitPiece(given, TWO), {
+    lines: [{ startMs: 0, endMs: 10000, text: given.text, speaker: 1 }],
+    unsplit: 'times-go-back',
+  });
+});
+
 test('a part without tokens gives no line', () => {
   const three = [
     { startMs: 0, endMs: 3000, speaker: 1 },

@@ -22,7 +22,7 @@ export interface SplitLine {
 }
 
 /** Why a piece could not be split and stayed one line (C3 step 5). */
-export type Unsplit = 'no-times' | 'length-mismatch' | 'text-mismatch';
+export type Unsplit = 'no-times' | 'length-mismatch' | 'times-go-back' | 'text-mismatch';
 
 export interface Split {
   lines: SplitLine[];
@@ -41,6 +41,7 @@ const startsUnit = (token: string) =>
 function whyUnsplit({ text, tokens, times }: TimedPiece): Unsplit | null {
   if (times.length === 0) return 'no-times';
   if (times.length !== tokens.length) return 'length-mismatch';
+  if (times.some((time, i) => time < times[i - 1]!)) return 'times-go-back';
   return textOf(tokens) === text.trim() ? null : 'text-mismatch';
 }
 
