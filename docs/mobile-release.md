@@ -376,7 +376,7 @@ other secrets to the repository (see [GitHub secrets](#github-secrets)).
   of the feature, for every type the merged manifest can hold:
   - `connectedDevice`: copying recordings from a Bluetooth voice recorder;
   - `microphone`: recording with the screen off;
-  - `mediaPlayback`: audio playback in the background (expo-audio).
+  - `dataSync`: transcribing and uploading after Stop, with the phone locked.
 - Data safety: declare microphone audio and the Bluetooth connection, and give the account-deletion URL. Declare the voice print by hand as well. If a person makes a voice profile, the app records them reading three passages and sends the audio to their own server. The phone then downloads their voice print (a biometric identifier) from that server and keeps it in secure storage, readable after first unlock, on that device only and out of cloud backup. The print never goes to the ScribeWorks project. It is deleted on sign-out, on device removal, or after 30 days without a sync.
 
 ### GitHub secrets
