@@ -11,9 +11,10 @@ own TypeScript (the app's transcriber, run by the driver below), and the server'
        windows (and with a People count of 2 to 5, which the brief does not ask for)
     2  the app's turns equal the saved `similar-voices` runs, turn by turn, and so do the runs of the arm `shipped-join`
     3  Thai and Parakeet: the app's transcriber, answered by the saved pieces of the `app` run, gives the lines of names only,
-       split lines (names_only.py). Whisper: answered by the saved pieces of the `similar-voices` run, it gives that run's lines
+       split lines (names_only.py). Whisper: answered by the saved pieces of the `similar-voices` run, it gives that run's lines.
+       A recording without the saved pieces for this is a failure: split lines on every recording, Whisper on the `new` ones
     4  made-up mixes of one, two and six people, from the Thai sessions' saved windows: they test the join only
-    5  the recordings with more people found than are real, today and with the rule
+    5  the recordings with more people found than are real, today (the app's join with the rule off) and with the rule
 
 A difference names the recording and the place, never words. Exit 0 all passed, 1 something differs or a pass rule is missed.
 """
@@ -39,6 +40,7 @@ import sets  # noqa: E402
 
 SPLIT_MODELS = {"en": "parakeet", "th": "thai"}  # the models with split lines (contract C4), by the recording's language
 THAI_SETS = ("tune-th", "check-th", "new-th")
+WHISPER_SETS = ("new-en", "new-th")  # the sets with a saved `similar-voices` run of Whisper
 NEW_EN_TOO_MANY = 4  # the brief: on the 7 new English meetings with 10 minute windows, before and after
 PEOPLE_COUNTS = (2, 3, 4, 5)
 
@@ -334,14 +336,24 @@ def text_runs(row) -> list[tuple]:
     return out
 
 
+def missing_text(row, runs: list[tuple]) -> list[dict]:
+    """A failure for each text comparison check 3 expects of a recording and `runs` (text_runs) does not hold."""
+    expected = [SPLIT_MODELS[row["language"]], *(["whisper-small"] if row["set"] in WHISPER_SETS else [])]
+    have = {(model, config) for model, config, *_ in runs}
+    return [{"id": row["id"], "config": "w10", "model": model, "split": False, "pieces": 0, "lines": 0, "tested_lines": 0,
+             "retries": 0, "unsplit": 0, "difference": {"what": "no saved run with pieces"}}
+            for model in expected if (model, "w10") not in have]
+
+
 def check_text(row) -> list[dict]:
     """Check 3 of one recording."""
-    out = []
+    runs = text_runs(row)
+    out = missing_text(row, runs)
     with tempfile.TemporaryDirectory() as folder, App() as app, names_only.AfterDecode() as step:
         samples = Path(folder) / "audio.f32"
         common.load_audio(row["audio"]).tofile(samples)
         app.call("audio", file=str(samples))
-        for model, config, minutes, people, fed, rule in text_runs(row):
+        for model, config, minutes, people, fed, rule in runs:
             got = app.call("run", modelId=runner.MODEL_IDS[model], language=row["language"], windows=windows_of(row, minutes),
                            numClusters=people, pieces=saved_pieces(fed))
             if model == "whisper-small":
@@ -437,10 +449,10 @@ def mix_verdict(rows: list[dict]) -> dict:
 def check_split_people(row, app: App) -> list[dict]:
     out = []
     for minutes in window_lengths(row):
-        before = saved("app", f"w{minutes}", SPLIT_MODELS[row["language"]], row["id"])
-        now = app.join(windows_of(row, minutes))
+        windows = windows_of(row, minutes)
+        today, now = app.join(windows, rule=False), app.join(windows)
         out.append({"id": row["id"], "set": row["set"], "window": minutes, "real": row["speakers"],
-                    "today": len({t[2] for t in before["turns"]}), "rule": now["count"]})
+                    "today": today["count"], "rule": now["count"]})
     return out
 
 

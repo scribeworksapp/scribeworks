@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -78,6 +79,22 @@ class CanFail(unittest.TestCase):
         self.assertEqual({"piece": 0, "saved": given + 1, "given": given}, wrong["mismatch"])
 
 
+class NoPieces(unittest.TestCase):
+    def test_a_recording_without_the_pieces_check_3_expects_is_a_failure(self):
+        # Every saved run stopped after the speaker join, as an overwritten one does.
+        row = {"id": "x", "set": "new-en", "language": "en", "audio": "made-up"}
+        with mock.patch.object(check, "saved", return_value={"speakers_only": True}), \
+                mock.patch.object(check.common, "load_audio", return_value=np.zeros(16000, np.float32)):
+            out = {"3": check.check_text(row)}
+        self.assertEqual(["check 3: x w10 parakeet {'what': 'no saved run with pieces'}",
+                          "check 3: x w10 whisper-small {'what': 'no saved run with pieces'}"], check.failures(out))
+
+    def test_whisper_is_expected_on_the_new_recordings_only(self):
+        row = {"id": "x", "set": "tune-th", "language": "th"}
+        self.assertEqual(["thai"], [m["model"] for m in check.missing_text(row, [])])
+        self.assertEqual([], check.missing_text(row, [("thai", "w10", 10, None, {}, {})]))
+
+
 class MadeUpMixes(unittest.TestCase):
     def test_a_voice_belongs_to_the_person_it_overlaps_most(self):
         windows, _ = FIRST
@@ -111,6 +128,15 @@ class MadeUpMixes(unittest.TestCase):
 
 
 class SplitPeople(unittest.TestCase):
+    def test_today_is_the_apps_join_with_the_rule_off_not_the_saved_run(self):
+        # A saved `app` run that was overwritten: five speakers, where today's join finds two.
+        overwritten = {"turns": [[k, k + 1, k] for k in range(5)]}
+        row = {"id": "x", "set": "tune-en", "language": "en", "speakers": 3}
+        with mock.patch.object(check, "saved", return_value=overwritten), \
+                mock.patch.object(check, "windows_of", return_value=FIRST[0]), check.App() as app:
+            found = check.check_split_people(row, app)
+        self.assertEqual([(2, 3), (2, 3)], [(r["today"], r["rule"]) for r in found])
+
     def test_a_recording_added_to_the_list_misses_the_pass_rule(self):
         def row(rec_id, today, rule, set_name="new-en"):
             return {"id": rec_id, "set": set_name, "window": 10, "real": 4, "today": today, "rule": rule}
