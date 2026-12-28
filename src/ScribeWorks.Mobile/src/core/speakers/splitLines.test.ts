@@ -93,6 +93,15 @@ test('a piece whose token times go back stays one line', () => {
   });
 });
 
+test('two tokens with the same time do not go back, so the piece is still split', () => {
+  const got = splitPiece(piece([' a', ' b', ' c', ' d'], [1, 4, 4, 7]), TWO);
+  expect(got.unsplit).toBeNull();
+  expect(said(got.lines)).toEqual([
+    ['a b c', 1],
+    ['d', 2],
+  ]);
+});
+
 test('a part without tokens gives no line', () => {
   const three = [
     { startMs: 0, endMs: 3000, speaker: 1 },
