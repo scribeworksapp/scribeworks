@@ -1,3 +1,6 @@
+import { windowSimilarVoices } from '../core/speakers/windows.fixture';
+import type { WindowResult } from '../core/speakers/Diarizer';
+import { createMemoryWindowStore } from '../core/speakers/memoryWindowStore';
 import { describe, expect, it, vi } from 'vitest';
 import type { AudioDecoder, PcmChunk } from '../core/audio/AudioDecoder';
 import { createFakeHeadStarts } from '../core/headStart/fakeHeadStarts';
@@ -155,14 +158,20 @@ async function setup(options: {
   thermal?: ReturnType<typeof createFakeThermal>;
   // The length the row says the recording has; the audio's own length by default.
   durationMs?: number;
+  // The windows saved on the phone for the row.
+  window?: WindowResult;
+  // The selected model; MODEL by default.
+  model?: string;
 }) {
   const repo = createMemoryRepo({ now: () => '2026-12-05T00:00:00Z' });
   const starts: number[] = [];
   const headStarts = createFakeHeadStarts(options.head ? { r1: options.head } : {});
   const power = options.power ?? createFakePowerPolicy();
   const models = createFakeModelStore();
-  await models.select(MODEL);
+  await models.select(options.model ?? MODEL);
+  const windows = createMemoryWindowStore();
   const stage = createTranscribeStage({
+    windows,
     headStarts,
     transcriber: createSherpaTranscriber({
       createDecoder: async () => options.engine ?? lengthEngine().engine,
@@ -188,6 +197,7 @@ async function setup(options: {
   await repo.update(recording.id, {
     speakers: { ...recording.speakers!, state: options.turns ? 'done' : 'skipped' },
   });
+  if (options.window) await windows.append(recording.id, options.window);
   if (options.turns) await repo.saveTurns(recording.id, options.turns);
   const pipeline = runPipeline([stage], {
     repo,
@@ -247,6 +257,51 @@ describe('transcribeStage with a head start', () => {
     expect(split.starts).toEqual([warm(14_160)]);
     expect(seen.seen.decodes).toEqual([5480, 1260]);
     expect(done).toMatchObject({ stage: 'transcribed', words: 3 });
+  });
+
+  it('Transcribe_AfterAHeadStart_KeepsTodaysCuts_AlsoWhenStoppedAndContinued', async () => {
+    // Three phrases; the rule's turns change speaker inside the second and the third.
+    const pcm = concat(
+      hiss(500, 0.002),
+      speech(800),
+      hiss(2000, 0.002, 2),
+      speech(3000),
+      hiss(2000, 0.002, 3),
+      speech(3000),
+      hiss(1200, 0.002, 4),
+    );
+    const turns: SpeakerTurn[] = [
+      { startMs: 0, endMs: 5000, speaker: 1 },
+      { startMs: 5000, endMs: 10_500, speaker: 2 },
+      { startMs: 10_500, endMs: 20_000, speaker: 1 },
+    ];
+    const power = createFakePowerPolicy();
+    const seen = lengthEngine();
+    const stopping: Decoder = {
+      ...seen.engine,
+      decode: async (samples, codes) => {
+        const decoded = await seen.engine.decode(samples, codes);
+        if (seen.seen.decodes.length === 1) power.set({ level: 0.1, charging: false });
+        return decoded;
+      },
+    };
+    // A model whose speakers the rule only names.
+    const model = 'parakeet-tdt-0.6b-int8';
+    const t = await setup({
+      pcm,
+      turns,
+      model,
+      engine: stopping,
+      power,
+      window: windowSimilarVoices(5000, 20_000),
+      head: record(pieces(pcm, 1), { cut: 'turns', modelId: model }),
+    });
+    expect((await t.run()).stage).toBe('paused_battery');
+    power.set({ level: 1, charging: true });
+    expect((await t.run()).stage).toBe('transcribed');
+    // One decode a phrase, before and after the stop: the rule's turns cut nothing.
+    expect(seen.seen.decodes).toHaveLength(2);
+    expect(Math.min(...seen.seen.decodes)).toBeGreaterThan(3000);
   });
 
   it('Transcribe_WithAHeadStart_DecodesOnlyTheRest', async () => {

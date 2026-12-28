@@ -14,8 +14,11 @@ export interface TranscribeOptions {
   // What was decoded while recording (C7): the pieces go through the after-decode step first, then the recording is
   // decoded from coveredToMs. The caller has already picked a coveredToMs that falls in a silence.
   headStart?: { pieces: readonly HeadStartPiece[]; coveredToMs: number };
-  // The row's speaker turns; with them every segment is cut at a speaker change and carries a speaker.
+  // The row's speaker turns; with them every segment carries a speaker, and is cut at a speaker change unless cutTurns
+  // is given.
   turns?: SpeakerTurn[];
+  // Where to cut instead of turns, for a model whose speakers the rule only names (SCR-1817).
+  cutTurns?: SpeakerTurn[];
   signal: AbortSignal;
   onSegment: (segment: Segment) => void;
   onProgress: (fraction: number) => void;

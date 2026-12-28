@@ -21,8 +21,11 @@ export interface DecodedPiece {
 export interface DecodePhraseInput {
   engine: Decoder;
   phrase: Phrase;
-  // Cuts the phrase where the speaker changes; undefined decodes it whole.
+  // The turns the speakers are named by. They also cut the phrase where the speaker changes, unless cutTurns does;
+  // undefined decodes it whole.
   turns: SpeakerTurnOf[] | undefined;
+  // Cuts the phrase instead of turns.
+  cutTurns?: SpeakerTurnOf[];
   languages: readonly LanguageSpan[];
   modelId: string;
   // Called with each piece that has text, as soon as it is decoded and before keepGoing is asked.
@@ -45,13 +48,15 @@ export async function decodePhrase({
   engine,
   phrase,
   turns,
+  cutTurns,
   languages,
   modelId,
   onPiece,
   keepGoing,
 }: DecodePhraseInput): Promise<DecodedPhrase> {
-  const cuts = turns
-    ? cutAtTurns({ startMs: phrase.startedAtMs, endMs: phrase.endedAtMs }, turns)
+  const cutBy = cutTurns ?? turns;
+  const cuts = cutBy
+    ? cutAtTurns({ startMs: phrase.startedAtMs, endMs: phrase.endedAtMs }, cutBy)
     : [{ startMs: phrase.startedAtMs, endMs: phrase.endedAtMs }];
   const pieces: DecodedPiece[] = [];
   let decodeMs = 0;

@@ -287,6 +287,17 @@ describe('live jobs', () => {
     expect(whole.coveredToMs).toBeGreaterThan(result.coveredToMs);
   });
 
+  it('LiveJobs_WithCutTurns_CutsThereInsteadOfAtTheTurns', async () => {
+    const { jobs, calls } = setup({ speech: [[2_000, 6_000]] });
+    const turns = [
+      { startMs: 0, endMs: 4_000, speaker: 1 },
+      { startMs: 4_000, endMs: 8_000, speaker: 2 },
+    ];
+    const cutTurns = [{ startMs: 0, endMs: 8_000, speaker: 1 }];
+    await jobs.transcription('parakeet', 0).advance(input(20_000, { turns, cutTurns }));
+    expect(calls.decodes).toHaveLength(1);
+  });
+
   it('LiveJobs_WhenKeepGoingSaysNoInSilence_StopsReadingAfterTheChunk', async () => {
     // Ten minutes of room tone: no phrase, so only the per-chunk question can stop the read.
     const { jobs, source, calls } = setup({ speech: [] });

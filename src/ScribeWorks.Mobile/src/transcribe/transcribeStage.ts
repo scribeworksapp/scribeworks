@@ -2,6 +2,9 @@ import { HEAD_START_SLACK_MS, type HeadStart, type HeadStarts } from '../core/he
 import type { Stage } from '../core/pipeline/Pipeline';
 import { transcribeAccepts } from '../core/pipeline/Pipeline';
 import { transcriptionMayStart } from '../core/speakers/speakerState';
+import { cutTurnsFor } from '../core/speakers/speakerVersion';
+import type { SpeakerWindowStore } from '../core/speakers/SpeakerWindowStore';
+import { FOLD_MIN_SECONDS, FOLD_MIN_SHARE } from '../core/speakers/speakerTuning';
 import type { AudioDecoder } from '../core/audio/AudioDecoder';
 import type { TranscriptionRun } from '../core/recordings/types';
 import type { ModelStore } from '../core/transcribe/ModelStore';
@@ -26,6 +29,8 @@ export interface TranscribeStageDeps {
   thermal?: ThermalPolicy;
   // What the head start did while recording.
   headStarts: HeadStarts;
+  // The speaker windows saved on the phone.
+  windows: SpeakerWindowStore;
   // The app and OS versions written with a finished transcription (D32).
   device?: { appVersion?: string; osVersion?: string };
   // The finish time, ISO 8601 with an offset. Defaults to the clock.
@@ -41,6 +46,7 @@ export function createTranscribeStage({
   power,
   thermal,
   headStarts,
+  windows,
   device,
   now = () => new Date().toISOString(),
 }: TranscribeStageDeps): Stage {
@@ -86,6 +92,20 @@ export function createTranscribeStage({
       const fromMs = restarted ? 0 : (done.at(-1)?.endMs ?? 0);
       // Only a row whose speakers are found has turns to cut at (D5); skipped, failed and old rows transcribe as before.
       const turns = rec.speakers?.state === 'done' ? await repo.turns(rec.id) : undefined;
+      // Where the rule only names the speakers, the audio is cut at the join without it, of the saved windows again.
+      // Windows that can't be read leave the cuts at the stored turns.
+      const cutTurns = turns
+        ? await windows
+            .load(rec.id)
+            .then((found) =>
+              cutTurnsFor(selected, found, {
+                numClusters: rec.speakers?.expected ?? null,
+                minShare: FOLD_MIN_SHARE,
+                minSeconds: FOLD_MIN_SECONDS,
+              }),
+            )
+            .catch(() => undefined)
+        : undefined;
       const model = await models.ensure(selected, () => {}, signal);
       // A row without spans (made before several languages, or a lock-screen start) takes the list's languages (D9).
       const info = models.catalog().find((entry) => entry.id === selected);
@@ -169,6 +189,7 @@ export function createTranscribeStage({
           fromMs,
           ...(handOver ? { headStart: handOver } : {}),
           turns,
+          ...(cutTurns ? { cutTurns } : {}),
           signal: stop.signal,
           onSegment: (segment) => {
             const first = ++stored === 1;

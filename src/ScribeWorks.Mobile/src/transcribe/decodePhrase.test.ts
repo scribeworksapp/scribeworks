@@ -24,6 +24,26 @@ const turns = [
 ];
 
 describe('decodePhrase', () => {
+  it('DecodePhrase_WhenCutTurnsHaveOneSpeaker_GivesTheEngineTheWholePhrase', async () => {
+    const lengths: number[] = [];
+    await decodePhrase({
+      engine: {
+        ...engine([]),
+        decode: async (samples) => {
+          lengths.push(samples.length);
+          return { text: 'all of it', language: 'en', ms: 1 };
+        },
+      },
+      phrase,
+      turns,
+      cutTurns: [{ startMs: 1000, endMs: 7000, speaker: 1 }],
+      languages: [],
+      modelId: 'parakeet-tdt-0.6b-int8',
+      keepGoing: () => true,
+    });
+    expect(lengths).toEqual([6 * 16000]);
+  });
+
   it('DecodePhrase_WhenKeepGoingSaysNo_StopsAfterThePiece', async () => {
     const asked: number[] = [];
     const done = await decodePhrase({
