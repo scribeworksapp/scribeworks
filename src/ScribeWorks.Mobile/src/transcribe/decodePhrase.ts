@@ -96,7 +96,11 @@ export async function decodePhrase({
         ? splitPiece(
             { ...piece, tokens: decoded.tokenTexts ?? [], times: decoded.tokenTimes ?? [] },
             splitBy,
-          ).lines.map(({ startMs, endMs, text }) => ({ ...piece, startMs, endMs, text }))
+          ).lines.map(({ startMs, endMs, text }) => {
+            // A later line can start where other languages are on than at the piece's start, and a head start's line
+            // is dropped when its codes aren't those of its own start.
+            return { ...piece, startMs, endMs, text, codes: codesAt(languages, startMs) };
+          })
         : [piece];
       for (const line of lines) {
         pieces.push(line);

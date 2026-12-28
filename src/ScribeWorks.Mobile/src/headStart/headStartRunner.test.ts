@@ -179,6 +179,45 @@ describe('headStartRunner', () => {
     ]);
   });
 
+  it('Runner_CutsAtAJoinThatLeavesOutTheFold', async () => {
+    const store = createMemoryHeadStartStore();
+    const t = await setup({ store });
+    const { id } = await t.card.start();
+    // A second voice nothing like the first, with less speech than the fold keeps.
+    await store.save({
+      version: 1,
+      recordingId: id!,
+      cut: 'turns',
+      windows: [
+        {
+          index: 0,
+          startMs: 0,
+          endMs: WINDOW,
+          turns: [
+            { startMs: 0, endMs: 2000, local: 0 },
+            { startMs: 2000, endMs: WINDOW, local: 1 },
+          ],
+          speakers: [
+            { local: 0, centroid: [1, 0], speechMs: 2000 },
+            { local: 1, centroid: [0, 1], speechMs: WINDOW - 2000 },
+          ],
+        },
+      ],
+      modelId: MODEL,
+      pieces: [],
+      coveredToMs: 0,
+      decodeMs: 0,
+      vocabularyHints: false,
+    });
+    t.card.advance(WINDOW);
+    t.start();
+    await settle();
+
+    const advance = t.jobs.calls[0]!;
+    if (advance.kind !== 'advance') throw new Error('No advance.');
+    expect(advance.cutTurns?.map((turn) => turn.speaker)).toEqual([1, 2]);
+  });
+
   it.each([
     ['parakeet-tdt-0.6b-int8', [1, 1]],
     ['whisper-small', undefined],

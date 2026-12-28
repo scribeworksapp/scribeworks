@@ -402,6 +402,30 @@ describe('transcribeStage where to cut (SCR-1817)', () => {
     expect(got).toEqual({ decodes: 2, speakers: [1, 2] });
   });
 
+  // A second voice nothing like the first: 2 s of speech, under the fold's 10, beside 28 s.
+  const littleSpeech: WindowResult = {
+    index: 0,
+    startMs: 0,
+    endMs: 30_000,
+    turns: [
+      { startMs: 0, endMs: 2000, local: 0 },
+      { startMs: 2000, endMs: 30_000, local: 1 },
+    ],
+    speakers: [
+      { local: 0, centroid: [1, 0], speechMs: 2000 },
+      { local: 1, centroid: [0, 1], speechMs: 28_000 },
+    ],
+  };
+
+  it('cuts at a join that folds a voice with little speech', async () => {
+    const got = await run({
+      model: 'parakeet-tdt-0.6b-int8',
+      windows: 'saved',
+      window: littleSpeech,
+    });
+    expect(got.decodes).toBe(1);
+  });
+
   it('cuts for the People number set by hand', async () => {
     // Two voices nothing alike, both with enough speech not to be folded: found as two, one when People says one.
     const window: WindowResult = {
