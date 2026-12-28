@@ -20,7 +20,7 @@ dotnet run --project src/ScribeWorks.AppCompat              # spec --check, api 
 dotnet run --project src/ScribeWorks.AppCompat -- journeys --old-servers   # this checkout's app against older servers; needs Docker
 ```
 
-You can also run one verb: `spec`, `spec --check`, `api`, `journeys` (with `--server <url>` to use a server you already started). A full run took about 15 seconds on one laptop once built.
+You can also run one verb: `spec`, `spec --check`, `api`, `journeys` (with `--server <url>` to use a server you already started). Each journey signs in once and a server allows 10 sign-ins a minute, so `journeys` starts a new server after every 10 files. With `--server` it waits about a minute instead. A full run took about 15 seconds on one laptop once built.
 
 | Exit code | Meaning |
 |---|---|

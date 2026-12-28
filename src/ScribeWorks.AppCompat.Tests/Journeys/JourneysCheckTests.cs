@@ -1,5 +1,6 @@
 using ScribeWorks.AppCompat.Checks;
 using ScribeWorks.AppCompat.Journeys;
+using ScribeWorks.WebApi.Features.DeviceSessions;
 
 namespace ScribeWorks.AppCompat.Tests.Journeys;
 
@@ -172,5 +173,60 @@ public class JourneysCheckTests
         result.ShouldBe(CheckResult.Passed);
         harness.Output.ShouldContain("is not built");
         harness.Output.ShouldContain("pnpm journey:build");
+    }
+
+    [TestCase(ExchangeLimiter.PER_MINUTE, 1)]
+    [TestCase(ExchangeLimiter.PER_MINUTE + 1, 2)]
+    public async Task Journeys_WhenThereAreMoreFilesThanSignInsAMinute_ShouldStartAnotherServer(int files, int servers)
+    {
+        using var harness = WithDistinctFiles(files);
+
+        var result = await harness.RunAsync();
+
+        result.ShouldBe(CheckResult.Passed);
+        harness.Runs.ShouldBe(files);
+        harness.Servers.Started.Count.ShouldBe(servers);
+        harness.Servers.Running.ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Journeys_WhenAStepFailsInTheFirstBatch_ShouldStillFailAfterTheSecond()
+    {
+        using var harness = WithDistinctFiles(ExchangeLimiter.PER_MINUTE + 1);
+        harness.Handler.Publish("app-v0.0.1", Scripts.Failing("upload audio", "answered 400"));
+
+        var result = await harness.RunAsync();
+
+        result.ShouldBe(CheckResult.Failed);
+        harness.Runs.ShouldBe(ExchangeLimiter.PER_MINUTE + 1);
+    }
+
+    [Test]
+    public async Task Journeys_WhenTheGivenServerHasNoSignInsLeft_ShouldWaitForTheNextMinute()
+    {
+        var runsAtEachWait = new List<int>();
+        JourneyHarness? started = null;
+        var clock = new SkippingClock(() => runsAtEachWait.Add(started!.Runs));
+        using var harness = started = WithDistinctFiles(ExchangeLimiter.PER_MINUTE + 1, clock);
+
+        var result = await harness.RunAsync(server: new Uri("http://127.0.0.1:1"));
+
+        result.ShouldBe(CheckResult.Passed);
+        runsAtEachWait.ShouldBe([ExchangeLimiter.PER_MINUTE]);
+        clock.Waits.Single().ShouldBeGreaterThan(TimeSpan.FromMinutes(1));
+        harness.Runs.ShouldBe(ExchangeLimiter.PER_MINUTE + 1);
+    }
+
+    // Releases 0.0.1, 0.0.2 and so on, each with a journey file of its own.
+    private static JourneyHarness WithDistinctFiles(int count, TimeProvider? clock = null)
+    {
+        var versions = Enumerable.Range(1, count).Select(n => $"0.0.{n}").ToArray();
+        var harness = new JourneyHarness(new FakeJourneyServers(), versions, clock: clock);
+        foreach (var version in versions)
+        {
+            harness.Handler.Publish($"app-v{version}", Scripts.Passing(version));
+        }
+
+        return harness;
     }
 }
