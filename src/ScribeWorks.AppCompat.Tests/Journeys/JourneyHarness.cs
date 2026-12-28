@@ -8,7 +8,7 @@ public sealed class JourneyHarness : IDisposable
 {
     private readonly StringWriter _output = new();
 
-    public JourneyHarness(FakeJourneyServers servers, string[] versions, TimeSpan? timeout = null, bool githubActions = false, bool realServers = false)
+    public JourneyHarness(FakeJourneyServers servers, string[] versions, TimeSpan? timeout = null, bool githubActions = false, bool realServers = false, TimeProvider? clock = null)
     {
         Root = Path.Combine(Path.GetTempPath(), "appcompat-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Root);
@@ -21,7 +21,8 @@ public sealed class JourneyHarness : IDisposable
             new JourneyFiles(new StubHttpClientFactory(Handler), Settings),
             realServers ? new JourneyServers(TimeProvider.System, Settings) : servers,
             new NodeJourneyRunner(Settings, TimeProvider.System),
-            new JourneyOutput(_output, Settings));
+            new JourneyOutput(_output, Settings),
+            clock ?? TimeProvider.System);
     }
 
     public string Root { get; }
