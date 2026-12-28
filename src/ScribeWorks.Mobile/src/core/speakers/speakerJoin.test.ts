@@ -9,7 +9,13 @@ import {
   numberSpeakers,
   type LocalSpeaker,
 } from './speakerJoin';
-import { FOLD_MIN_SECONDS, FOLD_MIN_SHARE, JOIN_THRESHOLD } from './speakerTuning';
+import {
+  FOLD_MIN_SECONDS,
+  FOLD_MIN_SHARE,
+  APART_SECONDS,
+  APART_THRESHOLD,
+  JOIN_THRESHOLD,
+} from './speakerTuning';
 import { windowsFourSpeakers } from './windows.fixture';
 
 const unit = (v: number[]) => {
@@ -112,6 +118,8 @@ describe('joinWindows numClusters (D39)', () => {
   const MIN = 60_000;
   const tuning = {
     threshold: JOIN_THRESHOLD,
+    apartSeconds: APART_SECONDS,
+    apartThreshold: APART_THRESHOLD,
     minShare: FOLD_MIN_SHARE,
     minSeconds: FOLD_MIN_SECONDS,
   };
@@ -176,6 +184,8 @@ describe('joinWindows numClusters (D39)', () => {
 describe('joinWindows speakers without a centroid (D40)', () => {
   const tuning = {
     threshold: JOIN_THRESHOLD,
+    apartSeconds: APART_SECONDS,
+    apartThreshold: APART_THRESHOLD,
     numClusters: null,
     minShare: FOLD_MIN_SHARE,
     minSeconds: FOLD_MIN_SECONDS,
@@ -302,6 +312,8 @@ describe('windowsFourSpeakers', () => {
   it('joins to 4 speakers at the tuning constants', () => {
     const joined = joinWindows(windowsFourSpeakers, {
       threshold: JOIN_THRESHOLD,
+      apartSeconds: APART_SECONDS,
+      apartThreshold: APART_THRESHOLD,
       numClusters: null,
       minShare: FOLD_MIN_SHARE,
       minSeconds: FOLD_MIN_SECONDS,

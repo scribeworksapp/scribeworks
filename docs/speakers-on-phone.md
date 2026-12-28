@@ -9,7 +9,7 @@ Everything below describes the code on the SCR-861 branch. The device checks hap
 For a new recording the phone runs three stages in one pipeline: Finding speakers, Transcribing, Upload (D5, D10).
 
 1. **Finding speakers** (stage `diarizing`). The diarize stage decodes the audio in 10 minute windows and finds the speaker turns in each (D21). Each window's result is saved to disk as it finishes, so a stop for any reason resumes at the first window not saved.
-2. **Transcribing.** The same engines as before. Transcription only starts once speakers are done, skipped or failed (`transcriptionMayStart`). Each phrase is cut at the turn boundaries and every piece gets one speaker (D5, D22). The cut is at the middle of the gap between turns of different speakers, and a piece under 1 second joins its neighbour (`MIN_PIECE_MS`). A piece with no overlapping turn takes the nearest one. There is no word-level assignment: the spike found it worth under one point over cutting at turns, and Whisper's word times would need a re-exported model.
+2. **Transcribing.** The same engines as before. Transcription only starts once speakers are done, skipped or failed (`transcriptionMayStart`). Each phrase is cut at the turn boundaries and every line gets one speaker (D5, D22). Which turns cut depends on the speech model (see **Where the audio is cut** below). The cut is at the middle of the gap between turns of different speakers, and a piece under 1 second joins its neighbour (`MIN_PIECE_MS`). A piece with no overlapping turn takes the nearest one. Whisper's lines aren't divided by word times, because that would need a re-exported model.
 3. **Upload.** The transcript goes up with a speaker number on each line, the names, and the turns (see What leaves the phone).
 
 The progress is one bar over the whole run. The list pill, the recording page and the lock-screen card show the stage's name with its own percent, for example `Finding speakers 40%`, then `Transcribing 63%` (D10). A hot phone or a battery under 20% that isn't charging pauses Finding speakers the same way it pauses transcription, and the run resumes from the last saved window.
@@ -19,12 +19,27 @@ The progress is one bar over the whole run. The list pill, the recording page an
 - **Windows found while recording are 5 minutes long** (Start while recording, see [process-while-recording.md](process-while-recording.md)). After Stop the rest is found in 10 minute windows, so the two lengths mix in one recording. The join does not care: it takes every saved window as it is. While recording, the join used for cutting phrases leaves out the fold; after Stop it is the usual one.
 - Each 10 minute window is diarized on its own with pyannote segmentation 3.0. Each speaker in a window gets a centroid: the L2-normalised mean of CAM++ embeddings over up to 20 of that speaker's longest turns of 1 second or more.
 - When the last window is saved, all the centroids are joined by average-linkage agglomerative clustering at cosine 0.5 (D21). This pass is what fixes the over-splitting of whole-file diarization.
+- **Similar voices.** Two voices from one window that each spoke for 45 seconds or more in it are joined only when their likeness (the cosine) is 0.7 or higher. The limit covers whole groups. Once A has joined B, C needs 0.7 to join them if any voice on C's side and any voice on theirs came from the same window and both spoke that long. A pair that may not join is passed over, and the next closest pair can still join. Everything else joins at 0.5. A People count set by hand still wins, because cutting down to that number ignores this limit. The phone uses it while recording and after Stop to decide who each line belongs to. Whether it also decides where the audio is cut depends on the speech model.
+- **Older recordings.** A recording that is already done keeps its speakers until someone changes People or uses **Identify again**.
 - **The fold (D24, D39).** A cluster with under 2% of the speech or under 10 seconds in total is folded into the speaker whose centroid is nearest, and its turns are relabelled. When People is set, the fold runs first and the remaining clusters are then cut to that number.
 - **Speakers with no centroid (D40).** A window speaker with no turn of 1 second or more has no centroid. Each of its turns takes the joined speaker of the nearest turn in time (a gap of 0 for overlap, ties to the earlier turn).
 - **Numbering (D25).** Speakers are numbered from 1 in the order of each speaker's first turn, on the phone and on the server alike, so Speaker 2 is the same person in both places.
 - The numbers live in one file per side: `src/ScribeWorks.Mobile/src/core/speakers/speakerTuning.ts` and `src/ScribeWorks.WebApi/Features/Speakers/Engine/SpeakerTuning.cs`. `src/contracts/speakers/join-golden.json` pins the join, and both sides pass every case. Where it differs from the plan, the golden wins.
 - The saved window results, centroids included, are kept on the phone only, in `speaker-windows/<id>.json` (D27). They are deleted with the audio, by housekeeping or when the recording is deleted.
 - The models are the two files the server pins in `src/tools/speaker-models.sha256`: pyannote segmentation 3.0 and CAM++ zh_en advanced, about 34 MB together (D4).
+
+## Where the audio is cut
+
+The similar-voices rule finds more speaker changes, and every cut in the audio gives the Thai model another chance to go silent. So for some models the phone cuts at the turns of the join without the rule, and uses the rule's turns only to name the speakers. The table is in `core/speakers/speakerVersion.ts`.
+
+| Model | Audio cut at | A piece with two of the rule's speakers |
+|---|---|---|
+| GigaSpeech 2 Thai, Parakeet | the join without the rule | becomes one line for each, split by the model's token times |
+| Whisper, SenseVoice, any other | the rule's turns | does not arise |
+
+The rule's turns are the ones stored and uploaded. The turns to cut at are not stored: transcribing joins the saved speaker windows again, with the fold and the People number. If the windows are missing or can't be read, the audio is cut at the stored turns.
+
+A split never falls inside a word or between a Thai letter and its marks. A piece stays one line, with the speaker who talks most in it, when the engine gives no token times, when their number differs from the number of tokens, when a time is earlier than the one before it, or when the tokens don't add up to the text. Each split line keeps the loudness of the whole piece for the noise check.
 
 ## What leaves the phone
 
@@ -70,7 +85,9 @@ The speaker models download with the first transcription model, with no extra pr
 
 ## The server's windowed pass
 
-The server's SCR-5 path got the same algorithm (D21): the audio is read in 10 minute windows, each window is diarized, a centroid is taken for each window speaker, and the centroids are joined at cosine 0.5 with the same fold. `SpeakerJoin.cs` is a port of the phone's join and passes every case in `join-golden.json`. A People count set by **Identify again** becomes the join's cluster count.
+The server's SCR-5 path got the same algorithm (D21): the audio is read in 10 minute windows, each window is diarized, a centroid is taken for each window speaker, and the centroids are joined at cosine 0.5 with the same fold and the same limit on similar voices (45 seconds, 0.7). `SpeakerJoin.cs` is a port of the phone's join and passes every case in `join-golden.json`. A People count set by **Identify again** becomes the join's cluster count.
+
+The server doesn't cut audio where the speaker changes. It gives each finished line the speaker who talks most in it, so one line can still hold two people. A recording the server has already worked on keeps its speakers until someone changes People or uses **Identify again**.
 
 **The pinned version (D20).** The server's `org.k2fsa.sherpa.onnx` NuGet package is pinned to 1.12.35, the version the phone binding bundles. Move both together when the binding is bumped, and never move the server alone: 1.12.35 and 2.0.3 gave different clusters on a real meeting (84 against 42 on a 25 minute AMI meeting), though they agreed on the short test clips. The server code compiled at 1.12.35 with no API change. A real multi-window run (over 10 minutes) on the server wasn't covered by the tests.
 
@@ -92,6 +109,7 @@ The debug app sits at about 505 MB before a run. Laptop DER with windows and the
 Don't report these as faults.
 
 - **No Try again for speakers.** The notice offers **Upload audio for this one** only. A failed recording goes to the server path, and a person who wants another go uses **Change** on the recording once it has speakers. The mock-ups drew a Try again button (D15 says the phone offers one).
+- **A space where nobody changed.** Two neighbouring cuts or split lines can end up with the same speaker. They are then joined into one line, sometimes with a space between them, which shows in Thai text.
 - **Debug-build numbers only.** Phone speed, heat, battery and memory kills are open until the checks below are done.
 
 ## Device-check script

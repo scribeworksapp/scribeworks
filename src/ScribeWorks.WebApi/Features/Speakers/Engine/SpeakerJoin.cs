@@ -14,10 +14,13 @@ public static class SpeakerJoin
 
     public record WindowResult(int Index, IReadOnlyList<WindowTurn> Turns, IReadOnlyList<WindowSpeaker> Speakers);
 
-    public record JoinOptions(double Threshold, int? NumClusters, double MinShare, double MinSeconds)
+    // Two clusters with voices from one window that both spoke ApartSeconds or more in it join only at ApartThreshold or more.
+    public record JoinOptions(
+        double Threshold, int? NumClusters, double MinShare, double MinSeconds, double ApartSeconds, double ApartThreshold)
     {
         public static JoinOptions Default(int? numClusters) =>
-            new(SpeakerTuning.JOIN_THRESHOLD, numClusters, SpeakerTuning.FOLD_MIN_SHARE, SpeakerTuning.FOLD_MIN_SECONDS);
+            new(SpeakerTuning.JOIN_THRESHOLD, numClusters, SpeakerTuning.FOLD_MIN_SHARE, SpeakerTuning.FOLD_MIN_SECONDS,
+                SpeakerTuning.APART_SECONDS, SpeakerTuning.APART_THRESHOLD);
     }
 
     public record JoinedTurn(int StartMs, int EndMs, int Speaker);
@@ -39,7 +42,7 @@ public static class SpeakerJoin
                 .Select(speaker => new Local(window.Index, speaker.Local, speaker.Centroid!, speaker.SpeechMs / 1000.0)))
             .ToList();
 
-        var joined = Cluster(locals, options.Threshold, 0);
+        var joined = Cluster(locals, options.Threshold, 0, (options.ApartSeconds, options.ApartThreshold));
         var folded = Fold(joined, locals, options.MinShare, options.MinSeconds);
         var clusters = Cut(folded, locals, options.NumClusters ?? 0);
 
@@ -175,8 +178,16 @@ public static class SpeakerJoin
         return Cluster(items, 0, count).Select(group => group.SelectMany(k => clusters[k]).ToList()).ToList();
     }
 
+    // True when some voice of a and some voice of b are from the same window and both spoke seconds or more in it.
+    private static bool HeldApart(List<int> a, List<int> b, List<Local> speakers, double seconds) =>
+        a.Any(i => speakers[i].SpeechSeconds >= seconds
+            && b.Any(j => speakers[j].Window == speakers[i].Window && speakers[j].SpeechSeconds >= seconds));
+
     // Average-linkage (UPGMA) agglomerative clustering on cosine similarity, by threshold (target 0) or down to target clusters.
-    private static List<List<int>> Cluster(List<Local> speakers, double threshold, int target)
+    // By threshold, a pair that is held apart is passed over and the next closest pair that may join still does. No apart: no
+    // such rule.
+    private static List<List<int>> Cluster(
+        List<Local> speakers, double threshold, int target, (double Seconds, double Threshold)? apart = null)
     {
         var clusters = Enumerable.Range(0, speakers.Count).Select(i => new List<int> { i }).ToList();
         var sim = speakers.Select(a => speakers.Select(b => Cosine(a.Centroid, b.Centroid)).ToList()).ToList();
@@ -197,6 +208,20 @@ public static class SpeakerJoin
                 {
                     if (sim[i][j] > best)
                     {
+                        if (target == 0)
+                        {
+                            if (sim[i][j] < threshold)
+                            {
+                                continue;
+                            }
+
+                            if (apart is { } rule && sim[i][j] < rule.Threshold
+                                && HeldApart(clusters[i], clusters[j], speakers, rule.Seconds))
+                            {
+                                continue;
+                            }
+                        }
+
                         best = sim[i][j];
                         bestI = i;
                         bestJ = j;
@@ -204,7 +229,8 @@ public static class SpeakerJoin
                 }
             }
 
-            if (target == 0 && best < threshold)
+            // No pair is left that may join.
+            if (bestI < 0)
             {
                 break;
             }

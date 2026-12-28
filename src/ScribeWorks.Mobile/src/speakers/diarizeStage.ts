@@ -19,6 +19,8 @@ import {
 import {
   FOLD_MIN_SECONDS,
   FOLD_MIN_SHARE,
+  APART_SECONDS,
+  APART_THRESHOLD,
   JOIN_THRESHOLD,
   MIN_PHONE_RAM_BYTES,
   WINDOW_MS,
@@ -214,6 +216,8 @@ export async function diarizeRow(
         const found = await windows.load(rec.id);
         const joined = joinWindows(found, {
           threshold: JOIN_THRESHOLD,
+          apartSeconds: APART_SECONDS,
+          apartThreshold: APART_THRESHOLD,
           numClusters: s.expected,
           minShare: FOLD_MIN_SHARE,
           minSeconds: FOLD_MIN_SECONDS,

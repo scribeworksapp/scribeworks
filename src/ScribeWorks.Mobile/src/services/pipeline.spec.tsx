@@ -172,6 +172,7 @@ describe('HostedPipeline', () => {
         deviceRamBytes: null,
       }),
       createTranscribeStage({
+        windows,
         headStarts: createFakeHeadStarts(),
         transcriber: createFakeTranscriber(),
         decoder,

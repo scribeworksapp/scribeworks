@@ -161,7 +161,13 @@ export async function createSherpaDecoder(
     }
     const result = await stt.transcribeSamples(Array.from(samples), 16000);
     assertLive();
-    return { text: result.text.trim(), lang: result.lang, tokens: result.tokens?.length ?? 0 };
+    return {
+      text: result.text.trim(),
+      lang: result.lang,
+      tokens: result.tokens?.length ?? 0,
+      tokenTexts: result.tokens ?? [],
+      tokenTimes: result.timestamps ?? [],
+    };
   }
 
   // Whisper (K3, D1, D11): detect when no code or several are on; a phrase heard in a language that isn't on is decoded
@@ -204,12 +210,16 @@ export async function createSherpaDecoder(
       const started = Date.now();
       let text: string;
       let language: string;
+      // The transducers say when each token starts; C4 splits their lines by it.
+      let timed: Pick<Decoded, 'tokenTexts' | 'tokenTimes'> = {};
       switch (model.engine) {
         case 'whisper':
           ({ text, language } = await decodeWhisper(samples, codes));
           break;
         case 'transducer': {
-          ({ text } = await run(samples, null));
+          const { tokenTexts, tokenTimes, ...result } = await run(samples, null);
+          text = result.text;
+          timed = { tokenTexts, tokenTimes };
           language = text === '' ? '' : 'th';
           break;
         }
@@ -220,14 +230,16 @@ export async function createSherpaDecoder(
           break;
         }
         case 'nemo_transducer': {
-          ({ text } = await run(samples, null));
+          const { tokenTexts, tokenTimes, ...result } = await run(samples, null);
+          text = result.text;
+          timed = { tokenTexts, tokenTimes };
           // Parakeet can't say which language it heard: the one language that's on and that it knows, else none (D16).
           const known = parakeetInfo ? codes.filter((code) => knows(parakeetInfo, code)) : [];
           language = known.length === 1 ? known[0]! : '';
           break;
         }
       }
-      return { text, language, ms: Date.now() - started };
+      return { text, language, ms: Date.now() - started, ...timed };
     },
     // Callers share one destroy; if it fails the next call tries again.
     release() {

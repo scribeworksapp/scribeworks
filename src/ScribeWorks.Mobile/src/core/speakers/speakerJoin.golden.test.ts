@@ -15,6 +15,10 @@ const { cases } = golden('speakers/join-golden.json') as { cases: JoinCase[] };
 describe('join golden', () => {
   it('has the cases the C# port must also pass', () => {
     expect(cases.length).toBeGreaterThanOrEqual(8);
+    for (const c of cases) {
+      expect(typeof c.options.apartSeconds).toBe('number');
+      expect(typeof c.options.apartThreshold).toBe('number');
+    }
   });
 
   it.each(cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {

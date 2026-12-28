@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { joinWindows } from '../core/speakers/speakerJoin';
-import { FOLD_MIN_SECONDS, FOLD_MIN_SHARE, JOIN_THRESHOLD } from '../core/speakers/speakerTuning';
+import {
+  FOLD_MIN_SECONDS,
+  FOLD_MIN_SHARE,
+  APART_SECONDS,
+  APART_THRESHOLD,
+  JOIN_THRESHOLD,
+} from '../core/speakers/speakerTuning';
 import { windowsFourSpeakers } from '../core/speakers/windows.fixture';
 import { EMBEDDING_MODEL_SHA } from '../core/voice/embeddingModel';
 import { createFakeVoicePrintStore } from '../core/voice/fakeVoicePrintStore';
@@ -10,6 +16,8 @@ import { ownerPrint } from './ownerPrint.fixture';
 
 const joined = joinWindows(windowsFourSpeakers, {
   threshold: JOIN_THRESHOLD,
+  apartSeconds: APART_SECONDS,
+  apartThreshold: APART_THRESHOLD,
   numClusters: null,
   minShare: FOLD_MIN_SHARE,
   minSeconds: FOLD_MIN_SECONDS,

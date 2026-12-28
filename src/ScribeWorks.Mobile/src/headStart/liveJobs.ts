@@ -92,6 +92,7 @@ export function createLiveJobs(deps: HeadStartLiveJobsDeps): LiveJobs {
                       engine,
                       phrase,
                       turns: input.turns,
+                      cutTurns: input.cutTurns,
                       languages: input.languages,
                       modelId,
                       onPiece: (piece) => pieces.push(piece),
