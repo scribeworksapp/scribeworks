@@ -325,6 +325,9 @@ public class JourneyTests : WebhooksFixture
         }
     }
 
+    private static async Task<JsonArray> NoticesAsync(HttpClient client)
+        => (await JsonOf(await client.GetAsync("/api/webhooks/notices")))!["notices"]!.AsArray();
+
     [Test]
     public async Task Webhook_WhenTenDeliveriesFail_ShouldTurnOffNotifyAndStopSending()
     {
@@ -346,7 +349,9 @@ public class JourneyTests : WebhooksFixture
         (await LogAsync(client, id, "failed"))["rows"]!.AsArray().Count.ShouldBe(10);
         var list = (await JsonOf(await client.GetAsync("/api/webhooks")))!;
         list["rows"]!.AsArray().Single(r => r!["id"]!.GetValue<string>() == id)!["status"]!["label"]!.GetValue<string>().ShouldBe("Turned off");
-        var notices = (await JsonOf(await client.GetAsync("/api/webhooks/notices")))!["notices"]!.AsArray();
+        // The notice is saved just after the webhook is turned off, so it can still be on its way here.
+        await Kit.EventuallyAsync(async () => (await NoticesAsync(client)).Count > 0, "the notice to be saved");
+        var notices = await NoticesAsync(client);
         notices.Count.ShouldBe(1);
         notices[0]!["title"]!.GetValue<string>().ShouldContain("Flaky hook");
         notices[0]!["logUrl"]!.GetValue<string>().ShouldContain(id);
