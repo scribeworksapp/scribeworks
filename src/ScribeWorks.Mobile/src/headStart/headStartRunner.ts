@@ -2,7 +2,7 @@ import type { LiveAudio } from '../../modules/lock-card';
 import { LIVE_WINDOW_MS } from '../core/headStart/HeadStart';
 import type { HeadStart, HeadStartRunner } from '../core/headStart/HeadStart';
 import type { LiveTranscription } from '../core/headStart/LiveJobs';
-import { JOIN_THRESHOLD } from '../core/speakers/speakerTuning';
+import { APART_SECONDS, APART_THRESHOLD, JOIN_THRESHOLD } from '../core/speakers/speakerTuning';
 import { joinWindows } from '../core/speakers/speakerJoin';
 import type { RecorderStatus } from '../../modules/lock-card';
 import type { HostEnv } from '../lockedSync/host';
@@ -181,6 +181,8 @@ export function createHeadStartRunner(deps: HeadStartsDeps): HeadStartRunner {
     const turns = cutAtTurns
       ? joinWindows(hs.windows, {
           threshold: JOIN_THRESHOLD,
+          apartSeconds: APART_SECONDS,
+          apartThreshold: APART_THRESHOLD,
           numClusters: null,
           minShare: 0,
           minSeconds: 0,

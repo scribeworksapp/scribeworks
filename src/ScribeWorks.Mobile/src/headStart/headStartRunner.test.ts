@@ -147,6 +147,37 @@ describe('headStartRunner', () => {
     expect(second.kind === 'advance' && second.turns).toEqual([]);
   });
 
+  it('Runner_CutsSimilarVoicesApart', async () => {
+    // Two voices 0.65 alike that both spoke long in one window.
+    const window0: WindowResult = {
+      index: 0,
+      startMs: 0,
+      endMs: WINDOW,
+      turns: [
+        { startMs: 0, endMs: 150_000, local: 0 },
+        { startMs: 150_000, endMs: WINDOW, local: 1 },
+      ],
+      speakers: [
+        { local: 0, centroid: [1, 0], speechMs: 150_000 },
+        { local: 1, centroid: [0.65, Math.sqrt(1 - 0.65 ** 2)], speechMs: 150_000 },
+      ],
+    };
+    const t = await setup({
+      script: { windows: { 0: window0 }, advances: [[piece(0, 290_000)]] },
+    });
+    t.start();
+    await t.card.start();
+    t.card.advance(WINDOW);
+    await settle();
+    await t.card.stop();
+
+    const advance = t.jobs.calls[1];
+    expect(advance.kind === 'advance' && advance.turns).toEqual([
+      { startMs: 0, endMs: 150_000, speaker: 1 },
+      { startMs: 150_000, endMs: WINDOW, speaker: 2 },
+    ]);
+  });
+
   it('Runner_WhenOpenedLate_CatchesUp', async () => {
     const t = await setup({ script: { advances: [[piece(0, 590_000)]] } });
     const { id } = await t.card.start();

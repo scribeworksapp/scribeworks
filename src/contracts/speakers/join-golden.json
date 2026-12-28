@@ -7,7 +7,9 @@
         "threshold": 0.5,
         "numClusters": null,
         "minShare": 0.02,
-        "minSeconds": 10
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
       },
       "windows": [
         {
@@ -149,7 +151,9 @@
         "threshold": 0.7,
         "numClusters": null,
         "minShare": 0.02,
-        "minSeconds": 10
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
       },
       "windows": [
         {
@@ -218,7 +222,9 @@
         "threshold": 0.5,
         "numClusters": null,
         "minShare": 0.02,
-        "minSeconds": 10
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
       },
       "windows": [
         {
@@ -287,7 +293,9 @@
         "threshold": 0.99,
         "numClusters": 2,
         "minShare": 0.02,
-        "minSeconds": 10
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
       },
       "windows": [
         {
@@ -372,7 +380,9 @@
         "threshold": 0.9,
         "numClusters": null,
         "minShare": 0.02,
-        "minSeconds": 10
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
       },
       "windows": [
         {
@@ -448,7 +458,9 @@
         "threshold": 0.99,
         "numClusters": null,
         "minShare": 0.02,
-        "minSeconds": 10
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
       },
       "windows": [
         {
@@ -524,7 +536,9 @@
         "threshold": 0.9,
         "numClusters": null,
         "minShare": 0.02,
-        "minSeconds": 10
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
       },
       "windows": [
         {
@@ -584,7 +598,9 @@
         "threshold": 0.5,
         "numClusters": null,
         "minShare": 0.02,
-        "minSeconds": 10
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
       },
       "windows": [
         {
@@ -714,7 +730,9 @@
         "threshold": 0.5,
         "numClusters": null,
         "minShare": 0.02,
-        "minSeconds": 10
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
       },
       "windows": [
         {
@@ -789,7 +807,9 @@
         "threshold": 0.5,
         "numClusters": null,
         "minShare": 0.02,
-        "minSeconds": 10
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
       },
       "windows": [
         {
@@ -846,7 +866,9 @@
         "threshold": 0.5,
         "numClusters": null,
         "minShare": 0.02,
-        "minSeconds": 10
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
       },
       "windows": [
         {
@@ -931,7 +953,9 @@
         "threshold": 0.5,
         "numClusters": 4,
         "minShare": 0.02,
-        "minSeconds": 10
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
       },
       "windows": [
         {
@@ -1039,7 +1063,9 @@
         "threshold": 0.5,
         "numClusters": 4,
         "minShare": 0.02,
-        "minSeconds": 10
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
       },
       "windows": [
         {
@@ -1103,6 +1129,593 @@
           {
             "startMs": 240000,
             "endMs": 245000,
+            "speaker": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "similar voices of one window stay apart",
+      "description": "Two voices of one window that both spoke 45 s and are 0.65 alike are two speakers.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 90000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 45000,
+              "local": 0
+            },
+            {
+              "startMs": 45000,
+              "endMs": 90000,
+              "local": 1
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1, 0],
+              "speechMs": 45000
+            },
+            {
+              "local": 1,
+              "centroid": [0.65, 0.7599342076785331],
+              "speechMs": 45000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 2,
+        "speakerOf": {
+          "0:0": 1,
+          "0:1": 2
+        },
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 45000,
+            "speaker": 1
+          },
+          {
+            "startMs": 45000,
+            "endMs": 90000,
+            "speaker": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "very similar voices of one window join",
+      "description": "The same two at 0.75 are one speaker.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 90000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 45000,
+              "local": 0
+            },
+            {
+              "startMs": 45000,
+              "endMs": 90000,
+              "local": 1
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1, 0],
+              "speechMs": 45000
+            },
+            {
+              "local": 1,
+              "centroid": [0.75, 0.6614378277661477],
+              "speechMs": 45000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 1,
+        "speakerOf": {
+          "0:0": 1,
+          "0:1": 1
+        },
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 45000,
+            "speaker": 1
+          },
+          {
+            "startMs": 45000,
+            "endMs": 90000,
+            "speaker": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "a voice under 45 s is not held apart",
+      "description": "At 0.65, one of the two spoke only 44 s: one speaker.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 89000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 45000,
+              "local": 0
+            },
+            {
+              "startMs": 45000,
+              "endMs": 89000,
+              "local": 1
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1, 0],
+              "speechMs": 45000
+            },
+            {
+              "local": 1,
+              "centroid": [0.65, 0.7599342076785331],
+              "speechMs": 44000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 1,
+        "speakerOf": {
+          "0:0": 1,
+          "0:1": 1
+        },
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 45000,
+            "speaker": 1
+          },
+          {
+            "startMs": 45000,
+            "endMs": 89000,
+            "speaker": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "similar voices of two windows join",
+      "description": "At 0.65 in two different windows: one speaker.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 45000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 45000,
+              "local": 0
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1, 0],
+              "speechMs": 45000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "startMs": 45000,
+          "endMs": 90000,
+          "turns": [
+            {
+              "startMs": 45000,
+              "endMs": 90000,
+              "local": 0
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [0.65, 0.7599342076785331],
+              "speechMs": 45000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 1,
+        "speakerOf": {
+          "0:0": 1,
+          "1:0": 1
+        },
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 45000,
+            "speaker": 1
+          },
+          {
+            "startMs": 45000,
+            "endMs": 90000,
+            "speaker": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "a chain does not join two voices of one window",
+      "description": "B (window 0) joins A first (0.9). C shares a window with A, which is 0.65 like the pair on average, so C stays apart although B and C do not share one.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 60000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 60000,
+              "local": 0
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [0.9, 0.30532901344551727, 0.3110855084191276],
+              "speechMs": 60000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "startMs": 60000,
+          "endMs": 180000,
+          "turns": [
+            {
+              "startMs": 60000,
+              "endMs": 120000,
+              "local": 0
+            },
+            {
+              "startMs": 120000,
+              "endMs": 180000,
+              "local": 1
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1, 0, 0],
+              "speechMs": 60000
+            },
+            {
+              "local": 1,
+              "centroid": [0.55, 0.8351646544245033, 0],
+              "speechMs": 60000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 2,
+        "speakerOf": {
+          "0:0": 1,
+          "1:0": 1,
+          "1:1": 2
+        },
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 60000,
+            "speaker": 1
+          },
+          {
+            "startMs": 60000,
+            "endMs": 120000,
+            "speaker": 1
+          },
+          {
+            "startMs": 120000,
+            "endMs": 180000,
+            "speaker": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "a refused pair is passed over",
+      "description": "The closest pair (one window, 0.65) may not join. The pair from two windows at 0.6 still does.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 180000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 60000,
+              "local": 0
+            },
+            {
+              "startMs": 60000,
+              "endMs": 120000,
+              "local": 1
+            },
+            {
+              "startMs": 120000,
+              "endMs": 180000,
+              "local": 2
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [0.806225774829855, 0.5916079783099616, 0, 0, 0],
+              "speechMs": 60000
+            },
+            {
+              "local": 1,
+              "centroid": [0.806225774829855, 0, 0.5916079783099616, 0, 0],
+              "speechMs": 60000
+            },
+            {
+              "local": 2,
+              "centroid": [0, 0, 0, 1, 0],
+              "speechMs": 60000
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "startMs": 180000,
+          "endMs": 240000,
+          "turns": [
+            {
+              "startMs": 180000,
+              "endMs": 240000,
+              "local": 0
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [0, 0, 0, 0.6, 0.8],
+              "speechMs": 60000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 3,
+        "speakerOf": {
+          "0:0": 1,
+          "0:1": 2,
+          "0:2": 3,
+          "1:0": 3
+        },
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 60000,
+            "speaker": 1
+          },
+          {
+            "startMs": 60000,
+            "endMs": 120000,
+            "speaker": 2
+          },
+          {
+            "startMs": 120000,
+            "endMs": 180000,
+            "speaker": 3
+          },
+          {
+            "startMs": 180000,
+            "endMs": 240000,
+            "speaker": 3
+          }
+        ]
+      }
+    },
+    {
+      "name": "a People count cuts voices that were kept apart",
+      "description": "Three voices of one window are kept apart; People set to 2 joins the closest two (0.65).",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": 2,
+        "minShare": 0.02,
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.7
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 180000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 60000,
+              "local": 0
+            },
+            {
+              "startMs": 60000,
+              "endMs": 120000,
+              "local": 1
+            },
+            {
+              "startMs": 120000,
+              "endMs": 180000,
+              "local": 2
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1, 0, 0],
+              "speechMs": 60000
+            },
+            {
+              "local": 1,
+              "centroid": [0.65, 0.7599342076785331, 0],
+              "speechMs": 60000
+            },
+            {
+              "local": 2,
+              "centroid": [0.6, 0.21054454238712614, 0.7717972503650137],
+              "speechMs": 60000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 2,
+        "speakerOf": {
+          "0:0": 1,
+          "0:1": 1,
+          "0:2": 2
+        },
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 60000,
+            "speaker": 1
+          },
+          {
+            "startMs": 60000,
+            "endMs": 120000,
+            "speaker": 1
+          },
+          {
+            "startMs": 120000,
+            "endMs": 180000,
+            "speaker": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "apartThreshold at the threshold turns the rule off",
+      "description": "The first case with apartThreshold 0.5: one speaker.",
+      "options": {
+        "threshold": 0.5,
+        "numClusters": null,
+        "minShare": 0.02,
+        "minSeconds": 10,
+        "apartSeconds": 45,
+        "apartThreshold": 0.5
+      },
+      "windows": [
+        {
+          "index": 0,
+          "startMs": 0,
+          "endMs": 90000,
+          "turns": [
+            {
+              "startMs": 0,
+              "endMs": 45000,
+              "local": 0
+            },
+            {
+              "startMs": 45000,
+              "endMs": 90000,
+              "local": 1
+            }
+          ],
+          "speakers": [
+            {
+              "local": 0,
+              "centroid": [1, 0],
+              "speechMs": 45000
+            },
+            {
+              "local": 1,
+              "centroid": [0.65, 0.7599342076785331],
+              "speechMs": 45000
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "count": 1,
+        "speakerOf": {
+          "0:0": 1,
+          "0:1": 1
+        },
+        "turns": [
+          {
+            "startMs": 0,
+            "endMs": 45000,
+            "speaker": 1
+          },
+          {
+            "startMs": 45000,
+            "endMs": 90000,
             "speaker": 1
           }
         ]

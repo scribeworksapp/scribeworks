@@ -3,9 +3,16 @@ import { createMemoryRepo } from '../core/recordings/memoryRepo';
 import { rowWithSpeakers } from '../core/recordings/speakerRows.fixture';
 import type { LocalRecording, PhoneSpeakers } from '../core/recordings/types';
 import { createFakeSpeakersApi } from '../core/speakers/fakeSpeakersApi';
+import type { WindowResult } from '../core/speakers/Diarizer';
 import { createMemoryWindowStore } from '../core/speakers/memoryWindowStore';
 import { joinWindows } from '../core/speakers/speakerJoin';
-import { FOLD_MIN_SECONDS, FOLD_MIN_SHARE, JOIN_THRESHOLD } from '../core/speakers/speakerTuning';
+import {
+  FOLD_MIN_SECONDS,
+  FOLD_MIN_SHARE,
+  APART_SECONDS,
+  APART_THRESHOLD,
+  JOIN_THRESHOLD,
+} from '../core/speakers/speakerTuning';
 import { windowsFourSpeakers } from '../core/speakers/windows.fixture';
 import { ApiFailure } from '../core/upload/RecordingsApi';
 import { createFakeRecordingsApi } from '../core/upload/fakeUpload';
@@ -24,6 +31,12 @@ async function setup(
     audioUri?: string | null;
     print?: StoredPrint;
     owner?: PhoneSpeakers['owner'];
+    // A recording finished earlier: its saved windows, and the join settings and names it has.
+    finished?: {
+      windows: WindowResult[];
+      apartThreshold: number;
+      names: Record<number, string>;
+    };
   } = {},
 ) {
   const repo = createMemoryRepo({ now: () => '2026-12-05T00:00:00Z' });
@@ -44,9 +57,12 @@ async function setup(
   });
   const id = recording.id;
   const windows = createMemoryWindowStore();
-  for (const w of windowsFourSpeakers) await windows.append(id, w);
-  const first = joinWindows(windowsFourSpeakers, {
+  const saved = options.finished?.windows ?? windowsFourSpeakers;
+  for (const w of saved) await windows.append(id, w);
+  const first = joinWindows(saved, {
     threshold: JOIN_THRESHOLD,
+    apartSeconds: APART_SECONDS,
+    apartThreshold: options.finished?.apartThreshold ?? APART_THRESHOLD,
     numClusters: null,
     minShare: FOLD_MIN_SHARE,
     minSeconds: FOLD_MIN_SECONDS,
@@ -63,7 +79,7 @@ async function setup(
     where: 'phone',
     engine: 'pyannote-segmentation-3.0',
     count: first.count,
-    names: { 1: 'Ann', 2: 'Bo', 3: 'Cy', 4: 'Di' },
+    names: options.finished?.names ?? { 1: 'Ann', 2: 'Bo', 3: 'Cy', 4: 'Di' },
     ...(options.owner === undefined ? {} : { owner: options.owner }),
   };
   await repo.update(id, {
@@ -103,6 +119,38 @@ describe('speakerRerun', () => {
     const oldNames = { 1: 'Ann', 2: 'Bo', 3: 'Cy', 4: 'Di' } as Record<number, string>;
     expect(await repo.turns(id)).not.toEqual(first.turns);
     expect(rec.speakers?.names).toEqual(carryNames(oldNames, first.turns, await repo.turns(id)));
+  });
+
+  it('Auto splits similar voices and the name stays with the larger share', async () => {
+    // Two voices 0.65 alike in one window. The one who speaks second talks longer, so keeps the earlier name.
+    const window0: WindowResult = {
+      index: 0,
+      startMs: 0,
+      endMs: 25 * MIN,
+      turns: [
+        { startMs: 0, endMs: 10 * MIN, local: 0 },
+        { startMs: 10 * MIN, endMs: 25 * MIN, local: 1 },
+      ],
+      speakers: [
+        { local: 0, centroid: [1, 0], speechMs: 10 * MIN },
+        { local: 1, centroid: [0.65, Math.sqrt(1 - 0.65 ** 2)], speechMs: 15 * MIN },
+      ],
+    };
+    // Finished without the rule: one speaker, named.
+    const { repo, id, rerun, first } = await setup({
+      finished: { windows: [window0], apartThreshold: JOIN_THRESHOLD, names: { 1: 'Ann' } },
+    });
+    expect(first.count).toBe(1);
+
+    await rerun.rerun(id, 'auto');
+
+    const rec = (await repo.get(id)) as LocalRecording;
+    expect(rec.speakers?.count).toBe(2);
+    expect(rec.speakers?.names).toEqual({ 2: 'Ann' });
+    expect((await repo.segments(id)).map((s) => s.speaker)).toEqual([
+      ...Array<number>(10).fill(1),
+      ...Array<number>(15).fill(2),
+    ]);
   });
 
   it('carry-over: the larger overlap keeps a shared new speaker', () => {

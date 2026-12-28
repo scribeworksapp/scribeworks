@@ -53,7 +53,7 @@ public class SpeakerJoinTests
                 [new SpeakerJoin.WindowSpeaker(0, [0.0, 1.0], 30000), new SpeakerJoin.WindowSpeaker(1, [1.0, 0.0], 30000)]),
         };
 
-        var result = SpeakerJoin.Join(windows, new SpeakerJoin.JoinOptions(0.5, null, 0.02, 10));
+        var result = SpeakerJoin.Join(windows, new SpeakerJoin.JoinOptions(0.5, null, 0.02, 10, 45, 0.7));
 
         result.SpeakerOf.OrderBy(pair => pair.Key).Select(pair => pair.Value).ShouldBe([1, 2, 2, 1]);
         result.SpeakerOf.Keys.Order().ShouldBe([(0, 0), (0, 1), (1, 0), (1, 1)]);

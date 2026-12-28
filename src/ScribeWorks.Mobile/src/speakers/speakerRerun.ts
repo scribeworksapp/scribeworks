@@ -4,7 +4,13 @@ import type { SpeakerRerun } from '../core/speakers/SpeakerRerun';
 import type { SpeakersApi } from '../core/speakers/SpeakersApi';
 import type { SpeakerWindowStore } from '../core/speakers/SpeakerWindowStore';
 import { joinWindows } from '../core/speakers/speakerJoin';
-import { FOLD_MIN_SECONDS, FOLD_MIN_SHARE, JOIN_THRESHOLD } from '../core/speakers/speakerTuning';
+import {
+  FOLD_MIN_SECONDS,
+  FOLD_MIN_SHARE,
+  APART_SECONDS,
+  APART_THRESHOLD,
+  JOIN_THRESHOLD,
+} from '../core/speakers/speakerTuning';
 import { speakerOf } from '../core/speakers/turnCut';
 import { ownerOfRun } from './ownerOfRun';
 import type { VoicePrintStore } from '../core/voice/VoicePrintStore';
@@ -101,6 +107,8 @@ export function createSpeakerRerun(deps: SpeakerRerunDeps): SpeakerRerun {
       if (saved.length === 0) throw new Error('The saved speaker windows are gone');
       const joined = joinWindows(saved, {
         threshold: JOIN_THRESHOLD,
+        apartSeconds: APART_SECONDS,
+        apartThreshold: APART_THRESHOLD,
         numClusters: expected,
         minShare: FOLD_MIN_SHARE,
         minSeconds: FOLD_MIN_SECONDS,

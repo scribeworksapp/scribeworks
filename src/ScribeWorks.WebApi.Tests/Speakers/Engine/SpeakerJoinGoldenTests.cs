@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ScribeWorks.WebApi.Features.Speakers.Engine;
 
 namespace ScribeWorks.WebApi.Tests.Speakers.Engine;
@@ -28,7 +29,8 @@ public class SpeakerJoinGoldenTests
                 window.Speakers.Select(speaker => new SpeakerJoin.WindowSpeaker(speaker.Local, speaker.Centroid, speaker.SpeechMs)).ToList()))
             .ToList();
         var options = new SpeakerJoin.JoinOptions(
-            goldenCase.Options.Threshold, goldenCase.Options.NumClusters, goldenCase.Options.MinShare, goldenCase.Options.MinSeconds);
+            goldenCase.Options.Threshold, goldenCase.Options.NumClusters, goldenCase.Options.MinShare, goldenCase.Options.MinSeconds,
+            goldenCase.Options.ApartSeconds, goldenCase.Options.ApartThreshold);
 
         var result = SpeakerJoin.Join(windows, options);
 
@@ -66,7 +68,9 @@ public class SpeakerJoinGoldenTests
         public override string ToString() => Name;
     }
 
-    public record GoldenOptions(double Threshold, int? NumClusters, double MinShare, double MinSeconds);
+    public record GoldenOptions(
+        double Threshold, int? NumClusters, double MinShare, double MinSeconds,
+        [property: JsonRequired] double ApartSeconds, [property: JsonRequired] double ApartThreshold);
 
     public record GoldenWindow(int Index, List<GoldenTurn> Turns, List<GoldenSpeaker> Speakers);
 
