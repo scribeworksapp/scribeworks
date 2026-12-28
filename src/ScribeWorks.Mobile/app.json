@@ -38,7 +38,6 @@
         "android.permission.BLUETOOTH_SCAN",
         "android.permission.BLUETOOTH_CONNECT",
         "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.ACCESS_NETWORK_STATE"
       ],
@@ -86,7 +85,7 @@
           "microphonePermission": "ScribeWorks uses the microphone to record audio on this phone when you tap Record. The recording is transcribed on the phone and then uploaded to your own server.",
           "recordAudioAndroid": true,
           "enableBackgroundRecording": false,
-          "enableBackgroundPlayback": true
+          "enableBackgroundPlayback": false
         }
       ],
       [
