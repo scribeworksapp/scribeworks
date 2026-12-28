@@ -18,7 +18,7 @@ When you press Stop:
 
 1. The copy is closed and its length is compared with the finished m4a. If they are more than 500 ms apart, the copy ends as `drifted` and the head start is thrown away.
 2. The recording is saved. The copy is deleted, because the m4a is the recording. No new early job starts after Stop. A speaker window that is running at Stop finishes first, and Finding speakers after Stop waits for it. Stop itself waits at most 500 ms, for the copy and its length check. A transcription job stops after the phrase it is on.
-3. **Finding speakers** takes the saved windows, then finds the rest in the usual 10 minute windows. The two lengths mix: 5 minute windows from the recording, then 10 minute ones. The join over all windows is the usual one, with the fold (see `docs/speakers-on-phone.md`). While recording, the join leaves out the fold, so a person with little speech isn't merged into somebody else before their lines are decoded. It does keep similar voices apart, as the usual join does, so two people who both talk for a while in one window get their own cuts.
+3. **Finding speakers** takes the saved windows, then finds the rest in the usual 10 minute windows. The two lengths mix: 5 minute windows from the recording, then 10 minute ones. The join over all windows is the usual one, with the fold (see `docs/speakers-on-phone.md`). While recording, the join leaves out the fold, so a person with little speech isn't merged into somebody else before their lines are decoded. It does keep similar voices apart, as the usual join does, so two people who both talk for a while in one window get their own names. For GigaSpeech 2 Thai and Parakeet the phone also makes a second join without that rule, again without the fold, and cuts there (see **Where the audio is cut** in `docs/speakers-on-phone.md`). The work after Stop does the same for the rest of the recording.
 4. **Transcribing** uses the saved pieces and decodes the recording from the switch-over point to the end (see Where the switch-over falls). Every piece goes through the same steps after decoding as any other line.
 5. Upload, clean-up and the summary follow as they do today.
 
@@ -133,7 +133,7 @@ These are built this way for now. Don't report them as faults.
 - The file reader that follows the growing copy was tested only against a mock. The device checks are its first real test.
 - Early work on a locked iPhone isn't built. It waits for the checks below.
 - Whisper isn't supported. Server transcription isn't either.
-- Speakers are found first, then the text is cut at their turns. Giving speakers to a transcript by word time is a later step.
+- Speakers are found first, then the audio is cut at their turns. A transcript that is already there isn't given speakers by word time; that is a later step.
 - The switch-over loses a little speech or repeats a short sound in some recordings (see Where the switch-over falls).
 - A recording whose head start is thrown away costs as much as it does today after Stop.
 
