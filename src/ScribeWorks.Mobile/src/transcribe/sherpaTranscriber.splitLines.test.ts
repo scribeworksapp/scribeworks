@@ -65,6 +65,31 @@ async function transcribe(modelId: string, heard: Omit<Decoded, 'language' | 'ms
 }
 
 describe('a phrase the cut turns leave whole, with two speakers', () => {
+  it.each(['gigaspeech2-thai', 'parakeet-tdt-0.6b-int8'])(
+    'gives a line for each speaker with split lines (%s)',
+    async (model) => {
+      const { decodes, lines } = await transcribe(model, {
+        text: 'one two',
+        tokenTexts: [' one', ' two'],
+        tokenTimes: [0.5, 4],
+      });
+      expect(decodes).toBe(1);
+      expect(lines).toEqual([
+        { startMs: 0, endMs: 2000, text: 'one', language: 'en', speaker: 1 },
+        { startMs: 2000, endMs: 6000, text: 'two', language: 'en', speaker: 2 },
+      ]);
+    },
+  );
+
+  it('keeps the line whole when tokens and times differ in number', async () => {
+    const { lines } = await transcribe('parakeet-tdt-0.6b-int8', {
+      text: 'one two',
+      tokenTexts: [' one', ' two'],
+      tokenTimes: [0.5],
+    });
+    expect(lines.map((l) => [l.text, l.speaker])).toEqual([['one two', 2]]);
+  });
+
   it('gives one line with the speaker who talks most for whole lines', async () => {
     const { decodes, lines } = await transcribe('whisper-small', { text: 'one two' });
     expect(decodes).toBe(1);

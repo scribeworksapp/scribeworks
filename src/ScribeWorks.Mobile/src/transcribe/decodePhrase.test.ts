@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Decoder, Phrase } from '../speech/types';
-import { decodePhrase } from './decodePhrase';
+import { phraseLevelDb } from '../speech/phraseLevel';
+import { decodePhrase, type DecodedPiece } from './decodePhrase';
 
 const engine = (texts: string[]): Decoder => {
   let n = 0;
@@ -42,6 +43,39 @@ describe('decodePhrase', () => {
       keepGoing: () => true,
     });
     expect(lengths).toEqual([6 * 16000]);
+  });
+
+  it('DecodePhrase_SplitLines_KeepTheLevelAndCodesOfTheWholePiece', async () => {
+    // Loud in its first second only, so each half would measure differently on its own.
+    const samples = new Float32Array(6 * 16000).fill(0.001);
+    samples.fill(0.5, 0, 16000);
+    const given: DecodedPiece[] = [];
+    const done = await decodePhrase({
+      engine: {
+        ...engine([]),
+        decode: async () => ({
+          text: 'one two',
+          language: 'en',
+          ms: 1,
+          tokenTexts: [' one', ' two'],
+          tokenTimes: [0.5, 4],
+        }),
+      },
+      phrase: { ...phrase, samples },
+      turns,
+      cutTurns: [{ startMs: 1000, endMs: 7000, speaker: 1 }],
+      languages: [{ fromMs: 0, codes: ['en'] }],
+      modelId: 'parakeet-tdt-0.6b-int8',
+      onPiece: (piece) => given.push(piece),
+      keepGoing: () => true,
+    });
+    const level = phraseLevelDb(samples);
+    expect(given).toEqual(done.pieces);
+    expect(done.pieces).toEqual([
+      { startMs: 1000, endMs: 4000, text: 'one', language: 'en', levelDb: level, codes: ['en'] },
+      { startMs: 4000, endMs: 7000, text: 'two', language: 'en', levelDb: level, codes: ['en'] },
+    ]);
+    expect(done.stoppedAtMs).toBe(7000);
   });
 
   it('DecodePhrase_WhenKeepGoingSaysNo_StopsAfterThePiece', async () => {
