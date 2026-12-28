@@ -27,7 +27,7 @@ class CSharpRunner(unittest.TestCase):
 
     def test_join_golden(self):
         cases = json.loads(GOLDEN.read_text())["cases"]
-        self.assertEqual(13, len(cases))
+        self.assertEqual(22, len(cases))
         got = csharp.join([{"windows": c["windows"], "options": c["options"]} for c in cases])
         self.assertEqual(len(cases), len(got))
         for case, one in zip(cases, got):

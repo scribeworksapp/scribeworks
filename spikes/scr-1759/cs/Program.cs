@@ -65,7 +65,8 @@ public static class Program
             var o = item["options"] ?? throw new UsageException("join: missing 'options'");
             var options = o is JsonValue && (string?)o == "default"
                 ? SpeakerJoin.JoinOptions.Default(null)
-                : new SpeakerJoin.JoinOptions((double)o["threshold"]!, (int?)o["numClusters"], (double)o["minShare"]!, (double)o["minSeconds"]!);
+                : new SpeakerJoin.JoinOptions((double)o["threshold"]!, (int?)o["numClusters"], (double)o["minShare"]!, (double)o["minSeconds"]!,
+                    (double)o["apartSeconds"]!, (double)o["apartThreshold"]!);
             var joined = SpeakerJoin.Join(windows, options);
             var speakerOf = new JsonObject();
             foreach (var pair in joined.SpeakerOf.OrderBy(p => p.Key.Window).ThenBy(p => p.Key.Local))

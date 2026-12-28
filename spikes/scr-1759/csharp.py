@@ -169,7 +169,7 @@ def _call(command, payload):
 
 def join(cases):
     """[{windows, options}] -> [{turns, count, speakerOf}] from the server's SpeakerJoin.
-    `options` is {threshold, numClusters, minShare, minSeconds}, or the string "default" for the server's own
+    `options` is {threshold, numClusters, minShare, minSeconds, apartSeconds, apartThreshold}, or the string "default" for the server's own
     JoinOptions.Default (no People count)."""
     return _call("join", cases)
 

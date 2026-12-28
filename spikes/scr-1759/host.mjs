@@ -3,7 +3,7 @@
 //   {cmd: 'load', id, join, piece, lines}   modules as {path, options} (join and lines may be null: the app's own)
 //   {cmd: 'cap', id, modelId}               the app's phraseCapMs
 //   {cmd: 'cut', id, file, capMs}           the app's own phrase segmenter on a float32 file: [[startMs, endMs, samples]]
-//   {cmd: 'join', id, windows, numClusters} the join module, with the app's own threshold and fold numbers
+//   {cmd: 'join', id, windows, numClusters} the join module, with the app's own threshold, apart and fold numbers
 //   {cmd: 'piece', id, raw, modelId, codes} one piece through the stack of piece modules
 //   {cmd: 'lines', id, pushes}              every raw line pushed in order, then flushed
 // While a piece runs, Node asks Python for decodes: {type: 'decode', id, samples} and waits for {type: 'decoded', id, ...}.
@@ -19,7 +19,8 @@ const { phraseGain } = await app('speech/phraseGain.ts');
 const { phraseLevelDb } = await app('speech/phraseLevel.ts');
 const { phraseCapMs } = await app('speech/phraseCap.ts');
 const { createPhraseSegmenter } = await app('speech/phraseSegmenter.ts');
-const { JOIN_THRESHOLD, FOLD_MIN_SHARE, FOLD_MIN_SECONDS } = await app('core/speakers/speakerTuning.ts');
+const { JOIN_THRESHOLD, APART_SECONDS, APART_THRESHOLD, FOLD_MIN_SHARE, FOLD_MIN_SECONDS } =
+  await app('core/speakers/speakerTuning.ts');
 const { languages } = await app('core/languages/languages.ts');
 const { knows } = await app('core/transcribe/modelLanguages.ts');
 const { modelCatalog } = await app('models/modelCatalog.ts');
@@ -116,6 +117,8 @@ function handleLines({ pushes }) {
 function handleJoin({ windows, numClusters }) {
   const joined = modules.join(windows, {
     threshold: JOIN_THRESHOLD,
+    apartSeconds: APART_SECONDS,
+    apartThreshold: APART_THRESHOLD,
     numClusters,
     minShare: FOLD_MIN_SHARE,
     minSeconds: FOLD_MIN_SECONDS,
