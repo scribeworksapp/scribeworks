@@ -53,3 +53,21 @@ export const windowsFourSpeakers: WindowResult[] = [
     ],
   },
 ];
+
+/**
+ * One window of two voices 0.65 alike that both spoke long, the second from changeMs on: the join with the similar-voices
+ * rule keeps two speakers, the join without it finds one.
+ */
+export const windowSimilarVoices = (changeMs: number, endMs: number): WindowResult => ({
+  index: 0,
+  startMs: 0,
+  endMs,
+  turns: [
+    { startMs: 0, endMs: changeMs, local: 0 },
+    { startMs: changeMs, endMs, local: 1 },
+  ],
+  speakers: [
+    { local: 0, centroid: [1, 0], speechMs: 150_000 },
+    { local: 1, centroid: [0.65, Math.sqrt(1 - 0.65 ** 2)], speechMs: 150_000 },
+  ],
+});

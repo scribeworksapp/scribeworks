@@ -17,6 +17,7 @@ export type LiveJobCall =
       audio: LiveAudioRef;
       toMs: number;
       turns: SpeakerTurn[] | undefined;
+      cutTurns: SpeakerTurn[] | undefined;
       languages: readonly LanguageSpan[];
       // The pieces it has found so far.
       pieces: number;
@@ -84,6 +85,7 @@ export function createFakeLiveJobs(script: FakeLiveJobsScript = {}): FakeLiveJob
             audio: input.audio,
             toMs: input.toMs,
             turns: input.turns,
+            cutTurns: input.cutTurns,
             languages: input.languages,
             pieces: 0,
           };

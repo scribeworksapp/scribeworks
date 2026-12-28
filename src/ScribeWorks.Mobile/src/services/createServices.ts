@@ -139,6 +139,7 @@ export function createServices(): Services {
     power,
     thermal,
     headStarts,
+    windows: speakerWindows,
     device: {
       // Left out when the build does not say, rather than sending "unknown".
       ...(appVersion().version !== 'unknown' ? { appVersion: versionWithBuild() } : {}),

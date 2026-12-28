@@ -2,6 +2,7 @@ import { AppRegistry, Platform } from 'react-native';
 import { getAppServices } from '../../services/appServices';
 import type { DeviceSourcesRegistry } from '../../core/sources/DeviceSource';
 import { getBleManager, onRestore } from '../ble/bleManager';
+import { recordersAvailable } from '../recordersAvailable';
 import { createAndroidBackgroundHost } from './androidBackgroundHost';
 import { BACKGROUND_COPY_TASK } from './BackgroundCopyHost';
 import { createBackgroundCopyTask } from './backgroundCopyTask';
@@ -25,6 +26,7 @@ export function registerBackgroundCopyTask(): void {
 // Called by a root component with the app's own registry: keeps the OS scan in step with the per-device switches and,
 // on iOS, copies when the OS relaunches the app for a known device. Returns the function that detaches it.
 export function attachBackgroundCopy(registry: DeviceSourcesRegistry): () => void {
+  if (!recordersAvailable()) return () => {};
   if (Platform.OS === 'android') {
     return followBackgroundCopySwitches(registry, createAndroidBackgroundHost());
   }

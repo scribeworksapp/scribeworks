@@ -147,6 +147,7 @@ async function setup() {
         deviceRamBytes: null,
       }),
       createTranscribeStage({
+        windows: createMemoryWindowStore(),
         headStarts: createFakeHeadStarts(),
         transcriber,
         decoder: createFakeAudioDecoder(),

@@ -29,7 +29,18 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
   return {
     async transcribe(
       rec,
-      { decoder, model, languages, fromMs, headStart, turns, signal, onSegment, onProgress },
+      {
+        decoder,
+        model,
+        languages,
+        fromMs,
+        headStart,
+        turns,
+        cutTurns,
+        signal,
+        onSegment,
+        onProgress,
+      },
     ) {
       const engine = await createDecoder(model);
       try {
@@ -56,6 +67,7 @@ export function createSherpaTranscriber({ createDecoder }: SherpaTranscriberDeps
               engine,
               phrase,
               turns,
+              cutTurns,
               languages,
               modelId: model.id,
               onPiece: (piece) => {

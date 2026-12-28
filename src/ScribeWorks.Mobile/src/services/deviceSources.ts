@@ -7,6 +7,7 @@ import { openPlxBleLink } from '../plaud/ble/plxBleLink';
 import { createPlaudDeviceStore, type PlaudDeviceStore } from '../plaud/plaudDeviceStore';
 import { createPlaudSource } from '../plaud/PlaudSource';
 import { createExpoCopyFiles } from '../plaud/PlaudSourceFiles';
+import { recordersAvailable } from '../plaud/recordersAvailable';
 import { createFileDeviceSettings } from '../plaud/PlaudSourceSettings';
 import { secureStorePlaudKeyStore } from '../plaud/unlock/secureStorePlaudKeyStore';
 import { createDeviceDiscovery, plaudAddresses } from './deviceDiscovery';
@@ -21,7 +22,7 @@ let repoRef: RecordingsRepo | undefined;
 export function getPlaudDeviceStore(): PlaudDeviceStore {
   const settings = createFileDeviceSettings();
   store ??= createPlaudDeviceStore({
-    hasPaired: async () => (await settings.serials()).length > 0,
+    hasPaired: async () => recordersAvailable() && (await settings.serials()).length > 0,
     discovery: createDeviceDiscovery(),
     now: Date.now,
     adopt: async (discovered) => (await secureStorePlaudKeyStore.get(discovered.id)) !== null,

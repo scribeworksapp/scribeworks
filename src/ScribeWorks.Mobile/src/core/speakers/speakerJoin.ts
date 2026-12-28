@@ -22,6 +22,13 @@ export interface JoinOptions {
   threshold?: number;
   /** Merge down to this many clusters instead (ignores threshold). Blank or <= 0: by threshold. */
   numClusters?: number;
+  /**
+   * Two clusters that hold voices from the same window, where both voices spoke this long in it, are held apart. Left out
+   * with apartThreshold: no such rule. Not used when merging down to numClusters.
+   */
+  apartSeconds?: number;
+  /** Clusters that are held apart still merge at this similarity or more. */
+  apartThreshold?: number;
 }
 
 export interface FoldOptions {
@@ -48,13 +55,28 @@ function cosine(a: number[], b: number[]): number {
   return na === 0 || nb === 0 ? 0 : dot / Math.sqrt(na * nb);
 }
 
+/** True when some voice of `a` and some voice of `b` are from the same window and both spoke `seconds` or more in it. */
+function heldApart(a: Cluster, b: Cluster, speakers: LocalSpeaker[], seconds: number): boolean {
+  return a.some((i) => {
+    const x = speakers[i];
+    if (!x || x.speechSeconds < seconds) return false;
+    return b.some((j) => {
+      const y = speakers[j];
+      return y !== undefined && y.window === x.window && y.speechSeconds >= seconds;
+    });
+  });
+}
+
 /**
  * Average-linkage (UPGMA) agglomerative clustering on cosine similarity. Similarity between two clusters is the mean
- * pairwise similarity of their members (same as 1 - mean cosine distance).
+ * pairwise similarity of their members (same as 1 - mean cosine distance). By threshold, a pair that is held apart is
+ * passed over and the next closest pair that may join still does.
  */
 export function joinSpeakers(speakers: LocalSpeaker[], options: JoinOptions = {}): Cluster[] {
   const threshold = options.threshold ?? JOIN_THRESHOLD;
   const target = options.numClusters && options.numClusters > 0 ? options.numClusters : 0;
+  const apartSeconds = options.apartSeconds ?? Infinity;
+  const apartThreshold = options.apartThreshold ?? threshold;
   // A speaker with no centroid has nothing to cluster on: joinWindows gives its turns the nearest turn's speaker.
   const embedded = speakers.flatMap((s, i) => (s.centroid ? [i] : []));
   let clusters: Cluster[] = embedded.map((i) => [i]);
@@ -72,13 +94,20 @@ export function joinSpeakers(speakers: LocalSpeaker[], options: JoinOptions = {}
       for (let j = i + 1; j < clusters.length; j += 1) {
         const s = sim[i]?.[j] ?? -Infinity;
         if (s > best) {
+          if (target === 0) {
+            if (s < threshold) continue;
+            const a = clusters[i] ?? [];
+            const b = clusters[j] ?? [];
+            if (s < apartThreshold && heldApart(a, b, speakers, apartSeconds)) continue;
+          }
           best = s;
           bestI = i;
           bestJ = j;
         }
       }
     }
-    if (target === 0 && best < threshold) break;
+    // No pair is left that may join.
+    if (bestI < 0) break;
 
     const a = clusters[bestI] ?? [];
     const b = clusters[bestJ] ?? [];
@@ -204,6 +233,8 @@ export interface JoinWindowsOptions {
   numClusters: number | null;
   minShare: number;
   minSeconds: number;
+  apartSeconds: number;
+  apartThreshold: number;
 }
 
 export interface JoinedTurn {
@@ -227,7 +258,8 @@ function gapMs(a: { startMs: number; endMs: number }, b: { startMs: number; endM
 /**
  * Window results to recording-wide turns numbered 1..count by first turn.
  *  1. Every window speaker with a centroid is a local speaker; one without is left out of everything below.
- *  2. Join the local speakers by threshold (average linkage on cosine).
+ *  2. Join the local speakers by threshold (average linkage on cosine). Two clusters with voices from one window that
+ *     both spoke apartSeconds or more in it join only at apartThreshold or more.
  *  3. Fold tiny clusters (D24), counting only the speech of speakers with a centroid.
  *  4. With numClusters set, cut the remaining clusters to that many by average linkage on the clusters' centroids (D39).
  *     Fewer clusters than that stay as they are.
@@ -254,7 +286,12 @@ export function joinWindows(windows: WindowResult[], options: JoinWindowsOptions
     ),
   );
 
-  const folded = foldTinyClusters(joinSpeakers(locals, { threshold: options.threshold }), locals, {
+  const joined = joinSpeakers(locals, {
+    threshold: options.threshold,
+    apartSeconds: options.apartSeconds,
+    apartThreshold: options.apartThreshold,
+  });
+  const folded = foldTinyClusters(joined, locals, {
     minShare: options.minShare,
     minSeconds: options.minSeconds,
   });

@@ -93,6 +93,7 @@ function setup(
       deviceRamBytes: null,
     }),
     createTranscribeStage({
+      windows,
       headStarts: createFakeHeadStarts(),
       transcriber: minuteTranscriber(),
       decoder,

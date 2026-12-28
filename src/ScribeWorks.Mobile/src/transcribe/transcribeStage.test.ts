@@ -1,3 +1,7 @@
+import type { WindowResult } from '../core/speakers/Diarizer';
+import { windowSimilarVoices } from '../core/speakers/windows.fixture';
+import type { SpeakerWindowStore } from '../core/speakers/SpeakerWindowStore';
+import { createMemoryWindowStore } from '../core/speakers/memoryWindowStore';
 import { createFakeHeadStarts } from '../core/headStart/fakeHeadStarts';
 import { describe, expect, it } from 'vitest';
 import type { AudioDecoder, PcmChunk } from '../core/audio/AudioDecoder';
@@ -64,10 +68,12 @@ async function setup(options: {
   power?: ReturnType<typeof createFakePowerPolicy>;
   thermal?: ReturnType<typeof createFakeThermal>;
   device?: { appVersion: string; osVersion: string };
+  windows?: SpeakerWindowStore;
 }) {
   const repo = createMemoryRepo({ now: () => '2026-12-05T00:00:00Z' });
   const power = options.power ?? createFakePowerPolicy();
   const stage = createTranscribeStage({
+    windows: options.windows ?? createMemoryWindowStore(),
     headStarts: createFakeHeadStarts(),
     transcriber: createSherpaTranscriber({
       createDecoder: async () => options.engine ?? fakeEngine(),
@@ -336,6 +342,112 @@ describe('transcribeStage speaker per segment', () => {
   });
 });
 
+describe('transcribeStage where to cut (SCR-1817)', () => {
+  // One 3 s phrase; the rule's turns change speaker at 2 s of the recording.
+  const pcm = concat(hiss(500, 0.002), speech(3000), hiss(1200, 0.002, 2));
+  const ruleTurns = [
+    { startMs: 0, endMs: 2000, speaker: 1 },
+    { startMs: 2000, endMs: 6000, speaker: 2 },
+  ];
+
+  async function run(options: {
+    model: string;
+    windows: 'saved' | 'none' | 'unreadable';
+    expected?: number;
+    window?: WindowResult;
+  }) {
+    const models = createFakeModelStore();
+    await models.select(options.model);
+    let decodes = 0;
+    const saved = createMemoryWindowStore();
+    const windows: SpeakerWindowStore =
+      options.windows === 'unreadable'
+        ? { ...saved, load: () => Promise.reject(new Error('Not JSON.')) }
+        : saved;
+    const t = await setup({
+      speakers: 'done',
+      engine: fakeEngine(() => decodes++),
+      decoder: scriptedDecoder([], pcm),
+      models,
+      windows,
+    });
+    if (options.windows === 'saved')
+      await saved.append(t.recording.id, options.window ?? windowSimilarVoices(2000, 6000));
+    const row = (await t.repo.get(t.recording.id))!;
+    await t.repo.update(t.recording.id, {
+      speakers: { ...row.speakers!, expected: options.expected ?? null },
+    });
+    await t.repo.saveTurns(t.recording.id, ruleTurns);
+    const done = await t.run();
+    expect(done.stage).toBe('transcribed');
+    expect(await t.repo.turns(t.recording.id)).toEqual(ruleTurns);
+    return { decodes, speakers: (await t.repo.segments(t.recording.id)).map((s) => s.speaker) };
+  }
+
+  it('cuts at the join without the rule where the rule only names the speakers', async () => {
+    const got = await run({ model: 'parakeet-tdt-0.6b-int8', windows: 'saved' });
+    expect(got).toEqual({ decodes: 1, speakers: [2] });
+  });
+
+  it.each(['none', 'unreadable'] as const)(
+    'cuts at the stored turns with %s saved windows',
+    async (windows) => {
+      const got = await run({ model: 'parakeet-tdt-0.6b-int8', windows });
+      expect(got).toEqual({ decodes: 2, speakers: [1, 2] });
+    },
+  );
+
+  it('cuts at the stored turns for a model that keeps the rule', async () => {
+    const got = await run({ model: 'whisper-small', windows: 'saved' });
+    expect(got).toEqual({ decodes: 2, speakers: [1, 2] });
+  });
+
+  // A second voice nothing like the first: 2 s of speech, under the fold's 10, beside 28 s.
+  const littleSpeech: WindowResult = {
+    index: 0,
+    startMs: 0,
+    endMs: 30_000,
+    turns: [
+      { startMs: 0, endMs: 2000, local: 0 },
+      { startMs: 2000, endMs: 30_000, local: 1 },
+    ],
+    speakers: [
+      { local: 0, centroid: [1, 0], speechMs: 2000 },
+      { local: 1, centroid: [0, 1], speechMs: 28_000 },
+    ],
+  };
+
+  it('cuts at a join that folds a voice with little speech', async () => {
+    const got = await run({
+      model: 'parakeet-tdt-0.6b-int8',
+      windows: 'saved',
+      window: littleSpeech,
+    });
+    expect(got.decodes).toBe(1);
+  });
+
+  it('cuts for the People number set by hand', async () => {
+    // Two voices nothing alike, both with enough speech not to be folded: found as two, one when People says one.
+    const window: WindowResult = {
+      index: 0,
+      startMs: 0,
+      endMs: 60_000,
+      turns: [
+        { startMs: 0, endMs: 2000, local: 0 },
+        { startMs: 2000, endMs: 30_000, local: 1 },
+        { startMs: 30_000, endMs: 60_000, local: 0 },
+      ],
+      speakers: [
+        { local: 0, centroid: [1, 0], speechMs: 32_000 },
+        { local: 1, centroid: [0, 1], speechMs: 28_000 },
+      ],
+    };
+    const options = { model: 'parakeet-tdt-0.6b-int8', windows: 'saved', window } as const;
+    expect((await run(options)).decodes).toBe(2);
+    expect((await run({ ...options, expected: 1 })).decodes).toBe(1);
+  });
+});
+
 describe('transcribeStage without turns', () => {
   it.each(['skipped', 'failed', 'pending', 'old'] as const)(
     'leaves speaker absent on a %s row',
@@ -460,6 +572,7 @@ describe('transcribeStage language on every line', () => {
     power.set({ level: 1, charging: true });
     // The phrases after the stop are decoded by a fresh engine that continues the script.
     const resumedStage = createTranscribeStage({
+      windows: createMemoryWindowStore(),
       headStarts: createFakeHeadStarts(),
       transcriber: createSherpaTranscriber({
         createDecoder: async () => scripted(mixed.slice(1)),

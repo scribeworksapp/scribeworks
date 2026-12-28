@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Decoder, Phrase } from '../speech/types';
-import { decodePhrase } from './decodePhrase';
+import { cutAtTurns } from '../core/speakers/turnCut';
+import { phraseLevelDb } from '../speech/phraseLevel';
+import { decodePhrase, type DecodedPiece } from './decodePhrase';
+import { dropChangedLanguages } from './switchOver';
 
 const engine = (texts: string[]): Decoder => {
   let n = 0;
@@ -24,6 +27,122 @@ const turns = [
 ];
 
 describe('decodePhrase', () => {
+  it('DecodePhrase_WhenCutTurnsHaveOneSpeaker_GivesTheEngineTheWholePhrase', async () => {
+    const lengths: number[] = [];
+    await decodePhrase({
+      engine: {
+        ...engine([]),
+        decode: async (samples) => {
+          lengths.push(samples.length);
+          return { text: 'all of it', language: 'en', ms: 1 };
+        },
+      },
+      phrase,
+      turns,
+      cutTurns: [{ startMs: 1000, endMs: 7000, speaker: 1 }],
+      languages: [],
+      modelId: 'parakeet-tdt-0.6b-int8',
+      keepGoing: () => true,
+    });
+    expect(lengths).toEqual([6 * 16000]);
+  });
+
+  it('DecodePhrase_SplitLines_KeepTheLevelAndCodesOfTheWholePiece', async () => {
+    // Loud in its first second only, so each half would measure differently on its own.
+    const samples = new Float32Array(6 * 16000).fill(0.001);
+    samples.fill(0.5, 0, 16000);
+    const given: DecodedPiece[] = [];
+    const done = await decodePhrase({
+      engine: {
+        ...engine([]),
+        decode: async () => ({
+          text: 'one two',
+          language: 'en',
+          ms: 1,
+          tokenTexts: [' one', ' two'],
+          tokenTimes: [0.5, 4],
+        }),
+      },
+      phrase: { ...phrase, samples },
+      turns,
+      cutTurns: [{ startMs: 1000, endMs: 7000, speaker: 1 }],
+      languages: [{ fromMs: 0, codes: ['en'] }],
+      modelId: 'parakeet-tdt-0.6b-int8',
+      onPiece: (piece) => given.push(piece),
+      keepGoing: () => true,
+    });
+    const level = phraseLevelDb(samples);
+    expect(given).toEqual(done.pieces);
+    expect(done.pieces).toEqual([
+      { startMs: 1000, endMs: 4000, text: 'one', language: 'en', levelDb: level, codes: ['en'] },
+      { startMs: 4000, endMs: 7000, text: 'two', language: 'en', levelDb: level, codes: ['en'] },
+    ]);
+    expect(done.stoppedAtMs).toBe(7000);
+  });
+
+  // An engine that hears two words, at 0.5 s and 4 s of what it is given.
+  const twoWords: Decoder = {
+    ...engine([]),
+    decode: async () => ({
+      text: 'one two',
+      language: 'en',
+      ms: 1,
+      tokenTexts: [' one', ' two'],
+      tokenTimes: [0.5, 4],
+    }),
+  };
+
+  it('DecodePhrase_SplitLinesAcrossALanguageChange_AreKeptFromAHeadStart', async () => {
+    // Thai is turned on inside the phrase, before the second line starts.
+    const languages = [
+      { fromMs: 0, codes: ['en'] },
+      { fromMs: 2000, codes: ['en', 'th'] },
+    ];
+    const done = await decodePhrase({
+      engine: twoWords,
+      phrase,
+      turns,
+      cutTurns: [{ startMs: 1000, endMs: 7000, speaker: 1 }],
+      languages,
+      modelId: 'parakeet-tdt-0.6b-int8',
+      keepGoing: () => true,
+    });
+    expect(done.pieces).toHaveLength(2);
+    const head = { pieces: done.pieces, coveredToMs: done.stoppedAtMs };
+    expect(dropChangedLanguages(head, languages)).toEqual(head);
+  });
+
+  it('DecodePhrase_WithoutCutTurns_SplitsNoPiece', async () => {
+    // Turns that overlap, so that one of the pieces they cut would be cut again if it were split.
+    const overlapping = [
+      { startMs: 0, endMs: 5500, speaker: 1 },
+      { startMs: 500, endMs: 3000, speaker: 3 },
+      { startMs: 1000, endMs: 2500, speaker: 3 },
+      { startMs: 4500, endMs: 5000, speaker: 2 },
+    ];
+    const range = { startMs: 0, endMs: 6000 };
+    const cuts = cutAtTurns(range, overlapping);
+    expect(cuts.some((cut) => cutAtTurns(cut, overlapping).length > 1)).toBe(true);
+    const done = await decodePhrase({
+      engine: {
+        ...twoWords,
+        decode: async () => ({
+          text: 'one two',
+          language: 'en',
+          ms: 1,
+          tokenTexts: [' one', ' two'],
+          tokenTimes: [0.1, 1.5],
+        }),
+      },
+      phrase: { ...phrase, startedAtMs: 0, endedAtMs: 6000 },
+      turns: overlapping,
+      languages: [],
+      modelId: 'parakeet-tdt-0.6b-int8',
+      keepGoing: () => true,
+    });
+    expect(done.pieces.map((p) => p.text)).toEqual(cuts.map(() => 'one two'));
+  });
+
   it('DecodePhrase_WhenKeepGoingSaysNo_StopsAfterThePiece', async () => {
     const asked: number[] = [];
     const done = await decodePhrase({
