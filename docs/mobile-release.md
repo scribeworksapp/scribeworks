@@ -374,9 +374,17 @@ other secrets to the repository (see [GitHub secrets](#github-secrets)).
 
 - Foreground service declarations (Play Console, App content, Foreground service permissions), each with a short video
   of the feature, for every type the merged manifest can hold:
-  - `connectedDevice`: copying recordings from a Bluetooth voice recorder;
   - `microphone`: recording with the screen off;
   - `dataSync`: transcribing and uploading after Stop, with the phone locked.
+
+  Bluetooth voice recorders are left out of the first Android release, so there is no `connectedDevice` service to
+    declare. The background service is the only thing that copies from a recorder, so the app doesn't offer them on
+    Android at all. iPhone is not affected. To bring them back:
+    - restore the service, the two receivers and `RECEIVE_BOOT_COMPLETED` in the manifest of `modules/background-copy`;
+    - restore `FOREGROUND_SERVICE_CONNECTED_DEVICE` in `app.json`;
+    - remove the Android check in `src/plaud/recordersAvailable.ts`;
+    - restore the recorder paragraph in the Play listing;
+    - declare `connectedDevice` in Play Console, with a video.
 - Data safety: declare microphone audio and the Bluetooth connection, and give the account-deletion URL. Declare the voice print by hand as well. If a person makes a voice profile, the app records them reading three passages and sends the audio to their own server. The phone then downloads their voice print (a biometric identifier) from that server and keeps it in secure storage, readable after first unlock, on that device only and out of cloud backup. The print never goes to the ScribeWorks project. It is deleted on sign-out, on device removal, or after 30 days without a sync.
 
 ### GitHub secrets

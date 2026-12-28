@@ -15,9 +15,6 @@ The server can write a summary, tidy up the transcript and use a vocabulary of y
 Read, search and share on the web
 The ScribeWorks web app lets you read, search and share your recordings from a computer.
 
-Bluetooth voice recorders
-If you pair a Bluetooth voice recorder, the app can copy its recordings to the phone and transcribe them like any other. Bluetooth is used only for that.
-
 Your server, your data
 Sign in to your own ScribeWorks server. On the sign-in screen, type its address under "Your server". Sign-in happens in your browser on the server's own page.
 

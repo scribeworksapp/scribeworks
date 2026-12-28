@@ -1,4 +1,5 @@
 import type { RecordingSource, SourcesRegistry } from '../core/sources/types';
+import { recordersAvailable } from '../plaud/recordersAvailable';
 
 const sources: RecordingSource[] = [
   {
@@ -23,5 +24,7 @@ const sources: RecordingSource[] = [
 
 // The sources v1 brings audio in from (D6), in the order the Sources screen lists them.
 export function createSources(): SourcesRegistry {
-  return { list: () => sources };
+  return {
+    list: () => sources.filter((source) => source.kind !== 'plaud' || recordersAvailable()),
+  };
 }
