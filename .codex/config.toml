@@ -1,0 +1,6 @@
+[mcp_servers.lsp-roslyn]
+command = "bash"
+args = ["-c", "ROOT=$(git rev-parse --show-toplevel) && CLAUDE_ROSLYN_LSP_SOLUTION=\"$ROOT/src/ScribeWorks.slnx\" exec \"$HOME/.dotnet/tools/claude-roslyn-lsp\" mcp"]
+# Read-only tools only: the server runs outside Codex's sandbox, so its edit and run tools
+# (applyCodeAction, fixDiagnostics, renameSymbol, formatCode, runTests) are not offered to the agent.
+enabled_tools = ["getWorkspaceStatus", "resolveSymbol", "getTypeMembers", "findReferences", "findImplementations", "getSymbolSource", "getCallHierarchy", "getDiagnostics"]
