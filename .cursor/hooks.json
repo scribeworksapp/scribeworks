@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "bash scripts/agent-lsp.sh --hook cursor",
+        "timeout": 30
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "[ -f scripts/agent-lsp-diag.py ] && python3 scripts/agent-lsp-diag.py --harness cursor; exit 0",
+        "matcher": "Write",
+        "timeout": 60
+      }
+    ]
+  }
+}

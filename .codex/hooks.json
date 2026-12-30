@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/scripts/agent-lsp.sh\" --hook codex",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$(git rev-parse --show-toplevel)\" && [ -f scripts/agent-lsp-diag.py ] && python3 scripts/agent-lsp-diag.py --harness codex; exit 0",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

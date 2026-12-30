@@ -57,6 +57,7 @@ In the ShipLean project **SCR** (ScribeWorks). Each Feature has an SCR key, and 
 | `docs/ai-models.md` | AI models and providers: Settings › AI, the "From environment" provider, per-task models and fallbacks, cost, speech models per provider, upgrading from a single endpoint |
 | `docs/configuration.md` | Every environment variable the server reads, and the container image |
 | `docs/database.md` | The database: SQLite by default, PostgreSQL through `SCRIBEWORKS_DB_CONNECTION`, migrations |
+| `docs/agent-lsp.md` | Language server and errors for coding agents: setup, what each tool gets, limits, logs |
 | `docs/storage.md` | Audio storage: the folder by default, an S3-compatible bucket through `SCRIBEWORKS_BLOB_S3_CONNECTION`, and the `models/` prefix that caches speech models |
 | `docs/voice-profiles.md` | Voice profiles for operators: the switch, the voice-print key folder, retention, what is stored, shared matching (the second switch, the places, what each person signs, who sees a name, stopping, the measured wrong-name rate and its limits), and the five templates: retention policy, notice, impact assessment with its shared matching addendum, and the two consent texts |
 | `docs/watch-remote.md` | The watch remote: what a Wear OS or Apple Watch shows and does while the phone records, how the parts talk, and the device checks |
@@ -68,6 +69,7 @@ In the ShipLean project **SCR** (ScribeWorks). Each Feature has an SCR key, and 
 | `src/Directory.Build.props`, `.editorconfig` | net10, warnings as errors, Sonar + Agoda analyzers, `TimeProvider`-only clock (`src/BannedSymbols.txt`) |
 | `src/tools/` | `fetch-speaker-models.sh` downloads the two speaker models (segmentation and embedding) and checks them against `speaker-models.sha256`; the Dockerfile, CI and developers all use it. Models live in `SCRIBEWORKS_MODELS_PATH` (default `/app/models`); the image also carries a minimal LGPL `ffmpeg` built from a pinned, checksummed source release (Dockerfile stage `ffmpeg-minimal`; a new upload type needs its demuxer, parser and decoder added there). `measure-speakers-memory.sh <image>` prints the speaker finder's peak memory for 10, 30 and 60 minute recordings. Engine tests are Ignored without ffmpeg or the models unless `SCRIBEWORKS_REQUIRE_ENGINE=1` (CI) |
 | `src/Dockerfile`, `src/docker-compose.yml` | Single image: node stage builds the SPA into wwwroot, then dotnet publish; runs as the non-root app user |
+| `scripts/agent-lsp.sh`, `scripts/agent-lsp-diag.py` | Language server setup and the after-edit error check for coding agents, run by the hooks in `.cursor/`, `.claude/` and `.codex/` |
 | `.github/workflows/` | `ci.yml` (pull requests only, never on main; backend, frontend, playwright-in-container, phone-parity (the phone screenshots, and the stability sweeps in 4 shards), docker smoke; path-filtered `image` (amd64 and native arm64 build, smoke, ffmpeg check, memory measurement), mobile-checks, mobile-android-build, mobile-ios-build, store-scripts), `docker-publish.yml` (GHCR multi-arch `:latest` + `:sha` on main: one native build per architecture, joined with `imagetools create`), `mobile-release.yml` (EAS build + submit + listing + TestFlight), `store-listing.yml` (store/ PR check), `store-submit.yml` (submit for review), `ci-caches.yml` (Android and iOS build caches from main, on pushes that change the app) |
 
 ## Build / contribute
@@ -88,6 +90,12 @@ docker compose -f src/docker-compose.yml up --build
 ```
 
 Branch per work item (`feature/<SCR-key>-<slug>`), PR to `main`, the SCR key in the commit message.
+
+## Language server for agents
+
+Where your tool offers language server navigation (definition, references, types), prefer it over grep for C# and TypeScript symbols. After you edit a `.cs`, `.ts` or `.tsx` file, compiler errors may come back on their own; fix the ones tagged `[new]`. They do not replace `dotnet test`, `lint` or the package tests.
+
+Setup is optional and installs into the user's home folder: `bash scripts/agent-lsp.sh --check` shows what is missing. Ask before you run `bash scripts/agent-lsp.sh`, and do not improvise another setup. What each tool gets and where the logs are: [docs/agent-lsp.md](docs/agent-lsp.md).
 
 ## External resources
 
