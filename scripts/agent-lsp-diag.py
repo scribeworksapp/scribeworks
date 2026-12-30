@@ -503,7 +503,10 @@ def fetch_errors(sln, binary, files, deadline, fresh=None):
                 time.sleep(max(0.0, min(created + NEW_FILE_MIN_AGE_SECONDS, deadline - 0.3) - time.time()))
             while True:
                 try:
-                    d = client.call("getDiagnostics", {"scope": "file", "path": rel, "minSeverity": "error"}, deadline)
+                    # includeAnalyzers is off by default: without it banned-API and analyzer errors that fail the build
+                    # do not appear.
+                    d = client.call("getDiagnostics", {"scope": "file", "path": rel, "minSeverity": "error",
+                                                       "includeAnalyzers": True}, deadline)
                 except RuntimeError:
                     if not created or time.time() >= give_up:
                         raise
@@ -574,6 +577,21 @@ def find_tsc(package, root):
     return None
 
 
+def drop_if_corrupt(path):
+    """A killed tsc can leave a half-written build-info file. A whole one is kept: without it the next check starts
+    cold and is even more likely to run out of time."""
+    try:
+        with open(path) as f:
+            json.load(f)
+    except ValueError:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    except OSError:
+        pass
+
+
 def run_tsc(package, tsc, deadline):
     """Type-check one package. Returns (state, {real path: [errors]}); state is "ok", "busy", "timeout" or
     "tsc-failed". The build info lives in the cache dir, never in the repo."""
@@ -603,10 +621,7 @@ def run_tsc(package, tsc, deadline):
             except OSError:
                 pass
             p.communicate()
-            try:
-                os.remove(base + ".tsbuildinfo")  # it may be half written
-            except OSError:
-                pass
+            drop_if_corrupt(base + ".tsbuildinfo")
             return "timeout", {}
     found, parsed = {}, False
     for line in out.decode("utf-8", "replace").splitlines():

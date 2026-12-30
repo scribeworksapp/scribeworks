@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # Installs the language server tooling that coding agents use in this repo, into your home folder (never into the
-# clone). Nothing is installed until you run it.
+# clone). Run it by hand, once: no hook runs it.
 #
 #   bash scripts/agent-lsp.sh                 install now (exit non-zero on failure)
 #   bash scripts/agent-lsp.sh --check         report what is missing; exit non-zero if anything is
-#   bash scripts/agent-lsp.sh --hook <name>   session-start hook for cursor | claude | codex: silent when installed,
-#                                             otherwise tells the agent how to install; installs nothing, exits 0
 #
 # What it installs (pins below):
 #   csharp-ls                    C# language server that Claude Code's csharp-lsp plugin runs
@@ -31,7 +29,6 @@ ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 CACHE_DIR=${AGENT_LSP_CACHE_DIR:-$HOME/.cache/agent-lsp}
 LOG="$CACHE_DIR/install.log"
 LOCK="$CACHE_DIR/install.lock"
-STAMP="$CACHE_DIR/installed"
 TOOLS_DIR="$HOME/.dotnet/tools"
 TS_DIR="$CACHE_DIR/ts-lsp"
 TS_BIN="$TS_DIR/node_modules/.bin/typescript-language-server"
@@ -39,8 +36,6 @@ CLAUDE_HOME=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
 export DOTNET_NOLOGO=1
 
 log() { { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >>"$LOG"; } 2>/dev/null; }
-
-is_windows() { case "$(uname -s 2>/dev/null)" in MINGW* | MSYS* | CYGWIN*) return 0 ;; esac; return 1; }
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
@@ -91,31 +86,8 @@ XML
     echo "$c"
 }
 
-json_escape() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n' ' '; }
-
-# emit <harness> <text>: the SessionStart output each harness documents.
-emit() {
-    local text
-    text=$(json_escape "$2")
-    case "$1" in
-        cursor) printf '{"additional_context": "%s"}\n' "$text" ;;
-        *) printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$text" ;;
-    esac
-}
-
 claude_plugin_installed() { # <plugin id>
     [ -f "$CLAUDE_HOME/plugins/installed_plugins.json" ] && grep -q "\"$1\"" "$CLAUDE_HOME/plugins/installed_plugins.json"
-}
-
-# Cheap enough for the hook (no dotnet, node or claude process).
-quick_ok() {
-    local p
-    [ -x "$TOOLS_DIR/csharp-ls" ] && [ -x "$TOOLS_DIR/claude-roslyn-lsp" ] && [ -x "$TS_BIN" ] || return 1
-    [ -f "$STAMP" ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$PINS" ] || return 1
-    if have claude; then
-        for p in $CLAUDE_PLUGINS; do claude_plugin_installed "$p" || return 1; done
-    fi
-    return 0
 }
 
 # ---- --check ---------------------------------------------------------------------------------
@@ -350,7 +322,6 @@ do_install() {
     link_csharp_ls
     install_ts_lsp || return 1
     install_claude_plugins || return 1
-    printf '%s\n' "$PINS" >"$STAMP"
     log "install: done"
     return 0
 }
@@ -435,25 +406,10 @@ do_foreground() {
     return 1
 }
 
-# ---- hooks -----------------------------------------------------------------------------------
-
-do_hook() {
-    local h=$1
-    case "$h" in cursor | claude | codex) ;; *) return 0 ;; esac
-    if is_windows; then
-        emit "$h" "Language server setup is not covered on native Windows. See docs/agent-lsp.md."
-        return 0
-    fi
-    quick_ok && return 0
-    emit "$h" "The language server tools for this repo are not set up on this machine (optional). To set them up, the person you work for runs: bash scripts/agent-lsp.sh (it installs into their home folder; ask them before running it yourself). Until then use grep to navigate. See docs/agent-lsp.md."
-    return 0
-}
-
 main() {
     case "${1:-}" in
         --check) do_check ;;
-        --hook) do_hook "${2:-}"; exit 0 ;;
-        -h | --help) sed -n '2,20p' "$0" ;;
+        -h | --help) sed -n '2,18p' "$0" ;;
         "") do_foreground ;;
         *) echo "unknown option: $1" >&2; return 2 ;;
     esac

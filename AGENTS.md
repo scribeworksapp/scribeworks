@@ -69,7 +69,7 @@ In the ShipLean project **SCR** (ScribeWorks). Each Feature has an SCR key, and 
 | `src/Directory.Build.props`, `.editorconfig` | net10, warnings as errors, Sonar + Agoda analyzers, `TimeProvider`-only clock (`src/BannedSymbols.txt`) |
 | `src/tools/` | `fetch-speaker-models.sh` downloads the two speaker models (segmentation and embedding) and checks them against `speaker-models.sha256`; the Dockerfile, CI and developers all use it. Models live in `SCRIBEWORKS_MODELS_PATH` (default `/app/models`); the image also carries a minimal LGPL `ffmpeg` built from a pinned, checksummed source release (Dockerfile stage `ffmpeg-minimal`; a new upload type needs its demuxer, parser and decoder added there). `measure-speakers-memory.sh <image>` prints the speaker finder's peak memory for 10, 30 and 60 minute recordings. Engine tests are Ignored without ffmpeg or the models unless `SCRIBEWORKS_REQUIRE_ENGINE=1` (CI) |
 | `src/Dockerfile`, `src/docker-compose.yml` | Single image: node stage builds the SPA into wwwroot, then dotnet publish; runs as the non-root app user |
-| `scripts/agent-lsp.sh`, `scripts/agent-lsp-diag.py` | Language server setup and the after-edit error check for coding agents, run by the hooks in `.cursor/`, `.claude/` and `.codex/` |
+| `scripts/agent-lsp.sh`, `scripts/agent-lsp-diag.py` | Language server install (run by hand) and the after-edit error check that the `.cursor/` and `.codex/` hooks run |
 | `.github/workflows/` | `ci.yml` (pull requests only, never on main; backend, frontend, playwright-in-container, phone-parity (the phone screenshots, and the stability sweeps in 4 shards), docker smoke; path-filtered `image` (amd64 and native arm64 build, smoke, ffmpeg check, memory measurement), mobile-checks, mobile-android-build, mobile-ios-build, store-scripts), `docker-publish.yml` (GHCR multi-arch `:latest` + `:sha` on main: one native build per architecture, joined with `imagetools create`), `mobile-release.yml` (EAS build + submit + listing + TestFlight), `store-listing.yml` (store/ PR check), `store-submit.yml` (submit for review), `ci-caches.yml` (Android and iOS build caches from main, on pushes that change the app) |
 
 ## Build / contribute
@@ -93,9 +93,9 @@ Branch per work item (`feature/<SCR-key>-<slug>`), PR to `main`, the SCR key in 
 
 ## Language server for agents
 
-Where your tool offers language server navigation (definition, references, types), prefer it over grep for C# and TypeScript symbols. After you edit a `.cs`, `.ts` or `.tsx` file, compiler errors may come back on their own; fix the ones tagged `[new]`. They do not replace `dotnet test`, `lint` or the package tests.
+Prefer language server navigation over grep for C# and TypeScript symbols where your tool has it. Errors that come back after an edit are real: fix the ones tagged `[new]`. They do not replace the tests.
 
-Setup is optional and installs into the user's home folder: `bash scripts/agent-lsp.sh --check` shows what is missing. Ask before you run `bash scripts/agent-lsp.sh`, and do not improvise another setup. What each tool gets and where the logs are: [docs/agent-lsp.md](docs/agent-lsp.md).
+Setup is a one-time, optional install into the user's home folder: check with `bash scripts/agent-lsp.sh --check`, and ask before running `bash scripts/agent-lsp.sh`. Details: [docs/agent-lsp.md](docs/agent-lsp.md).
 
 ## External resources
 

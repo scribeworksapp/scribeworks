@@ -1,8 +1,8 @@
 # Language server and errors for coding agents
 
 This repo gives coding agents two things: compiler errors right after they edit a `.cs`, `.ts` or `.tsx`
-file, and, for some tools, navigation (definition, references, types). Nothing is installed until you ask for it,
-and nothing goes into the clone.
+file, and, for some tools, navigation (definition, references, types). You install the tooling once, by hand.
+No hook installs anything, and nothing goes into the clone.
 
 ## Set up
 
@@ -50,8 +50,6 @@ to start.
 
 ## What the hooks do
 
-- At session start, `scripts/agent-lsp.sh --hook <tool>` says nothing when everything is installed. Otherwise it
-  tells the agent how to install. It installs nothing.
 - After an edit (Cursor `postToolUse` with matcher `Write`, Codex `PostToolUse`), `scripts/agent-lsp-diag.py`
   checks the edited files and returns errors to the agent, at most 20 lines. It always exits 0.
 - Claude Code has no edit hook: its plugins report errors themselves.
@@ -60,21 +58,20 @@ Errors are tagged `[new]` or `[pre-existing]`, compared with the previous check 
 session. Output appears only when at least one error is new, and then it lists the old ones too. The first check
 of a file in a session has nothing to compare with, so it tags everything `[new]`.
 
-Cursor also loads hooks from `.claude/settings.json` by default, so the session-start message can show twice.
-
 ## Limits
 
 - Only the edited files are reported. An edit in `ScribeWorks.Core.Client` that breaks the SPA or the phone app
   shows up in a full `tsc` run or in CI.
-- C# reports compiler errors only. Banned-API errors (`RS0030`) and analyzer errors do not appear, so run
-  `dotnet test src/ScribeWorks.slnx` before pushing.
+- C# reports compiler, banned-API and analyzer errors for the edited file. It does not run tests or check other
+  files, so run `dotnet test src/ScribeWorks.slnx` before pushing.
 - ESLint and Prettier are not run.
 - A TypeScript file that no `tsconfig.json` includes reports nothing.
 - The first C# check after a break is silent while the Roslyn server starts. A brand-new C# file with no error
   costs about 7 seconds once.
 - A TypeScript check takes about 1 to 2 seconds in the SPA and the core package and 3 to 8 seconds in the phone
   app. The first one, with no build info yet, takes about 6 seconds in the SPA and 10 in the phone app (measured on
-  an Apple silicon laptop). The limit is 25 seconds.
+  an Apple silicon laptop). The limit is 25 seconds. On a very busy machine a check can hit it; it then returns
+  nothing and writes `timeout` or `busy` to `diag.log`.
 - Claude Code's TypeScript server may use the installed TypeScript 6.0.3 rather than the SPA's 5.9, because it
   looks for a workspace copy from the repo root and the packages are under `src/`. The after-edit check for Cursor
   and Codex always uses the package's own.
