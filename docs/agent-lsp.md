@@ -18,7 +18,7 @@ folder and without `sudo`:
 |---|---|---|
 | `csharp-ls` 0.28.0, `claude-roslyn-lsp` 1.3.0 | `~/.dotnet/tools` | nuget.org only |
 | The Roslyn server (about 70 MB) | `claude-roslyn-lsp`'s cache | Downloaded by `claude-roslyn-lsp install` |
-| `typescript-language-server` 6.1.0 with TypeScript 6.0.3 | `~/.cache/agent-lsp/ts-lsp` | registry.npmjs.org only |
+| `typescript-language-server` 6.1.0 with TypeScript 6.0.3 | `~/.cache/scribeworks-agent-lsp/ts-lsp` | registry.npmjs.org only |
 | Launchers for `csharp-ls` and `typescript-language-server` | `~/.local/bin` or `~/bin`, if on `PATH` | |
 | Claude Code plugins `csharp-lsp` and `typescript-lsp` | `~/.claude` | Anthropic's official marketplace |
 
@@ -81,7 +81,7 @@ The Roslyn server the hook starts exits after 60 minutes without use, and after 
 
 ## Logs and troubleshooting
 
-Everything is under `~/.cache/agent-lsp/` (`AGENT_LSP_CACHE_DIR` overrides it). Nothing is sent anywhere.
+Everything is under `~/.cache/scribeworks-agent-lsp/` (`AGENT_LSP_CACHE_DIR` overrides it). Nothing is sent anywhere.
 
 - `install.log`: the install.
 - `diag.log`: one JSON line per check (time, tool, repo, error counts), with no source text, paths or session IDs.

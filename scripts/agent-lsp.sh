@@ -13,7 +13,7 @@
 # The C# tools come from nuget.org and the TypeScript ones from registry.npmjs.org, whatever your own feeds say.
 # TypeScript errors after an edit need none of this: the hook runs each package's own tsc.
 # No sudo. Works with bash 3.2 (macOS default) and Linux/WSL. Needs the .NET 10 SDK and Node 22.22.2 or later.
-# Log: ${AGENT_LSP_CACHE_DIR:-$HOME/.cache/agent-lsp}/install.log
+# Log: ${AGENT_LSP_CACHE_DIR:-$HOME/.cache/scribeworks-agent-lsp}/install.log
 
 CSHARP_LS_VERSION=0.28.0
 ROSLYN_LSP_VERSION=1.3.0
@@ -26,7 +26,7 @@ PINS="csharp-ls=$CSHARP_LS_VERSION claude-roslyn-lsp=$ROSLYN_LSP_VERSION roslyn=
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
-CACHE_DIR=${AGENT_LSP_CACHE_DIR:-$HOME/.cache/agent-lsp}
+CACHE_DIR=${AGENT_LSP_CACHE_DIR:-$HOME/.cache/scribeworks-agent-lsp}
 LOG="$CACHE_DIR/install.log"
 LOCK="$CACHE_DIR/install.lock"
 TOOLS_DIR="$HOME/.dotnet/tools"

@@ -25,6 +25,7 @@ import subprocess
 import sys
 import time
 
+CACHE_NAME = "scribeworks-agent-lsp"  # this repo's own: other projects' tools keep their own state and locks
 BUDGET_SECONDS = 7.5
 TS_BUDGET_SECONDS = 25.0
 STATUS_WAIT_SECONDS = 2.5
@@ -58,7 +59,7 @@ CLOSING_LINE = "The compiler reports the errors above in the file you just edite
 def cache_dir():
     base = os.environ.get("AGENT_LSP_CACHE_DIR")
     if not base:
-        base = os.path.join(os.path.expanduser("~"), ".cache", "agent-lsp")
+        base = os.path.join(os.path.expanduser("~"), ".cache", CACHE_NAME)
     os.makedirs(base, exist_ok=True)
     return base
 
