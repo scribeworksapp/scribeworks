@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { BottomSheet, Button, fonts, space, type, useTheme } from '../../theme';
-import type { RecordingNotice } from './recordingNotices';
+import type { RecordingNotice } from './recordingNoticeModel';
 
 export interface NoticeSheetProps {
   open: boolean;

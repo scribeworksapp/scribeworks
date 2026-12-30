@@ -14,7 +14,7 @@ import {
   type NoticeInput,
   serverRunInput,
   type RecordingNotice,
-} from './recordingNotices';
+} from './recordingNoticeModel';
 
 // D3: what the app is doing is one status line, what needs the person is one banner. The page's notices sit in the
 // three places the screen renders them: above the player (the toast and the success haptic, nothing to draw), under the

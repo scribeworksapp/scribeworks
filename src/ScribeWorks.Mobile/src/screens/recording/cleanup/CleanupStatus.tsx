@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { modeLabelFor } from '../../../core/cleanup/modeLabel';
 import type { CleanupView } from '../../../core/cleanup/types';
 import { chromeText, Icon, space, Tappable, type, useTheme } from '../../../theme';
-import { cleanupQuietLabel } from '../recordingNotices';
+import { cleanupQuietLabel } from '../recordingNoticeModel';
 
 export interface CleanupStatusProps {
   // Null while the view has not loaded.
@@ -21,7 +21,7 @@ function canPickMode(view: CleanupView): boolean {
 }
 
 // P12 and D4: clean-up's quiet label at the end of the row. A tap opens the mode menu, or says why there is none.
-// What needs doing about clean-up is a banner, and while it runs it is the status line (recordingNotices.ts).
+// What needs doing about clean-up is a banner, and while it runs it is the status line (recordingNoticeModel.ts).
 export function CleanupStatus({ view, onPickMode, onExplain, error = null }: CleanupStatusProps) {
   const { colors } = useTheme();
   if (!view) return null;

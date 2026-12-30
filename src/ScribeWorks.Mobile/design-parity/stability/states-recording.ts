@@ -229,14 +229,14 @@ export const scenarios: Record<string, Scenario> = {
     seed: async () => {
       const [{ Banner }, notices, rn, ...views] = await Promise.all([
         import('../../src/theme/Banner'),
-        import('../../src/screens/recording/recordingNotices'),
+        import('../../src/screens/recording/recordingNoticeModel'),
         import('react-native'),
         cleanupView('failed'),
         cleanupView('off'),
         cleanupView('partial'),
         cleanupView('vocabulary-changed'),
       ]);
-      const base: import('../../src/screens/recording/recordingNotices').NoticeInput = {
+      const base: import('../../src/screens/recording/recordingNoticeModel').NoticeInput = {
         onServer: true,
         stage: 'uploaded',
         progress: 1,
@@ -462,7 +462,7 @@ export const scenarios: Record<string, Scenario> = {
   },
 };
 
-type Notice = import('../../src/screens/recording/recordingNotices').RecordingNotice;
+type Notice = import('../../src/screens/recording/recordingNoticeModel').RecordingNotice;
 let bannerPieces:
   | {
       Banner: typeof import('../../src/theme/Banner').Banner;
