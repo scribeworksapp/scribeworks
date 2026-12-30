@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Button, fonts, radius, space, type, useTheme } from '../../theme';
-import type { NoticeAction, ServerFailureModel } from './recordingNotices';
+import type { NoticeAction, ServerFailureModel } from './recordingNoticeModel';
 
 export interface ServerFailedCardProps {
   failure: ServerFailureModel;

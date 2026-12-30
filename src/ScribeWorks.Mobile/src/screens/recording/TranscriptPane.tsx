@@ -10,7 +10,7 @@ import { LineTag } from './languages/LineTag';
 import type { RecordingPage } from './recordingPage';
 import { SpeakersTranscript } from './speakers/SpeakersTranscript';
 import { transcriptTime } from './transcriptTime';
-import { serverRunInput } from './recordingNotices';
+import { serverRunInput } from './recordingNoticeModel';
 
 // The Transcript tab's lines: the server's speakers view when it is done, else the plain list.
 export function TranscriptPane({ page }: { page: RecordingPage }) {

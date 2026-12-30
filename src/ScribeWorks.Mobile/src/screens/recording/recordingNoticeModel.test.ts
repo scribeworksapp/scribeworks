@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { CleanupView } from '../../core/cleanup/types';
 import type { PipelineStage } from '../../core/recordings/types';
-import { recordingNotices, serverRunInput, type NoticeInput } from './recordingNotices';
+import { recordingNotices, serverRunInput, type NoticeInput } from './recordingNoticeModel';
 
 const golden = (name: string): CleanupView =>
   JSON.parse(
