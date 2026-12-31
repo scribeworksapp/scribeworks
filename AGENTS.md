@@ -91,6 +91,12 @@ docker compose -f src/docker-compose.yml up --build
 
 Branch per work item (`feature/<SCR-key>-<slug>`), PR to `main`, the SCR key in the commit message.
 
+## Pull requests
+
+- Keep it in draft while you're still working on it. Mark it ready only when it's finished and ready to review.
+- If the UI changes, put before and after screenshots in the description. The screenshot test baselines from `main` and from your branch will do.
+- If no screenshot test shows the UI you're changing, add one. A page-level screenshot is fine; it doesn't have to be of the component itself.
+
 ## Language server for agents
 
 Prefer language server navigation over grep for C# and TypeScript symbols where your tool has it. Errors that come back after an edit are real: fix the ones tagged `[new]`. They do not replace the tests.
