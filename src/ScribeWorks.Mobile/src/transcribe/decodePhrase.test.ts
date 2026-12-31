@@ -189,4 +189,21 @@ describe('decodePhrase', () => {
     });
     expect(done.pieces.map((p) => [p.startMs, p.endMs])).toEqual([[1000, 7000]]);
   });
+
+  it('DecodePhrase_WhenParakeetIsEmptyThenHasText_KeepsThePieceTimes', async () => {
+    // 2 s of voice and 1 s of quiet, so the retry's 1 s of voice is there.
+    const samples = new Float32Array(3 * 16000).fill(0.001);
+    samples.fill(0.1, 0, 2 * 16000);
+    const done = await decodePhrase({
+      engine: engine(['', 'we agreed']),
+      phrase: { id: 1, samples, startedAtMs: 1000, endedAtMs: 4000 },
+      turns: undefined,
+      languages: [],
+      modelId: 'parakeet-tdt-0.6b-int8',
+      keepGoing: () => true,
+    });
+    expect(done.pieces).toHaveLength(1);
+    expect(done.pieces[0]).toMatchObject({ text: 'we agreed', startMs: 1000, endMs: 4000 });
+    expect(done.decodeMs).toBe(4);
+  });
 });

@@ -101,11 +101,11 @@ describe('the scripted engines', () => {
     const first = await decode(burst.startMs - 300, middle);
     const second = await decode(middle, burst.endMs + 300);
 
-    expect(whole.text).toMatch(new RegExp(`^${burst.tag}:\\d+$`));
+    expect(whole.text).toMatch(new RegExp(`^${burst.tag}:\\d+ms$`));
     expect(again.text).toBe(whole.text);
     expect(shorter.text).not.toBe(whole.text);
     expect(first.text).not.toBe(whole.text);
-    const ms = (text: string) => Number(text.split(':')[1]);
+    const ms = (text: string) => Number(text.split(':')[1]!.replace(/ms$/, ''));
     expect(ms(whole.text)).toBeGreaterThanOrEqual(burst.endMs - burst.startMs - 32);
     expect(ms(whole.text) - ms(shorter.text)).toBeGreaterThanOrEqual(1000 - 32);
     expect(Math.abs(ms(first.text) + ms(second.text) - ms(whole.text))).toBeLessThanOrEqual(32);
