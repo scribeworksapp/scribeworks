@@ -1,7 +1,8 @@
 name: PostgreSQL client
 description: >-
   Installs PostgreSQL 18's client programs (pg_dump, pg_restore) from the PostgreSQL project's apt repository and puts
-  them first on the path. The runner image's own client is older than the Postgres 18 server the tests run against.
+  them first on the path. The client must be at least as new as the Postgres 18 server the tests run against, and the
+  runner image's own version changes with the image.
 
 runs:
   using: composite
