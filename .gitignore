@@ -286,8 +286,9 @@ Generated_Code/
 # because we have git ;-)
 _UpgradeReport_Files/
 Backup*/
-# The rule above must not hide the app's own Backups feature folders.
+# The rule above must not hide the app's own Backups feature folders, or a spec's screenshots.
 !Backups/
+!*.spec.tsx-snapshots/
 UpgradeLog*.XML
 UpgradeLog*.htm
 ServiceFabricBackup/
