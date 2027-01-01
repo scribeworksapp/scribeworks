@@ -40,7 +40,7 @@ There is no ScribeWorks cloud. It is open source under the [MIT licence](LICENSE
 
 <!-- The phone app's sign-in screen links to #deploy. Keep this anchor. -->
 
-<a name="deploy"></a>To run your own server, follow the [Docker quickstart](https://docs.scribeworks.app/start/quickstart/). Every setting is listed in [docs/configuration.md](docs/configuration.md).
+<a name="deploy"></a>To run your own server, follow the [Docker quickstart](https://docs.scribeworks.app/start/quickstart/). Every setting is listed in [docs/configuration.md](docs/configuration.md), and [docs/backups.md](docs/backups.md) covers backing up and restoring.
 
 ## Run it locally
 

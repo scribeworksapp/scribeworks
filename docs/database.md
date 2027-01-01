@@ -1,5 +1,7 @@
 # Database
 
+The built-in [backups](backups.md) copy the database, SQLite or Postgres, and restoring it is described there.
+
 ## `SCRIBEWORKS_DB_CONNECTION`
 
 PostgreSQL **17 or later** is required when this is set. Transcript search functions rely on the built-in `pg_c_utf8` collation for locale-independent Unicode folding and token boundaries.
