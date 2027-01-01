@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Accounts.Invites.Data;
 using ScribeWorks.WebApi.Features.Ai.Data;
+using ScribeWorks.WebApi.Features.Backups.Data;
 using ScribeWorks.WebApi.Features.Cleanup.Data;
 using ScribeWorks.WebApi.Features.Agents.Activity;
 using ScribeWorks.WebApi.Features.Agents.Connections;
@@ -113,6 +114,10 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
     public DbSet<SpeechModelOffer> SpeechModelOffers => Set<SpeechModelOffer>();
 
     public DbSet<CloudSpeechConsent> CloudSpeechConsents => Set<CloudSpeechConsent>();
+
+    public DbSet<BackupSettingsRow> BackupSettings => Set<BackupSettingsRow>();
+
+    public DbSet<BackupRunRow> BackupRuns => Set<BackupRunRow>();
 
     // SQLite can't compare or order its default DateTimeOffset text, so every instant is stored as UTC ticks (INTEGER),
     // which it can: expiry filters and sorts then run in SQL.
