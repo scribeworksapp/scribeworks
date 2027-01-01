@@ -99,6 +99,51 @@ public class SignInKeysFolderTests
         host.Keys().ShouldBeEmpty();
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    [SqliteOnly("Sign-in keys are on disk with SQLite only.")]
+    public async Task Folder_WhenASignInKeyWasCopiedIntoTheDefaultVoiceFolder_ShouldFailTheRunAndStoreNothing(bool voiceKeysElsewhere)
+    {
+        using var host = await StartAsync();
+        var keys = DataProtectionSetup.KeysFolderOf(host.DbPath);
+        host.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("test").Protect("value");
+        if (voiceKeysElsewhere)
+        {
+            host.Services.GetRequiredService<IConfiguration>()[VoicePrints.KEYS_DIR_SETTING] = Path.Combine(_temp, "own-voice-keys");
+        }
+
+        var signInKey = Directory.GetFiles(keys, "*.xml")[0];
+        var voiceFolder = Directory.CreateDirectory(Path.Combine(keys, "voice-prints")).FullName;
+        File.Copy(signInKey, Path.Combine(voiceFolder, Path.GetFileName(signInKey)));
+
+        var run = await host.RunAsync();
+
+        run.State.ShouldBe(BackupRunState.Failed);
+        run.Error!.ShouldContain(Path.GetFileName(signInKey));
+        host.Keys().ShouldBeEmpty();
+    }
+
+    [Test]
+    [SqliteOnly("Sign-in keys are on disk with SQLite only.")]
+    public async Task Folder_WhenVoiceKeysHaveAFolderOfTheirOwn_ShouldSucceedWithoutTheVoiceKey()
+    {
+        using var host = await StartAsync();
+        var keys = DataProtectionSetup.KeysFolderOf(host.DbPath);
+        host.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("test").Protect("value");
+        var voiceFolder = Path.Combine(_temp, "own-voice-keys");
+        host.Services.GetRequiredService<IConfiguration>()[VoicePrints.KEYS_DIR_SETTING] = voiceFolder;
+        host.Services.GetRequiredService<VoicePrints>().Protect([1f]);
+        var voiceKeys = Names(Directory.GetFiles(voiceFolder, "*.xml"));
+        voiceKeys.ShouldNotBeEmpty();
+
+        var run = await host.RunAsync();
+
+        run.State.ShouldBe(BackupRunState.Succeeded, run.Error);
+        var archived = ArchivedKeys((await host.ReadArchiveAsync(run.DatabaseObjectKey!)).Keys);
+        archived.ShouldBe(Names(Directory.GetFiles(keys, "*.xml")));
+        archived.Intersect(voiceKeys).ShouldBeEmpty();
+    }
+
     [Test]
     [SqliteOnly("Sign-in keys are on disk with SQLite only.")]
     public async Task Folder_WhenTheTempFolderIsMissing_ShouldNotMakeItAndFail()

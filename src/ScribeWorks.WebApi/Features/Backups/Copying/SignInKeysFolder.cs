@@ -19,6 +19,10 @@ public sealed class SignInKeysFolder(IConfiguration configuration) : IDisposable
         $"{VoicePrints.KEYS_DIR_SETTING} shares a key with sign-in, so this backup would hold a voice print key. "
         + "Set it to a new, empty folder of its own. People then need to make their voice profile again.";
 
+    // Where the voice-print keys are when the setting names no folder of their own. It is looked at even when the setting
+    // names one, because a copied sign-in key may still be there.
+    private const string DEFAULT_VOICE_SUBFOLDER = "voice-prints";
+
     private readonly Lock _lock = new();
 
     private string? _staging;
@@ -56,6 +60,14 @@ public sealed class SignInKeysFolder(IConfiguration configuration) : IDisposable
             var name = Path.GetFileName(key);
 
             // Key file names are unique, so the same name there is the same key, whatever path, link or mount leads to it.
+            // The sub-folder first: its advice is the only one that ends a copy left in it.
+            if (File.Exists(Path.Combine(keys, DEFAULT_VOICE_SUBFOLDER, name)))
+            {
+                throw new DatabaseCopyException(
+                    $"The {DEFAULT_VOICE_SUBFOLDER} folder beside the database holds a copy of the sign-in key {name}, so this backup "
+                    + "would hold a voice print key. Delete that copy. People whose voice profile then stops working need to make it again.");
+            }
+
             if (!string.IsNullOrWhiteSpace(voiceKeys) && File.Exists(Path.Combine(voiceKeys, name)))
             {
                 throw new DatabaseCopyException(SHARED_RING);

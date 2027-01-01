@@ -58,6 +58,35 @@ public abstract class BackupRunStoreAppTests : BackupRunStoreContract
     }
 
     [Test]
+    public async Task TryAddRunning_WhenTwoHostsAddTheSameScheduledTimeAtOnce_ShouldRefuseOneAsTaken()
+    {
+        using var second = await StartAsync(_host);
+        var stores = new[]
+        {
+            await CreateAsync(),
+            second.Services.GetRequiredService<IBackupRunStore>(),
+        };
+
+        for (var round = 1; round <= Rounds; round++)
+        {
+            var due = At(round);
+            var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var calls = stores.Select(store => Task.Run(async () =>
+            {
+                await go.Task;
+                return await store.TryAddRunningAsync(BackupRuns.Scheduled(due, due), default);
+            })).ToList();
+            go.SetResult();
+
+            var refusals = await Task.WhenAll(calls);
+
+            refusals.ShouldBe([null, BackupRefusal.OccurrenceTaken], ignoreOrder: true);
+            (await CountRowsAsync(stores[0])).ShouldBe(round);
+            await stores[0].CloseAbandonedAsync(await stores[1].RunningAsync(default), "next round", due, default);
+        }
+    }
+
+    [Test]
     public async Task TryAddRunning_WhenTheTimesHaveTicks_ShouldReadThemBack()
     {
         var store = await CreateAsync();
