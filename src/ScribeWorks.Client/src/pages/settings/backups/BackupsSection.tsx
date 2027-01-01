@@ -3,6 +3,7 @@ import { backupsApi } from '../../../api/backups';
 import type { BackupsView } from '../../../api/backupsTypes';
 import { CoverageCard } from './CoverageCard';
 import { HistoryCard } from './HistoryCard';
+import { SettingsForm } from './SettingsForm';
 import { StatusCard } from './StatusCard';
 
 const LOAD_FAILED = "Couldn't load this. Try again.";
@@ -13,8 +14,8 @@ const RUNNING_RE_READ_MS = 3000;
 export function BackupsSection() {
   const [view, setView] = useState<BackupsView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Reads and writes are numbered as they start, so a slow read never replaces an answer that came after it. Reads can
-  // overlap here, so a read is only dropped once a newer one has answered: a server slower than 3 seconds still shows.
+  // Reads are numbered as they start and writes when they answer, so a slow read never replaces what was written. Reads
+  // can overlap here, so a read is only dropped once a newer one has answered: a server slower than 3 seconds still shows.
   const latest = useRef(0);
   const shown = useRef(0);
 
@@ -46,18 +47,18 @@ export function BackupsSection() {
     setView(written);
     setError(null);
   };
-  // TODO: the form sets this while Back up now must wait for it.
-  const blocked = false;
+  // The form's unsaved state: Back up now would run with the saved settings, not the typed ones.
+  const [blocked, setBlocked] = useState(false);
 
   return (
     <section
       aria-labelledby="backups-title"
-      className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4"
+      className="@container grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4"
     >
       <h2 id="backups-title" className="text-lg font-bold text-ink">
         Backups
       </h2>
-      <p className="-mt-3 text-ink-muted">
+      <p className="-mt-3 text-meta text-ink-muted">
         Encrypted copies of this server's data, kept somewhere else.
       </p>
       {error && view === null && (
@@ -67,9 +68,9 @@ export function BackupsSection() {
       )}
       {view && (
         <>
-          <StatusCard status={view.status} blocked={blocked} onUpdated={onUpdated} />
+          <StatusCard status={view.status} blocked={blocked} onUpdated={onUpdated} onStale={read} />
           <CoverageCard coverage={view.coverage} />
-          {/* TODO: the destination, schedule, passphrase and Save form goes here. */}
+          <SettingsForm view={view} onUpdated={onUpdated} onUnsaved={setBlocked} />
           <HistoryCard history={view.history} />
         </>
       )}

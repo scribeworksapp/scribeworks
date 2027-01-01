@@ -11,11 +11,11 @@ export function CoverageCard({ coverage }: { coverage: BackupCoverageView[] }) {
       <h3 id="backups-coverage-title" className="text-base font-bold text-ink">
         What a backup holds
       </h3>
-      <ul className="grid gap-4 sm:gap-2">
+      <ul className="grid gap-4 @min-[640px]:gap-2">
         {coverage.map((row) => (
           <li
             key={row.name}
-            className="grid justify-items-start gap-1 sm:grid-cols-[130px_110px_minmax(0,1fr)] sm:gap-3"
+            className="grid justify-items-start gap-1 @min-[640px]:grid-cols-[130px_110px_minmax(0,1fr)] @min-[640px]:gap-3"
           >
             <b className="text-ink">{row.name}</b>
             <span>
