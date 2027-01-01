@@ -105,8 +105,13 @@ Rules for the folder:
 ### If the voice-print folder was the sign-in keys folder
 
 On SQLite, `SCRIBEWORKS_VOICE_KEYS_DIR` must be a folder of its own. If it is the sign-in keys folder (`<db-path>-keys`), or holds a
-copy of a sign-in key, a [built-in backup](backups.md) fails and says so, because it would hold a voice-print key. To fix
-it:
+copy of a sign-in key, a [built-in backup](backups.md) fails and says so, because it would hold a voice-print key.
+
+If the message names a copy in the `voice-prints` folder beside the database, stop the server, delete that copy and start
+the server again. Stop it first: a running server keeps a deleted key in memory and goes on using it. Then people whose
+voice profile no longer works make it again.
+
+Otherwise the setting's folder is the problem. To fix it:
 
 1. Turn voice profiles off under Settings › Voice profiles. This deletes every print.
 2. Set `SCRIBEWORKS_VOICE_KEYS_DIR` to a new, empty folder and restart the server.

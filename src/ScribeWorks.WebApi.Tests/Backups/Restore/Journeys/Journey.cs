@@ -4,12 +4,16 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Time.Testing;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Accounts;
 using ScribeWorks.WebApi.Features.Agents.Connections;
 using ScribeWorks.WebApi.Features.Agents.OAuth.Stores;
+using ScribeWorks.WebApi.Features.Backups.Settings;
 using ScribeWorks.WebApi.Features.Recordings.Contracts;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
 using ScribeWorks.WebApi.Infrastructure.Identity.Password;
@@ -19,6 +23,7 @@ using ScribeWorks.WebApi.Tests.Backups.Copying.Audio;
 using ScribeWorks.WebApi.Tests.Backups.Support;
 using ScribeWorks.WebApi.Tests.Summaries.Settings;
 using ShipLean.Backups;
+using ShipLean.Backups.Schedule;
 
 namespace ScribeWorks.WebApi.Tests.Backups.Restore.Journeys;
 
@@ -51,14 +56,27 @@ internal static class Journey
 
     // Moves the server's clock until something has happened. The schedule sleeps for at most a minute of that clock, and a
     // small step at a time wakes it without reaching the next day's run.
-    public static async Task TickUntilAsync(BackupsTestHost host, Func<Task<bool>> done)
+    public static async Task TickUntilAsync(FakeTimeProvider clock, Func<Task<bool>> done)
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (!await done())
         {
-            host.Clock.Advance(TimeSpan.FromSeconds(15));
+            clock.Advance(TimeSpan.FromSeconds(15));
             await Task.Delay(TimeSpan.FromMilliseconds(20), deadline.Token);
         }
+    }
+
+    // The test host takes the schedule service out. This puts it back, and counts the config reads that show it looked.
+    public static void KeepSchedule(IServiceCollection services, Action<CountingConfigReader> created)
+    {
+        services.AddHostedService<BackupScheduleService>();
+        services.RemoveAll<IBackupConfigReader>();
+        services.AddSingleton<IBackupConfigReader>(provider =>
+        {
+            var reader = new CountingConfigReader(new BackupConfigReader(provider.GetRequiredService<IServiceScopeFactory>()));
+            created(reader);
+            return reader;
+        });
     }
 
     // Stands in for OpenRouter, and records the key it was asked with.

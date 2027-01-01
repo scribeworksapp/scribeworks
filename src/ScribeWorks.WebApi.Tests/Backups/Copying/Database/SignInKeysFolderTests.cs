@@ -120,6 +120,8 @@ public class SignInKeysFolderTests
 
         run.State.ShouldBe(BackupRunState.Failed);
         run.Error!.ShouldContain(Path.GetFileName(signInKey));
+        run.Error!.ShouldContain("Stop the server, delete that copy and start the server again.");
+        run.Error!.ShouldContain("Then people whose voice profile no longer works need to make it again.");
         host.Keys().ShouldBeEmpty();
     }
 

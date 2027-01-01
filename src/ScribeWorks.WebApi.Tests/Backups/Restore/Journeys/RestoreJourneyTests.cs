@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Amazon.S3.Model;
@@ -12,6 +13,7 @@ using ScribeWorks.WebApi.Tests.Backups.Copying.Database;
 using ScribeWorks.WebApi.Tests.Backups.Support;
 using ScribeWorks.WebApi.Tests.Recordings.Blobs;
 using ScribeWorks.WebApi.Tests.Support;
+using ShipLean.Backups;
 
 namespace ScribeWorks.WebApi.Tests.Backups.Restore.Journeys;
 
@@ -246,7 +248,11 @@ public class RestoreJourneyTests
         withOld.Code.ShouldNotBe(0, withOld.Text);
         Directory.GetFiles(replacement.AudioFolder).Select(path => Path.GetFileName(path))
             .ShouldBe([person.FirstId.ToString("N"), person.SecondId.ToString("N")], ignoreOrder: true);
-        await replacement.RestoreAudioAsync(SECOND_PASSPHRASE);
+        var withNew = await replacement.RestoreAudioAsync(SECOND_PASSPHRASE);
+        // One run per passphrase, so the two copies under the old one count as failed again.
+        withNew.Code.ShouldBe(1, withNew.Text);
+        withNew.Text.ShouldContain("Restored 1, skipped 0");
+        withNew.Text.ShouldContain("failed 2.");
         replacement.Start(now);
 
         using var restored = Journey.Browser(replacement.Factory, person.Cookie);
@@ -255,18 +261,121 @@ public class RestoreJourneyTests
         (await Journey.AudioAsync(restored, newId)).ShouldBe(newAudio);
     }
 
+    // The old destination is a folder that outlives the server, as a share does.
+    [Test]
+    public async Task Restore_WhenTheNewServerRuns_ShouldLeaveTheOldDestinationAloneAndBackUpToANewOne()
+    {
+        var oldDestination = Directory.CreateTempSubdirectory("scribe-works-old-destination-").FullName;
+        var newDestination = Directory.CreateTempSubdirectory("scribe-works-new-destination-").FullName;
+        try
+        {
+            using var replacement = new ReplacementServer();
+            Person person;
+            DateTimeOffset now;
+            string databaseKey;
+            using (var host = await Journey.StartAsync(configureServices: s => Journey.UseOpenRouter(s, Journey.OpenRouter())))
+            {
+                person = await Journey.FillAsync(host);
+                var settings = BackupsApi.Folder(host);
+                settings["folderPath"] = oldDestination;
+                await BackupsApi.SaveAsync(host, settings);
+
+                var run = await Journey.BackUpNowAsync(host);
+
+                databaseKey = run.DatabaseObjectKey!;
+                now = host.Clock.GetUtcNow();
+                Journey.CopyFolder(oldDestination, replacement.Download);
+            }
+
+            await replacement.RestoreDatabaseAsync(databaseKey);
+            await replacement.SwitchScheduleOffAsync();
+            var restored = await replacement.RestoreAudioAsync();
+            restored.Code.ShouldBe(0, restored.Text);
+            var before = FilesIn(oldDestination);
+            CountingConfigReader? reader = null;
+            replacement.Start(now, configureServices: s => Journey.KeepSchedule(s, created => reader = created));
+            using var admin = await replacement.AdminAsync();
+
+            replacement.Clock.Advance(new DateTimeOffset(2027, 1, 2, 2, 0, 0, TimeSpan.Zero) - replacement.Clock.GetUtcNow());
+            var seen = reader!.Reads;
+            await Journey.TickUntilAsync(replacement.Clock, () => Task.FromResult(reader.Reads > seen + 2));
+
+            var runs = replacement.Factory.Services.GetRequiredService<IBackupRunStore>();
+            (await runs.RecentAsync(10, CancellationToken.None)).ShouldHaveSingleItem().Trigger.ShouldBe(BackupTriggerKind.Manual);
+            FilesIn(oldDestination).ShouldBe(before);
+            var page = (await admin.GetFromJsonAsync<JsonNode>(BackupsApi.API))!;
+            page["settings"]!["enabled"]!.GetValue<bool>().ShouldBeFalse();
+            page["schedule"]!["nextRuns"]!.AsArray().ShouldBeEmpty();
+
+            // Step 8: a new folder, the schedule on again, the saved passphrase kept, and Back up now.
+            var moved = new JsonObject
+            {
+                ["enabled"] = true,
+                ["provider"] = "folder",
+                ["forcePathStyle"] = false,
+                ["folderPath"] = newDestination,
+                ["cron"] = "0 2 * * *",
+                ["keepCount"] = 14,
+                ["includeAudio"] = true,
+                ["passphrase"] = null,
+            };
+            var save = await admin.PutAsJsonAsync($"{BackupsApi.API}/settings", moved);
+            save.StatusCode.ShouldBe(HttpStatusCode.OK, await save.Content.ReadAsStringAsync());
+            var started = await admin.PostAsync($"{BackupsApi.API}/run", null);
+            started.StatusCode.ShouldBe(HttpStatusCode.Accepted, await started.Content.ReadAsStringAsync());
+            BackupRun newest = null!;
+            await Journey.TickUntilAsync(replacement.Clock, async () =>
+            {
+                newest = (await runs.RecentAsync(1, CancellationToken.None))[0];
+                return newest.State != BackupRunState.Running;
+            });
+
+            newest.State.ShouldBe(BackupRunState.Succeeded, newest.Error);
+            var copies = FilesIn(newDestination);
+            copies.ShouldContain(newest.DatabaseObjectKey!);
+            var audio = new List<string>();
+            foreach (var key in copies.Where(key => !key.StartsWith("database/", StringComparison.Ordinal)))
+            {
+                await using var encrypted = File.OpenRead(Path.Combine(newDestination, key));
+                using var plain = new MemoryStream();
+                await replacement.Factory.Services.GetRequiredService<IBackupCipher>()
+                    .DecryptAsync(encrypted, plain, BackupsTestHost.PASSPHRASE, CancellationToken.None);
+                audio.Add(Hex(ContentOfCopy(plain.ToArray())));
+            }
+
+            audio.ShouldBe([Hex(person.FirstAudio), Hex(person.SecondAudio)], ignoreOrder: true);
+            FilesIn(oldDestination).ShouldBe(before);
+        }
+        finally
+        {
+            Directory.Delete(oldDestination, recursive: true);
+            Directory.Delete(newDestination, recursive: true);
+        }
+    }
+
+    private static List<string> FilesIn(string folder) =>
+    [
+        .. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(folder, path).Replace(Path.DirectorySeparatorChar, '/'))
+            .Order(StringComparer.Ordinal),
+    ];
+
+    // A copy of a file starts with two lines that name it: the format's mark and the file's key.
+    private static byte[] ContentOfCopy(byte[] copy)
+    {
+        var secondLine = Array.IndexOf(copy, (byte)'\n', Array.IndexOf(copy, (byte)'\n') + 1);
+        return copy[(secondLine + 1)..];
+    }
+
     private static string Hex(byte[] bytes) => Convert.ToHexString(bytes);
 
-    // The audio in every object at the destination that isn't a database. A copy of a file starts with two lines that name
-    // it: the format's mark and the file's key.
+    // The audio in every object at the destination that isn't a database.
     private static async Task<List<string>> CopiesAsync(BackupsTestHost host)
     {
         var copies = new List<string>();
         foreach (var key in host.Keys().Where(key => !key.StartsWith("database/", StringComparison.Ordinal)))
         {
-            var copy = await host.DecryptAsync(key);
-            var secondLine = Array.IndexOf(copy, (byte)'\n', Array.IndexOf(copy, (byte)'\n') + 1);
-            copies.Add(Hex(copy[(secondLine + 1)..]));
+            copies.Add(Hex(ContentOfCopy(await host.DecryptAsync(key))));
         }
 
         return copies;

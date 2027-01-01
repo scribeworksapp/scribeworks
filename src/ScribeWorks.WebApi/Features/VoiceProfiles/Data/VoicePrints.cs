@@ -32,7 +32,8 @@ public sealed partial class VoicePrints(IConfiguration configuration, ILogger<Vo
 
     public const string PURPOSE = "ScribeWorks.VoicePrints.v1";
 
-    private const string SQLITE_SUBFOLDER = "voice-prints";
+    // The folder in the sign-in keys folder that SQLite keeps the ring in. The backups check it too.
+    public const string SQLITE_SUBFOLDER = "voice-prints";
 
     // One protector per folder; the folder itself is read from the configuration every time.
     private readonly ConcurrentDictionary<string, IDataProtector> _protectors = new(StringComparer.Ordinal);

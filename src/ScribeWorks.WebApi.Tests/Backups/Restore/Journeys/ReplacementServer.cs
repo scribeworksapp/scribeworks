@@ -23,6 +23,8 @@ internal sealed class ReplacementServer : IDisposable
 
     private WebApplicationFactory<ApiMarker>? _factory;
 
+    private FakeTimeProvider? _clock;
+
     private string? _postgres;
 
     public ReplacementServer()
@@ -30,10 +32,10 @@ internal sealed class ReplacementServer : IDisposable
         DbPath = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "data")).FullName, "scribe-works.db");
     }
 
-    // Where step 2 puts the destination.
+    // Where step 2 of docs/backups.md, whose numbers these comments use, puts the destination.
     public string Download => Path.Combine(_root, "backup");
 
-    // Where steps 3 and 4 put the database and folders, unencrypted.
+    // Where step 3 puts the database and folders, unencrypted.
     public string Unpacked => Path.Combine(_root, "restore");
 
     public string AudioFolder => Path.Combine(_root, "audio");
@@ -41,6 +43,8 @@ internal sealed class ReplacementServer : IDisposable
     public string DbPath { get; }
 
     public WebApplicationFactory<ApiMarker> Factory => _factory ?? throw new InvalidOperationException("The server has not started.");
+
+    public FakeTimeProvider Clock => _clock ?? throw new InvalidOperationException("The server has not started.");
 
     // The server's own program, with environment variables as its only settings.
     public static async Task<(int Code, string Text)> RunCommandAsync(string passphrase, string audioFolder, params string[] args)
@@ -56,7 +60,7 @@ internal sealed class ReplacementServer : IDisposable
         return await RunAsync(start);
     }
 
-    // Steps 3 and 4: decrypt the named database object, and unpack it when it is an archive. Returns the database copy.
+    // Step 3: decrypt the named database object, and unpack it when it is an archive. Returns the database copy.
     public async Task<string> DecryptDatabaseAsync(string key, string passphrase = BackupsTestHost.PASSPHRASE)
     {
         Directory.CreateDirectory(Unpacked);
@@ -77,7 +81,7 @@ internal sealed class ReplacementServer : IDisposable
         return Directory.GetFiles(Unpacked, "database.*").Single();
     }
 
-    // Step 5 on SQLite: the copy and the folder of sign-in keys, each where the server reads it.
+    // Step 4 on SQLite: the copy and the folder of sign-in keys, each where the server reads it.
     public void PutSqlite(string copy)
     {
         File.Copy(copy, DbPath);
@@ -133,12 +137,13 @@ internal sealed class ReplacementServer : IDisposable
         return Convert.ToString(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture)!;
     }
 
-    // Step 6, with the guide's own SQL, before the server starts.
+    // The switch-off in steps 4 (SQLite) and 5 (Postgres), with the guide's own SQL, before the server starts.
     public async Task SwitchScheduleOffAsync()
     {
         if (_postgres == null)
         {
-            await SqliteScalarAsync("""UPDATE "BackupSettings" SET "Enabled" = 0""");
+            var changed = await SqliteScalarAsync("""UPDATE "BackupSettings" SET "Enabled" = 0; SELECT changes()""");
+            changed.ShouldBe("1");
             return;
         }
 
@@ -148,11 +153,11 @@ internal sealed class ReplacementServer : IDisposable
         (await command.ExecuteNonQueryAsync()).ShouldBe(1);
     }
 
-    // Step 7, for the copies made one by one.
+    // Step 6, for the copies made one by one.
     public Task<(int Code, string Text)> RestoreAudioAsync(string passphrase = BackupsTestHost.PASSPHRASE, string? into = null) =>
         RunCommandAsync(passphrase, into ?? AudioFolder, "restore-blobs", "--in", Download);
 
-    // Step 8.
+    // Step 7.
     public void Start(
         DateTimeOffset now, Dictionary<string, string?>? extraConfig = null, Action<IServiceCollection>? configureServices = null)
     {
@@ -164,8 +169,9 @@ internal sealed class ReplacementServer : IDisposable
             config[DatabaseProviders.ConnectionSetting] = _postgres;
         }
 
+        _clock = new FakeTimeProvider(now);
         _factory = TestAppFactory.Create(
-            DbPath, BackupsTestHost.ADMIN_EMAIL, new FakeTimeProvider(now), config, configureServices: configureServices);
+            DbPath, BackupsTestHost.ADMIN_EMAIL, _clock, config, configureServices: configureServices);
         _ = _factory.Services;
     }
 
