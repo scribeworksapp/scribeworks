@@ -5,6 +5,7 @@ using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Blobs;
 using ScribeWorks.WebApi.Tests.Backups.Copying.Audio;
 using ScribeWorks.WebApi.Tests.Backups.Support;
+using ShipLean.Backups;
 
 namespace ScribeWorks.WebApi.Tests.Backups.Restore.Commands;
 
@@ -41,7 +42,9 @@ public class BackupCommandsTests
         var id = await RecordingUploads.AddAsync(host.Client, AUDIO);
         var run = await host.RunAsync();
         var work = Path.GetDirectoryName(host.DbPath)!;
-        var database = Path.Combine(work, "database.dump");
+        // With a folder beside the database (the SQLite sign-in keys) a run stores an archive, otherwise the bare copy.
+        var isArchive = run.DatabaseObjectKey!.EndsWith(".tar.slbk", StringComparison.Ordinal);
+        var decryptedFile = Path.Combine(work, isArchive ? "backup.tar" : "database.dump");
         var audio = Path.Combine(work, "restored");
         var environment = new Dictionary<string, string>
         {
@@ -50,11 +53,12 @@ public class BackupCommandsTests
         };
 
         var decrypted = await RunProgramAsync(
-            environment, "decrypt-backup", "--in", Path.Combine(host.DestinationFolder, run.DatabaseObjectKey!), "--out", database);
+            environment, "decrypt-backup", "--in", Path.Combine(host.DestinationFolder, run.DatabaseObjectKey), "--out", decryptedFile);
         var restored = await RunProgramAsync(environment, "restore-blobs", "--in", host.DestinationFolder);
 
         decrypted.Code.ShouldBe(0, decrypted.Error);
-        (await File.ReadAllTextAsync(database)).ShouldBe("PGDMP-FAKE");
+        var database = isArchive ? await DatabaseInArchiveAsync(decryptedFile) : await File.ReadAllBytesAsync(decryptedFile);
+        Encoding.ASCII.GetString(database).ShouldBe("PGDMP-FAKE");
         restored.Code.ShouldBe(0, restored.Error);
         (await File.ReadAllBytesAsync(Path.Combine(audio, id.ToString("N")))).ShouldBe(AUDIO);
     }
@@ -78,6 +82,23 @@ public class BackupCommandsTests
         result.Error.ShouldNotContain(WRONG_PASSPHRASE);
         result.Output.ShouldBeEmpty();
         File.Exists(target).ShouldBeFalse();
+    }
+
+    private static async Task<byte[]> DatabaseInArchiveAsync(string path)
+    {
+        await using var archive = File.OpenRead(path);
+        var databases = new List<byte[]>();
+        await foreach (var entry in new BackupArchiveReader(archive).ReadAsync())
+        {
+            if (entry.Name.StartsWith(BackupArchiveWriter.DatabaseName, StringComparison.Ordinal))
+            {
+                using var content = new MemoryStream();
+                await entry.Content.CopyToAsync(content);
+                databases.Add(content.ToArray());
+            }
+        }
+
+        return databases.ShouldHaveSingleItem();
     }
 
     private static async Task<(int Code, string Output, string Error)> RunProgramAsync(
