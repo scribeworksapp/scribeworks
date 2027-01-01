@@ -102,6 +102,20 @@ Rules for the folder:
     scribe-works-voice-keys:
   ```
 
+### If the voice-print folder was the sign-in keys folder
+
+On SQLite, `SCRIBEWORKS_VOICE_KEYS_DIR` must be a folder of its own. If it is the sign-in keys folder (`<db-path>-keys`), or holds a
+copy of a sign-in key, a [built-in backup](backups.md) fails and says so, because it would hold a voice-print key. To fix
+it:
+
+1. Turn voice profiles off under Settings › Voice profiles. This deletes every print.
+2. Set `SCRIBEWORKS_VOICE_KEYS_DIR` to a new, empty folder and restart the server.
+3. Turn voice profiles on again. People make their profile again.
+
+The order matters. The old voice key stays among the sign-in keys, and so goes into backups. While old prints are still in
+the database, that key opens them. If the setting pointed at the sign-in keys folder in the past and you have changed it
+since, the backup succeeds and still holds that old key. The prints themselves are never in a built-in backup.
+
 **Moving the ring.** Choose the place before anyone makes a profile. The server doesn't copy keys, so prints made under one
 folder or bucket can't be read from another. Either copy the `key-*.xml` files across while the server is stopped, or turn
 the feature off first, which deletes the prints.
@@ -133,7 +147,9 @@ ring too; see [ai-models.md](ai-models.md).
   device removal, a 30-day gap or reopening a reinstalled app removes the print from the phone. Removing the app alone
   does not do it.
 - **No warning** is sent before the 12-month deletion in this version.
-- **Backups.** Deleting a print does not reach into backups. Purge any backup that holds prints within 35 days.
+- **Backups.** The [built-in backups](backups.md) leave out voice prints and their keys, so people make their profile
+  again after a restore. For backups made any other way, such as a copy of the volume or a database dump: deleting a print
+  does not reach into them, so purge any backup that holds prints within 35 days.
 
 ## What is stored, and where
 

@@ -39,7 +39,7 @@ services:
     volumes:
       # Named volume: stays on the WSL2 ext4 disk. Never switch this to a bind
       # mount on a NAS/Windows path — SQLite corrupts over 9p/SMB under lock
-      # contention. Back it up with `sqlite3 .backup` instead.
+      # contention. Back it up with the built-in backups under Settings › Backups: docs/backups.md.
       - scribe-works-data:/data
 
 volumes:
