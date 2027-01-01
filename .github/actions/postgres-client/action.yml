@@ -1,0 +1,20 @@
+name: PostgreSQL client
+description: >-
+  Installs PostgreSQL 18's client programs (pg_dump, pg_restore) from the PostgreSQL project's apt repository and puts
+  them first on the path. The runner image's own client is older than the Postgres 18 server the tests run against.
+
+runs:
+  using: composite
+  steps:
+    - name: Install the PostgreSQL 18 client
+      shell: bash
+      run: |
+        key=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+        sudo install -d "$(dirname "$key")"
+        sudo curl -fsSL --retry 3 -o "$key" https://www.postgresql.org/media/keys/ACCC4CF8.asc
+        . /etc/os-release
+        echo "deb [signed-by=$key] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" \
+          | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends postgresql-client-18
+        echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
