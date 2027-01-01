@@ -12,6 +12,7 @@ using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
 using ScribeWorks.WebApi.Tests.Auth;
 using ScribeWorks.WebApi.Data;
+using ShipLean.Backups.Schedule;
 using ScribeWorks.WebApi.Tests.Probes;
 using ScribeWorks.WebApi.Tests.Support;
 
@@ -173,6 +174,9 @@ public static class TestAppFactory
             builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(clock));
             builder.ConfigureServices(services => services.AddTestScheme());
             builder.UseWebRoot(NewWebRoot(dbPath));
+            // No test runs a backup it didn't ask for.
+            builder.ConfigureServices(services => services.Remove(services.Single(service =>
+                service.ServiceType == typeof(IHostedService) && service.ImplementationType == typeof(BackupScheduleService))));
             builder.ConfigureServices(services => services.AddControllers().AddApplicationPart(typeof(PingProbeController).Assembly));
             foreach (var (name, handler) in namedHandlers ?? [])
             {

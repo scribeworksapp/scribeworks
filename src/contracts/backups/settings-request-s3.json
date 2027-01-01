@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "provider": "s3",
+  "bucket": "acme-backups",
+  "region": "ap-southeast-1",
+  "endpointUrl": null,
+  "prefix": "scribeworks/",
+  "forcePathStyle": false,
+  "accessKeyId": "AKIA4EXAMPLE",
+  "secretKey": "example-secret-key",
+  "folderPath": null,
+  "cron": "0 2 * * *",
+  "keepCount": 14,
+  "includeAudio": true,
+  "passphrase": null
+}

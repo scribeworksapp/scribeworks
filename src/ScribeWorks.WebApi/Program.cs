@@ -4,6 +4,8 @@ using Agoda.IoC.NetCore;
 using Microsoft.AspNetCore.Http.Connections;
 using ScribeWorks.WebApi;
 using ScribeWorks.WebApi.Data;
+using ScribeWorks.WebApi.Features.Backups;
+using ScribeWorks.WebApi.Features.Backups.Restore;
 using ScribeWorks.WebApi.Features.Recordings.Blobs;
 using ScribeWorks.WebApi.Features.DeviceSessions;
 using ScribeWorks.WebApi.Features.Summaries.Llm;
@@ -18,6 +20,12 @@ using ScribeWorks.WebApi.Infrastructure.Identity.Entra;
 using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
 using ScribeWorks.WebApi.Infrastructure.Mcp;
 using Serilog;
+
+// A restore command runs instead of the server, so this comes before anything is built.
+if (BackupCommands.Handles(args))
+{
+    return await BackupCommands.RunAsync(args);
+}
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -49,6 +57,7 @@ builder.Services.AddSerilog((services, logger) =>
 // Resolve the path at runtime, not builder time, for the same reason.
 builder.Services.AddScribeWorksDatabase();
 builder.Services.AddScribeWorksBlobStore();
+builder.Services.AddScribeWorksBackups();
 builder.Services.AddScribeWorksAuth();
 builder.Services.AddScribeWorksMcp();
 builder.Services.AddScribeWorksLlm();
@@ -123,3 +132,4 @@ app.MapFallback("/hubs/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html").AllowAnonymous();
 
 await app.RunAsync();
+return 0;

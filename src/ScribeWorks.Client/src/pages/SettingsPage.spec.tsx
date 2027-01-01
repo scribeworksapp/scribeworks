@@ -363,6 +363,7 @@ test('settings: an admin sees Transcription between Storage and Server webhooks'
     'People',
     'Sign-in',
     'Storage',
+    'Backups',
     'Transcription',
     'Server webhooks',
     'Voice profiles',
@@ -378,4 +379,46 @@ test('settings: a member sees no Transcription', async ({ mount, page }) => {
 
   await expect(component.getByRole('tab', { name: 'Webhooks', exact: true })).toBeVisible();
   await expect(component.getByRole('tab', { name: 'Transcription' })).toHaveCount(0);
+});
+
+test('settings: an admin sees Backups between Storage and Transcription', async ({
+  mount,
+  page,
+}) => {
+  await signInAs(page, true);
+  await page.route('**/api/admin/backups', (route) =>
+    route.fulfill({
+      json: JSON.parse(
+        readFileSync(new URL('../../../contracts/backups/page.json', import.meta.url), 'utf8'),
+      ),
+    }),
+  );
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/backups' },
+  });
+
+  await expect(component.getByRole('tab', { name: 'Backups', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(component.getByRole('heading', { name: 'Backups', exact: true })).toBeVisible();
+  const labels = await component.getByRole('tab').allTextContents();
+  expect(labels.slice(labels.indexOf('Storage'), labels.indexOf('Storage') + 3)).toEqual([
+    'Storage',
+    'Backups',
+    'Transcription',
+  ]);
+});
+
+test('settings: a member sees no Backups', async ({ mount, page }) => {
+  await signInAs(page, false);
+  const component = await mount(<SettingsPageStory />, {
+    hooksConfig: { route: '/settings/backups' },
+  });
+
+  await expect(component.getByRole('tab', { name: 'Phones' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(component.getByRole('tab', { name: 'Backups' })).toHaveCount(0);
 });

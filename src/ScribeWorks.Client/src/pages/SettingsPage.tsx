@@ -5,6 +5,7 @@ import { listPeople } from '../api/people';
 import { useMe } from '../SignInGate';
 import { AiSettingsSection } from './settings/ai/AiSettingsSection';
 import { AgentsSection } from './settings/agents/AgentsSection';
+import { BackupsSection } from './settings/backups/BackupsSection';
 import { CorrectionsSection } from './settings/corrections/CorrectionsSection';
 import { ImproveTranscriptionSection } from './settings/improve/ImproveTranscriptionSection';
 import { PeopleSection } from './settings/PeopleSection';
@@ -54,7 +55,8 @@ const corrections: SectionEntry = {
   label: 'Corrections',
   Section: CorrectionsSection,
 };
-// Transcription sits between Storage and Server webhooks, for admins only.
+// Backups and then Transcription sit between Storage and Server webhooks, for admins only.
+const backups: SectionEntry = { id: 'backups', label: 'Backups', Section: BackupsSection };
 const transcription: SectionEntry = {
   id: 'transcription',
   label: 'Transcription',
@@ -103,6 +105,7 @@ export function SettingsPage() {
   const serverEntries = isAdmin
     ? [
         ...server.slice(0, server.findIndex((s) => s.id === 'storage') + 1),
+        backups,
         transcription,
         ...server.slice(server.findIndex((s) => s.id === 'storage') + 1),
         corrections,

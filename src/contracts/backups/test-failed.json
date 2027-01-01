@@ -1,0 +1,4 @@
+{
+  "ok": false,
+  "message": "S3 write on bucket 'acme-backups' failed (AccessDenied, HTTP 403)."
+}

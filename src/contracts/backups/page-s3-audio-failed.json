@@ -1,0 +1,84 @@
+{
+  "status": {
+    "kind": "failing",
+    "label": "Last backup failed",
+    "text": "31 Dec 2026, 02:00 UTC: S3 upload on bucket 'acme-backups' failed (AccessDenied, HTTP 403). Last good backup 30 Dec 2026, 09:14 UTC.",
+    "canRun": true,
+    "notice": "Backups go to the same bucket as your audio. Losing that bucket loses both."
+  },
+  "coverage": [
+    {
+      "name": "Database",
+      "included": true,
+      "text": "Accounts, transcripts, summaries and settings. Transcripts of deleted recordings are still in the database, so they are in here too."
+    },
+    {
+      "name": "Sign-in keys",
+      "included": true,
+      "text": "Stored in the database."
+    },
+    {
+      "name": "Audio",
+      "included": false,
+      "text": "Audio in your S3 bucket is not included. Protect the bucket itself, for example with versioning."
+    },
+    {
+      "name": "Voice prints",
+      "included": false,
+      "text": "Left out, with their keys. After a restore, people read the three short passages again."
+    }
+  ],
+  "settings": {
+    "enabled": false,
+    "provider": "s3",
+    "bucket": "acme-backups",
+    "region": "ap-southeast-1",
+    "endpointUrl": null,
+    "prefix": "scribeworks/",
+    "forcePathStyle": false,
+    "accessKeyId": "AKIA4EXAMPLE",
+    "hasSecretKey": true,
+    "folderPath": null,
+    "cron": "0 2 * * *",
+    "keepCount": 14,
+    "includeAudio": true,
+    "passphraseGeneration": 2,
+    "savedLabel": "Saved 30 Dec 2026, 09:12 UTC"
+  },
+  "audio": {
+    "inFolder": false,
+    "note": null
+  },
+  "schedule": {
+    "valid": true,
+    "error": null,
+    "description": "At 02:00",
+    "nextRuns": []
+  },
+  "history": [
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "startedLabel": "31 Dec 2026, 02:00 UTC",
+      "byLabel": "Scheduled",
+      "state": "failed",
+      "stateLabel": "Failed",
+      "tookLabel": "9 s",
+      "databaseLabel": "—",
+      "audioLabel": "—",
+      "passphraseLabel": "2",
+      "note": "S3 upload on bucket 'acme-backups' failed (AccessDenied, HTTP 403)."
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "startedLabel": "30 Dec 2026, 09:14 UTC",
+      "byLabel": "Sam Lee",
+      "state": "succeeded",
+      "stateLabel": "Succeeded",
+      "tookLabel": "1 min 3 s",
+      "databaseLabel": "47.0 MB",
+      "audioLabel": "—",
+      "passphraseLabel": "2",
+      "note": "scribeworks-20261230T091402Z-7be3d915-g2.dump.slbk"
+    }
+  ]
+}

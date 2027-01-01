@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "provider": "folder",
+  "bucket": null,
+  "region": null,
+  "endpointUrl": null,
+  "prefix": null,
+  "forcePathStyle": false,
+  "accessKeyId": null,
+  "secretKey": null,
+  "folderPath": "/mnt/share/scribeworks-backups",
+  "cron": "0 2 * * *",
+  "keepCount": 14,
+  "includeAudio": true,
+  "passphrase": "correct horse battery staple"
+}

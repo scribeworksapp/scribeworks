@@ -28,6 +28,9 @@ ScribeWorks reads its settings from environment variables. For a first install, 
 | `SCRIBEWORKS_DB_PATH` | SQLite file, default `/data/scribe-works.db` |
 | `SCRIBEWORKS_VOICE_KEYS_DIR` | Folder for the keys that encrypt voice prints, ideally a mounted volume. Unset, Postgres keeps them in the `SCRIBEWORKS_BLOB_S3_CONNECTION` bucket, and with no bucket either, an admin can't turn voice profiles on. On SQLite it defaults to a folder beside the database. See [voice-profiles.md](voice-profiles.md) |
 | `SCRIBEWORKS_BLOB_PATH` | Folder for uploaded audio, default `/data/blobs`. Keep it on the same named volume as the database, not on a NAS path |
+| `SCRIBEWORKS_BACKUP_TEMP` | Folder for a backup's temporary files, default the system's temporary folder. It must exist. Give it room for a few times the size of the database and for your largest recording. A restore command uses it too. See [backups.md](backups.md) |
+| `SCRIBEWORKS_BACKUP_PG_DUMP` | Path of the `pg_dump` that backs up a Postgres database, default the `pg_dump` on the PATH (the image has version 18). It must be at least as new as the Postgres server |
+| `SCRIBEWORKS_BACKUP_PASSPHRASE` | Read only by the restore commands `decrypt-backup` and `restore-blobs`, which otherwise read one line from standard input. The server ignores it: admins set the passphrase under Settings › Backups. See [backups.md](backups.md#restore) |
 | `SCRIBEWORKS_SEQ_URL`, `SCRIBEWORKS_SEQ_API_KEY` | When set, logs go to Seq as well as the console |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_SERVICE_NAME`, `OTEL_LOGS_EXPORTER`, `OTEL_METRICS_EXPORTER` | When `OTEL_EXPORTER_OTLP_ENDPOINT` is set, logs and the ASP.NET Core and runtime metrics are sent with the OTLP exporter. `OTEL_EXPORTER_OTLP_PROTOCOL` is `http/protobuf` or `grpc`. `OTEL_SERVICE_NAME` is the service name on that telemetry. `OTEL_LOGS_EXPORTER` and `OTEL_METRICS_EXPORTER` default to `otlp`; set either to `none` to skip that signal. With the endpoint unset, nothing is exported, so a local run does not open a connection to a collector. Tracing is not exported |
 | `SCRIBEWORKS_LLM_BASE_URL`, `SCRIBEWORKS_LLM_API_KEY`, `SCRIBEWORKS_LLM_MODEL`, `SCRIBEWORKS_LLM_CONTEXT_TOKENS`, `SCRIBEWORKS_LLM_TIMEOUT_SECONDS` | An OpenAI-compatible endpoint (base URL ending in `/v1` or the like), an optional API key, the model name, its context window in tokens (default `8192`), and how many seconds to wait for one answer (10 to 3600, default `120`; raise it for a slow local model). When the base URL is set, Settings › AI shows a locked Custom provider "From environment" and uses its model as the locked Default. Unset means an admin adds providers in Settings › AI. A context window that isn't a whole number of at least 1, or a timeout outside 10 to 3600, is ignored. See [ai-models.md](ai-models.md) |
@@ -46,7 +49,7 @@ ScribeWorks reads its settings from environment variables. For a first install, 
 ## Container image
 
 `docker-publish.yml` pushes `ghcr.io/<owner>/<repo>:latest` and `:<sha>` on every push to `main`. `src/docker-compose.yml` shows how to run it.
-Keep the database on a named volume at `/data`, never on a bind mount to a NAS path.
+Keep the database on a named volume at `/data`, never on a bind mount to a NAS path. Set up backups under Settings › Backups; [backups.md](backups.md) also covers restoring.
 Behind a reverse proxy, live updates need WebSocket upgrades, unbuffered `/hubs` responses and the right `SCRIBEWORKS_PUBLIC_URL`; [live-updates.md](live-updates.md) covers the setup.
 
 Running behind an identity proxy (oauth2-proxy, Cloudflare Access, Pomerium), phone included, is covered in [identity-proxy.md](identity-proxy.md).

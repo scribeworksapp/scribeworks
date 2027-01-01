@@ -10,6 +10,10 @@ public sealed class FileBlobStore(IConfiguration configuration) : IBlobStore
 
     private const int BUFFER_SIZE = 81920;
 
+    // The folder the store keeps audio in. A blank setting means the default.
+    public static string RootOf(IConfiguration configuration) =>
+        configuration[BLOB_PATH_SETTING] is { Length: > 0 } path ? path : DEFAULT_PATH;
+
     public async Task<long> SaveAsync(string key, Stream content, CancellationToken cancellationToken)
     {
         var target = PathFor(key);
@@ -86,7 +90,7 @@ public sealed class FileBlobStore(IConfiguration configuration) : IBlobStore
     }
 
     // Read at call time so a test host's config override is honoured.
-    private string Root => configuration[BLOB_PATH_SETTING] is { Length: > 0 } path ? path : DEFAULT_PATH;
+    private string Root => RootOf(configuration);
 
     private string PathFor(string key) => Path.GetFullPath(Path.Combine(Root, key));
 

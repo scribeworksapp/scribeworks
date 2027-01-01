@@ -73,8 +73,16 @@ RUN ./configure --prefix=/out --disable-everything --disable-autodetect --disabl
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 # curl: the HEALTHCHECK below calls GET /health with it.
+# postgresql-client-18: backups of a Postgres database run pg_dump and pg_restore, which must be at least as new as the
+# server. It comes from the PostgreSQL project's own apt repository.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && install -d /usr/share/postgresql-common/pgdg \
+    && curl -fsSL --retry 3 -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && . /etc/os-release \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-18 \
     && rm -rf /var/lib/apt/lists/*
 # ffmpeg: decodes uploaded audio to 16 kHz mono for the speaker finder (the minimal build above).
 COPY --from=ffmpeg-minimal /out/bin/ffmpeg /usr/local/bin/ffmpeg

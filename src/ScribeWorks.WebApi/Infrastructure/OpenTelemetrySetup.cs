@@ -1,5 +1,6 @@
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
+using ScribeWorks.WebApi.Features.Backups;
 
 namespace ScribeWorks.WebApi.Infrastructure;
 
@@ -46,6 +47,7 @@ public static class OpenTelemetrySetup
             telemetry.WithMetrics(meters => meters
                 .AddAspNetCoreInstrumentation()
                 .AddRuntimeInstrumentation()
+                .AddMeter(BackupsSetup.METER_NAME)
                 .AddOtlpExporter());
         }
 
