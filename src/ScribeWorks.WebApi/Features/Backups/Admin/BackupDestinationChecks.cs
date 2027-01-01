@@ -19,6 +19,8 @@ public sealed class BackupDestinationChecks(BackupAudioLocation audio)
 
     public const string SECRET_AGAIN = "Enter the secret key again.";
 
+    private const int MAX_LINKS = 40;
+
     public BackupDestinationConfig Check(BackupDestinationInput input, SavedBackupSettings? saved)
     {
         var destination = BackupRuleResults.Accepted(BackupSettingsRules.Destination(Typed(input)));
@@ -107,18 +109,32 @@ public sealed class BackupDestinationChecks(BackupAudioLocation audio)
         return first.StartsWith(second, StringComparison.Ordinal) || second.StartsWith(first, StringComparison.Ordinal);
     }
 
-    // The full path with the links of the folders that exist followed. A part that doesn't exist yet stays as written.
+    // The full path with the links of the folders that exist followed. A part that doesn't exist yet stays as written, and so
+    // does the whole path when its links don't come to an end.
     private static string Resolved(string folder)
     {
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        var links = MAX_LINKS;
+        return Followed(full, ref links) ?? full;
+    }
+
+    // Null when more links were met than the budget allows, which all the recursion shares.
+    private static string? Followed(string full, ref int links)
+    {
         if (Path.GetDirectoryName(full) is not { } parent)
         {
             return full;
         }
-        var here = Path.Combine(Resolved(parent), Path.GetFileName(full));
-        return Directory.Exists(here) && new DirectoryInfo(here).ResolveLinkTarget(returnFinalTarget: true) is { } target
-            ? Resolved(target.FullName)
-            : here;
+        if (Followed(parent, ref links) is not { } followed)
+        {
+            return null;
+        }
+        var here = Path.Combine(followed, Path.GetFileName(full));
+        if (!Directory.Exists(here) || new DirectoryInfo(here).ResolveLinkTarget(returnFinalTarget: true) is not { } target)
+        {
+            return here;
+        }
+        return --links < 0 ? null : Followed(Path.TrimEndingDirectorySeparator(target.FullName), ref links);
     }
 
     private static string WithSeparator(string folder) =>

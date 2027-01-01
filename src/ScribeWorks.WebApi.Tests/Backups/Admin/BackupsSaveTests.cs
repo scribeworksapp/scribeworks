@@ -108,7 +108,9 @@ public class BackupsSaveTests
     [TestCase(null)]
     public async Task Save_WhenTheAudioPathSettingIsBlank_ShouldUseTheStoresDefault(string? blank)
     {
-        using var host = await StartAsync(new Dictionary<string, string?> { [FileBlobStore.BLOB_PATH_SETTING] = blank ?? "" });
+        // A null value stops the test host from setting its own folder, and reads as unset.
+        using var host = await StartAsync(new Dictionary<string, string?> { [FileBlobStore.BLOB_PATH_SETTING] = blank });
+        host.Services.GetRequiredService<IConfiguration>()[FileBlobStore.BLOB_PATH_SETTING].ShouldBe(blank);
         var request = Folder(host);
 
         var tested = await host.Client.PostAsJsonAsync($"{API}/test", request);
@@ -134,6 +136,40 @@ public class BackupsSaveTests
         var response = await PutAsync(host, request);
 
         (await RefusedFieldAsync(response)).ShouldBe("folderPath");
+    }
+
+    // "s" links to x/y, so the system reads "s/../l" as the folder x/l, while as text it is "l" again, without end.
+    [Test]
+    public async Task Save_WhenALinkAsTextPointsBackAtItself_ShouldCheckThePathAsWritten()
+    {
+        using var host = await StartAsync();
+        var root = Path.GetDirectoryName(host.BlobFolder)!;
+        var nested = Directory.CreateDirectory(Path.Combine(root, "x", "y")).FullName;
+        Directory.CreateDirectory(Path.Combine(root, "x", "l"));
+        Directory.CreateSymbolicLink(Path.Combine(root, "s"), nested);
+        Directory.CreateSymbolicLink(Path.Combine(root, "l"), "s/../l");
+        var request = Folder(host);
+        request["folderPath"] = Path.Combine(root, "l");
+
+        var page = await SaveAsync(host, request);
+
+        page["settings"]!["folderPath"]!.GetValue<string>().ShouldBe(Path.Combine(root, "l"));
+    }
+
+    // A pattern that backtracks takes minutes on this one.
+    [Test]
+    public async Task Save_WhenTheServerAddressIsALongRunOfHyphens_ShouldAnswerAtOnce()
+    {
+        using var host = await StartWithAudioInS3Async();
+        var request = S3();
+        request["bucket"] = AUDIO_BUCKET;
+        request["endpointUrl"] = $"http://s3{new string('-', 50)}x.example.test";
+
+        host.Client.Timeout = TimeSpan.FromSeconds(20);
+
+        var page = await SaveAsync(host, request);
+
+        page["status"]!["notice"].ShouldBeNull();
     }
 
     [TestCase("https://s3.amazonaws.com")]

@@ -34,6 +34,6 @@ public sealed partial class BackupAudioLocation(IConfiguration configuration)
     }
 
     // s3.amazonaws.com and its regional and dual-stack forms.
-    [GeneratedRegex(@"^s3([.-][a-z0-9-]+)*\.amazonaws\.com(\.cn)?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^s3([.-][a-z0-9]+)*\.amazonaws\.com(\.cn)?$", RegexOptions.CultureInvariant)]
     private static partial Regex AmazonHost();
 }
