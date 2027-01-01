@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using ScribeWorks.WebApi.Features.Backups.Contracts;
 using ScribeWorks.WebApi.Infrastructure;
+using ScribeWorks.WebApi.Tests.Backups.Support;
 using ScribeWorks.WebApi.Tests.Contracts;
 
 namespace ScribeWorks.WebApi.Tests.Backups;
@@ -72,33 +73,29 @@ public class BackupsContractTests : ApiTestFixture
         ContractShape.AssertMatches(await response.Content.ReadFromJsonAsync<JsonNode>(), PAGE_SHAPE);
     }
 
+    // On a host of its own: the settings are the ones the test saves, and the run log and the database are doubles, so a run
+    // is accepted whatever else has run.
     [Test]
     public async Task SaveTestAndRun_WhenAdminAsks_ShouldAnswerInTheGoldenShapes()
     {
-        var folder = Directory.CreateTempSubdirectory("scribe-works-backup-destination-");
-        try
-        {
-            var settings = Golden.Load("backups/settings-request.json");
-            settings["folderPath"] = folder.FullName;
-            var test = Golden.Load("backups/test-request.json");
-            test["provider"] = "folder";
-            test["folderPath"] = folder.FullName;
+        using var host = await BackupsTestHost.StartAsync(BackupParts.ConfigReader);
+        var settings = Golden.Load("backups/settings-request.json");
+        settings["folderPath"] = host.DestinationFolder;
+        var test = Golden.Load("backups/test-request.json");
+        test["provider"] = "folder";
+        test["folderPath"] = host.DestinationFolder;
 
-            var saved = await Client.PutAsJsonAsync($"{API}/settings", settings);
-            var tested = await Client.PostAsJsonAsync($"{API}/test", test);
-            var run = await Client.PostAsync($"{API}/run", null);
+        var saved = await host.Client.PutAsJsonAsync($"{API}/settings", settings);
+        var tested = await host.Client.PostAsJsonAsync($"{API}/test", test);
+        var run = await host.Client.PostAsync($"{API}/run", null);
+        await host.WaitUntilIdleAsync();
 
-            saved.StatusCode.ShouldBe(HttpStatusCode.OK);
-            ContractShape.AssertMatches(await saved.Content.ReadFromJsonAsync<JsonNode>(), PAGE_SHAPE);
-            tested.StatusCode.ShouldBe(HttpStatusCode.OK);
-            ContractShape.AssertMatches(await tested.Content.ReadFromJsonAsync<JsonNode>(), "backups/test-ok.json");
-            run.StatusCode.ShouldBe(HttpStatusCode.Accepted);
-            ContractShape.AssertMatches(await run.Content.ReadFromJsonAsync<JsonNode>(), PAGE_SHAPE);
-        }
-        finally
-        {
-            folder.Delete(recursive: true);
-        }
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK);
+        ContractShape.AssertMatches(await saved.Content.ReadFromJsonAsync<JsonNode>(), PAGE_SHAPE);
+        tested.StatusCode.ShouldBe(HttpStatusCode.OK);
+        ContractShape.AssertMatches(await tested.Content.ReadFromJsonAsync<JsonNode>(), "backups/test-ok.json");
+        run.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        ContractShape.AssertMatches(await run.Content.ReadFromJsonAsync<JsonNode>(), PAGE_SHAPE);
     }
 
     [Test]

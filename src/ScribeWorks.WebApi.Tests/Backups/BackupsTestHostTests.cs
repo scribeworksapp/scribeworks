@@ -18,6 +18,6 @@ public class BackupsTestHostTests
         run.State.ShouldBe(BackupRunState.Succeeded, run.Error);
         var key = host.Keys().ShouldHaveSingleItem();
         key.ShouldBe(run.DatabaseObjectKey);
-        Encoding.ASCII.GetString(await host.DecryptAsync(key)).ShouldBe("PGDMP-FAKE");
+        Encoding.ASCII.GetString(await host.ReadDatabaseAsync(key)).ShouldBe("PGDMP-FAKE");
     }
 }

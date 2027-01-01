@@ -12,14 +12,28 @@ namespace ScribeWorks.WebApi.Tests.Backups;
 [TestFixture]
 public class BackupsAccessTests : DeviceSignInFixture
 {
-    private static readonly (HttpMethod Method, string Path, string? Body)[] ROUTES =
+    private static readonly (HttpMethod Method, string Path, Func<JsonNode>? Body)[] ROUTES =
     [
         (HttpMethod.Get, "", null),
-        (HttpMethod.Put, "/settings", "backups/settings-request.json"),
-        (HttpMethod.Post, "/test", "backups/test-request.json"),
+        (HttpMethod.Put, "/settings", () => Golden.Load("backups/settings-request.json")),
+        (HttpMethod.Post, "/test", FolderTest),
         (HttpMethod.Post, "/run", null),
         (HttpMethod.Get, "/schedule-preview?cron=0%202%20*%20*%20*", null),
     ];
+
+    // A folder that isn't there, so that an admin's connection test never leaves this machine.
+    private static JsonNode FolderTest()
+    {
+        var test = Golden.Load("backups/test-request.json");
+        test["provider"] = "folder";
+        test["folderPath"] = Path.Combine(Path.GetTempPath(), $"scribe-works-no-such-folder-{Guid.NewGuid():N}");
+        foreach (var field in new[] { "bucket", "region", "prefix", "accessKeyId", "secretKey" })
+        {
+            test[field] = null;
+        }
+
+        return test;
+    }
 
     [Test]
     public async Task EveryRoute_WhenNotAdmin_ShouldAnswer403()
@@ -95,11 +109,11 @@ public class BackupsAccessTests : DeviceSignInFixture
         return answers;
     }
 
-    private static Task<HttpResponseMessage> SendAsync(HttpClient client, (HttpMethod Method, string Path, string? Body) route)
+    private static Task<HttpResponseMessage> SendAsync(HttpClient client, (HttpMethod Method, string Path, Func<JsonNode>? Body) route)
     {
         var request = new HttpRequestMessage(route.Method, $"/api/admin/backups{route.Path}")
         {
-            Content = route.Body == null ? null : JsonContent.Create<JsonNode>(Golden.Load(route.Body)),
+            Content = route.Body == null ? null : JsonContent.Create(route.Body()),
         };
         return client.SendAsync(request);
     }

@@ -75,10 +75,18 @@ public sealed class BackupsTestHost : IDisposable
         Action<IServiceCollection>? configureServices = null)
     {
         var host = new BackupsTestHost(real, extraConfig, configureServices);
-        var admin = await new TestUsers(host.Services, ADMIN_EMAIL).AdminAsync();
-        host.Client = host.Factory.CreateClient();
-        host.Client.DefaultRequestHeaders.Add(TestAuthHandler.HEADER, admin);
-        return host;
+        try
+        {
+            var admin = await new TestUsers(host.Services, ADMIN_EMAIL).AdminAsync();
+            host.Client = host.Factory.CreateClient();
+            host.Client.DefaultRequestHeaders.Add(TestAuthHandler.HEADER, admin);
+            return host;
+        }
+        catch
+        {
+            host.Dispose();
+            throw;
+        }
     }
 
     // What the settable config holds from the start.
@@ -96,21 +104,43 @@ public sealed class BackupsTestHost : IDisposable
     // The clock stands still: advance it between two runs.
     public async Task<BackupRun> RunAsync()
     {
-        using var deadline = new CancellationTokenSource(DEADLINE);
         var result = await Services.GetRequiredService<IBackupTrigger>()
-            .RequestAsync(BackupTriggerKind.Manual, ADMIN_EMAIL, null, deadline.Token);
+            .RequestAsync(BackupTriggerKind.Manual, ADMIN_EMAIL, null, CancellationToken.None);
         var started = result.Run ?? throw new InvalidOperationException($"The run was refused: {result.Refusal}.");
+        await WaitUntilIdleAsync();
+        return (await Services.GetRequiredService<IBackupRunStore>().RecentAsync(100, CancellationToken.None))
+            .Single(r => r.Id == started.Id);
+    }
+
+    // Returns once no run is Running and the lock is free, such as after a run the API started. Throws TimeoutException on
+    // its deadline.
+    public async Task WaitUntilIdleAsync()
+    {
+        using var deadline = new CancellationTokenSource(DEADLINE);
         var runs = Services.GetRequiredService<IBackupRunStore>();
         var backupLock = Services.GetRequiredService<IBackupLock>();
-        while (true)
+        var newest = "no run";
+        var held = false;
+        try
         {
-            var run = (await runs.RecentAsync(100, deadline.Token)).Single(r => r.Id == started.Id);
-            if (run.State != BackupRunState.Running && !await backupLock.IsHeldAsync(deadline.Token))
+            while (true)
             {
-                return run;
-            }
+                var recent = await runs.RecentAsync(100, deadline.Token);
+                newest = recent.Count == 0 ? "no run" : $"run {recent[0].Id} {recent[0].State}";
+                held = await backupLock.IsHeldAsync(deadline.Token);
+                if (!held && recent.All(r => r.State != BackupRunState.Running))
+                {
+                    return;
+                }
 
-            await Task.Delay(TimeSpan.FromMilliseconds(20), deadline.Token);
+                await Task.Delay(TimeSpan.FromMilliseconds(20), deadline.Token);
+            }
+        }
+        catch (OperationCanceledException cancelled) when (deadline.IsCancellationRequested)
+        {
+            throw new TimeoutException(
+                $"Backups were not idle after {DEADLINE.TotalSeconds} s: newest is {newest}, the lock is {(held ? "held" : "free")}.",
+                cancelled);
         }
     }
 
@@ -129,6 +159,19 @@ public sealed class BackupsTestHost : IDisposable
         using var plain = new MemoryStream();
         await Services.GetRequiredService<IBackupCipher>().DecryptAsync(encrypted, plain, passphrase, CancellationToken.None);
         return plain.ToArray();
+    }
+
+    // The bytes of the database copy in a run's object (its DatabaseObjectKey). A run with a folder beside the database is
+    // stored as an archive (".tar.slbk"), one without as the bare copy; this reads either.
+    public async Task<byte[]> ReadDatabaseAsync(string key, string passphrase = PASSPHRASE)
+    {
+        if (!key.EndsWith(".tar.slbk", StringComparison.Ordinal))
+        {
+            return await DecryptAsync(key, passphrase);
+        }
+
+        var entries = await ReadArchiveAsync(key, passphrase);
+        return entries.Single(entry => entry.Key.StartsWith(BackupArchiveWriter.DatabaseName, StringComparison.Ordinal)).Value;
     }
 
     // The entries of a run that was stored as an archive (".tar.slbk"), such as "database.dump" and "folders/keys/<name>".
