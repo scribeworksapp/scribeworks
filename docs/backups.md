@@ -278,7 +278,7 @@ pg pg_restore --no-owner --no-privileges --exit-on-error -d "$DB_NAME" /restore/
   pg psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "UPDATE $DB_SCHEMA.\"BackupSettings\" SET \"Enabled\" = false"
 ```
 
-It prints `UPDATE 1` when the restore worked and the schedule is off. This must happen **before ScribeWorks starts**. Then point `SCRIBEWORKS_DB_CONNECTION` at this database.
+It prints `UPDATE 1` when the restore worked and the schedule is off. If only the `UPDATE` fails, `DB_SCHEMA` is wrong: correct it and run that last line again without the restore. This must happen **before ScribeWorks starts**. Then point `SCRIBEWORKS_DB_CONNECTION` at this database.
 
 ### 6. Put the audio back
 
