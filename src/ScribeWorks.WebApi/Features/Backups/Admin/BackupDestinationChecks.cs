@@ -1,0 +1,99 @@
+using Agoda.IoC.Core;
+using ScribeWorks.WebApi.Features.Backups.Settings;
+using ScribeWorks.WebApi.Infrastructure;
+using ShipLean.Backups;
+using ShipLean.Backups.Rules;
+
+namespace ScribeWorks.WebApi.Features.Backups.Admin;
+
+// Turns typed destination fields into the destination to save or test: the package's rules, then the audio's own place (D6),
+// then the saved secret key when none was typed.
+[RegisterPerRequest]
+public sealed class BackupDestinationChecks(BackupAudioLocation audio)
+{
+    public const string FOLDER_OVERLAP = "Choose a folder outside the one that holds your audio.";
+
+    public const string PREFIX_OVERLAP = "Choose a folder in the bucket that is separate from your audio.";
+
+    public const string SECRET_AGAIN = "Enter the secret key again.";
+
+    public BackupDestinationConfig Check(BackupDestinationInput input, SavedBackupSettings? saved)
+    {
+        var destination = BackupRuleResults.Accepted(BackupSettingsRules.Destination(Typed(input)));
+        if (destination.S3 is not { } s3)
+        {
+            RefuseAudioFolder(destination.Folder!.Path);
+            return destination;
+        }
+
+        RefuseAudioPrefix(s3);
+        return destination with { S3 = WithSecretKey(s3, saved) };
+    }
+
+    private static BackupDestinationConfig Typed(BackupDestinationInput input)
+    {
+        var provider = input.Provider ?? "";
+        return provider == BackupDestinationConfig.FolderProvider
+            ? new BackupDestinationConfig(provider, null, new FolderDestinationConfig(input.FolderPath ?? ""))
+            : new BackupDestinationConfig(
+                provider,
+                new S3DestinationConfig(
+                    input.Region ?? "", input.EndpointUrl, input.Bucket ?? "", input.Prefix ?? "", input.ForcePathStyle,
+                    input.AccessKeyId, input.SecretKey));
+    }
+
+    // A saved secret key goes only to the key ID and the server it was saved for.
+    private static S3DestinationConfig WithSecretKey(S3DestinationConfig s3, SavedBackupSettings? saved)
+    {
+        if (s3.AccessKeyId == null)
+        {
+            return s3 with { SecretKey = null };
+        }
+        if (s3.SecretKey != null)
+        {
+            return s3;
+        }
+        var reusable = saved != null
+            && saved.Row.AccessKeyId == s3.AccessKeyId
+            && saved.Row.EndpointUrl == s3.EndpointUrl
+            && saved.SecretKey != null;
+        return reusable
+            ? s3 with { SecretKey = saved!.SecretKey }
+            : throw new BadRequestException(SECRET_AGAIN, BackupSettingsRules.SecretKeyField);
+    }
+
+    private void RefuseAudioFolder(string folder)
+    {
+        if (audio.S3 != null)
+        {
+            return;
+        }
+        var backups = WithSeparator(folder);
+        var recordings = WithSeparator(audio.Folder);
+        if (backups.StartsWith(recordings, StringComparison.Ordinal) || recordings.StartsWith(backups, StringComparison.Ordinal))
+        {
+            throw new BadRequestException(FOLDER_OVERLAP, BackupSettingsRules.FolderPathField);
+        }
+    }
+
+    // Plain text, because the audio's prefix goes in front of every key as given and may lack a slash.
+    private void RefuseAudioPrefix(S3DestinationConfig s3)
+    {
+        if (!audio.SharesBucket(s3.Bucket, s3.EndpointUrl))
+        {
+            return;
+        }
+        var recordings = audio.S3!.Prefix;
+        var overlaps = s3.Prefix.Length == 0
+            || $"{recordings}/".StartsWith(s3.Prefix, StringComparison.Ordinal)
+            || s3.Prefix.StartsWith($"{recordings}voice-keys/", StringComparison.Ordinal)
+            || s3.Prefix.StartsWith($"{recordings}models/", StringComparison.Ordinal);
+        if (overlaps)
+        {
+            throw new BadRequestException(PREFIX_OVERLAP, BackupSettingsRules.PrefixField);
+        }
+    }
+
+    private static string WithSeparator(string folder) =>
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+}

@@ -6,7 +6,7 @@ public sealed class FileBlobStore(IConfiguration configuration) : IBlobStore
 {
     public const string BLOB_PATH_SETTING = "SCRIBEWORKS_BLOB_PATH";
 
-    private const string DEFAULT_PATH = "/data/blobs";
+    public const string DEFAULT_PATH = "/data/blobs";
 
     private const int BUFFER_SIZE = 81920;
 
