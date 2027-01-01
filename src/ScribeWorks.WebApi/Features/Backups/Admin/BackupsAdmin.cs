@@ -1,59 +1,127 @@
 using Agoda.IoC.Core;
+using Microsoft.EntityFrameworkCore;
+using ScribeWorks.WebApi.Data;
 using ScribeWorks.WebApi.Features.Backups.Contracts;
+using ScribeWorks.WebApi.Features.Backups.Settings;
+using ScribeWorks.WebApi.Infrastructure;
+using ScribeWorks.WebApi.Infrastructure.Identity;
+using ShipLean.Backups;
+using ShipLean.Backups.Locking;
+using ShipLean.Backups.Rules;
 
 namespace ScribeWorks.WebApi.Features.Backups.Admin;
 
-// TODO: a placeholder that reads and writes nothing and answers every call with the sample values of src/contracts/backups/.
-// Replace it with the saved settings, the run log and the package's rules, connection test and trigger.
 [RegisterPerRequest(For = typeof(IBackupsAdmin))]
-public sealed class BackupsAdmin : IBackupsAdmin
+public sealed class BackupsAdmin(
+    BackupSettingsStore settings,
+    BackupDestinationChecks destinations,
+    BackupStatusText status,
+    BackupCoverage coverage,
+    BackupSchedule schedule,
+    BackupAudioLocation audio,
+    BackupSettingsRules rules,
+    IBackupRunStore runs,
+    IBackupLock backupLock,
+    IBackupTrigger trigger,
+    IBackupDestinationFactory factory,
+    ICurrentUser currentUser,
+    AppDbContext db,
+    TimeProvider clock) : IBackupsAdmin
 {
-    private const string NONE = "—";
+    private const int HISTORY = 30;
 
-    private static readonly BackupScheduleView SCHEDULE = new(
-        true, null, "At 02:00", ["2 Jan 2027, 02:00 UTC", "3 Jan 2027, 02:00 UTC", "4 Jan 2027, 02:00 UTC"]);
+    private const int SAVE_ATTEMPTS = 5;
 
-    private static readonly BackupsPageView PAGE = new(
-        new BackupStatusView("ok", "Healthy", "Last backup 1 Jan 2027, 02:00 UTC. Next one 2 Jan 2027, 02:00 UTC.", true, null),
-        [
-            new("Database", true, "Accounts, transcripts, summaries and settings. Transcripts of deleted recordings are still in the database, so they are in here too."),
-            new("Sign-in keys", true, "Kept beside the database file. They also open saved AI keys and webhook secrets."),
-            new("Audio", true, "340 recordings, 9.8 GB on this server. When someone deletes a recording, its copy goes at the next backup."),
-            new("Voice prints", false, "Left out, with their keys. After a restore, people read the three short passages again."),
-        ],
-        new BackupSettingsView(
-            true, "s3", "acme-backups", "ap-southeast-1", null, "scribeworks/", false, "AKIA4EXAMPLE", true, null,
-            "0 2 * * *", 14, true, 2, "Saved 30 Dec 2026, 09:12 UTC"),
-        new BackupAudioView(true, "The first backup copies all 9.8 GB and can take hours. Later ones copy only what is new."),
-        SCHEDULE,
-        [
-            Run(1, "1 Jan 2027, 02:00 UTC", "Scheduled", "succeeded", "Succeeded", "1 min 12 s", "48.0 MB", "6 files, 182.0 MB", "2",
-                "scribeworks-20270101T020000Z-a41d0e7c-g2.tar.slbk"),
-            Run(2, "31 Dec 2026, 02:00 UTC", "Scheduled", "failed", "Failed", "9 s", NONE, NONE, "2",
-                "S3 upload on bucket 'acme-backups' failed (AccessDenied, HTTP 403)."),
-            Run(3, "30 Dec 2026, 09:14 UTC", "Sam Lee", "succeeded", "Succeeded", "1 min 3 s", "47.0 MB", "11 files, 320.0 MB", "2",
-                "1 recording had no audio file on the server. scribeworks-20261230T091402Z-7be3d915-g2.tar.slbk"),
-            Run(4, "18 Dec 2026, 02:00 UTC", "Scheduled", "removed", "Removed", "58 s", "46.0 MB", "2 files, 61.0 MB", "1",
-                "Removed to make room for newer backups."),
-        ]);
+    // What the form holds before anything is saved (D5).
+    private static readonly BackupSettingsView SUGGESTED = new(
+        true, BackupDestinationConfig.FolderProvider, null, null, null, null, false, null, false, null, "0 2 * * *", 14, true, 0, null);
 
-    public Task<BackupsPageView> PageAsync(CancellationToken cancellationToken) => Task.FromResult(PAGE);
-
-    public Task<BackupsPageView> SaveAsync(BackupSettingsRequest request, CancellationToken cancellationToken) => Task.FromResult(PAGE);
-
-    public Task<BackupTestView> TestAsync(BackupTestRequest request, CancellationToken cancellationToken) =>
-        Task.FromResult(new BackupTestView(true, "Wrote, read and deleted a test object in bucket 'acme-backups'."));
-
-    public Task<BackupsPageView> RunNowAsync(CancellationToken cancellationToken) => Task.FromResult(PAGE with
+    public async Task<BackupsPageView> PageAsync(CancellationToken cancellationToken)
     {
-        Status = new BackupStatusView("running", "Backing up now", "Started 1 Jan 2027, 09:20 UTC by Sam Lee.", false, null),
-        History = [Run(5, "1 Jan 2027, 09:20 UTC", "Sam Lee", "running", "Running", NONE, NONE, NONE, "2", null), .. PAGE.History],
-    });
+        var saved = await settings.ReadAsync(cancellationToken);
+        var view = saved == null ? SUGGESTED : View(saved);
+        var recent = await runs.RecentAsync(HISTORY, cancellationToken);
+        var lockHeld = await backupLock.IsHeldAsync(cancellationToken);
+        if (!lockHeld && recent.Any(r => r.State == BackupRunState.Running))
+        {
+            // A run closes its row before it frees the lock, so one that ended since the first read has ended in this one.
+            recent = await runs.RecentAsync(HISTORY, cancellationToken);
+        }
+        var lastSuccess = await runs.LastSuccessAsync(cancellationToken);
+        var (lines, audioView) = await coverage.OfAsync(view.IncludeAudio, cancellationToken);
+        var audioInS3 = audio.S3 != null;
+        return new BackupsPageView(
+            status.Of(saved, recent, lockHeld, lastSuccess),
+            lines,
+            view,
+            audioView,
+            schedule.Describe(view.Cron, view.Enabled),
+            [.. recent.Select(run => BackupHistory.Row(run, lockHeld, audioInS3))]);
+    }
 
-    public Task<BackupScheduleView> PreviewScheduleAsync(string? cron, CancellationToken cancellationToken) => Task.FromResult(SCHEDULE);
+    public async Task<BackupsPageView> SaveAsync(BackupSettingsRequest request, CancellationToken cancellationToken)
+    {
+        // Every check reads the saved row, so a save that lost to another one is checked again against the new row.
+        for (var attempt = 0; attempt < SAVE_ATTEMPTS; attempt++)
+        {
+            if (await TrySaveAsync(request, cancellationToken))
+            {
+                return await PageAsync(cancellationToken);
+            }
+        }
+        throw new InvalidOperationException($"The backup settings changed under {SAVE_ATTEMPTS} attempts to save them.");
+    }
 
-    private static BackupRunView Run(
-        int number, string started, string by, string state, string stateLabel, string took, string database, string audio,
-        string passphrase, string? note) =>
-        new(new Guid($"00000000-0000-4000-8000-{number:D12}"), started, by, state, stateLabel, took, database, audio, passphrase, note);
+    public async Task<BackupTestView> TestAsync(BackupTestRequest request, CancellationToken cancellationToken)
+    {
+        var saved = await settings.ReadAsync(cancellationToken);
+        await using var destination = factory.Create(destinations.Check(BackupDestinationInput.From(request), saved));
+        var probe = await destination.ProbeAsync(cancellationToken);
+        return new BackupTestView(probe.Ok, probe.Message);
+    }
+
+    public async Task<BackupsPageView> RunNowAsync(CancellationToken cancellationToken)
+    {
+        var name = await db.Users.Where(u => u.Id == currentUser.Id).Select(u => u.Name).SingleAsync(cancellationToken);
+        var result = await trigger.RequestAsync(BackupTriggerKind.Manual, name, null, cancellationToken);
+        return result.Refusal switch
+        {
+            null => await PageAsync(cancellationToken),
+            BackupRefusal.NotConfigured => throw new ConflictException("Set up backups first."),
+            BackupRefusal.Stopping => throw new ConflictException("The server is stopping. Try again in a minute."),
+            _ => throw new ConflictException("A backup is already running."),
+        };
+    }
+
+    public Task<BackupScheduleView> PreviewScheduleAsync(string? cron, CancellationToken cancellationToken) =>
+        Task.FromResult(schedule.Describe(cron ?? "", enabled: true));
+
+    private async Task<bool> TrySaveAsync(BackupSettingsRequest request, CancellationToken cancellationToken)
+    {
+        var saved = await settings.ReadAsync(cancellationToken);
+        var destination = destinations.Check(BackupDestinationInput.From(request), saved);
+        var cron = BackupRuleResults.Accepted(rules.Cron(request.Cron));
+        var keepCount = BackupRuleResults.Accepted(BackupSettingsRules.KeepCount(request.KeepCount ?? 0));
+        // With no new passphrase and none to keep, the rule for a missing one answers.
+        var passphrase = request.Passphrase == null && saved?.Passphrase is { } kept
+            ? kept
+            : BackupRuleResults.Accepted(BackupSettingsRules.Passphrase(request.Passphrase));
+        var generation = (saved?.Row.PassphraseGeneration ?? 0) + (request.Passphrase == null ? 0 : 1);
+
+        return await settings.TrySaveAsync(
+            new BackupConfig(
+                request.Enabled, destination, cron, keepCount, IncludeFiles: true, passphrase, generation, clock.GetUtcNow()),
+            request.IncludeAudio,
+            saved,
+            cancellationToken);
+    }
+
+    private static BackupSettingsView View(SavedBackupSettings saved)
+    {
+        var row = saved.Row;
+        return new BackupSettingsView(
+            row.Enabled, row.Provider, row.Bucket, row.Region, row.EndpointUrl, row.Prefix, row.ForcePathStyle, row.AccessKeyId,
+            saved.SecretKey != null, row.FolderPath, row.Cron, row.KeepCount, row.IncludeAudio, row.PassphraseGeneration,
+            $"Saved {BackupLabels.At(row.UpdatedAt)}");
+    }
 }
