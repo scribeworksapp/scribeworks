@@ -100,9 +100,7 @@ Branch per work item (`feature/<SCR-key>-<slug>`), PR to `main`, the SCR key in 
 
 ## Language server for agents
 
-Prefer language server navigation over grep for C# and TypeScript symbols where your tool has it. Errors that come back after an edit are real: fix the ones tagged `[new]`. They do not replace the tests.
-
-Setup is a one-time, optional install into the user's home folder: check with `bash scripts/agent-lsp.sh --check`, and ask before running `bash scripts/agent-lsp.sh`. Details: [docs/agent-lsp.md](docs/agent-lsp.md).
+This repo uses language servers for C# and TypeScript. After editing C#, call the `roslyn` server's `getDiagnostics` with `includeAnalyzers: true` and fix what it reports before you build. If you don't have that tool, or your session wasn't started inside this repo, read [docs/agent-lsp.md](docs/agent-lsp.md) first.
 
 ## External resources
 

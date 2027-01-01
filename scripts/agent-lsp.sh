@@ -6,7 +6,6 @@
 #   bash scripts/agent-lsp.sh --check         report what is missing; exit non-zero if anything is
 #
 # What it installs (pins below):
-#   csharp-ls                    C# language server that Claude Code's csharp-lsp plugin runs
 #   claude-roslyn-lsp + Roslyn   C# errors for the after-edit hook, and the Roslyn MCP server for Codex
 #   typescript-language-server   with its own TypeScript, for Claude Code's typescript-lsp plugin
 #   the two Claude Code plugins  installed once, switched off user-wide; this repo turns them on in .claude/settings.json
@@ -15,14 +14,13 @@
 # No sudo. Works with bash 3.2 (macOS default) and Linux/WSL. Needs the .NET 10 SDK and Node 22.22.2 or later.
 # Log: ${AGENT_LSP_CACHE_DIR:-$HOME/.cache/scribeworks-agent-lsp}/install.log
 
-CSHARP_LS_VERSION=0.28.0
 ROSLYN_LSP_VERSION=1.3.0
 TS_LSP_VERSION=6.1.0
 # typescript-language-server needs tsserver.js, which TypeScript 7 does not ship.
 TYPESCRIPT_VERSION=6.0.3
 NODE_MINIMUM=22.22.2
-CLAUDE_PLUGINS="csharp-lsp@claude-plugins-official typescript-lsp@claude-plugins-official"
-PINS="csharp-ls=$CSHARP_LS_VERSION claude-roslyn-lsp=$ROSLYN_LSP_VERSION roslyn=installed typescript-language-server=$TS_LSP_VERSION typescript=$TYPESCRIPT_VERSION"
+CLAUDE_PLUGINS="roslyn-adapter@claude-roslyn-lsp typescript-lsp@claude-plugins-official"
+PINS="claude-roslyn-lsp=$ROSLYN_LSP_VERSION roslyn=installed typescript-language-server=$TS_LSP_VERSION typescript=$TYPESCRIPT_VERSION"
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
@@ -110,7 +108,6 @@ sandbox_note() {
 
 do_check() {
     local missing=0 unverified=0 dn out note p
-    if [ -x "$TOOLS_DIR/csharp-ls" ]; then echo "OK      csharp-ls ($TOOLS_DIR/csharp-ls)"; else echo "MISSING csharp-ls (expected at $TOOLS_DIR/csharp-ls)"; missing=1; fi
     if [ -x "$TOOLS_DIR/claude-roslyn-lsp" ]; then echo "OK      claude-roslyn-lsp ($TOOLS_DIR/claude-roslyn-lsp)"; else echo "MISSING claude-roslyn-lsp (expected at $TOOLS_DIR/claude-roslyn-lsp)"; missing=1; fi
     if dn=$(find_dotnet) && "$dn" --list-runtimes 2>/dev/null | grep -q '^Microsoft\.NETCore\.App 10\.'; then
         echo "OK      .NET 10 runtime"
@@ -199,7 +196,7 @@ write_launcher() {
 
 # installed_version <id>: the version of a global dotnet tool, empty when it is not installed (or dotnet cannot say).
 installed_version() {
-    "$DOTNET" tool list --global 2>/dev/null | awk -v id="$1" 'tolower($1) == id { print $2; exit }'
+    "$DOTNET" tool list --tool-path "$TOOLS_DIR" 2>/dev/null | awk -v id="$1" 'tolower($1) == id { print $2; exit }'
 }
 
 # swap_in_tool <id> <version> <stage dir>: move a tool installed in a staging tool path into $TOOLS_DIR.
@@ -250,7 +247,7 @@ install_tool() {
         rm -rf "$stage"
         log "step $name: could not swap in $id $ver; falling back to dotnet tool update"
     fi
-    step "$name" run_timeout 300 "$DOTNET" tool update --global "$id" --version "$ver" "$@"
+    step "$name" run_timeout 300 "$DOTNET" tool update --tool-path "$TOOLS_DIR" "$id" --version "$ver" "$@"
 }
 
 # The TypeScript server goes into its own folder, so your global npm packages (and your global tsc) are not touched.
@@ -268,28 +265,15 @@ install_ts_lsp() {
     write_launcher typescript-language-server "exec \"$TS_BIN\" \"\$@\""
 }
 
-# Claude Code's csharp-lsp plugin starts `csharp-ls` from PATH. Two things commonly break that: $HOME/.dotnet/tools is
-# not on PATH, and csharp-ls needs DOTNET_ROOT when the SDK is not in a default location (Homebrew).
-link_csharp_ls() {
-    local body
-    body=$(cat <<'SH'
-if [ -z "$DOTNET_ROOT" ]; then
-    d=$(command -v dotnet) && r=$("$d" --list-runtimes 2>/dev/null | sed -n 's/^Microsoft\.NETCore\.App [^ ]* \[\(.*\)\/shared\/Microsoft\.NETCore\.App\]$/\1/p' | tail -1) && [ -n "$r" ] && export DOTNET_ROOT="$r"
-fi
-exec "$HOME/.dotnet/tools/csharp-ls" "$@"
-SH
-)
-    write_launcher csharp-ls "$body"
-}
-
 install_claude_plugins() {
-    local p
+    local p market
     have claude || return 0
     for p in $CLAUDE_PLUGINS; do
         claude_plugin_installed "$p" && continue
         # a machine that never ran Claude Code does not know Anthropic's official marketplace yet
-        if ! run_timeout 60 claude plugin marketplace list 2>/dev/null | grep -q 'claude-plugins-official'; then
-            step claude-marketplace run_timeout 120 claude plugin marketplace add anthropics/claude-plugins-official || return 1
+        case "$p" in *@claude-roslyn-lsp) market=lahma/claude-roslyn-lsp ;; *) market=anthropics/claude-plugins-official ;; esac
+        if ! run_timeout 60 claude plugin marketplace list 2>/dev/null | grep -q "${p#*@}"; then
+            step claude-marketplace run_timeout 120 claude plugin marketplace add "$market" || return 1
         fi
         step claude-plugin run_timeout 180 claude plugin install "$p" || return 1
         # The install enables the plugin for every project on the machine. Turn that user-level switch off: this repo
@@ -316,10 +300,8 @@ do_install() {
         return 1
     fi
     mkdir -p "$TOOLS_DIR"
-    install_tool csharp-ls csharp-ls "$CSHARP_LS_VERSION" --configfile "$cfg" || return 1
     install_tool claude-roslyn-lsp claude-roslyn-lsp "$ROSLYN_LSP_VERSION" --configfile "$cfg" || return 1
     step roslyn-server run_timeout 600 "$TOOLS_DIR/claude-roslyn-lsp" install || return 1
-    link_csharp_ls
     install_ts_lsp || return 1
     install_claude_plugins || return 1
     log "install: done"
