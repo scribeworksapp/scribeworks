@@ -1,6 +1,18 @@
 {
+  "env": {
+    "CLAUDE_ROSLYN_LSP_SHARE": "off"
+  },
+  "extraKnownMarketplaces": {
+    "claude-roslyn-lsp": {
+      "source": {
+        "source": "github",
+        "repo": "lahma/claude-roslyn-lsp"
+      }
+    }
+  },
   "enabledPlugins": {
-    "csharp-lsp@claude-plugins-official": true,
+    "roslyn-adapter@claude-roslyn-lsp": true,
+    "csharp-lsp@claude-plugins-official": false,
     "typescript-lsp@claude-plugins-official": true
   }
 }

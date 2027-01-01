@@ -16,11 +16,11 @@ folder and without `sudo`:
 
 | What | Where | From |
 |---|---|---|
-| `csharp-ls` 0.28.0, `claude-roslyn-lsp` 1.3.0 | `~/.dotnet/tools` | nuget.org only |
+| `claude-roslyn-lsp` 1.3.0 | `~/.dotnet/tools` | nuget.org only |
 | The Roslyn server (about 70 MB) | `claude-roslyn-lsp`'s cache | Downloaded by `claude-roslyn-lsp install` |
 | `typescript-language-server` 6.1.0 with TypeScript 6.0.3 | `~/.cache/scribeworks-agent-lsp/ts-lsp` | registry.npmjs.org only |
-| Launchers for `csharp-ls` and `typescript-language-server` | `~/.local/bin` or `~/bin`, if on `PATH` | |
-| Claude Code plugins `csharp-lsp` and `typescript-lsp` | `~/.claude` | Anthropic's official marketplace |
+| A launcher for `typescript-language-server` | `~/.local/bin` or `~/bin`, if on `PATH` | |
+| Claude Code plugins `roslyn-adapter` and `typescript-lsp` | `~/.claude` | `lahma/claude-roslyn-lsp` on GitHub, and Anthropic's official marketplace |
 
 The two plugins are switched off user-wide after install. `.claude/settings.json` turns them on for this repo.
 Your global npm packages are not touched. A second run while one is in progress exits non-zero.
@@ -33,13 +33,53 @@ TypeScript errors after an edit need none of this. They come from the `tsc` in e
 | Tool | C# | TypeScript |
 |---|---|---|
 | Cursor | Errors after each file write | Errors after each file write |
-| Claude Code | Navigation and errors from `csharp-lsp` | Navigation and errors from `typescript-lsp` |
+| Claude Code | Navigation and errors from `roslyn-adapter` | Navigation and errors from `typescript-lsp` |
 | Codex | Navigation through the `lsp-roslyn` MCP server, errors after each edit | Errors after each edit. No navigation |
 
 In Cursor this adds no navigation: use grep for symbols. For C# diagnostics in the Problems panel, accept the
 DotRush extension that `.vscode/extensions.json` recommends.
 
 Claude Code cloud sessions do not start plugin language servers, according to Anthropic's documentation.
+
+## Claude Code
+
+The install script above sets up both plugins. Restart Claude Code after it. If the first session says the
+`roslyn` server failed to connect, restart once more: its two halves were downloading at the same time. The
+`csharp-lsp` plugin is off in this repo because its server, `csharp-ls`, does not report analyzer rules.
+
+### Start the session inside the repo
+
+The server opens the solution of the folder Claude Code was started in, and keeps it for the whole session. `cd` and
+`--add-dir` do not move it. With several worktrees, start one session in each: a session's server refuses files in
+another worktree.
+
+### Getting the errors
+
+- **You edited with Edit or Write in the main session:** errors come back by themselves. The first ones take about 30
+  seconds, while the solution loads.
+- **You are a subagent, or you wrote the file with a shell command:** nothing comes back by itself. Call
+  `getDiagnostics` with the file's `path`, `scope: "file"` and `includeAnalyzers: true`. The tool may be deferred: find
+  it with ToolSearch, `roslyn getDiagnostics`.
+- **`status: "loading"`:** wait 15 seconds and call again.
+- **A file you have just created:** an empty answer may only mean the server has not noticed the file yet. Wait 10 seconds
+  and call again. If it is still empty, build that project once.
+
+### Your session was started somewhere else
+
+You cannot point the running server at this repo. Check each file you edit with the script instead, which works from any
+folder and any worktree:
+
+```bash
+bash <repo>/scripts/agent-lsp.sh --check    # if it says something is missing, run it without --check
+printf '{"cwd":"%s","tool_input":{"file_path":"%s"}}' <repo> <repo>/src/<file>.cs |
+  python3 <repo>/scripts/agent-lsp-diag.py
+```
+
+Use absolute paths. The first run only starts the server and prints nothing, so run it again after about 30 seconds.
+No output can mean "no new errors" or "still loading"; the last line of
+`~/.cache/scribeworks-agent-lsp/diag.log` says which.
+
+If you can choose how the session starts, start it inside the repo.
 
 ## Codex: trust the project and its hooks
 
@@ -80,6 +120,12 @@ of a file in a session has nothing to compare with, so it tags everything `[new]
 The Roslyn server the hook starts exits after 60 minutes without use, and after 8 hours in any case.
 
 ## Logs and troubleshooting
+
+- **`dnx` fails with "Failed to read NuGet.Config due to unauthorized access":** your `~/.nuget` belongs to another
+  user. Set `DOTNET_CLI_HOME` to a folder you own, under `env` in `~/.claude/settings.json`.
+- **Anything else:** run `dnx claude-roslyn-lsp@1.4.0 --yes doctor` inside the repo. It names the solution it would open.
+- **Leave `CLAUDE_ROSLYN_LSP_SHARE=off` set.** With sharing on, the language server lost the solution when the plugin's
+  other server restarted, and then reported every file as clean.
 
 Everything is under `~/.cache/scribeworks-agent-lsp/` (`AGENT_LSP_CACHE_DIR` overrides it). Nothing is sent anywhere.
 

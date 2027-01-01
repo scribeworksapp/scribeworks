@@ -235,6 +235,8 @@ def host_running(sln):
 def server_env(sln):
     env = dict(os.environ)
     env["CLAUDE_ROSLYN_LSP_SOLUTION"] = sln
+    # Claude Code sessions set this to "off" for their own plugin; a host started with it never shows up in sessions_dirs().
+    env.pop("CLAUDE_ROSLYN_LSP_SHARE", None)
     return env
 
 
