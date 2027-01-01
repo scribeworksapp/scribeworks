@@ -15,6 +15,8 @@ public sealed class BackupDestinationChecks(BackupAudioLocation audio)
 
     public const string PREFIX_OVERLAP = "Choose a folder in the bucket that is separate from your audio.";
 
+    public const string SECRET_MISSING = "Enter the secret key.";
+
     public const string SECRET_AGAIN = "Enter the secret key again.";
 
     public BackupDestinationConfig Check(BackupDestinationInput input, SavedBackupSettings? saved)
@@ -57,9 +59,12 @@ public sealed class BackupDestinationChecks(BackupAudioLocation audio)
             && saved.Row.AccessKeyId == s3.AccessKeyId
             && saved.Row.EndpointUrl == s3.EndpointUrl
             && saved.SecretKey != null;
-        return reusable
-            ? s3 with { SecretKey = saved!.SecretKey }
-            : throw new BadRequestException(SECRET_AGAIN, BackupSettingsRules.SecretKeyField);
+        if (reusable)
+        {
+            return s3 with { SecretKey = saved!.SecretKey };
+        }
+        var message = saved?.Row.SealedSecretKey == null ? SECRET_MISSING : SECRET_AGAIN;
+        throw new BadRequestException(message, BackupSettingsRules.SecretKeyField);
     }
 
     private void RefuseAudioFolder(string folder)
@@ -68,9 +73,9 @@ public sealed class BackupDestinationChecks(BackupAudioLocation audio)
         {
             return;
         }
-        var backups = WithSeparator(folder);
-        var recordings = WithSeparator(audio.Folder);
-        if (backups.StartsWith(recordings, StringComparison.Ordinal) || recordings.StartsWith(backups, StringComparison.Ordinal))
+        // As written, and again with symbolic links followed: either way in is an overlap.
+        if (Overlap(Path.GetFullPath(folder), Path.GetFullPath(audio.Folder))
+            || Overlap(Resolved(folder), Resolved(audio.Folder)))
         {
             throw new BadRequestException(FOLDER_OVERLAP, BackupSettingsRules.FolderPathField);
         }
@@ -94,6 +99,28 @@ public sealed class BackupDestinationChecks(BackupAudioLocation audio)
         }
     }
 
+    // One folder inside the other, or the same folder.
+    private static bool Overlap(string backups, string recordings)
+    {
+        var first = WithSeparator(backups);
+        var second = WithSeparator(recordings);
+        return first.StartsWith(second, StringComparison.Ordinal) || second.StartsWith(first, StringComparison.Ordinal);
+    }
+
+    // The full path with the links of the folders that exist followed. A part that doesn't exist yet stays as written.
+    private static string Resolved(string folder)
+    {
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        if (Path.GetDirectoryName(full) is not { } parent)
+        {
+            return full;
+        }
+        var here = Path.Combine(Resolved(parent), Path.GetFileName(full));
+        return Directory.Exists(here) && new DirectoryInfo(here).ResolveLinkTarget(returnFinalTarget: true) is { } target
+            ? Resolved(target.FullName)
+            : here;
+    }
+
     private static string WithSeparator(string folder) =>
-        Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+        Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar;
 }

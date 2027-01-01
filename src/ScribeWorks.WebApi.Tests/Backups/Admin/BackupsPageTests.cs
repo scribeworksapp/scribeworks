@@ -128,6 +128,58 @@ public class BackupsPageTests
     }
 
     [Test]
+    public async Task Page_WhenADueBackupNeverRanAfterAGoodOne_ShouldNameTheGoodOne()
+    {
+        using var host = await StartAsync();
+        await SaveAsync(host, Folder(host));
+        await SucceedAsync(host, await AddRunAsync(host));
+        await ChangeRowAsync(host, row => row.UpdatedAt -= TimeSpan.FromDays(3));
+        host.Clock.Advance(TimeSpan.FromDays(2));
+
+        var page = await PageAsync(host);
+
+        Status(page, "kind").ShouldBe("overdue");
+        Status(page, "text").ShouldBe("A scheduled backup didn't run. Last good backup 1 Jan 2027, 09:00 UTC.");
+    }
+
+    [Test]
+    public async Task Page_WhenHealthyWithTheScheduleOff_ShouldSaySo()
+    {
+        using var host = await StartAsync();
+        var request = Folder(host);
+        request["enabled"] = false;
+        await SaveAsync(host, request);
+        await SucceedAsync(host, await AddRunAsync(host));
+
+        var page = await PageAsync(host);
+
+        Status(page, "kind").ShouldBe("ok");
+        Status(page, "text").ShouldBe("Last backup 1 Jan 2027, 09:00 UTC. The schedule is off.");
+    }
+
+    [Test]
+    public async Task Page_WhenTheRunStoreIsTheAppsOwn_ShouldShowItsRuns()
+    {
+        using var host = await BackupsTestHost.StartAsync(BackupParts.ConfigReader | BackupParts.RunStore);
+        await SaveAsync(host, Folder(host));
+        await host.RunAsync();
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        var runs = host.Services.GetRequiredService<IBackupRunStore>();
+        var abandoned = new BackupRun(
+            Guid.NewGuid(), BackupTriggerKind.Manual, BackupRunState.Running, null, host.Clock.GetUtcNow(), null, "Sam Lee", 1,
+            null, null, null, null, null, null, null, "test", "there");
+        (await runs.TryAddRunningAsync(abandoned, CancellationToken.None)).ShouldBeNull();
+
+        var page = await PageAsync(host);
+
+        Status(page, "kind").ShouldBe("failing");
+        Status(page, "text").ShouldBe($"1 Jan 2027, 09:01 UTC: {STOPPED} Last good backup 1 Jan 2027, 09:00 UTC.");
+        Row(page, 0, "state").ShouldBe("failed");
+        Row(page, 1, "state").ShouldBe("succeeded");
+        Row(page, 1, "startedLabel").ShouldBe("1 Jan 2027, 09:00 UTC");
+    }
+
+    [Test]
     public async Task Page_WhenOldRunsWerePruned_ShouldShowRemovedAndKeepAFailureFailed()
     {
         using var host = await StartAsync();
@@ -173,6 +225,7 @@ public class BackupsPageTests
     public async Task Page_WhenAudioIsInAFolder_ShouldCountRecordingsThatAreNotDeleted()
     {
         using var host = await StartAsync();
+        (await PageAsync(host))["audio"]!["note"]!.GetValue<string>().ShouldBe("There is no audio to copy yet.");
         await AddRecordingAsync(host, 1024, deleted: false);
         await AddRecordingAsync(host, 4096, deleted: true);
 

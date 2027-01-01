@@ -34,9 +34,12 @@ public sealed class BackupCoverage(AppDbContext db, IConfiguration configuration
             new("Audio", inFolder && includeAudio, audioText),
             new("Voice prints", false, "Left out, with their keys. After a restore, people read the three short passages again."),
         ];
-        var note = inFolder ? $"The first backup copies all {size} and can take hours. Later ones copy only what is new." : null;
-        return (coverage, new BackupAudioView(inFolder, note));
+        return (coverage, new BackupAudioView(inFolder, inFolder ? Note(bytes) : null));
     }
+
+    private static string Note(long bytes) => bytes == 0
+        ? "There is no audio to copy yet."
+        : $"The first backup copies all {RecordingLabels.Size(bytes)} and can take hours. Later ones copy only what is new.";
 
     // Recordings that aren't deleted and have audio.
     private async Task<(int Recordings, long Bytes)> AudioAsync(CancellationToken cancellationToken)

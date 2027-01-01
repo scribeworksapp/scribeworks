@@ -1,6 +1,12 @@
+using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json.Nodes;
-using ShipLean.Backups;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using ScribeWorks.WebApi.Features.Recordings;
+using ScribeWorks.WebApi.Features.Recordings.Blobs;
+using ShipLean.Backups;
 
 namespace ScribeWorks.WebApi.Tests.Backups.Admin;
 
@@ -58,6 +64,102 @@ public class BackupsSaveTests
 
         (await RefusedFieldAsync(response)).ShouldBe("secretKey");
         (await RowAsync(host)).EndpointUrl.ShouldBe(ENDPOINT);
+    }
+
+    [Test]
+    public async Task Save_WhenTheAccessKeyIdChanges_ShouldAskForTheSecretOnSaveAndTest()
+    {
+        using var host = await StartAsync();
+        await SaveAsync(host, S3());
+        var changed = S3(secretKey: null, passphrase: null);
+        changed["accessKeyId"] = "AKIA4ANOTHER";
+
+        var saved = await PutAsync(host, changed);
+        var tested = await host.Client.PostAsJsonAsync($"{API}/test", changed);
+
+        (await ErrorAsync(saved)).ShouldBe(("secretKey", "Enter the secret key again."));
+        (await ErrorAsync(tested)).ShouldBe(("secretKey", "Enter the secret key again."));
+    }
+
+    [Test]
+    public async Task Test_WhenTheServerAddressChanges_ShouldAskForTheSecretAgain()
+    {
+        using var host = await StartAsync();
+        await SaveAsync(host, S3());
+        var changed = S3(secretKey: null);
+        changed["endpointUrl"] = "http://127.0.0.1:9001";
+
+        var tested = await host.Client.PostAsJsonAsync($"{API}/test", changed);
+
+        (await ErrorAsync(tested)).ShouldBe(("secretKey", "Enter the secret key again."));
+    }
+
+    [Test]
+    public async Task Save_WhenNoSecretWasEverSaved_ShouldNotSayAgain()
+    {
+        using var host = await StartAsync();
+
+        var response = await PutAsync(host, S3(secretKey: null));
+
+        (await ErrorAsync(response)).ShouldBe(("secretKey", "Enter the secret key."));
+    }
+
+    [TestCase("")]
+    [TestCase(null)]
+    public async Task Save_WhenTheAudioPathSettingIsBlank_ShouldUseTheStoresDefault(string? blank)
+    {
+        using var host = await StartAsync(new Dictionary<string, string?> { [FileBlobStore.BLOB_PATH_SETTING] = blank ?? "" });
+        var request = Folder(host);
+
+        var tested = await host.Client.PostAsJsonAsync($"{API}/test", request);
+        await SaveAsync(host, request);
+
+        tested.StatusCode.ShouldBe(HttpStatusCode.OK, await tested.Content.ReadAsStringAsync());
+        request["folderPath"] = "/data/blobs/backups";
+        (await RefusedFieldAsync(await PutAsync(host, request))).ShouldBe("folderPath");
+    }
+
+    // The audio folder is "blobs" in the host's own folder. "link" leads into or around it.
+    [TestCase("blobs", "link")]
+    [TestCase("blobs", "link/not-yet-there")]
+    [TestCase("", "link")]
+    public async Task Save_WhenALinkLeadsToTheAudio_ShouldRefuseFolderPath(string target, string folder)
+    {
+        using var host = await StartAsync();
+        var root = Path.GetDirectoryName(host.BlobFolder)!;
+        Directory.CreateSymbolicLink(Path.Combine(root, "link"), Path.TrimEndingDirectorySeparator(Path.Combine(root, target)));
+        var request = Folder(host);
+        request["folderPath"] = Path.Combine(root, folder);
+
+        var response = await PutAsync(host, request);
+
+        (await RefusedFieldAsync(response)).ShouldBe("folderPath");
+    }
+
+    [TestCase("https://s3.amazonaws.com")]
+    [TestCase("https://s3.us-east-1.amazonaws.com/")]
+    public async Task Save_WhenAmazonsAddressIsTypedOut_ShouldCountItAsTheSameServer(string address)
+    {
+        using var host = await StartAsync(
+            new Dictionary<string, string?>
+            {
+                [BlobStoreSetup.S3_CONNECTION_SETTING] = $"region=us-east-1;bucket={AUDIO_BUCKET};prefix=audio/",
+            },
+            services =>
+            {
+                services.RemoveAll<IBlobStore>();
+                services.AddSingleton<IBlobStore>(provider => new FileBlobStore(provider.GetRequiredService<IConfiguration>()));
+            });
+        var request = S3();
+        request["bucket"] = AUDIO_BUCKET;
+        request["endpointUrl"] = address;
+
+        var page = await SaveAsync(host, request);
+        request["prefix"] = "audio/";
+        var overlapping = await PutAsync(host, request);
+
+        page["status"]!["notice"]!.GetValue<string>().ShouldStartWith("Backups go to the same bucket");
+        (await RefusedFieldAsync(overlapping)).ShouldBe("prefix");
     }
 
     [Test]
@@ -195,7 +297,7 @@ public class BackupsSaveTests
         request["prefix"] = prefix;
 
         var saved = await PutAsync(host, request);
-        var tested = await System.Net.Http.Json.HttpClientJsonExtensions.PostAsJsonAsync(host.Client, $"{API}/test", request);
+        var tested = await host.Client.PostAsJsonAsync($"{API}/test", request);
 
         (await RefusedFieldAsync(saved)).ShouldBe("prefix");
         (await RefusedFieldAsync(tested)).ShouldBe("prefix");
@@ -226,5 +328,12 @@ public class BackupsSaveTests
         var page = await SaveAsync(host, request);
 
         page["status"]!["notice"].ShouldBeNull();
+    }
+
+    private static async Task<(string Field, string Error)> ErrorAsync(HttpResponseMessage response)
+    {
+        var field = await RefusedFieldAsync(response);
+        var body = (await response.Content.ReadFromJsonAsync<JsonNode>())!;
+        return (field, body["error"]!.GetValue<string>());
     }
 }

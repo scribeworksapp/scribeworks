@@ -30,6 +30,8 @@ public sealed class BackupsAdmin(
 {
     private const int HISTORY = 30;
 
+    private const int SAVE_ATTEMPTS = 5;
+
     // What the form holds before anything is saved (D5).
     private static readonly BackupSettingsView SUGGESTED = new(
         true, BackupDestinationConfig.FolderProvider, null, null, null, null, false, null, false, null, "0 2 * * *", 14, true, 0, null);
@@ -59,22 +61,15 @@ public sealed class BackupsAdmin(
 
     public async Task<BackupsPageView> SaveAsync(BackupSettingsRequest request, CancellationToken cancellationToken)
     {
-        var saved = await settings.ReadAsync(cancellationToken);
-        var destination = destinations.Check(BackupDestinationInput.From(request), saved);
-        var cron = BackupRuleResults.Accepted(rules.Cron(request.Cron));
-        var keepCount = BackupRuleResults.Accepted(BackupSettingsRules.KeepCount(request.KeepCount ?? 0));
-        // With no new passphrase and none to keep, the rule for a missing one answers.
-        var passphrase = request.Passphrase == null && saved?.Passphrase is { } kept
-            ? kept
-            : BackupRuleResults.Accepted(BackupSettingsRules.Passphrase(request.Passphrase));
-        var generation = (saved?.Row.PassphraseGeneration ?? 0) + (request.Passphrase == null ? 0 : 1);
-
-        await settings.SaveAsync(
-            new BackupConfig(
-                request.Enabled, destination, cron, keepCount, IncludeFiles: true, passphrase, generation, clock.GetUtcNow()),
-            request.IncludeAudio,
-            cancellationToken);
-        return await PageAsync(cancellationToken);
+        // Every check reads the saved row, so a save that lost to another one is checked again against the new row.
+        for (var attempt = 0; attempt < SAVE_ATTEMPTS; attempt++)
+        {
+            if (await TrySaveAsync(request, cancellationToken))
+            {
+                return await PageAsync(cancellationToken);
+            }
+        }
+        throw new InvalidOperationException($"The backup settings changed under {SAVE_ATTEMPTS} attempts to save them.");
     }
 
     public async Task<BackupTestView> TestAsync(BackupTestRequest request, CancellationToken cancellationToken)
@@ -100,6 +95,26 @@ public sealed class BackupsAdmin(
 
     public Task<BackupScheduleView> PreviewScheduleAsync(string? cron, CancellationToken cancellationToken) =>
         Task.FromResult(schedule.Describe(cron ?? "", enabled: true));
+
+    private async Task<bool> TrySaveAsync(BackupSettingsRequest request, CancellationToken cancellationToken)
+    {
+        var saved = await settings.ReadAsync(cancellationToken);
+        var destination = destinations.Check(BackupDestinationInput.From(request), saved);
+        var cron = BackupRuleResults.Accepted(rules.Cron(request.Cron));
+        var keepCount = BackupRuleResults.Accepted(BackupSettingsRules.KeepCount(request.KeepCount ?? 0));
+        // With no new passphrase and none to keep, the rule for a missing one answers.
+        var passphrase = request.Passphrase == null && saved?.Passphrase is { } kept
+            ? kept
+            : BackupRuleResults.Accepted(BackupSettingsRules.Passphrase(request.Passphrase));
+        var generation = (saved?.Row.PassphraseGeneration ?? 0) + (request.Passphrase == null ? 0 : 1);
+
+        return await settings.TrySaveAsync(
+            new BackupConfig(
+                request.Enabled, destination, cron, keepCount, IncludeFiles: true, passphrase, generation, clock.GetUtcNow()),
+            request.IncludeAudio,
+            saved,
+            cancellationToken);
+    }
 
     private static BackupSettingsView View(SavedBackupSettings saved)
     {
