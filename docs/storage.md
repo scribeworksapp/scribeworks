@@ -4,6 +4,8 @@ By default, recording audio is kept in a folder on the server’s disk (`SCRIBEW
 
 To store audio in an S3-compatible bucket instead, set `SCRIBEWORKS_BLOB_S3_CONNECTION`. The bucket must already exist; the app does not create it.
 
+The built-in [backups](backups.md) copy audio that is in the folder. They never copy audio that is in S3, so protect that bucket yourself, for example with versioning.
+
 ## `SCRIBEWORKS_BLOB_S3_CONNECTION`
 
 A semicolon-separated list of `key=value` settings (keys are case-insensitive):

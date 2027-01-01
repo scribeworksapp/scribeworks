@@ -55,6 +55,7 @@ In the ShipLean project **SCR** (ScribeWorks). Each Feature has an SCR key, and 
 | `docs/webhooks.md` | Webhooks: personal and server webhooks, events, what a delivery looks like, checking the signature, retries, the delivery log, Zapier and n8n recipes, admin settings |
 | `docs/identity-proxy.md` | Running behind an identity proxy (oauth2-proxy, Cloudflare Access, Pomerium): token and header modes, settings, pass-through paths, the phone |
 | `docs/ai-models.md` | AI models and providers: Settings › AI, the "From environment" provider, per-task models and fallbacks, cost, speech models per provider, upgrading from a single endpoint |
+| `docs/backups.md` | Backups and restore: what a backup holds in each set-up, S3 and folder destinations, schedule, passphrases, deleted recordings and the restore guide |
 | `docs/configuration.md` | Every environment variable the server reads, and the container image |
 | `docs/database.md` | The database: SQLite by default, PostgreSQL through `SCRIBEWORKS_DB_CONNECTION`, migrations |
 | `docs/agent-lsp.md` | Language server and errors for coding agents: setup, what each tool gets, limits, logs |
