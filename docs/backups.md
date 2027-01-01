@@ -127,14 +127,17 @@ This gets you from a backup to a running server, on a new machine or the old one
 - The ScribeWorks image, at the version that made the backup or newer.
 - Your compose file and environment settings. With Postgres, a server at least as new as the old one and a user that can create a database.
 - A new, empty place for later backups (step 8).
-- `sqlite3` on the machine, for a SQLite server.
+- Installed on the machine: Docker with Compose, `sqlite3` for a SQLite server, and for S3 the AWS CLI, signed in with a key that can read the bucket.
 
 Set these once in the shell you restore from. `docker volume ls` shows the name of your data volume, which is the compose project's name, an underscore and the volume's name. On a new machine, run `docker compose up --no-start` first to create it.
 
 ```sh
 IMAGE=ghcr.io/scribeworksapp/scribeworks:latest
 DATA_VOLUME=scribeworks_scribeworks-data
+docker volume inspect "$DATA_VOLUME"
 ```
+
+The last command must find the volume. A misspelled name would otherwise create a new one, and the restore would land there. An image from before backups existed ignores `decrypt-backup` and `restore-blobs` and starts a server instead. If you see the server's log, stop it and use a newer image.
 
 ### 1. Stop the server
 
@@ -142,13 +145,13 @@ DATA_VOLUME=scribeworks_scribeworks-data
 docker compose stop
 ```
 
-With Postgres, keep the database running: `docker compose stop <the ScribeWorks service>`.
+With Postgres, stop only ScribeWorks: `docker compose stop <the ScribeWorks service>`.
 
 ### 2. Download the whole destination
 
 Keep the folders as they are. They tell the restore which copy of a recording is the newest.
 
-For S3, with your bucket, folder and, for S3-compatible storage, server address:
+For S3, with your bucket, folder and, for S3-compatible storage, server address (leave out `--endpoint-url` on Amazon S3):
 
 ```sh
 aws s3 sync s3://my-backups/scribeworks/ backup/ --endpoint-url https://s3.example.com
@@ -173,8 +176,15 @@ A name looks like `scribeworks-20270101T020000Z-1a2b3c4d-g1.tar.slbk`. The time 
 
 ### 3. Decrypt the database backup
 
+Type the passphrase. Run this line on its own, so that a pasted next line can't be taken for the passphrase:
+
 ```sh
-read -rs SCRIBEWORKS_BACKUP_PASSPHRASE && export SCRIBEWORKS_BACKUP_PASSPHRASE
+IFS= read -rs SCRIBEWORKS_BACKUP_PASSPHRASE && export SCRIBEWORKS_BACKUP_PASSPHRASE
+```
+
+Then:
+
+```sh
 mkdir -p restore
 ```
 
@@ -197,7 +207,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -e SCRIBEWORKS_BACKUP
   decrypt-backup --in /work/backup/database/$BACKUP --out /work/restore/database.dump
 ```
 
-A wrong passphrase and a damaged file give the same message. Check the `g` number, or download the file again. The command never overwrites a file.
+A wrong passphrase and a damaged file give the same message. Check the `g` number, or delete the downloaded file and fetch it again (`aws s3 sync` can skip a damaged file of the same size). The command never overwrites a file.
 
 ### 4. SQLite: switch the schedule off and put the database in place
 
@@ -229,27 +239,42 @@ If you set `SCRIBEWORKS_DB_PATH`, use that path: the keys go in a folder with th
 
 ### 5. Postgres: restore and switch the schedule off
 
-Restore into a new, empty database, as the user ScribeWorks connects with. `DB_NETWORK` is the Docker network the database is on. For a database outside Docker, leave out `--network "$DB_NETWORK"`.
+Restore into a new, empty database, as the user ScribeWorks connects with. Start only the database first. Starting ScribeWorks now would create its tables, and the restore would fail.
+
+```sh
+docker compose up -d postgres
+```
+
+Here `postgres` is the name of the database service in your compose file. `DB_NETWORK` is the Docker network the database is on. For a database outside Docker, skip the command above and leave out `--network "$DB_NETWORK"`. Set `DB_SCHEMA` to the schema in your connection string's `Search Path`, if it has one. If the old database still exists, set `DB_NAME` to a new name.
 
 ```sh
 DB_NETWORK=scribeworks_default
+DB_NAME=scribeworks
+DB_SCHEMA=public
 export PGHOST=postgres PGUSER=scribeworks
-read -rs PGPASSWORD && export PGPASSWORD
+```
+
+```sh
+IFS= read -rs PGPASSWORD && export PGPASSWORD
+```
+
+```sh
 pg() {
   tool=$1; shift
   docker run --rm --network "$DB_NETWORK" --user "$(id -u):$(id -g)" -e PGHOST -e PGUSER -e PGPASSWORD \
     -v "$PWD/restore:/restore:ro" --entrypoint "$tool" $IMAGE "$@"
 }
-pg createdb scribeworks
-pg pg_restore --no-owner --no-privileges --exit-on-error -d scribeworks /restore/database.dump
-pg psql -d scribeworks -v ON_ERROR_STOP=1 -c 'UPDATE "BackupSettings" SET "Enabled" = false'
+until pg pg_isready; do sleep 2; done
+pg createdb "$DB_NAME"
+pg pg_restore --no-owner --no-privileges --exit-on-error -d "$DB_NAME" /restore/database.dump
+pg psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "UPDATE $DB_SCHEMA.\"BackupSettings\" SET \"Enabled\" = false"
 ```
 
-If an empty database is there already, skip `createdb`. If your connection string sets `Search Path`, write the schema in front of the table, as in `UPDATE app."BackupSettings"`. The last command must run **before the server starts**. Then point `SCRIBEWORKS_DB_CONNECTION` at this database.
+If `createdb` says the database already exists, go on only if it is empty (a new Postgres container creates one). The last command prints `UPDATE 1`, and it must run **before ScribeWorks starts**. Then point `SCRIBEWORKS_DB_CONNECTION` at this database.
 
 ### 6. Put the audio back
 
-Skip this step if your audio is in S3 (it was never in the backup, and the command refuses), or if **Copy audio recordings** was off (there is nothing to restore, and the command says so).
+Skip this step if there is no `backup/versioned/` folder: no audio was ever copied. Skip it too if the server now keeps audio in S3, which it doesn't read from this folder. Run it even if **Copy audio recordings** is off now, because copies made while it was on are kept.
 
 ```sh
 docker run --rm --user 1654:1654 -v "$PWD/backup:/backup:ro" -v "$DATA_VOLUME:/data" \
@@ -262,7 +287,7 @@ It writes to `/data/blobs`. If you set `SCRIBEWORKS_BLOB_PATH`, mount that folde
 Restored 2, skipped 0 (already in the store; not checked for being older), failed 0.
 ```
 
-**If you changed the passphrase**, run the same command once for each passphrase, in any order, setting `SCRIBEWORKS_BACKUP_PASSPHRASE` again each time. Every one of those runs counts the files of the other passphrases as failed and **exits with 1**, also when everything went as expected. To tell that from a real failure, look at the path on each failed line: it contains the passphrase number, such as `versioned/g2/`. A line with another number is expected. A line with the number of the passphrase you are using is a real failure: download that file again and rerun. You are done when every number has had its run.
+**If you changed the passphrase**, run the same command once for each passphrase, in any order, setting `SCRIBEWORKS_BACKUP_PASSPHRASE` again each time. Every one of those runs counts the files of the other passphrases as failed and **exits with 1**, also when everything went as expected. To tell that from a real failure, look at the path on each failed line: it contains the passphrase number, such as `versioned/g2/`. A line with another number is expected. A line with the number of the passphrase you are using is a real failure: delete that file, download it again and rerun. The exception is a line that says `not restored, because the newer copy ... failed`: it clears once you have run the newer copy's passphrase. You are done when every number has had its run.
 
 ### 7. Start the server and check
 
@@ -273,7 +298,7 @@ docker compose up -d
 Sign in, open a few recordings and play one. Then open **Settings › Backups**:
 
 - The schedule is off.
-- The status says **Last backup failed**, with "The server stopped during this backup." That is the run that made the backup you restored: it was still going when the database was copied.
+- The status says **Last backup failed**, with "The server stopped during this backup." or, after about a minute, "Abandoned: the instance running it stopped." That is the run that made the backup you restored: it was still going when the database was copied.
 - If it says **Save the settings again**, the sign-in keys weren't restored. Enter the passphrase and secret key again.
 
 What to expect in the data:
@@ -287,14 +312,20 @@ What to expect in the data:
 
 Do this after every restore, even of the newest backup. The old destination already holds file versions and passphrase numbers that the restored server would use again.
 
-1. Make a new, empty destination: another folder in the bucket, another bucket or another folder. It must not be inside the old one. With S3, use something like `second-scribeworks/`, and allow it in the key's policy first.
+1. Make a new, empty destination: another folder in the bucket, another bucket or another folder. It must not be inside the old one. With S3, use something like `second-scribeworks/`, and allow it in the key's policy first. If the old backups have no folder in their bucket, every folder there is inside them, so use another bucket.
 2. Under **Settings › Backups**, set it, switch the schedule on, press **Save**, then **Back up now**.
-3. Wait until that run says **Succeeded**. If the history says that some recordings had no audio file, those are the deleted ones that came back.
-4. Keep the old destination until you are sure you have everything. Then delete it by hand: ScribeWorks no longer prunes it, and it still holds deleted audio and the backups you restored from.
+3. Wait until that run says **Succeeded**. If the history says that some recordings had no audio file, they may be deleted ones that came back, or audio that failed to restore. Find out which before you delete the old destination.
+4. Keep the old destination until you are sure you have everything. Then delete it by hand, never a destination that holds the new one: ScribeWorks no longer prunes it, and it still holds deleted audio and the backups you restored from.
 
-Last, remove the unencrypted copy and the passphrase from your shell, and remove the `old-<time>` folder from the data volume once you don't need it.
+Last, remove the downloaded and unencrypted copies and the passwords from your shell:
 
 ```sh
 unset SCRIBEWORKS_BACKUP_PASSPHRASE PGPASSWORD
-rm -r restore
+rm -r restore backup
+```
+
+On SQLite, step 4 left the old database and keys in `old-<time>` in the data volume, and they can hold voice prints with their keys. Remove that folder within 35 days. The same goes for an old Postgres database you kept. This removes the folder:
+
+```sh
+docker run --rm --user 0 --entrypoint sh -v "$DATA_VOLUME:/data" $IMAGE -c 'rm -rf /data/old-*'
 ```
