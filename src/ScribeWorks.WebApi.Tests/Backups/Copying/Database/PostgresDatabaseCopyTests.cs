@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using ScribeWorks.WebApi.Data;
@@ -23,6 +24,9 @@ public class PostgresDatabaseCopyTests
         var (connection, host) = await StartAsync();
         using var _ = host;
         await VoiceSeed.AddPersonAsync(host, "one@example.test");
+        host.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("test").Protect("value");
+        var signInKeys = await CountAsync(connection, SCHEMA, "DataProtectionKeys");
+        signInKeys.ShouldBeGreaterThan(0);
         foreach (var table in (string[])["VoiceProfiles", "VoiceEnrolmentChunks"])
         {
             (await CountAsync(connection, SCHEMA, table)).ShouldBe(1);
@@ -35,6 +39,7 @@ public class PostgresDatabaseCopyTests
         var restored = await RestoreAsync(host, await host.ReadDatabaseAsync(run.DatabaseObjectKey!));
         (await CountAsync(restored, SCHEMA, "Users")).ShouldBe(await CountAsync(connection, SCHEMA, "Users"));
         (await CountAsync(restored, SCHEMA, "Recordings")).ShouldBe(1);
+        (await CountAsync(restored, SCHEMA, "DataProtectionKeys")).ShouldBe(signInKeys);
         (await CountAsync(restored, OTHER_SCHEMA, "Notes")).ShouldBe(1);
         foreach (var schema in (string[])[SCHEMA, OTHER_SCHEMA])
         {

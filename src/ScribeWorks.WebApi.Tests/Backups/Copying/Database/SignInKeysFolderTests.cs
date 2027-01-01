@@ -7,6 +7,7 @@ using ScribeWorks.WebApi.Features.VoiceProfiles.Data;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Tests.Backups.Support;
 using ScribeWorks.WebApi.Tests.Support;
+using ShipLean.Backups;
 
 namespace ScribeWorks.WebApi.Tests.Backups.Copying.Database;
 
@@ -77,6 +78,46 @@ public class SignInKeysFolderTests
         var archived = ArchivedKeys((await host.ReadArchiveAsync(second.DatabaseObjectKey!)).Keys);
         archived.ShouldContain("key-later.xml");
         archived.ShouldBe(Names(Directory.GetFiles(keys, "*.xml")));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    [SqliteOnly("Sign-in keys are on disk with SQLite only.")]
+    public async Task Folder_WhenVoiceKeysDirIsTheSignInKeysFolder_ShouldFailTheRunAndStoreNothing(bool throughALink)
+    {
+        using var host = await StartAsync();
+        var keys = DataProtectionSetup.KeysFolderOf(host.DbPath);
+        host.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("test").Protect("value");
+        var voiceKeys = throughALink ? Directory.CreateSymbolicLink(Path.Combine(_temp, "voice-link"), keys).FullName : keys;
+        host.Services.GetRequiredService<IConfiguration>()[VoicePrints.KEYS_DIR_SETTING] = voiceKeys;
+        host.Services.GetRequiredService<VoicePrints>().Protect([1f]);
+
+        var run = await host.RunAsync();
+
+        run.State.ShouldBe(BackupRunState.Failed);
+        run.Error!.ShouldContain(VoicePrints.KEYS_DIR_SETTING);
+        host.Keys().ShouldBeEmpty();
+    }
+
+    [Test]
+    [SqliteOnly("Sign-in keys are on disk with SQLite only.")]
+    public async Task Folder_WhenTheTempFolderIsMissing_ShouldNotMakeItAndFail()
+    {
+        var missing = Path.Combine(_temp, "unmounted");
+        using var host = await BackupsTestHost.StartAsync(
+            BackupParts.Database, new Dictionary<string, string?> { [TEMP_SETTING] = missing });
+        var database = host.Services.GetRequiredService<IBackupDatabase>();
+
+        var run = await host.RunAsync();
+        var failure = await Should.ThrowAsync<DatabaseCopyException>(() => database.CopyAsync(Stream.Null, CancellationToken.None));
+
+        run.State.ShouldBe(BackupRunState.Failed);
+        // The package makes its own temporary file before it asks for the database, so the run fails with its words.
+        run.Error!.ShouldStartWith("The temporary file could not be created");
+        run.Error.ShouldContain(missing);
+        host.Keys().ShouldBeEmpty();
+        failure.Message.ShouldContain(TEMP_SETTING);
+        Directory.Exists(missing).ShouldBeFalse();
     }
 
     [Test]
