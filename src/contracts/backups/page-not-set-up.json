@@ -1,0 +1,63 @@
+{
+  "status": {
+    "kind": "notSetUp",
+    "label": "Not set up",
+    "text": "This server has no backup. If it is lost, every transcript and recording on it is lost too.",
+    "canRun": false,
+    "notice": null
+  },
+  "coverage": [
+    {
+      "name": "Database",
+      "included": true,
+      "text": "Accounts, transcripts, summaries and settings. Transcripts of deleted recordings are still in the database, so they are in here too."
+    },
+    {
+      "name": "Sign-in keys",
+      "included": true,
+      "text": "Kept beside the database file. They also open saved AI keys and webhook secrets."
+    },
+    {
+      "name": "Audio",
+      "included": true,
+      "text": "340 recordings, 9.8 GB on this server. When someone deletes a recording, its copy goes at the next backup."
+    },
+    {
+      "name": "Voice prints",
+      "included": false,
+      "text": "Left out, with their keys. After a restore, people read the three short passages again."
+    }
+  ],
+  "settings": {
+    "enabled": true,
+    "provider": "folder",
+    "bucket": null,
+    "region": null,
+    "endpointUrl": null,
+    "prefix": null,
+    "forcePathStyle": false,
+    "accessKeyId": null,
+    "hasSecretKey": false,
+    "folderPath": null,
+    "cron": "0 2 * * *",
+    "keepCount": 14,
+    "includeAudio": true,
+    "passphraseGeneration": 0,
+    "savedLabel": null
+  },
+  "audio": {
+    "inFolder": true,
+    "note": "The first backup copies all 9.8 GB and can take hours. Later ones copy only what is new."
+  },
+  "schedule": {
+    "valid": true,
+    "error": null,
+    "description": "At 02:00",
+    "nextRuns": [
+      "2 Jan 2027, 02:00 UTC",
+      "3 Jan 2027, 02:00 UTC",
+      "4 Jan 2027, 02:00 UTC"
+    ]
+  },
+  "history": []
+}

@@ -1,0 +1,4 @@
+{
+  "ok": true,
+  "message": "Wrote, read and deleted a test object in bucket 'acme-backups'."
+}

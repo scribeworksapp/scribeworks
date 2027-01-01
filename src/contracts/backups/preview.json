@@ -1,0 +1,10 @@
+{
+  "valid": true,
+  "error": null,
+  "description": "At 02:00",
+  "nextRuns": [
+    "2 Jan 2027, 02:00 UTC",
+    "3 Jan 2027, 02:00 UTC",
+    "4 Jan 2027, 02:00 UTC"
+  ]
+}
