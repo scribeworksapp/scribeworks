@@ -20,12 +20,21 @@ type Props = {
   // True while something else on the page means a backup must not start yet.
   blocked: boolean;
   onUpdated: (view: BackupsView) => void;
+  // The server knows something the page doesn't, so it is to be read again.
+  onStale: () => void;
 };
 
 // Where backups stand, in the server's words, and Back up now.
-export function StatusCard({ status, blocked, onUpdated }: Props) {
+export function StatusCard({ status, blocked, onUpdated, onStale }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // "A backup is already running." is no longer true once that run is over.
+  const running = status.kind === 'running';
+  const [wasRunning, setWasRunning] = useState(running);
+  if (running !== wasRunning) {
+    setWasRunning(running);
+    if (!running) setError(null);
+  }
 
   const backUpNow = () => {
     setBusy(true);
@@ -38,6 +47,7 @@ export function StatusCard({ status, blocked, onUpdated }: Props) {
       (e: unknown) => {
         setBusy(false);
         setError(e instanceof ApiError ? e.message : RUN_FAILED);
+        if (e instanceof ApiError && e.status === 409) onStale();
       },
     );
   };
@@ -52,7 +62,9 @@ export function StatusCard({ status, blocked, onUpdated }: Props) {
           >
             {status.label}
           </span>
-          <p className="break-words text-ink">{status.text}</p>
+          <p role="status" className="break-words text-ink">
+            {status.text}
+          </p>
         </div>
         <button
           type="button"

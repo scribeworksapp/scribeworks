@@ -6,7 +6,8 @@ const TONES: Record<BackupRunState, string> = {
   failed: 'bg-danger-soft text-danger',
   removed: 'border border-edge bg-ground text-ink-muted',
 };
-const TH = 'bg-ground p-2 text-left text-xs font-bold uppercase tracking-[0.04em] text-ink-muted';
+const TH =
+  'whitespace-nowrap bg-ground p-2 text-left text-xs font-bold uppercase tracking-[0.04em] text-ink-muted';
 const TD = 'border-t border-edge p-2 align-top';
 const NUMBER = `${TD} whitespace-nowrap text-right font-mono`;
 
@@ -28,15 +29,27 @@ export function HistoryCard({ history }: { history: BackupRunView[] }) {
           className="relative overflow-x-auto rounded-panel border border-edge"
           data-testid="backups-history-scroll"
         >
-          <table className="w-full min-w-[720px] text-meta">
+          <table aria-labelledby="backups-history-title" className="w-full min-w-[720px] text-meta">
             <thead>
               <tr>
-                <th className={TH}>Started</th>
-                <th className={TH}>Result</th>
-                <th className={TH}>Took</th>
-                <th className={`${TH} text-right`}>Database</th>
-                <th className={`${TH} text-right`}>Audio copied</th>
-                <th className={`${TH} text-right`}>Passphrase</th>
+                <th scope="col" className={TH}>
+                  Started
+                </th>
+                <th scope="col" className={TH}>
+                  Result
+                </th>
+                <th scope="col" className={TH}>
+                  Took
+                </th>
+                <th scope="col" className={`${TH} text-right`}>
+                  Database
+                </th>
+                <th scope="col" className={`${TH} text-right`}>
+                  Audio copied
+                </th>
+                <th scope="col" className={`${TH} text-right`}>
+                  Passphrase
+                </th>
               </tr>
             </thead>
             <tbody>

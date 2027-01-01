@@ -75,7 +75,8 @@ test('BackUpNow_Refused_ShowsTheMessage', async ({ mount, page }) => {
     'A backup is already running.',
   );
   await expect(component.getByRole('button', { name: 'Back up now' })).toBeEnabled();
-  expect(await calls(page)).toEqual([READ, RUN]);
+  // A 409 reads the page again.
+  await expect.poll(() => calls(page)).toEqual([READ, RUN, READ]);
 });
 
 test('Running_PageLeft_StopsReading', async ({ mount, page }) => {
