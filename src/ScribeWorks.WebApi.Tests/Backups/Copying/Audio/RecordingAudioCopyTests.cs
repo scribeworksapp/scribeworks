@@ -1,4 +1,6 @@
 using System.Text;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using ScribeWorks.WebApi.Features.Recordings;
 using ScribeWorks.WebApi.Features.Recordings.Blobs;
 using ScribeWorks.WebApi.Tests.Backups.Support;
@@ -109,18 +111,58 @@ public class RecordingAudioCopyTests
         CopyOf(host, id).ShouldBe(before);
     }
 
+    // A folder where the file should be can't be opened, also not by root.
     [Test]
-    public async Task Copy_WhenAFileCannotBeOpened_ShouldFailTheRun()
+    public async Task Copy_WhenAFileCannotBeOpened_ShouldRemoveDeletedAudioCopyTheRestAndFail()
     {
         using var host = await StartAsync();
-        var id = await RecordingUploads.AddAsync(host.Client, FIRST);
-        File.Delete(BlobOf(host, id));
-        Directory.CreateDirectory(BlobOf(host, id));
+        // The unreadable one has the lowest key, so the new audio is listed after it.
+        var ids = new[]
+            {
+                await RecordingUploads.CreateAsync(host.Client),
+                await RecordingUploads.CreateAsync(host.Client),
+                await RecordingUploads.CreateAsync(host.Client),
+            }
+            .OrderBy(id => id.ToString("N"), StringComparer.Ordinal)
+            .ToArray();
+        var (unreadable, deleted, added) = (ids[0], ids[1], ids[2]);
+        await RecordingUploads.PutAsync(host.Client, unreadable, new MemoryStream(FIRST));
+        await RecordingUploads.PutAsync(host.Client, deleted, new MemoryStream(SECOND));
+        await RunAsync(host);
+        var before = CopyOf(host, unreadable);
+        CopiesOf(host, deleted).Count.ShouldBe(1);
 
+        File.Delete(BlobOf(host, unreadable));
+        Directory.CreateDirectory(BlobOf(host, unreadable));
+        await DeleteAsync(host, deleted);
+        await RecordingUploads.PutAsync(host.Client, added, new MemoryStream(SECOND));
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
         var run = await host.RunAsync();
 
         run.State.ShouldBe(BackupRunState.Failed);
-        run.Error.ShouldNotBeNull().ShouldContain(id.ToString("N"));
+        run.Error.ShouldNotBeNull().ShouldContain(unreadable.ToString("N"));
+        CopiesOf(host, deleted).ShouldBeEmpty();
+        CopyOf(host, unreadable).ShouldBe(before);
+        CopiesOf(host, added).Count.ShouldBe(1);
+    }
+
+    // The setting is read when a run lists the audio, so setting it on the running app stands for a restart with S3.
+    [Test]
+    public async Task Copy_WhenARecordingIsDeletedAfterAudioMovedToS3_ShouldRemoveItsAudio()
+    {
+        using var host = await StartAsync();
+        var kept = await RecordingUploads.AddAsync(host.Client, FIRST);
+        var deleted = await RecordingUploads.AddAsync(host.Client, SECOND);
+        await RunAsync(host);
+        CopiesOf(host, deleted).Count.ShouldBe(1);
+
+        host.Services.GetRequiredService<IConfiguration>()[BlobStoreSetup.S3_CONNECTION_SETTING] = "bucket=audio";
+        await DeleteAsync(host, deleted);
+        var run = await RunAsync(host);
+
+        run.FilesCopied.ShouldBe(0);
+        CopiesOf(host, deleted).ShouldBeEmpty();
+        CopiesOf(host, kept).Count.ShouldBe(1);
     }
 
     [Test]

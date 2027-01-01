@@ -61,7 +61,7 @@ public class BackupCommandsTests
 
     // The package prints a line that names the file and what is wrong, then one line of advice.
     [Test]
-    public async Task DecryptBackup_WhenThePassphraseIsWrong_ShouldSayItOnOneLineAndFail()
+    public async Task DecryptBackup_WhenThePassphraseIsWrong_ShouldNameTheFileAndFail()
     {
         using var host = await BackupsTestHost.StartAsync();
         var run = await host.RunAsync();

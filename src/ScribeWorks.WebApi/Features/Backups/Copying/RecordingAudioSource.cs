@@ -14,9 +14,9 @@ namespace ScribeWorks.WebApi.Features.Backups.Copying;
 // connection of its own and gives it back before the keys are handed out, so none is held while a file uploads.
 public sealed class RecordingAudioSource(IServiceScopeFactory scopes, IBlobStore blobs, IConfiguration configuration) : IBackupFileSource
 {
-    // The version of a file that is listed but gone. No copy has it, so the run tries to open the file, counts it as
-    // missing and leaves the older copy where it is.
-    private const string GONE_VERSION = "0";
+    // The version of a file that is gone or can't be read. No copy has it, so the run tries to open the file and leaves
+    // the older copy where it is: a gone file is counted as missing, and an unreadable one fails the run.
+    private const string NO_COPY_VERSION = "0";
 
     private const string VERSION_FORMAT = "yyyyMMddHHmmssfffffff";
 
@@ -35,10 +35,24 @@ public sealed class RecordingAudioSource(IServiceScopeFactory scopes, IBlobStore
             yield break;
         }
 
+        // The run removes deleted copies only once it has the whole list, so an unreadable file must not throw here.
+        // Those come last, so that every other file is copied before one of them fails the run.
+        var unreadable = new List<string>();
         await foreach (var key in KeysAsync(r => r.DeletedAt == null, cancellationToken))
         {
-            await using var content = await ReadBlobAsync(key, cancellationToken);
-            yield return new BackupFile(key, content == null ? GONE_VERSION : VersionOf(content));
+            var version = await ListedVersionAsync(key, cancellationToken);
+            if (version == null)
+            {
+                unreadable.Add(key);
+                continue;
+            }
+
+            yield return new BackupFile(key, version);
+        }
+
+        foreach (var key in unreadable)
+        {
+            yield return new BackupFile(key, NO_COPY_VERSION);
         }
     }
 
@@ -61,6 +75,20 @@ public sealed class RecordingAudioSource(IServiceScopeFactory scopes, IBlobStore
 
     private static string VersionOf(BlobContent content) =>
         content.LastModified.UtcDateTime.ToString(VERSION_FORMAT, CultureInfo.InvariantCulture);
+
+    // Null when the file can't be read.
+    private async Task<string?> ListedVersionAsync(string key, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var content = await ReadBlobAsync(key, cancellationToken);
+            return content == null ? NO_COPY_VERSION : VersionOf(content);
+        }
+        catch (BackupFileUnreadableException)
+        {
+            return null;
+        }
+    }
 
     // Null when the file is gone.
     private async Task<BlobContent?> ReadBlobAsync(string key, CancellationToken cancellationToken)
