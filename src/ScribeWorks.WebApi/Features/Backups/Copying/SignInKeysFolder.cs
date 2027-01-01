@@ -59,10 +59,11 @@ public sealed class SignInKeysFolder(IConfiguration configuration) : IDisposable
             // The sub-folder first: its advice is the only one that ends a copy left in it. It is looked at also when the
             // setting names another folder, because a copy may still be there. The server keeps a deleted key in memory,
             // so the advice is to stop it first.
-            if (File.Exists(Path.Combine(keys, VoicePrints.SQLITE_SUBFOLDER, name)))
+            var voiceFolder = Path.Combine(keys, VoicePrints.SQLITE_SUBFOLDER);
+            if (File.Exists(Path.Combine(voiceFolder, name)))
             {
                 throw new DatabaseCopyException(
-                    $"The {VoicePrints.SQLITE_SUBFOLDER} folder beside the database holds a copy of the sign-in key {name}, so this backup "
+                    $"The folder {voiceFolder} holds a copy of the sign-in key {name}, so this backup "
                     + "would hold a voice print key. Stop the server, delete that copy and start the server again. "
                     + "Then people whose voice profile no longer works need to make it again.");
             }

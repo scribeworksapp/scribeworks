@@ -10,6 +10,7 @@ using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Tests.Auth;
 using ScribeWorks.WebApi.Tests.Backups.Support;
 using ScribeWorks.WebApi.Tests.Support;
+using ShipLean.Backups;
 
 namespace ScribeWorks.WebApi.Tests.Backups.Restore.Journeys;
 
@@ -173,6 +174,20 @@ internal sealed class ReplacementServer : IDisposable
         _factory = TestAppFactory.Create(
             DbPath, BackupsTestHost.ADMIN_EMAIL, _clock, config, configureServices: configureServices);
         _ = _factory.Services;
+    }
+
+    // Returns once no run is Running and the lock is free. The clock stands still: a backup times its lease and its steps
+    // on it.
+    public async Task WaitUntilIdleAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var runs = Factory.Services.GetRequiredService<IBackupRunStore>();
+        var backupLock = Factory.Services.GetRequiredService<IBackupLock>();
+        while (await backupLock.IsHeldAsync(deadline.Token)
+            || (await runs.RecentAsync(100, deadline.Token)).Any(run => run.State == BackupRunState.Running))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), deadline.Token);
+        }
     }
 
     public async Task<HttpClient> AdminAsync()

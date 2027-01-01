@@ -323,12 +323,8 @@ public class RestoreJourneyTests
             save.StatusCode.ShouldBe(HttpStatusCode.OK, await save.Content.ReadAsStringAsync());
             var started = await admin.PostAsync($"{BackupsApi.API}/run", null);
             started.StatusCode.ShouldBe(HttpStatusCode.Accepted, await started.Content.ReadAsStringAsync());
-            BackupRun newest = null!;
-            await Journey.TickUntilAsync(replacement.Clock, async () =>
-            {
-                newest = (await runs.RecentAsync(1, CancellationToken.None))[0];
-                return newest.State != BackupRunState.Running;
-            });
+            await replacement.WaitUntilIdleAsync();
+            var newest = (await runs.RecentAsync(1, CancellationToken.None))[0];
 
             newest.State.ShouldBe(BackupRunState.Succeeded, newest.Error);
             var copies = FilesIn(newDestination);
