@@ -266,11 +266,19 @@ pg() {
 }
 until pg pg_isready; do sleep 2; done
 pg createdb "$DB_NAME"
-pg pg_restore --no-owner --no-privileges --exit-on-error -d "$DB_NAME" /restore/database.dump
-pg psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "UPDATE $DB_SCHEMA.\"BackupSettings\" SET \"Enabled\" = false"
+pg psql -d "$DB_NAME" -Atc "SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')"
 ```
 
-If `createdb` says the database already exists, go on only if it is empty (a new Postgres container creates one). The last command prints `UPDATE 1`, and it must run **before ScribeWorks starts**. Then point `SCRIBEWORKS_DB_CONNECTION` at this database.
+An "already exists" error from `createdb` is fine when the last command prints `0` (a new Postgres container creates the database itself). With any other number, stop, set `DB_NAME` to a new name and run the block again. If it is still waiting for Postgres after about a minute, press Ctrl+C and check `DB_NETWORK`, `PGHOST` and the image name.
+
+Then restore, and switch the schedule off:
+
+```sh
+pg pg_restore --no-owner --no-privileges --exit-on-error -d "$DB_NAME" /restore/database.dump &&
+  pg psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "UPDATE $DB_SCHEMA.\"BackupSettings\" SET \"Enabled\" = false"
+```
+
+It prints `UPDATE 1` when the restore worked and the schedule is off. This must happen **before ScribeWorks starts**. Then point `SCRIBEWORKS_DB_CONNECTION` at this database.
 
 ### 6. Put the audio back
 
