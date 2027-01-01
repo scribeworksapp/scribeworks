@@ -58,7 +58,7 @@ export function BackupsSection() {
       <h2 id="backups-title" className="text-lg font-bold text-ink">
         Backups
       </h2>
-      <p className="-mt-3 text-ink-muted">
+      <p className="-mt-3 text-meta text-ink-muted">
         Encrypted copies of this server's data, kept somewhere else.
       </p>
       {error && view === null && (
