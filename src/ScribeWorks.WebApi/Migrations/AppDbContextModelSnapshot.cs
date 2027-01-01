@@ -17,7 +17,7 @@ namespace ScribeWorks.WebApi.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("ScribeWorks:DatabaseProvider", "sqlite");
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.Accounts.Invites.Data.Invite", b =>
@@ -668,6 +668,143 @@ namespace ScribeWorks.WebApi.Migrations
                     b.HasIndex("ProviderId");
 
                     b.ToTable("LlmTaskSettings", (string)null);
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Backups.Data.BackupRunRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("DatabaseBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DatabaseObjectKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DestinationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("FilesBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("FilesCopied")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("FilesMissing")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("FinishedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Host")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PassphraseGeneration")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("PrunedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RequestedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("ScheduledFor")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("StartedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TriggerKind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "ScheduledFor" }, "IX_BackupRuns_Occurrence")
+                        .IsUnique()
+                        .HasFilter("\"ScheduledFor\" IS NOT NULL");
+
+                    b.HasIndex(new[] { "State" }, "IX_BackupRuns_OneQueued")
+                        .IsUnique()
+                        .HasFilter("\"State\" = 'Queued'");
+
+                    b.HasIndex(new[] { "State" }, "IX_BackupRuns_OneRunning")
+                        .IsUnique()
+                        .HasFilter("\"State\" = 'Running'");
+
+                    b.ToTable("BackupRuns", (string)null);
+                });
+
+            modelBuilder.Entity("ScribeWorks.WebApi.Features.Backups.Data.BackupSettingsRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AccessKeyId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Bucket")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Cron")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EndpointUrl")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FolderPath")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ForcePathStyle")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IncludeAudio")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("KeepCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PassphraseGeneration")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Prefix")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Region")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SealedPassphrase")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SealedSecretKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BackupSettings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BackupSettings_OneRow", "\"Id\" = 1");
+                        });
                 });
 
             modelBuilder.Entity("ScribeWorks.WebApi.Features.Cleanup.Data.CleanSegment", b =>
