@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { backupsApi } from '../../../api/backups';
-import type { BackupField, BackupTestView, BackupsView } from '../../../api/backupsTypes';
+import type {
+  BackupField,
+  BackupProvider,
+  BackupTestView,
+  BackupsView,
+} from '../../../api/backupsTypes';
 import { ApiError } from '../../../api/client';
 import { DestinationCard } from './DestinationCard';
 import { PassphraseCard } from './PassphraseCard';
@@ -28,6 +33,12 @@ const DESTINATION: (keyof Draft)[] = [
   'secretKey',
   'folderPath',
 ];
+
+// The fields a 400 can name that only one destination has.
+const FIELDS_OF: Record<BackupProvider, BackupField[]> = {
+  s3: ['bucket', 'region', 'endpointUrl', 'prefix', 'accessKeyId', 'secretKey'],
+  folder: ['folderPath'],
+};
 
 // A refused save or test. No field means it is said beside Save.
 type Failure = { field?: BackupField; message: string };
@@ -65,16 +76,34 @@ export function SettingsForm({ view, onUpdated, onUnsaved }: Props) {
 
   useEffect(() => onUnsaved(unsaved), [unsaved, onUnsaved]);
 
+  // Where the focus goes once a change of passphrase mode is on the page.
+  const focusNext = useRef<string | null>(null);
+  // What had the focus when Save was pressed. The form is off while it saves, which drops the focus.
+  const beforeSave = useRef<Element | null>(null);
+
   useEffect(() => {
-    if (failure?.field)
-      form.current
-        ?.querySelector<HTMLInputElement>(
+    if (focusNext.current) form.current?.querySelector<HTMLElement>(focusNext.current)?.focus();
+    focusNext.current = null;
+  }, [changing]);
+
+  useEffect(() => {
+    if (saving) return;
+    const was = beforeSave.current;
+    beforeSave.current = null;
+    const refused = failure?.field
+      ? form.current?.querySelector<HTMLElement>(
           failure.field === 'provider'
             ? 'input[name="provider"]:checked'
             : `input[name="${failure.field}"]`,
         )
-        ?.focus();
-  }, [failure]);
+      : null;
+    if (refused) refused.focus();
+    else if (was instanceof HTMLElement)
+      (was.isConnected
+        ? was
+        : form.current?.querySelector<HTMLElement>('button[type="submit"]')
+      )?.focus();
+  }, [saving, failure]);
 
   const change: DraftChange = (patch) => {
     const keys = Object.keys(patch) as (keyof Draft)[];
@@ -83,7 +112,11 @@ export function SettingsForm({ view, onUpdated, onUnsaved }: Props) {
       for (const key of keys) if (next[key] === saved[key]) delete next[key];
       return next;
     });
-    if (keys.some((key) => key === failure?.field)) setFailure(null);
+    // An error goes when its field is typed in, or when its destination is left.
+    const left =
+      patch.provider && patch.provider !== draft.provider ? FIELDS_OF[draft.provider] : [];
+    if (failure?.field && ([...keys, ...left] as string[]).includes(failure.field))
+      setFailure(null);
     if (keys.some((key) => DESTINATION.includes(key))) {
       tested.current++;
       setTesting(false);
@@ -119,7 +152,13 @@ export function SettingsForm({ view, onUpdated, onUnsaved }: Props) {
     );
   };
 
+  const startChange = () => {
+    focusNext.current = 'input[name="passphrase"]';
+    setChanging(true);
+  };
+
   const keepCurrent = () => {
+    focusNext.current = '[data-change-passphrase]';
     setChanging(false);
     change({ passphrase: '', passphraseAgain: '' });
     if (failure?.field === 'passphrase') setFailure(null);
@@ -130,6 +169,7 @@ export function SettingsForm({ view, onUpdated, onUnsaved }: Props) {
   const save = (event: FormEvent) => {
     event.preventDefault();
     if (saving || differ) return;
+    beforeSave.current = document.activeElement;
     setSaving(true);
     setFailure(null);
     backupsApi.saveSettings(toSettingsRequest(draft)).then(
@@ -167,39 +207,42 @@ export function SettingsForm({ view, onUpdated, onUnsaved }: Props) {
 
   return (
     <form ref={form} noValidate onSubmit={save} className="grid min-w-0 gap-4">
-      <DestinationCard
-        draft={draft}
-        onChange={change}
-        error={fieldError}
-        secretPlaceholder={
-          hasSecretKey
-            ? 'Saved. Type to replace it.'
-            : unreadable && view.settings.accessKeyId
-              ? 'Enter it again'
-              : undefined
-        }
-        testing={testing}
-        result={result}
-        onTest={test}
-      />
-      <ScheduleCard
-        draft={draft}
-        onChange={change}
-        error={fieldError}
-        schedule={schedule}
-        audio={view.audio}
-      />
-      <PassphraseCard
-        draft={draft}
-        onChange={change}
-        error={fieldError}
-        generation={generation}
-        mode={mode}
-        onStartChange={() => setChanging(true)}
-        onKeepCurrent={keepCurrent}
-      />
+      {/* Off while a save runs, so nothing typed meanwhile is lost to the answer. */}
+      <fieldset disabled={saving} className="contents">
+        <DestinationCard
+          draft={draft}
+          onChange={change}
+          error={fieldError}
+          secretPlaceholder={
+            hasSecretKey
+              ? 'Saved. Type to replace it.'
+              : unreadable && view.settings.accessKeyId
+                ? 'Enter it again'
+                : undefined
+          }
+          testing={testing}
+          result={result}
+          onTest={test}
+        />
+        <ScheduleCard
+          draft={draft}
+          onChange={change}
+          error={fieldError}
+          schedule={schedule}
+          audio={view.audio}
+        />
+        <PassphraseCard
+          draft={draft}
+          onChange={change}
+          error={fieldError}
+          generation={generation}
+          mode={mode}
+          onStartChange={startChange}
+          onKeepCurrent={keepCurrent}
+        />
+      </fieldset>
       <SaveRow
-        text={unsaved ? 'Unsaved changes' : (savedLabel ?? 'Not saved yet')}
+        text={saving ? 'Saving…' : unsaved ? 'Unsaved changes' : (savedLabel ?? 'Not saved yet')}
         error={failure && !fieldError ? failure.message : null}
         disabled={saving || differ}
       />

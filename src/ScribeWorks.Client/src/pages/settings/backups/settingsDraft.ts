@@ -56,6 +56,14 @@ export function toDraft(saved: BackupSettingsView): Draft {
 
 const orNull = (typed: string) => (typed.trim() === '' ? null : typed);
 
+// Anything but a whole number the server can read goes as null, so that it is refused under its own field.
+function wholeNumber(typed: string): number | null {
+  const value = Number(typed);
+  return orNull(typed) !== null && Number.isInteger(value) && Math.abs(value) < 2 ** 31
+    ? value
+    : null;
+}
+
 // The fields of the destination that isn't chosen are sent as null, and so is an empty field.
 export function toTestRequest(draft: Draft): BackupTestRequest {
   const s3 = draft.provider === 's3';
@@ -79,7 +87,7 @@ export function toSettingsRequest(draft: Draft): BackupSettingsRequest {
     enabled: draft.enabled,
     // The server reads both as optional, and names the field that is missing.
     cron: orNull(draft.cron) as string,
-    keepCount: (orNull(draft.keepCount) === null ? null : Number(draft.keepCount)) as number,
+    keepCount: wholeNumber(draft.keepCount) as number,
     includeAudio: draft.includeAudio,
     // Spaces can be part of a passphrase.
     passphrase: draft.passphrase === '' ? null : draft.passphrase,

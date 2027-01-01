@@ -13,14 +13,15 @@ type Props = {
   draft: Draft;
   onChange: DraftChange;
   error: FieldError | null;
-  // The server's words about draft.cron.
-  schedule: BackupScheduleView;
+  // The server's words about draft.cron, null when it couldn't be asked.
+  schedule: BackupScheduleView | null;
   audio: BackupAudioView;
 };
 
 // The switch, when backups run, how many are kept and whether the audio goes with them.
 export function ScheduleCard({ draft, onChange, error, schedule, audio }: Props) {
-  const nextRuns = draft.enabled ? schedule.nextRuns : [];
+  // Null is not known, which is not the same as none.
+  const nextRuns = draft.enabled ? (schedule?.nextRuns ?? null) : [];
   return (
     <section
       aria-labelledby="backups-schedule-title"
@@ -78,8 +79,8 @@ export function ScheduleCard({ draft, onChange, error, schedule, audio }: Props)
           label="Times (cron, UTC)"
           name="cron"
           mono
-          hint={schedule.description}
-          error={error?.field === 'cron' ? error.message : schedule.error}
+          hint={schedule?.description}
+          error={error?.field === 'cron' ? error.message : schedule?.error}
           value={draft.cron}
           onChange={(e) => onChange({ cron: e.target.value })}
         />
@@ -87,7 +88,7 @@ export function ScheduleCard({ draft, onChange, error, schedule, audio }: Props)
           <b id="backups-next-title" className="text-ink">
             Next backups
           </b>
-          {nextRuns.length > 0 ? (
+          {nextRuns === null ? null : nextRuns.length > 0 ? (
             <ul aria-labelledby="backups-next-title" className="list-disc pl-4 text-ink">
               {nextRuns.map((run) => (
                 <li key={run}>{run}</li>

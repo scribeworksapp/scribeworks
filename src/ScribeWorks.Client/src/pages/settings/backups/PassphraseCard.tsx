@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Field } from './Field';
 import type { Draft, DraftChange, FieldError } from './settingsDraft';
 
@@ -18,7 +19,12 @@ const WARNING = 'rounded-panel bg-wait-soft px-3 py-2.5 text-wait';
 // The passphrase, typed twice. Only the browser compares the two.
 export function PassphraseCard(props: Props) {
   const { draft, onChange, error, generation, mode, onStartChange, onKeepCurrent } = props;
-  const differ = draft.passphraseAgain !== '' && draft.passphrase !== draft.passphraseAgain;
+  // "Not the same" waits until the second box is left, or holds as much as the first.
+  const [left, setLeft] = useState(false);
+  const differ =
+    draft.passphraseAgain !== '' &&
+    draft.passphrase !== draft.passphraseAgain &&
+    (left || draft.passphraseAgain.length >= draft.passphrase.length);
 
   return (
     <section
@@ -32,7 +38,12 @@ export function PassphraseCard(props: Props) {
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-ink">Passphrase {generation} is in use.</p>
-            <button type="button" className="btn-ghost" onClick={onStartChange}>
+            <button
+              type="button"
+              className="btn-ghost"
+              data-change-passphrase
+              onClick={onStartChange}
+            >
               Change passphrase
             </button>
           </div>
@@ -65,6 +76,8 @@ export function PassphraseCard(props: Props) {
               autoComplete="new-password"
               error={differ ? 'The two passphrases are not the same.' : undefined}
               value={draft.passphraseAgain}
+              onFocus={() => draft.passphraseAgain === '' && setLeft(false)}
+              onBlur={() => setLeft(true)}
               onChange={(e) => onChange({ passphraseAgain: e.target.value })}
             />
           </div>

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { MountResult } from '@playwright/experimental-ct-react';
 import { readFileSync } from 'node:fs';
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import { BackupsSectionStory } from './BackupsSectionStory';
 
 const golden = (name: string) =>
@@ -213,6 +213,7 @@ test('Passphrases_Different_BlockSave', async ({ mount, page }) => {
   await box(component, 'New passphrase').fill('one long passphrase');
   await expect(save(component)).toBeDisabled();
   await box(component, 'Type it again').fill('another one');
+  await box(component, 'Type it again').press('Tab');
   await expect(component.getByText('The two passphrases are not the same.')).toBeVisible();
   await box(component, 'Type it again').press('Enter');
   expect(await bodies(page, SAVE)).toEqual([]);
@@ -357,3 +358,176 @@ for (const width of [390, 888]) {
     );
   });
 }
+
+// Keeps the answer to the first request of a route back until the spec calls window.answer().
+async function holdAnswer(page: Page, route: string, instead?: { status: number; body: object }) {
+  await page.evaluate(
+    ([route, instead]) => {
+      const held = window as unknown as { answer: () => void };
+      const stubbed = globalThis.fetch;
+      let first = true;
+      globalThis.fetch = (input, init) => {
+        const answer = stubbed(input, init);
+        if (!first || `${init?.method ?? 'GET'} ${String(input)}` !== route) return answer;
+        first = false;
+        return new Promise<Response>((resolve) => {
+          held.answer = () =>
+            instead
+              ? resolve(Response.json(instead.body, { status: instead.status }))
+              : void answer.then(resolve);
+        });
+      };
+    },
+    [route, instead] as const,
+  );
+}
+
+const answer = (page: Page) =>
+  page.evaluate(() => (window as unknown as { answer: () => void }).answer());
+
+test('Provider_Left_TakesItsFieldErrorWithIt_Folder', async ({ mount }) => {
+  const component = await mount(
+    <BackupsSectionStory
+      reads={[NOT_SET_UP]}
+      routes={{ [SAVE]: { status: 400, file: 'backups/error-field.json' } }}
+    />,
+  );
+  await save(component).click();
+  await expect(component.getByText(errorField.error)).toBeVisible();
+
+  await component.getByRole('radio', { name: 'S3 bucket' }).check();
+
+  await expect(component.getByText(errorField.error)).toHaveCount(0);
+});
+
+test('Provider_Left_TakesItsFieldErrorWithIt_S3', async ({ mount, page }) => {
+  const component = await mount(<BackupsSectionStory />);
+  await holdAnswer(page, SAVE, {
+    status: 400,
+    body: { error: 'No such bucket.', field: 'bucket' },
+  });
+  await save(component).click();
+  await answer(page);
+  await expect(component.getByText('No such bucket.')).toBeVisible();
+
+  await component.getByRole('radio', { name: 'Folder' }).check();
+
+  await expect(component.getByText('No such bucket.')).toHaveCount(0);
+});
+
+test('Save_Running_KeepsTheFormOffAndGivesTheFocusBack', async ({ mount, page }) => {
+  const component = await mount(<BackupsSectionStory />);
+  await holdAnswer(page, SAVE);
+  const keep = component.getByRole('spinbutton', { name: 'Backups to keep' });
+  await keep.fill('15');
+  await keep.press('Enter');
+
+  await expect(keep).toBeDisabled();
+  await expect(box(component, 'Bucket')).toBeDisabled();
+  await expect(component.getByRole('switch', { name: 'Schedule' })).toBeDisabled();
+  await expect(save(component)).toBeDisabled();
+  await expect(component.getByRole('status').filter({ hasText: 'Saving' })).toBeVisible();
+  await answer(page);
+
+  await expect(keep).toBeEnabled();
+  await expect(keep).toBeFocused();
+  await expect(component.getByRole('status').filter({ hasText: 'Saved 30 Dec' })).toBeVisible();
+});
+
+test('TestConnection_AnswerAfterAnEdit_IsDropped', async ({ mount, page }) => {
+  const component = await mount(<BackupsSectionStory />);
+  await holdAnswer(page, TEST);
+  await component.getByRole('button', { name: 'Test connection' }).click();
+
+  await box(component, 'Bucket').fill('other');
+  await answer(page);
+  await page.waitForTimeout(200);
+
+  await expect(component.getByText(testOk.message)).toHaveCount(0);
+});
+
+test('Save_PassphraseRefused_OpensItsFieldsAndFocusesIt', async ({ mount, page }) => {
+  const component = await mount(<BackupsSectionStory />);
+  await holdAnswer(page, SAVE, {
+    status: 400,
+    body: { error: 'Enter a passphrase.', field: 'passphrase' },
+  });
+  await save(component).click();
+  await answer(page);
+
+  await expect(box(component, 'New passphrase')).toBeFocused();
+  await expect(box(component, 'New passphrase')).toHaveAccessibleDescription('Enter a passphrase.');
+});
+
+test('Passphrase_ChangeAndKeep_MoveTheFocus', async ({ mount }) => {
+  const component = await mount(<BackupsSectionStory />);
+
+  await component.getByRole('button', { name: 'Change passphrase' }).click();
+  await expect(box(component, 'New passphrase')).toBeFocused();
+  await component.getByRole('button', { name: 'Keep the current one' }).click();
+
+  await expect(component.getByRole('button', { name: 'Change passphrase' })).toBeFocused();
+});
+
+test('Passphrases_StillBeingTyped_AreNotCalledDifferent', async ({ mount }) => {
+  const component = await mount(<BackupsSectionStory reads={[NOT_SET_UP]} />);
+  const message = component.getByText('The two passphrases are not the same.');
+  await box(component, 'Passphrase').fill('abcdefgh');
+
+  await box(component, 'Type it again').fill('abc');
+  await expect(save(component)).toBeDisabled();
+  await expect(message).toHaveCount(0);
+  await box(component, 'Type it again').fill('abcdefgX');
+
+  await expect(message).toBeVisible();
+});
+
+test('Times_PreviewFails_TheOldWordsAndDatesGo', async ({ mount }) => {
+  const component = await mount(<BackupsSectionStory routes={{ [PREVIEW]: { status: 500 } }} />);
+  await expect(component.getByText('At 02:00', { exact: true })).toBeVisible();
+
+  await component.getByRole('button', { name: 'Sundays at 02:00' }).click();
+
+  await expect(box(component, 'Times (cron, UTC)')).toHaveValue('0 2 * * 0');
+  await expect(component.getByText('At 02:00', { exact: true })).toHaveCount(0);
+  await expect(component.getByRole('list', { name: 'Next backups' })).toHaveCount(0);
+  await expect(component.getByText('None.')).toHaveCount(0);
+});
+
+test('Secrets_AreNeverFilledInByTheBrowser', async ({ mount }) => {
+  const component = await mount(<BackupsSectionStory reads={['backups/page-unreadable.json']} />);
+
+  for (const name of ['Secret key', 'Passphrase', 'Type it again'])
+    await expect(box(component, name)).toHaveAttribute('autocomplete', 'new-password');
+});
+
+test('Save_KeepCountNotWhole_IsSentAsNull', async ({ mount, page }) => {
+  const component = await mount(<BackupsSectionStory />);
+
+  await component.getByRole('spinbutton', { name: 'Backups to keep' }).fill('1.5');
+  await save(component).click();
+
+  await expect
+    .poll(() => bodies(page, SAVE))
+    .toEqual([{ ...s3Request, secretKey: null, keepCount: null }]);
+});
+
+test('Columns_NarrowPageInAWideWindow_Stack', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 900, height: 844 });
+  const component = await mount(
+    <div style={{ width: 600 }}>
+      <BackupsSectionStory />
+    </div>,
+  );
+  await expect(box(component, 'Bucket')).toBeVisible();
+
+  const top = async (locator: Locator) => (await locator.boundingBox())!.y;
+
+  expect(await top(box(component, 'Folder in the bucket'))).toBeGreaterThan(
+    await top(box(component, 'Bucket')),
+  );
+  const row = component.getByTestId('backups-coverage').getByRole('listitem').first();
+  expect(await top(row.getByText('Included', { exact: true }))).toBeGreaterThan(
+    (await top(row.getByText('Database', { exact: true }))) + 10,
+  );
+});
