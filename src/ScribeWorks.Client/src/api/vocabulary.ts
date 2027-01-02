@@ -1,3 +1,4 @@
+import { counted } from '../findings/track';
 import { api } from './client';
 import type {
   AddTermRequest,
@@ -22,7 +23,8 @@ export const vocabularyApi = {
     if (skip > 0) query.set('skip', String(skip));
     return api.get<VocabularyPage>(`${base}?${query}`);
   },
-  add: (request: AddTermRequest) => api.post<AddTermResult>(base, request),
+  add: (request: AddTermRequest) =>
+    counted('vocabulary.added', api.post<AddTermResult>(base, request)),
   update: (id: string, request: UpdateTermRequest) =>
     api.put<TermRow>(`${base}/${encodeURIComponent(id)}`, request),
   remove: (id: string) => api.del<void>(`${base}/${encodeURIComponent(id)}`),

@@ -1,3 +1,4 @@
+import { counted } from '../findings/track';
 import { ApiError, throwIfNotOk } from './client';
 import type { CorrectionResultView, CorrectLineRequest, LineChangedBody } from './correctionsTypes';
 
@@ -37,7 +38,10 @@ async function post(path: string, body?: CorrectLineRequest): Promise<Correction
 export const correctionsApi = {
   // 409 line_changed (LineChangedError), 409 cleanup_running, 403 not_joined, 409 no_audio, 404.
   correct: (recordingId: string, index: number, request: CorrectLineRequest) =>
-    post(`${recordingBase(recordingId)}/segments/${index}/correction`, request),
+    counted(
+      'transcript.corrected',
+      post(`${recordingBase(recordingId)}/segments/${index}/correction`, request),
+    ),
   // 409 line_changed (LineChangedError), 404.
   undo: (recordingId: string, correctionId: string) =>
     post(`${recordingBase(recordingId)}/corrections/${encodeURIComponent(correctionId)}/undo`),

@@ -2,12 +2,14 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { improveTranscriptionApi } from '../api/improveTranscription';
 import { listPeople } from '../api/people';
+import { track } from '../findings/track';
 import { useMe } from '../SignInGate';
 import { AiSettingsSection } from './settings/ai/AiSettingsSection';
 import { AgentsSection } from './settings/agents/AgentsSection';
 import { BackupsSection } from './settings/backups/BackupsSection';
 import { CorrectionsSection } from './settings/corrections/CorrectionsSection';
 import { ImproveTranscriptionSection } from './settings/improve/ImproveTranscriptionSection';
+import { FindingsSection } from './settings/findings/FindingsSection';
 import { PeopleSection } from './settings/PeopleSection';
 import { CleanupSection } from './settings/cleanup/CleanupSection';
 import { PhonesSection } from './settings/PhonesSection';
@@ -62,6 +64,12 @@ const transcription: SectionEntry = {
   label: 'Transcription',
   Section: TranscriptionSection,
 };
+// Ends This server, for admins only.
+const findings: SectionEntry = {
+  id: 'feature-counts',
+  label: 'Feature counts',
+  Section: FindingsSection,
+};
 const server: SectionEntry[] = [
   { id: 'people', label: 'People', Section: PeopleSection },
   { id: 'sign-in', label: 'Sign-in', Section: SignInSection },
@@ -109,11 +117,17 @@ export function SettingsPage() {
         transcription,
         ...server.slice(server.findIndex((s) => s.id === 'storage') + 1),
         corrections,
+        findings,
       ]
     : server;
   const visible = showServer ? [...youEntries, ...serverEntries] : youEntries;
   const active = visible.find((s) => s.id === chosen) ?? visible[0];
   const { Section } = active;
+  // Not before /api/me, and not while the section in the address isn't in the list yet: Phones stands in until then.
+  const settled = me !== null && (chosen === undefined || chosen === active.id);
+  useEffect(() => {
+    if (settled) track('settings.opened', { section: active.id });
+  }, [settled, active.id]);
 
   const tab = ({ id, label }: SectionEntry) => (
     <button

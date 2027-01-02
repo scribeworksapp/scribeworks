@@ -1,3 +1,4 @@
+import { counted } from '../findings/track';
 import { api } from './client';
 import type { LinkScope, PeopleSearch, Sharing } from './sharingTypes';
 
@@ -6,11 +7,15 @@ const base = (recordingId: string) => `/api/recordings/${encodeURIComponent(reco
 export const sharingApi = {
   get: (recordingId: string) => api.get<Sharing>(base(recordingId)),
   addPeople: (recordingId: string, userIds: string[]) =>
-    api.post<Sharing>(`${base(recordingId)}/people`, { userIds }),
+    counted('recording.shared', api.post<Sharing>(`${base(recordingId)}/people`, { userIds }), {
+      with: 'people',
+    }),
   removePerson: (recordingId: string, userId: string) =>
     api.del<Sharing>(`${base(recordingId)}/people/${encodeURIComponent(userId)}`),
-  setLinkScope: (recordingId: string, scope: LinkScope) =>
-    api.put<Sharing>(`${base(recordingId)}/link`, { scope }),
+  setLinkScope: (recordingId: string, scope: LinkScope) => {
+    const saved = api.put<Sharing>(`${base(recordingId)}/link`, { scope });
+    return scope === 'server' ? counted('recording.shared', saved, { with: 'server' }) : saved;
+  },
   stop: (recordingId: string) => api.del<Sharing>(base(recordingId)),
 };
 

@@ -23,6 +23,7 @@
     <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
     <PackageReference Include="Serilog.Sinks.Seq" Version="9.1.0" />
     <PackageReference Include="ShipLean.Backups" Version="0.1.1" />
+    <PackageReference Include="ShipLean.Findings.Mcp" Version="0.1.1" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <PackageReference Include="StackExchange.Redis" Version="3.5.15" />
   </ItemGroup>

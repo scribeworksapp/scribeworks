@@ -13,5 +13,9 @@ allowBuilds:
   # Dev-only SQLite for Vitest (src/nativeDeps.test.ts). Builds its native binding on install.
   better-sqlite3: true
 
+# pnpm waits a day before it takes a new release. An exact version listed here skips that; add one only for our own packages.
+minimumReleaseAgeExclude:
+  - '@shiplean/findings@0.1.1'
+
 patchedDependencies:
   react-native-sherpa-onnx@0.4.4: patches/react-native-sherpa-onnx@0.4.4.patch

@@ -1,3 +1,4 @@
+import { track } from '../../../findings/track';
 import { recordingApi } from '../../../api/recording';
 import type { CleanupView, TranscriptVersion } from '../../../api/cleanupTypes';
 import type { TranscriptFormat } from '../../../api/recordingsTypes';
@@ -31,6 +32,10 @@ export function CleanupDownloads({
       : []),
     { name: 'Raw', version: 'raw', formats: rawFormats },
   ];
+  const downloaded = (format: TranscriptFormat) => {
+    track('recording.downloaded', { what: 'transcript', format });
+    onDownload?.();
+  };
   return (
     <div data-testid={cleanupTestIds.downloads} className="contents">
       {groups.map((group) =>
@@ -42,7 +47,7 @@ export function CleanupDownloads({
               className="block rounded-md px-3 py-1.5 text-sm text-ink hover:bg-signal-soft"
               href={recordingApi.transcriptUrl(recordingId, format, group.version)}
               download
-              onClick={onDownload}
+              onClick={() => downloaded(format)}
             >
               {group.name} .{format}
             </a>
@@ -57,7 +62,7 @@ export function CleanupDownloads({
                   className="font-semibold text-signal-text"
                   href={recordingApi.transcriptUrl(recordingId, format, group.version)}
                   download
-                  onClick={onDownload}
+                  onClick={() => downloaded(format)}
                 >
                   .{format}
                 </a>

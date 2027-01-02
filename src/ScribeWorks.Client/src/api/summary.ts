@@ -1,3 +1,4 @@
+import { counted } from '../findings/track';
 import { api } from './client';
 import type {
   EditSummaryRequest,
@@ -13,7 +14,7 @@ export const summaryApi = {
   get: (recordingId: string) => api.get<SummaryCard>(base(recordingId)),
   // Summarise now, regenerate (templateId set to change it), or take a Detect choice.
   summarise: (recordingId: string, request: SummariseRequest = {}) =>
-    api.post<SummaryCard>(base(recordingId), request),
+    counted('summary.requested', api.post<SummaryCard>(base(recordingId), request)),
   edit: (recordingId: string, markdown: string) =>
     api.put<SummaryCard>(base(recordingId), { markdown } satisfies EditSummaryRequest),
   versions: (recordingId: string) => api.get<SummaryVersions>(`${base(recordingId)}/versions`),

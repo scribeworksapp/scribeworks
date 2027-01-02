@@ -75,6 +75,9 @@ Admins have a switch on the same page. With agent access off, nobody can connect
 connected is refused with a 403, `agents_off`. The connections are kept, and they work again when the switch goes back on.
 Turning off or rejecting a person also revokes every agent they connected.
 
+Which tools are called is also counted for the people who make ScribeWorks, without the arguments or the results.
+[findings.md](findings.md) says what is sent and how to turn it off.
+
 ## Through an MCP gateway
 
 Some deployments put an MCP gateway in front of ScribeWorks. The gateway signs people in upstream and tells ScribeWorks who is

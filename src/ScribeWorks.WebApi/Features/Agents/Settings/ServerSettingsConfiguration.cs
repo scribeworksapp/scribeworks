@@ -18,6 +18,9 @@ public sealed class ServerSettingsConfiguration : IEntityTypeConfiguration<Serve
         settings.Property(s => s.ImproveTranscriptionEnabled).HasDefaultValue(true).HasSentinel(true);
         settings.Property(s => s.ServerTranscriptionEnabled).HasDefaultValue(false);
         settings.Property(s => s.CloudSpeechAllowed).HasDefaultValue(false);
+        // On for the existing row too, with the same sentinel as above.
+        settings.Property(s => s.FindingsEnabled).HasDefaultValue(true).HasSentinel(true);
+        settings.Property(s => s.FindingsNoticeSeen).HasDefaultValue(false);
         settings.Property(s => s.SharedMatchingEnabled).HasDefaultValue(false);
         settings.Property(s => s.SharedMatchingPlaces).HasMaxLength(ServerSettings.SHARED_PLACES_MAX);
         settings.Property(s => s.SignUpMode).HasMaxLength(20);
@@ -38,6 +41,8 @@ public sealed class ServerSettingsConfiguration : IEntityTypeConfiguration<Serve
             ServerTranscriptionEnabled = false,
             CloudSpeechAllowed = false,
             SharedMatchingEnabled = false,
+            FindingsEnabled = true,
+            FindingsNoticeSeen = false,
         });
     }
 }

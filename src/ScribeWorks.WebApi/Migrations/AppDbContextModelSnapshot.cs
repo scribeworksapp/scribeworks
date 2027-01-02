@@ -402,6 +402,16 @@ namespace ScribeWorks.WebApi.Migrations
                     b.Property<long?>("CloudSpeechChangedAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("FindingsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("FindingsNoticeSeen")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<long?>("ImproveTranscriptionChangedAt")
                         .HasColumnType("INTEGER");
 
@@ -462,6 +472,8 @@ namespace ScribeWorks.WebApi.Migrations
                             Id = 1,
                             AgentsEnabled = true,
                             CloudSpeechAllowed = false,
+                            FindingsEnabled = true,
+                            FindingsNoticeSeen = false,
                             ImproveTranscriptionEnabled = true,
                             ServerTranscriptionEnabled = false,
                             SharedMatchingEnabled = false,

@@ -48,6 +48,8 @@ public sealed class CheckoutServer : JourneyServer
         start.Environment["SCRIBEWORKS_DB_PATH"] = Path.Combine(folder, "scribe-works.db");
         // Without this, uploads answer 500 because /data does not exist.
         start.Environment["SCRIBEWORKS_BLOB_PATH"] = Path.Combine(folder, "blobs");
+        // A check is not someone using the app: nothing listens there, so nothing is counted in ShipLean.
+        start.Environment["Findings__Collector"] = "http://127.0.0.1:9/v1/findings";
         foreach (var (key, value) in account.Environment)
         {
             start.Environment[key] = value;

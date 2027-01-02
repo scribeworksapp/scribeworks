@@ -50,4 +50,10 @@ public class ServerSettings
     public bool CloudSpeechAllowed { get; set; }
 
     public DateTimeOffset? CloudSpeechChangedAt { get; set; }
+
+    // The admin switch for counting which features are used (on by default), and whether an admin has put away the notice
+    // that says so.
+    public bool FindingsEnabled { get; set; } = true;
+
+    public bool FindingsNoticeSeen { get; set; }
 }

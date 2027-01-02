@@ -1,3 +1,4 @@
+import { counted } from '../findings/track';
 import { api } from './client';
 import type { ChangesView, CleanupRequest, CleanupView } from './cleanupTypes';
 
@@ -9,5 +10,5 @@ export const cleanupApi = {
   changes: (recordingId: string) => api.get<ChangesView>(`${base(recordingId)}/changes`),
   // 202 with the view. A 409 means no AI model is set up on the server (the body has no code: read the status).
   run: (recordingId: string, request: CleanupRequest = {}) =>
-    api.post<CleanupView>(base(recordingId), request),
+    counted('cleanup.requested', api.post<CleanupView>(base(recordingId), request)),
 };

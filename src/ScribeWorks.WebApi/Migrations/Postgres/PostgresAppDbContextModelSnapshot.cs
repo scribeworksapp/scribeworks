@@ -424,6 +424,16 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                     b.Property<long?>("CloudSpeechChangedAt")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("FindingsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("FindingsNoticeSeen")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<long?>("ImproveTranscriptionChangedAt")
                         .HasColumnType("bigint");
 
@@ -484,6 +494,8 @@ namespace ScribeWorks.WebApi.Migrations.Postgres
                             Id = 1,
                             AgentsEnabled = true,
                             CloudSpeechAllowed = false,
+                            FindingsEnabled = true,
+                            FindingsNoticeSeen = false,
                             ImproveTranscriptionEnabled = true,
                             ServerTranscriptionEnabled = false,
                             SharedMatchingEnabled = false,

@@ -1,3 +1,4 @@
+import { counted } from '../findings/track';
 import { api } from './client';
 import type { TranscriptionStatus } from './recordingsTypes';
 import type {
@@ -19,7 +20,13 @@ const admin = '/api/admin/transcription';
 export const transcriptionApi = {
   // K4: 202 with where the run stands. 409: transcript_busy, no_audio_on_server or server_transcription_off.
   transcribeOnServer: (id: string, body: TranscribeOnServerRequest) =>
-    api.post<TranscriptionStatus>(`/api/recordings/${encodeURIComponent(id)}/transcription`, body),
+    counted(
+      'transcription.requested',
+      api.post<TranscriptionStatus>(
+        `/api/recordings/${encodeURIComponent(id)}/transcription`,
+        body,
+      ),
+    ),
 
   options: () => api.get<TranscriptionOptionsView>('/api/settings/transcription'),
   consent: (body: ConsentRequest) =>
