@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Authentication;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using ScribeWorks.WebApi.Features.Findings;
+using ScribeWorks.WebApi.Infrastructure.Identity;
+using ShipLean.Findings.Mcp;
 
 namespace ScribeWorks.WebApi.Infrastructure.Mcp;
 
@@ -18,13 +21,16 @@ public static class McpSetup
             .AddScheme<AuthenticationSchemeOptions, AgentBearerHandler>(AgentPolicy.SCHEME, _ => { });
         services.AddAuthorizationBuilder()
             .AddPolicy(AgentPolicy.NAME, policy => policy.AddAuthenticationSchemes(AgentPolicy.SCHEME).RequireAuthenticatedUser());
-        // The activity filter is added first, so it is the outermost and also records a call the scope filter refused.
+        // The filters run in the order they are added. Findings comes before the activity filter, and that before the scope
+        // filter, so a call the scope filter refused is counted and recorded too.
         services.AddMcpServer(options =>
             {
                 options.ToolCollection ??= [];
                 options.ServerInfo = new Implementation { Name = "ScribeWorks", Version = "1.0.0" };
                 options.ServerInstructions = INSTRUCTIONS;
             })
+            .WithRequestFilters(filters => filters.AddCallToolFilter(FindingsReadyFilter.Filter))
+            .WithFindings(FindingsSettings.APP, ScribeWorksClaims.USER_ID)
             .WithHttpTransport(options => options.Stateless = true)
             .WithToolsFromAssembly(ApiMarker.Assembly)
             .WithRequestFilters(filters => filters.AddCallToolFilter(ToolActivityFilter.Filter).AddCallToolFilter(RequiredScopeFilter.Filter));

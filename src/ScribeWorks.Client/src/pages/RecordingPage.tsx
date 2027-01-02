@@ -5,6 +5,7 @@ import { ApiError } from '../api/client';
 import { recordingApi } from '../api/recording';
 import type { RecordingPage as RecordingView } from '../api/recordingsTypes';
 import type { SummaryCard as SummaryCardView } from '../api/summaryTypes';
+import { track } from '../findings/track';
 import { useLiveEvent, useReReadOnLive } from '../realtime/hooks';
 import { useMe } from '../SignInGate';
 import { CorrectedToast } from './recording/correct/CorrectedToast';
@@ -203,6 +204,11 @@ function RecordingBody({
     setSummary(recording.summary);
   }
   const [removeError, setRemoveError] = useState<string | null>(null);
+
+  // Once for each recording shown, not for the page reading it again.
+  useEffect(() => {
+    track('recording.opened', { access: recording.access });
+  }, [recording.id, recording.access]);
 
   const viewer = recording.access === 'viewer';
   const ownSummary = viewer ? null : summary;

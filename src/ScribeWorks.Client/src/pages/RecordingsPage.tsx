@@ -7,6 +7,7 @@ import type {
   SummaryFilter,
 } from '../api/recordingsTypes';
 import { useTags } from '../components/tags/useTags';
+import { track } from '../findings/track';
 import { useLiveEvent, useReReadOnLive } from '../realtime/hooks';
 import { formatClock } from './recording/formatClock';
 import { EmptyRecordings } from './recordings/EmptyRecordings';
@@ -67,6 +68,12 @@ export function RecordingsPage() {
     const timer = setTimeout(() => update({ q: search }), DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [search, q, update]);
+
+  // Once for each search, however many times its words change before the box is emptied. Never the words.
+  const searching = q !== '';
+  useEffect(() => {
+    if (searching) track('recordings.searched');
+  }, [searching]);
 
   // An old link with a tag that is gone: once the tag list is read, the id leaves the address and the list is read again.
   const tagGone = tagsPage !== null && tag !== '' && !tagRows.some((t) => t.id === tag);

@@ -177,6 +177,9 @@ importers:
       '@scribeworks/core':
         specifier: workspace:*
         version: link:../ScribeWorks.Core.Client
+      '@shiplean/findings':
+        specifier: 0.1.1
+        version: 0.1.1
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.5(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4))
@@ -2103,6 +2106,9 @@ packages:
 
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
+
+  '@shiplean/findings@0.1.1':
+    resolution: {integrity: sha512-St1fvvFUeTScUwjo0rfYr62GO5LlP/CoYV+d1/DauctLe99qZIzRrskWGBJLZq0g9eWfiLxVwrGSFYPHnCPRGQ==}
 
   '@sinclair/typebox@0.27.12':
     resolution: {integrity: sha512-hhyNJ+nbR6ZR7pToHvllEFun9TL0sbL+tk/ON75lo+Xas054uez98qRbsuNt7MBCyZKK4+8Yli/OAGZhmfBZ/g==}
@@ -7675,6 +7681,8 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.1': {}
+
+  '@shiplean/findings@0.1.1': {}
 
   '@sinclair/typebox@0.27.12': {}
 

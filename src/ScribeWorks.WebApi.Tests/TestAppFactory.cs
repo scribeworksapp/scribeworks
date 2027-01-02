@@ -8,6 +8,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using ScribeWorks.WebApi.Features.Cleanup.Engine;
+using ScribeWorks.WebApi.Features.Findings;
 using ScribeWorks.WebApi.Infrastructure.Identity;
 using ScribeWorks.WebApi.Infrastructure.Identity.Proxy;
 using ScribeWorks.WebApi.Tests.Auth;
@@ -159,6 +160,8 @@ public static class TestAppFactory
                 {
                     ["SCRIBEWORKS_DB_PATH"] = dbPath,
                     ["SCRIBEWORKS_ADMIN_EMAIL"] = adminEmail,
+                    // Nothing listens there: no test's tool calls are counted in ShipLean.
+                    [FindingsSettings.COLLECTOR_KEY] = "http://127.0.0.1:9/v1/findings",
                 });
                 foreach (var (key, value) in TestPostgresDatabases.SettingsFor(dbPath, extraConfig, pathBasedPostgresDatabase))
                 {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { track } from '../../findings/track';
 import type { CleanupView } from '../../api/cleanupTypes';
 import { recordingApi } from '../../api/recording';
 import { DownloadIcon } from '../../components/icons';
@@ -39,6 +40,10 @@ export function DownloadMenu({
   summary,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
+  const downloaded = (what: string, format?: string) => {
+    track('recording.downloaded', { what, format });
+    onDownload?.();
+  };
   const item = 'block rounded-md px-3 py-1.5 text-sm text-ink hover:bg-signal-soft';
   return (
     <div className="relative">
@@ -60,7 +65,7 @@ export function DownloadMenu({
               className={item}
               href={recordingApi.audioDownloadUrl(id)}
               download
-              onClick={onDownload}
+              onClick={() => downloaded('audio')}
             >
               Audio
             </a>
@@ -80,7 +85,7 @@ export function DownloadMenu({
                 className={item}
                 href={summaryApi.downloadUrl(id, format)}
                 download
-                onClick={onDownload}
+                onClick={() => downloaded('summary', format)}
               >
                 {label}
               </a>
@@ -102,6 +107,10 @@ export function DownloadCard({
   summary,
 }: MenuProps) {
   const link = 'font-semibold text-signal-text';
+  const downloaded = (what: string, format?: string) => {
+    track('recording.downloaded', { what, format });
+    onDownload?.();
+  };
   return (
     <section aria-label="Download" className="panel p-4">
       <h2 className="text-xs font-bold tracking-widest text-ink-muted uppercase">Download</h2>
@@ -114,7 +123,7 @@ export function DownloadCard({
                 className={link}
                 href={recordingApi.audioDownloadUrl(id)}
                 download
-                onClick={onDownload}
+                onClick={() => downloaded('audio')}
               >
                 Audio file
               </a>
@@ -149,7 +158,7 @@ export function DownloadCard({
                   className={link}
                   href={summaryApi.downloadUrl(id, format)}
                   download
-                  onClick={onDownload}
+                  onClick={() => downloaded('summary', format)}
                 >
                   .{format}
                 </a>
@@ -161,7 +170,7 @@ export function DownloadCard({
                 className={link}
                 href={summaryApi.downloadUrl(id, 'both')}
                 download
-                onClick={onDownload}
+                onClick={() => downloaded('summary', 'both')}
               >
                 .md
               </a>{' '}

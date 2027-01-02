@@ -4,6 +4,7 @@ import lockupLight from './assets/lockup-light.svg';
 import { useAuthOptions } from './AuthOptionsContext';
 import { AiAlertsBanner } from './components/AiAlertsBanner';
 import { ShieldIcon } from './components/icons';
+import { FindingsNotice } from './findings/FindingsNotice';
 import { PersonMenu } from './PersonMenu';
 import { useMe } from './SignInGate';
 import { WebhookNotices } from './WebhookNotices';
@@ -48,6 +49,7 @@ export function Shell() {
       </header>
       <main className="mx-auto w-full max-w-[1240px] px-6 py-6">
         {me?.isAdmin === true && <AiAlertsBanner />}
+        <FindingsNotice />
         <WebhookNotices />
         <Outlet />
       </main>

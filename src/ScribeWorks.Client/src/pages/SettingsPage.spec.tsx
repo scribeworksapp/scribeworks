@@ -368,6 +368,7 @@ test('settings: an admin sees Transcription between Storage and Server webhooks'
     'Server webhooks',
     'Voice profiles',
     'Corrections',
+    'Feature counts',
   ]);
 });
 

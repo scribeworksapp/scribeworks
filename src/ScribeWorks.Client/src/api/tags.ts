@@ -1,3 +1,4 @@
+import { counted } from '../findings/track';
 import { api } from './client';
 import type { TagInput, TagRow, TagsPage } from './tagsTypes';
 
@@ -13,6 +14,6 @@ export const tagsApi = {
     api.put<TagRow>(`${base}/${encodeURIComponent(id)}`, input),
   remove: (id: string) => api.del<void>(`${base}/${encodeURIComponent(id)}`),
   putOn: (recordingId: string, tagId: string) =>
-    api.put<void>(onRecording(recordingId, tagId), undefined),
+    counted('recording.tagged', api.put<void>(onRecording(recordingId, tagId), undefined)),
   takeOff: (recordingId: string, tagId: string) => api.del<void>(onRecording(recordingId, tagId)),
 };

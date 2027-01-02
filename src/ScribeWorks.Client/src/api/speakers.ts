@@ -1,6 +1,7 @@
 // K3: speaker commands. Each one resolves to the new recording view (K2); a failure rejects
 // with the ApiError the client throws, whose message is the API's error code
 // (speakers_busy, needs_audio, invalid_request).
+import { counted } from '../findings/track';
 import { api } from './client';
 import type { IsMeRequest } from './voiceProfileTypes';
 import type {
@@ -17,8 +18,13 @@ const recording = (id: string) => `/api/recordings/${encodeURIComponent(id)}`;
 const speaker = (id: string, speakerId: string) =>
   `${recording(id)}/speakers/${encodeURIComponent(speakerId)}`;
 
-export const rename = (id: string, speakerId: string, name: string | null) =>
-  api.patch<RecordingPage>(speaker(id, speakerId), { name } satisfies NameSpeakerRequest);
+// A null name puts "Speaker N" back, which isn't counted as naming.
+export const rename = (id: string, speakerId: string, name: string | null) => {
+  const saved = api.patch<RecordingPage>(speaker(id, speakerId), {
+    name,
+  } satisfies NameSpeakerRequest);
+  return name === null ? saved : counted('speaker.named', saved);
+};
 
 export const merge = (id: string, speakerId: string, intoSpeakerId: string) =>
   api.post<RecordingPage>(`${speaker(id, speakerId)}/merge`, {
