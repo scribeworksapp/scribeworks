@@ -15,11 +15,14 @@ public static class FindingsReadyFilter
         {
             var services = context.Services!;
             await services.GetRequiredService<IFindingsSwitch>().IsOnAsync();
-            if (services.GetRequiredService<IHttpContextAccessor>().HttpContext?.Request is { } request
-                && Uri.TryCreate(
-                    PublicOrigins.Issuer(services.GetRequiredService<IConfiguration>(), $"{request.Scheme}://{request.Host}"), UriKind.Absolute, out var origin))
+            if (services.GetRequiredService<IHttpContextAccessor>().HttpContext?.Request is { } request)
             {
-                request.Host = HostString.FromUriComponent(origin);
+                var asked = $"{request.Scheme}://{request.Host}";
+                var issuer = PublicOrigins.Issuer(services.GetRequiredService<IConfiguration>(), asked);
+                // Authority leaves out the scheme's default port, which HostString.FromUriComponent would add. Without a public
+                // URL the host stays as it came, because the tools build their links from it.
+                if (issuer != asked && Uri.TryCreate(issuer, UriKind.Absolute, out var origin))
+                    request.Host = new HostString(origin.Authority);
             }
             return await next(context, cancellationToken);
         };
